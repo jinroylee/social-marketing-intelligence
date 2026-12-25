@@ -101,6 +101,18 @@ test('AC17, E115: each of the 32 mutations fails the checker', async () => {
   }
 });
 
+test('AC17: the checker fails when one e3 reason is not a clearing reason', async () => {
+  const list = /const NOTE_CLEARING_REASONS = Object\.freeze\(\[([^\]]+)\]\)/.exec(SOURCE)[1];
+  const reasons = [...list.matchAll(/'([a-z_]+)'/g)].map(match => match[1]);
+  assert.deepEqual(reasons.sort(), ['decision_note_support_unavailable', 'planning_reference_mismatch', 'shortlist_not_found']);
+  for (const reason of reasons) {
+    const kept = reasons.filter(item => item !== reason).map(item => `'${item}'`).join(', ');
+    const mutated = await import('data:text/javascript;base64,' + Buffer.from(SOURCE.replace(list, kept)).toString('base64'));
+    const report = checkLearning(mutated, {firstOnly: true});
+    assert.equal(Object.keys(report.violations).length, 1, `${reason}: the checker found no broken rule`);
+  }
+});
+
 // Named rows. `tab` keeps the state and the effects of one tab; a read uses the LR1 data shape of the fixtures.
 
 const KO = ['접근 경로를 확인한다', '기준 기간을 정한다'];

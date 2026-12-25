@@ -89,13 +89,29 @@ test('E129: the schema leaves equal the wire leaves of the recording, and each l
     for (const locale of LOCALES) {
       const tr = createI18n(undefined, locale), texts = learningTexts(locale);
       for (const [path, kind] of schema) {
-        const wrong = kind.kind === 'data' || kind.kind === 'code' || kind.kind === 'time' ? {} : 'text';
+        const wrong = ['id', 'text', 'code', 'time'].includes(kind.leaf) ? {} : 'text';
         for (const value of [null, MARKER, wrong]) {
           const shown = learningDisplay(kind, value).text(tr);
           assert.ok(texts.has(shown), `${locale} ${root}.${path} ${JSON.stringify(value)}: ${shown}`);
         }
       }
     }
+  }
+});
+
+test('E129: each text and ID leaf shows a number, a flag and an object as the unreadable text, and a string of digits as it is', () => {
+  const leaves = Object.entries(LEARNING_DISPLAY).flatMap(([root, kind]) => [...schemaLeaves(kind, '', new Map())]
+    .filter(([, leaf]) => leaf.leaf === 'id' || leaf.leaf === 'text').map(([path, leaf]) => [`${root}.${path}`, leaf]));
+  assert.equal(leaves.length, 64);
+  for (const locale of LOCALES) {
+    const tr = createI18n(undefined, locale);
+    for (const [path, kind] of leaves) {
+      for (const value of [999, true, {}]) {
+        assert.equal(learningDisplay(kind, value).text(tr), catalogs[locale]['learning.value.unreadable'], `${locale} ${path} ${JSON.stringify(value)}`);
+      }
+      assert.equal(learningDisplay(kind, '999').text(tr), '999', `${locale} ${path}`);
+    }
+    assert.equal(planFact(999).text(tr), catalogs[locale]['learning.value.unreadable']);
   }
 });
 

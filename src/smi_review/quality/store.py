@@ -11,25 +11,25 @@ from psycopg.types.json import Jsonb
 from smi_assistant import KnowledgeAssistant
 from smi_campaigns import CampaignStore
 from smi_ingestion.evidence_sets import ActorContext
-from smi_ingestion.stored_json import bounded, cut_deep, marked_loads
+from smi_ingestion.stored_json import bounded, cut_deep, marked_loads, readable_time
 from smi_ingestion.support import IngestedEvidence
 from smi_knowledge import KnowledgeQueries
 from smi_monitoring.recent import RecentMonitoring
 from smi_monitoring.semantic import SemanticAlerts
 
 from .sources import answer_findings, permitted, query_sources, require
-from .records import LABELS, assessment, template, validate
+from .records import LABELS, assessment, template, timestamp, validate
 
 BOUNDS = {'record_limit': 50, 'workspace_packet_limit': 5000, 'review_byte_limit': 262144}
 STATE_UNREADABLE = 'operational_review_state_unreadable'
 # The P1 owner request ID of a packet export (S30 "Owner request ID"); `request_holder` reads it.
 PACKET_REQUEST = 'p1:packet:'
 MANIFEST_KEYS = ('membership', 'input_support_ids', 'dependencies', 'versions', 'result_context')
-# Tolerant fetches (S30 QO4): JSON columns as text and times only when finite, so a damaged row never raises in the driver.
-_PACKET = ('SELECT id,request_digest,result_kind,result_id,include_synthetic,manifest::text AS manifest,exported_by,'
-           'CASE WHEN isfinite(exported_at) THEN exported_at END AS exported_at FROM operational_review_packets ')
-_RECORDS = ('SELECT id,version,attribution::text AS attribution,body::text AS body,purged,'
-            'CASE WHEN isfinite(recorded_at) THEN recorded_at END AS recorded_at FROM operational_review_records WHERE packet_id=%s ORDER BY version')
+# Tolerant fetches (S30 QO4): JSON columns as text and times by `readable_time`, so a damaged row never raises in the driver.
+_PACKET = sql.SQL('SELECT id,request_digest,result_kind,result_id,include_synthetic,manifest::text AS manifest,exported_by,'
+                  '{} AS exported_at FROM operational_review_packets ').format(readable_time('exported_at'))
+_RECORDS = sql.SQL('SELECT id,version,attribution::text AS attribution,body::text AS body,purged,'
+                   '{} AS recorded_at FROM operational_review_records WHERE packet_id=%s ORDER BY version').format(readable_time('recorded_at'))
 
 
 def unreadable():
@@ -61,15 +61,50 @@ def manifest(raw):
     return result
 
 
-def _body(raw):
-    """A stored review body that ``assessment`` can read, else None."""
+def _reviewed(value, membership):
+    """Whether ``value`` names each reviewed item one time and only members of the packet (the rule of ``records.validate``)."""
+    return _ids(value) and 0 < len(set(value)) == len(value) and (not isinstance(membership, list) or set(value) <= set(membership))
+
+
+def _translator(value):
+    return (isinstance(value, dict) and set(value) == {'actor_id', 'kind', 'method_version', 'model_version'}
+            and isinstance(value['actor_id'], str) and isinstance(value['method_version'], str)
+            and (value['kind'] == 'human' and value['model_version'] is None or value['kind'] == 'automation' and isinstance(value['model_version'], str)))
+
+
+def _item(value):
+    return (isinstance(value, dict) and set(value) == {'item_id', 'translation', 'translator', 'label', 'ambiguity', 'material_error', 'error', 'correction'}
+            and value['label'] in LABELS and isinstance(value['translation'], str) and type(value['material_error']) is bool
+            and all(value[key] is None or isinstance(value[key], str) for key in ('ambiguity', 'error', 'correction'))
+            and (not value['material_error'] or value['error'] is not None) and _translator(value['translator']))
+
+
+def _usefulness(value):
+    return value is None or (isinstance(value, dict) and set(value) == {'useful', 'rationale', 'task_seconds', 'inspected_posts'}
+                             and type(value['useful']) is bool and isinstance(value['rationale'], str)
+                             and type(value['task_seconds']) in (int, float) and type(value['inspected_posts']) is int)
+
+
+def _body(raw, membership):
+    """A stored review body in the shape that ``records.validate`` writes, else None. It applies no length limit of its own."""
     body = _stored(raw)
-    items = body.get('items') if isinstance(body, dict) else None
-    usefulness = body.get('marketer_usefulness') if isinstance(body, dict) else None
-    readable = (isinstance(items, list) and all(isinstance(i, dict) and i.get('label') in LABELS and type(i.get('material_error')) is bool
-                                                and (i.get('correction') is None or isinstance(i.get('correction'), str)) for i in items)
-                and (usefulness is None or isinstance(usefulness, dict) and type(usefulness.get('useful')) is bool))
+    readable = (isinstance(body, dict) and set(body) == {'reviewer', 'attested', 'reviewed_at', 'method_version', 'denominator', 'items', 'marketer_usefulness'}
+                and isinstance(body['reviewer'], str) and body['attested'] is True and timestamp(body['reviewed_at'])
+                and isinstance(body['method_version'], str) and type(body['denominator']) is int
+                and isinstance(body['items'], list) and all(_item(item) for item in body['items'])
+                and _reviewed([item['item_id'] for item in body['items']], membership) and _usefulness(body['marketer_usefulness']))
     return body if readable else None
+
+
+def _attribution(raw, membership):
+    """The attribution of one stored record; a key that ``records.validate`` does not write so is the owner marker at that key."""
+    stored = _stored(raw)
+    if not isinstance(stored, dict):
+        return unreadable()
+    readable = {'reviewer': lambda v: isinstance(v, str), 'reviewed_at': timestamp, 'method_version': lambda v: isinstance(v, str),
+                'reviewed_item_ids': lambda v: _reviewed(v, membership), 'denominator': lambda v: type(v) is int,
+                'translators': lambda v: isinstance(v, list) and all(_translator(item) for item in v)}
+    return {key: stored[key] if key in stored and check(stored[key]) else unreadable() for key, check in readable.items()}
 
 
 def _instant(value):
@@ -173,7 +208,7 @@ class OperationalReviews:
             'actor_kind': actor.kind, 'synthetic': include_synthetic})
 
     def _saved(self, connection, request_id, request_digest):
-        row = connection.execute(_PACKET + 'WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
+        row = connection.execute(_PACKET + sql.SQL('WHERE workspace_id=%s AND request_id=%s'), (self.workspace_id, request_id)).fetchone()
         if row:
             require(row['request_digest'] == request_digest, 'review_request_conflict')
         return row
@@ -193,7 +228,7 @@ class OperationalReviews:
         packet_id = str(uuid.uuid4())
         connection.execute('INSERT INTO operational_review_packets(id,workspace_id,request_id,request_digest,result_kind,result_id,include_synthetic,manifest,exported_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)',
             (packet_id, self.workspace_id, request_id, request_digest, kind, result_id, include_synthetic, Jsonb(record), actor.actor_id))
-        return connection.execute(_PACKET + 'WHERE id=%s', (packet_id,)).fetchone()
+        return connection.execute(_PACKET + sql.SQL('WHERE id=%s'), (packet_id,)).fetchone()
 
     def export(self, kind, result_id, actor: ActorContext, *, request_id, include_synthetic=False):
         """Pin one result's exact membership; fresh original text and unanswered human fields.
@@ -252,10 +287,9 @@ class OperationalReviews:
         membership = pinned['membership']
         selected = len(membership) if isinstance(membership, list) else unreadable()
         latest = records[-1] if records else None
-        attributions = [_stored(r['attribution']) for r in records]
-        attributions = [a if isinstance(a, dict) else unreadable() for a in attributions]
+        attributions = [_attribution(r['attribution'], membership) for r in records]
         raw = latest['body'] if latest and view['available'] and not latest['purged'] else None
-        body = _body(raw) if raw is not None else None
+        body = _body(raw, membership) if raw is not None else None
         damaged = raw is not None and body is None
         quality, counts = assessment(body, selected)
         if damaged:
@@ -263,8 +297,8 @@ class OperationalReviews:
             counts = {label: unreadable() for label in counts}
         submitted = 0
         if latest:
-            reviewed = attributions[-1].get('reviewed_item_ids') if 'state' not in attributions[-1] else None
-            submitted = len(reviewed) if _ids(reviewed) else unreadable()
+            reviewed = attributions[-1].get('reviewed_item_ids')
+            submitted = len(reviewed) if isinstance(reviewed, list) else unreadable()
         return {'packet_id': str(row['id']), 'rubric': 'operational-result-review-v1',
             'bounds': dict(BOUNDS),
             'result_kind': row['result_kind'], 'result_id': str(row['result_id']), **pinned,
@@ -298,7 +332,7 @@ class OperationalReviews:
         packet_id = identity(packet_id)
         require(isinstance(request_id, str) and 1 <= len(request_id) <= 200 and '\x00' not in request_id, 'invalid_review_request')
         with self.db.connect() as connection:
-            row = connection.execute(_PACKET + 'WHERE id=%s AND workspace_id=%s', (packet_id, self.workspace_id)).fetchone()
+            row = connection.execute(_PACKET + sql.SQL('WHERE id=%s AND workspace_id=%s'), (packet_id, self.workspace_id)).fetchone()
             require(row is not None, 'operational_review_not_found')
             require(not row['include_synthetic'] or include_synthetic, 'synthetic_evidence_excluded')
             view = self._view(connection, row['result_kind'], str(row['result_id']), actor, include_synthetic)
@@ -321,7 +355,7 @@ class OperationalReviews:
             return current
 
     def _packet(self, connection, packet_id, include_synthetic):
-        row = connection.execute(_PACKET + 'WHERE id=%s AND workspace_id=%s', (packet_id, self.workspace_id)).fetchone()
+        row = connection.execute(_PACKET + sql.SQL('WHERE id=%s AND workspace_id=%s'), (packet_id, self.workspace_id)).fetchone()
         require(row is not None, 'operational_review_not_found')
         require(not row['include_synthetic'] or include_synthetic, 'synthetic_evidence_excluded')
         return row
@@ -389,7 +423,7 @@ class OperationalReviews:
                                                          values).fetchone() is None:
                 return None
             rows = connection.execute(sql.SQL(
-                "SELECT p.id,p.result_kind,p.result_id,p.exported_by,CASE WHEN isfinite(p.exported_at) THEN p.exported_at END AS exported_at,"
+                "SELECT p.id,p.result_kind,p.result_id,p.exported_by,") + readable_time('p', 'exported_at') + sql.SQL(" AS exported_at,"
                 "jsonb_typeof(p.manifest #> '{result_context,campaign_id}') AS campaign_type,p.manifest #>> '{result_context,campaign_id}' AS campaign_id,"
                 "CASE WHEN jsonb_typeof(p.manifest->'membership')='array' THEN jsonb_array_length(p.manifest->'membership') END AS membership_count,"
                 "(SELECT count(*) FROM operational_review_records r WHERE r.packet_id=p.id) AS record_count "

@@ -126,9 +126,12 @@ def test_gf1_a_deep_membership_keeps_the_other_manifest_keys(case):
 
 # E179: LR3 and LC2 take the knowledge_assertions rows in one order (sorted by ID).
 
-def interpreted(campaigns, stack):
+def interpreted(campaigns, stack, *, separate=False):
     """A generated current-knowledge shortlist whose support holds knowledge interpretations: the frozen dataset of
-    ``campaigns`` is published with its supported caption interpretations, then ``recommend`` selects over it."""
+    ``campaigns`` is published with its supported caption interpretations, then ``recommend`` selects over it.
+
+    With ``separate`` each observation has its own publication, so one saved query pins several publications whose
+    interpretation IDs have no common order."""
     from dataclasses import replace
 
     from smi_ingestion.support import IngestedEvidence
@@ -138,11 +141,14 @@ def interpreted(campaigns, stack):
 
     store, _, knowledge_run = campaigns
     source = store.evidence.read(DATASET, HUMAN)
-    claims = tuple(c['id'] for c in store.knowledge.read(knowledge_run, HUMAN)['interpretations'] if c['state'] == 'supported')
+    claims = [c for c in store.knowledge.read(knowledge_run, HUMAN)['interpretations'] if c['state'] == 'supported']
     publications = KnowledgePublications(store.db)
     publications.migrate()
-    publications.publish(IngestedEvidence(store.db).select_run(source['run_id'], HUMAN), AUTOMATION, request_id='s30-gate',
-                         interpretation_ids=claims)
+    support = IngestedEvidence(store.db).select_run(source['run_id'], HUMAN)
+    for index, group in enumerate([(reference,) for reference in support] if separate else [support]):
+        observations = {reference.observation_id for reference in group}
+        publications.publish(tuple(group), AUTOMATION, request_id=f's30-gate-{index}',
+                             interpretation_ids=tuple(c['id'] for c in claims if c['observation_id'] in observations))
     campaign = store.start(replace(BRIEF, known_accounts=()), HUMAN, request_id='s30-gate-campaign')
     shortlist_id = recommend(store, campaign, 's30-gate')
     reviews(stack)
@@ -187,6 +193,41 @@ def test_e179_lr3_and_lc2_on_the_same_support_do_not_deadlock(campaigns, stack, 
         # One consistent state: the count is that before or after the concurrent note, and the page (limit 20) shows its newest notes.
         count = page['data']['note_count']
         assert count in (head, head + 1) and [note['version'] for note in page['data']['notes']] == list(range(count, max(count - 20, 0), -1))
+    assert counts(case['db'])['decision_note_revisions'] == 21
+
+
+def test_e179_two_lr3_reads_lc2_and_lr5_over_several_publications_do_not_deadlock(campaigns, stack, monkeypatch):
+    case = interpreted(campaigns, stack, separate=True)
+    status, body = lc2(case, note_body(case['shortlist_id'], 'First note'))
+    assert status == 200, body
+    packet_id = export(case)
+    with case['db'].connect() as connection:
+        pinned = connection.execute('SELECT publication_id,interpretation_ids FROM knowledge_query_members WHERE cardinality(interpretation_ids)>0 '
+                                    'ORDER BY position').fetchall()
+    in_order = [str(i) for row in pinned for i in sorted(row['interpretation_ids'])]
+    assert len({row['publication_id'] for row in pinned}) >= 3 and in_order != sorted(in_order), 'the publications hold the IDs in one order'
+    barrier = Barrier()
+    execute = psycopg.Cursor.execute
+
+    def stopping(cursor, query, *args, **options):
+        result = execute(cursor, query, *args, **options)
+        if 'INSERT INTO decision_note_support' in str(query):
+            barrier.reached()
+        return result
+    monkeypatch.setattr(psycopg.Cursor, 'execute', stopping)
+    for head in range(1, 21):
+        barrier.arm()
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            write = pool.submit(lc2, case, note_body(case['shortlist_id'], f'Note {head}', head=head))
+            assert barrier.held.wait(60), 'LC2 did not reach its first support row'
+            reads = [pool.submit(lr3, case), pool.submit(lr3, case), pool.submit(case['p1'].get, f'/learning/packets/{packet_id}')]
+            lock_wait(case['db'])
+            barrier.release()
+            answers = [write.result(120), *(read.result(120) for read in reads)]
+        assert [status for status, _ in answers] == [200] * 4, (head, [(status, reason(body)) for status, body in answers])
+        assert [body['content_state'] for _, body in answers[1:]] == ['governed'] * 3
+        for _, page in answers[1:3]:
+            assert page['data']['note_count'] in (head, head + 1)
     assert counts(case['db'])['decision_note_revisions'] == 21
 
 

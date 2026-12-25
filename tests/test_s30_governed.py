@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, UTC
 from pathlib import Path
 
 import pytest
+from psycopg import sql
 
 from smi_ingestion.canonical import CanonicalWriter
 from smi_ingestion.contracts import ExternalKey, FieldCandidate, NormalizedBatch
@@ -25,7 +26,7 @@ from smi_review.api.contracts import ApiRead, encoded
 from smi_review.decisions import reply
 from smi_review.learning_reads import SHAPES, packet_data
 
-from s30_support import HUMAN, MARKER, Statements, build, current, note_body, packet_body, recommend, reviews, revoke
+from s30_support import HUMAN, MARKER, UNREADABLE_TIMES, Statements, build, current, note_body, packet_body, recommend, reviews, revoke
 from test_campaigns import campaigns as campaigns_fixture
 from test_operational_reviews import review
 
@@ -152,10 +153,11 @@ def test_e32_lr3_large_notes_fit_one_reply(case):
         assert body['data']['next_cursor'] == str(body['data']['notes'][-1]['version'])
 
 
-def test_e33_lr3_damaged_time(case):
+@pytest.mark.parametrize('time', UNREADABLE_TIMES)
+def test_e33_lr3_damaged_time(case, time):
     add_note(case)
     with case['db'].connect() as connection:
-        connection.execute("UPDATE decision_note_revisions SET recorded_at='infinity'")
+        connection.execute('UPDATE decision_note_revisions SET recorded_at=%s', (time,))
     status, body = notes(case)
     assert status == 200 and body['data']['notes'][0]['recorded_at'] == MARKER
 
@@ -282,6 +284,108 @@ def test_e86_lr5_damaged_record(case):
     assert data['records'][0]['reviewed_item_count'] == MARKER
 
 
+@pytest.mark.parametrize('time', UNREADABLE_TIMES)
+def test_e86_lr5_times_that_the_driver_cannot_decode(case, time):
+    owner = reviews(case['stack'])
+    request = packet_body(case['shortlist_id'])
+    packet_id = case['p1'].post('/learning/packets', request)[1]['data']['packet_id']
+    owner.record(packet_id, review(owner.read(packet_id, HUMAN)), HUMAN, request_id='review')
+    with case['db'].connect() as connection:
+        connection.execute('UPDATE operational_review_packets SET exported_at=%s', (time,))
+        connection.execute('UPDATE operational_review_records SET recorded_at=%s', (time,))
+    status, body = preview(case, packet_id)
+    assert status == 200 and body['data']['exported_at'] == MARKER and body['data']['records'][0]['recorded_at'] == MARKER
+    status, body = case['p1'].post('/learning/packets', request)
+    assert status == 200 and body['data'] == {'status': 'duplicate', 'packet_id': packet_id}
+    found = owner.read(packet_id, HUMAN)
+    assert found['exported_at'] == found['records'][0]['recorded_at'] == {'state': 'unreadable', 'code': 'operational_review_state_unreadable'}
+
+
+def change_review(case, column, change):
+    """Change one stored JSON column of the one review record."""
+    with case['db'].connect() as connection:
+        value = connection.execute('SELECT body,attribution FROM operational_review_records').fetchone()[column]
+        change(value)
+        connection.execute(sql.SQL('UPDATE operational_review_records SET {}=%s::jsonb').format(sql.Identifier(column)), (json.dumps(value),))
+
+
+def recorded(case):
+    owner = reviews(case['stack'])
+    packet_id = export(case)
+    owner.record(packet_id, review(owner.read(packet_id, HUMAN)), HUMAN, request_id='review')
+    return packet_id
+
+
+BODY_DAMAGE = {
+    'no marketer_usefulness': lambda body: body.pop('marketer_usefulness'),
+    'no correction of a material error': lambda body: (body['items'][0].update(material_error=True, error='Wrong'), body['items'][0].pop('correction')),
+    'item_id null': lambda body: body['items'][0].update(item_id=None),
+    'translation 999': lambda body: body['items'][0].update(translation=999),
+    'translator 999': lambda body: body['items'][0].update(translator=999),
+    'translator kind': lambda body: body['items'][0]['translator'].update(kind=['human']),
+    'label []': lambda body: body['items'][0].update(label=[]),
+    'ambiguity []': lambda body: body['items'][0].update(ambiguity=[]),
+    'error {}': lambda body: body['items'][0].update(error={}),
+    'one member two times': lambda body: body['items'].__setitem__(1, body['items'][0]),
+    'a foreign member': lambda body: body['items'][0].update(item_id=str(uuid.uuid4())),
+    'reviewer []': lambda body: body.update(reviewer=[]),
+    'usefulness rationale 5': lambda body: body.update(marketer_usefulness={'useful': True, 'rationale': 5, 'task_seconds': 1, 'inspected_posts': 1}),
+}
+
+
+@pytest.mark.parametrize('damage', BODY_DAMAGE)
+def test_e86_lr5_review_shapes_that_no_producer_writes(case, damage):
+    packet_id = recorded(case)
+    change_review(case, 'body', BODY_DAMAGE[damage])
+    status, body = preview(case, packet_id)
+    assert status == 200 and body['content_state'] == 'governed'
+    data = body['data']
+    assert data['review_items'] == MARKER and data['review_item_count'] == MARKER
+    assert data['quality']['translation_assisted'] == MARKER and data['quality']['marketer_usefulness'] == MARKER
+    assert data['label_counts'] == dict.fromkeys(('supported', 'unsupported', 'ambiguous', 'not_assessable'), MARKER)
+    assert data['records'][0]['reviewed_item_count'] == 2 and data['denominators']['submitted'] == 2
+
+
+ATTRIBUTION_DAMAGE = {
+    'reviewer []': ('reviewer', []), 'reviewed_at 100': ('reviewed_at', 100), 'method_version {}': ('method_version', {}),
+    'translators 7': ('translators', 7), 'translators [7]': ('translators', [7]), 'reviewed_item_ids [null]': ('reviewed_item_ids', [None]),
+}
+
+
+@pytest.mark.parametrize('damage', ATTRIBUTION_DAMAGE)
+def test_e86_lr5_attribution_values_that_no_producer_writes(case, damage):
+    packet_id = recorded(case)
+    before = preview(case, packet_id)[1]['data']
+    key, value = ATTRIBUTION_DAMAGE[damage]
+    change_review(case, 'attribution', lambda attribution: attribution.update({key: value}))
+    status, body = preview(case, packet_id)
+    data, name = body['data'], 'reviewed_item_count' if key == 'reviewed_item_ids' else key
+    assert status == 200 and data['records'] == [{**before['records'][0], name: MARKER}]
+    assert data['denominators'] == {**before['denominators'], **({'submitted': MARKER} if key == 'reviewed_item_ids' else {})}
+    assert data['review_items'] == before['review_items'] and data['quality'] == before['quality']
+
+
+def test_e86_lr5_reviewed_ids_that_name_one_member_two_times_or_a_foreign_member(case):
+    packet_id = recorded(case)
+    for change in (lambda a: a.update(reviewed_item_ids=[a['reviewed_item_ids'][0]] * 2), lambda a: a.update(reviewed_item_ids=[str(uuid.uuid4())])):
+        change_review(case, 'attribution', change)
+        data = preview(case, packet_id)[1]['data']
+        assert data['records'][0]['reviewed_item_count'] == MARKER and data['denominators']['submitted'] == MARKER
+
+
+def test_e86_a_valid_partial_review_stays_pending_and_a_valid_full_review_stays_recorded(case):
+    owner = reviews(case['stack'])
+    packet_id = export(case)
+    full = review(owner.read(packet_id, HUMAN))
+    owner.record(packet_id, {**full, 'items': full['items'][:1]}, HUMAN, request_id='partial')
+    data = preview(case, packet_id)[1]['data']
+    assert data['quality']['translation_assisted'] == 'pending' and data['denominators']['submitted'] == 1 and data['review_item_count'] == 1
+    owner.record(packet_id, full, HUMAN, request_id='full')
+    data = preview(case, packet_id)[1]['data']
+    assert data['quality']['translation_assisted'] == 'recorded' and data['denominators']['submitted'] == 2
+    assert owner.read(packet_id, HUMAN)['review'] == full
+
+
 def test_e85_lr5_damaged_manifest(case):
     packet_id = export(case)
     with case['db'].connect() as connection:
@@ -354,6 +458,16 @@ def test_e78_e80_e184_cut_and_reply_budget(case):
     fitted = reply.bounded(ApiRead(big, content_state='governed', frontier={'support': 'x' * 64, 'knowledge': 'none'}), SHAPES['packet'])
     assert len(encoded(fitted.data)) <= 1_048_576 - 4096
     assert fitted.data['source_count'] == 101 and fitted.data['sources_truncated'] is True
+
+
+def test_e78_ambiguity_is_not_a_cut_field(case):
+    packet = scaled(case, items=1, item_text='e' * 2001)
+    packet['review']['items'][0].update(ambiguity='a' * 2001, translation='t' * 2001)
+    data = packet_data(packet)
+    item = data['review_items'][0]
+    assert item['ambiguity'] == 'a' * 2001
+    assert (len(item['translation']), len(item['error']), len(item['correction'])) == (2000, 2000, 2000)
+    assert data['truncated_fields'] == [f'review_items[0].{name}' for name in ('correction', 'error', 'translation')]
 
 
 def test_e75_e76_e77_original_text_is_unchanged(case):

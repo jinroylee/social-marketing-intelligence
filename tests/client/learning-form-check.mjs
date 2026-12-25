@@ -11,9 +11,10 @@
  * note at the owner head, with a text equal to or different from the text of this tab. The tab under test is the reducer, with the
  * forms `plan`, `note`, `export:s1` and `export:s2`. The owner applies each command by the LC1-LC3 check order, or the command is lost
  * before the owner, or its answer is lost (both give `uncertain`). A command can also get a 400 (`refused(400)`) or a 404
- * (`refused(definite)`). A late answer (`lateAnswer`) names a request that is not in flight. An LR1 read shows the owner at its
- * delivery; a read below the newest applied read arrives late with the owner at its start (`lr1(older)`). A focus or timer read
- * starts and arrives at once (`lr1(newer)`). `localeChanged` switches the locale of the shown default gaps (KO and EN).
+ * (`refused(definite)`), and a note command a 409 `planning_reference_mismatch` (`conflict(version)`). A late answer
+ * (`lateAnswer`) names a request that is not in flight. An LR1 read shows the owner at its delivery; a read below the newest
+ * applied read arrives late with the owner at its start (`lr1(older)`). A focus or timer read starts and arrives at once
+ * (`lr1(newer)`). `localeChanged` switches the locale of the shown default gaps (KO and EN).
  *
  * The oracle (`oracle`) computes each fact F1-F8 and each effect from the events and the rule text of AC16. It never reads the
  * reducer state. After each transition the facts and the effects must be equal; an event that the oracle does not change must give
@@ -97,6 +98,8 @@ function ownerApply(world, form, body) {
 
 const REFUSED_400 = {label: 'refused(400)', row: '400', envelope: errorEnvelope({code: 'invalid_request', reason: 'invalid_learning_payload'})};
 const REFUSED_404 = {label: 'refused(definite)', row: 'definite', envelope: errorEnvelope({code: 'not_found', reason: 'shortlist_not_found'})};
+/** LC2 also refuses a note whose shortlist belongs to another campaign; the world has one campaign, so this answer comes with no cause. */
+const NOTE_MISMATCH = conflict('planning_reference_mismatch', 'conflict(version)');
 const LOST = {label: 'uncertain', row: 'uncertain', envelope: NETWORK_ERROR};
 
 /** One envelope for each row of the AC16 `learningEvent` table and each answer of E192: `[row, envelope]`. */
@@ -418,6 +421,7 @@ export function checkLearning(module, {depth = 8, limit = 2_000_000, most = {}, 
       }
       const [world, reply] = ownerApply(w.world, item.form, item.body);
       add(reply.label, next => { take(next); next.world = world; answer(next, item, reply, reply.label); });
+      if (item.form === 'note') add(NOTE_MISMATCH.label, next => { take(next); answer(next, item, NOTE_MISMATCH, NOTE_MISMATCH.label); });
       for (const refusal of [REFUSED_400, REFUSED_404]) add(refusal.label, next => { take(next); answer(next, item, refusal, refusal.label); });
       add('uncertain', next => { take(next); answer(next, item, LOST, 'uncertain'); });
       if (world !== w.world) add('uncertain', next => { take(next); next.world = world; answer(next, item, LOST, 'uncertain'); });

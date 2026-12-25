@@ -146,6 +146,35 @@ def test_po2_damaged_catalog_document_is_planning_state_unreadable(case):
         save(case)
 
 
+CATALOG_DAMAGE = {
+    'unsupported_catalog_version': lambda document: document.update(version='v2'),
+    'duplicate_catalog_reference (brand)': lambda document: document['brands'].append(document['brands'][0]),
+    'duplicate_catalog_reference (product)': lambda document: document['products'].append(document['products'][0]),
+    'catalog_brand_not_found': lambda document: document['products'][0].update(brand_id='gone'),
+    'invalid_product_specificity': lambda document: document['products'][0].update(specificity='other'),
+}
+
+
+@pytest.mark.parametrize('damage', CATALOG_DAMAGE)
+def test_po2_each_catalog_refusal_is_planning_state_unreadable(case, damage):
+    with case['db'].connect() as connection:
+        row = connection.execute('SELECT k.catalog_id,k.document FROM knowledge_catalogs k JOIN campaign_briefs b ON k.catalog_id=b.document->>%s '
+                                 'WHERE b.id=%s', ('catalog_id', case['brief_id'])).fetchone()
+        CATALOG_DAMAGE[damage](row['document'])
+        connection.execute('UPDATE knowledge_catalogs SET document=%s::jsonb WHERE catalog_id=%s', (json.dumps(row['document']), row['catalog_id']))
+    with pytest.raises(EvidenceError, match='^planning_state_unreadable$'):
+        save(case)
+    assert case['planning'].context(case['campaign_id'], HUMAN)['plan_head'] == 0
+
+
+def test_po2_a_refusal_that_is_not_of_the_catalog_document_keeps_its_code(case, monkeypatch):
+    def denied(*_args):
+        raise EvidenceError('workspace_access_denied')
+    monkeypatch.setattr(case['planning'].knowledge, 'catalog', denied)
+    with pytest.raises(EvidenceError, match='^workspace_access_denied$'):
+        save(case)
+
+
 def test_po2_readable_brief_keeps_the_product_rule(case):
     with pytest.raises(EvidenceError, match='^measurement_product_scope_invalid$'):
         save(case, plan=replace(PLAN, product_ids=('not-a-product',)))
@@ -245,6 +274,28 @@ def test_qo4_read_gives_markers_and_record_refuses_damaged_membership(case):
         owner.record(packet['packet_id'], review(packet), HUMAN, request_id='again')
     with case['db'].connect() as connection:
         assert connection.execute('SELECT count(*) AS n FROM operational_review_records').fetchone()['n'] == 1
+
+
+BODY_DAMAGE = {
+    'no marketer_usefulness': lambda body: body.pop('marketer_usefulness'),
+    'no correction of a material error': lambda body: (body['items'][0].update(material_error=True), body['items'][0].pop('correction')),
+    'translation 999': lambda body: body['items'][0].update(translation=999),
+    'one member two times': lambda body: body['items'].__setitem__(1, body['items'][0]),
+}
+
+
+@pytest.mark.parametrize('damage', BODY_DAMAGE)
+def test_qo4_read_of_a_review_body_that_no_producer_writes(case, damage):
+    owner = reviews(case['stack'])
+    packet = owner.export('recommendation', case['shortlist_id'], HUMAN, request_id='cli')
+    body = review(packet)
+    owner.record(packet['packet_id'], body, HUMAN, request_id='review')
+    BODY_DAMAGE[damage](body)
+    with case['db'].connect() as connection:
+        connection.execute('UPDATE operational_review_records SET body=%s::jsonb', (json.dumps(body),))
+    marker = {'state': 'unreadable', 'code': 'operational_review_state_unreadable'}
+    found = owner.read(packet['packet_id'], HUMAN)
+    assert found['review'] == marker and found['quality']['translation_assisted'] == marker and found['denominators']['countable'] == marker
 
 
 def test_qo2_preview_owners_and_qo3_page_and_counts(case):

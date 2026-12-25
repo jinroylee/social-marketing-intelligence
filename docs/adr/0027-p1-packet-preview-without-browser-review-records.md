@@ -26,7 +26,7 @@ The P1 screen exports and previews packets. It makes no browser review record.
 
 ### Preview rules
 
-- LR5 caps its lists: `membership` 200, `records` 50, `review_items` 200 and `sources` 100, each with a count and a truncated flag. A text above 2,000 code points is cut at 2,000 code points, and `truncated_fields` names its path.
+- LR5 caps its lists: `membership` 200, `records` 50, `review_items` 200 and `sources` 100, each with a count and a truncated flag. `original_text`, `translation`, `error` and `correction` above 2,000 code points are cut at 2,000 code points, and `truncated_fields` names their paths. No other text is cut.
 - `original_language` is `not_recorded` for each text. P1 does not guess the language of a source text.
 - LR5 is governed. A lost display or retention permission gives null leaves: the texts and the review items go, and the exporter and the reviewer, version and purge flag of each record stay. A withheld read occurs only for broken owner metadata or an expired lease, and the screen then shows the withheld text and no attribution.
 - The owner reads each stored JSON value as text. A damaged value becomes a marker at its leaf in LR4, LR5 and the CLI `read`. `record` refuses a packet whose stored membership is not readable (`operational_review_state_unreadable`) and writes nothing.

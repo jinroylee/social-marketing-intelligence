@@ -8,13 +8,14 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import datetime, UTC
 from dataclasses import replace
 
 import pytest
 
 from smi_campaigns.planning import CampaignPlanning, MeasurementPlan
 
-from s30_support import HUMAN, MARKER, P1, Statements, build, curate, current, packet_body, reason, recommend, reviews
+from s30_support import HUMAN, MARKER, P1, UNREADABLE_TIMES, Statements, build, curate, current, packet_body, reason, recommend, reviews
 from test_campaigns import BRIEF
 from test_campaigns import campaigns as campaigns_fixture
 from test_campaigns import comparison, save
@@ -287,12 +288,30 @@ def test_e23_5000_digit_objective_keeps_the_other_fields(case):
     assert shown['objective'] == MARKER and shown['outcome_definition'] == VALID['outcome_definition'] and shown['gaps'] == VALID['gaps']
 
 
-@pytest.mark.parametrize('time', ['infinity', '-infinity'])
+@pytest.mark.parametrize('time', UNREADABLE_TIMES)
 def test_e24_lr2_infinite_recorded_at(case, time):
     save_plan(case, 0, 'plan')
     sql(case, 'UPDATE measurement_plan_revisions SET recorded_at=%s', (time,))
     status, body = case['p1'].get(f'/learning/campaigns/{case["campaign_id"]}/plans')
     assert status == 200 and body['data']['plans'][0]['recorded_at'] == MARKER
+
+
+def test_e24_e87_a_time_near_the_bound_stays_readable(case):
+    save_plan(case, 0, 'plan')
+    export(case, 1)
+    sql(case, "UPDATE measurement_plan_revisions SET recorded_at='9998-06-01 00:00:00+00'")
+    sql(case, "UPDATE operational_review_packets SET exported_at='9998-06-01 00:00:00+00'")
+    for path, key, name in ((f'/learning/campaigns/{case["campaign_id"]}/plans', 'plans', 'recorded_at'), ('/learning/packets', 'packets', 'exported_at')):
+        shown = case['p1'].get(path)[1]['data'][key][0][name]
+        assert datetime.fromisoformat(shown) == datetime(9998, 6, 1, tzinfo=UTC)
+
+
+@pytest.mark.parametrize('time', UNREADABLE_TIMES)
+def test_e87_lr4_time_that_the_driver_cannot_decode(case, time):
+    export(case, 1)
+    sql(case, 'UPDATE operational_review_packets SET exported_at=%s', (time,))
+    status, body = case['p1'].get('/learning/packets')
+    assert status == 200 and body['data']['packets'][0]['exported_at'] == MARKER
 
 
 def test_e25_lr2_damaged_cursor_plan(case):

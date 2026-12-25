@@ -14,7 +14,7 @@
  */
 import {DISPLAY_KINDS, catalogMap, createDisplay} from './catalogs.mjs';
 
-const {DATA, COUNT, FLAG, TIME, code, record, list} = DISPLAY_KINDS;
+const {COUNT, FLAG, TIME, code, record, list} = DISPLAY_KINDS;
 export const LEAF_KINDS = Object.freeze(['code', 'id', 'time', 'count', 'flag', 'text', 'record', 'list']);
 const NAMES = ['reason', 'supportState', 'label', 'quality', 'recordingStatus', 'resultKind', 'translatorKind', 'shortlistStatus',
   'actorKind', 'sourceMode', 'action', 'sourceField', 'originalLanguage', 'planStatus', 'outcomeAccess', 'basis', 'submission', 'receipt'];
@@ -39,9 +39,11 @@ const VALUE_TEXT = Object.freeze({
 });
 const text = key => VALUE_TEXT[key];
 const leaf = (kind, name, none) => Object.freeze({...kind, leaf: name, ...(none ? {none: text(none)} : {})});
-const ID = leaf(DATA, 'id'), TEXT = leaf(DATA, 'text'), WHEN = leaf(TIME, 'time'), N = leaf(COUNT, 'count'), YES_NO = leaf(FLAG, 'flag');
+/** Stored text or an ID: only a string shows; a number is a wrong type (C6). `DATA` of `catalogs.mjs` also shows a number. */
+const STRING = Object.freeze({kind: 'template', prefix: '', maps: Object.freeze([])});
+const ID = leaf(STRING, 'id'), TEXT = leaf(STRING, 'text'), WHEN = leaf(TIME, 'time'), N = leaf(COUNT, 'count'), YES_NO = leaf(FLAG, 'flag');
 /** A user-supplied plan value: null shows `learning.value.unknown` (P37); `planFact` also shows `""` so. */
-const FACT = leaf(DATA, 'text', 'unknownValue');
+const FACT = leaf(STRING, 'text', 'unknownValue');
 const codes = name => leaf(code(LEARNING_MAPS[name]), 'code');
 /** The reason leaf (E128): a code outside `LEARNING_MAPS.reason` takes the `unknown` entry of its second map. No other map has an
  * `unknown` entry, so each other code leaf keeps `learning.code.unknown`. */

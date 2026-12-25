@@ -86,7 +86,7 @@ export function mountLearning({document, api, translator, freshness, history, lo
   const handles = new Map();
   const views = new Map();
   /** The read entries of the open view: `main` (LR1, LR5) and the pages of each list. */
-  let main = {state: 'loading', data: undefined}, lists = {}, shownSeq = 0;
+  let main = {state: 'loading', data: undefined}, lists = {};
   /** The receipt status of the last answer of each form, for the status text after its reads end F6. */
   const announced = new Map();
   /** The form whose command answer came last: the status region speaks its status line (P05). */
@@ -552,11 +552,13 @@ export function mountLearning({document, api, translator, freshness, history, lo
     if (campaign !== id) return;
     if (event.type === 'edit') renderMeta(form); else render();
   }
+  /** Whether the reducer applied the LR1 read `seq`: the screen shows only the data that the forms use (R5). */
+  const applied = (campaign, seq) => states.get(campaign).last_read === seq;
   function answer(campaign, seq, response) {
     if (closed || campaign !== id) return;
     if (response.kind === 'read') {
       dispatch({type: 'loaded', seq, data: response.data});
-      if (seq >= shownSeq) { shownSeq = seq; Object.assign(main, {state: 'shown', data: response.data}); }
+      if (applied(campaign, seq)) Object.assign(main, {state: 'shown', data: response.data});
     } else dispatch({type: 'readFailed', seq});
     render();
   }
@@ -584,7 +586,13 @@ export function mountLearning({document, api, translator, freshness, history, lo
       if (list === undefined) return;
       dropPages(name, 1);
       list.wanted = 1;
-      views.get(pageKey(name, list.owner, null))?.handle.refresh('explicit');
+      const handle = views.get(pageKey(name, list.owner, null))?.handle;
+      if (handle === undefined) return;
+      // A read that was pending before the receipt can show the list without the saved item. `refresh` then starts no read and
+      // gives the promise of the pending one, so the read of R4 starts when that one ends. A closed view starts no read.
+      const {generation} = handle.state;
+      const older = handle.refresh('explicit');
+      if (handle.state.generation === generation) older.then(() => handle.refresh('explicit'));
     },
   };
 
@@ -616,7 +624,6 @@ export function mountLearning({document, api, translator, freshness, history, lo
     ({view, id} = next);
     main = {state: view === null ? 'missing' : 'loading', data: undefined};
     lists = {};
-    shownSeq = 0;
     announced.clear();
     spoken = null;
     if (view === 'campaign') {
@@ -632,7 +639,7 @@ export function mountLearning({document, api, translator, freshness, history, lo
           main.seq = seq;
           return response;
         },
-        onShow(data) { if ((main.seq ?? 0) >= shownSeq) { shownSeq = main.seq ?? 0; Object.assign(main, {state: 'shown', data}); } },
+        onShow(data) { if (applied(campaign, main.seq)) Object.assign(main, {state: 'shown', data}); },
       });
       openList('plans', id, LIST_PATH.plans(id));
       openList('notes', id, LIST_PATH.notes(id));
