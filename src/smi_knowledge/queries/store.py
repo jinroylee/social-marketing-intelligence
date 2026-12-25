@@ -142,6 +142,8 @@ class KnowledgeQueries:
             if row['synthetic'] and not include_synthetic:
                 raise EvidenceError('synthetic_evidence_excluded')
             rows = connection.execute('SELECT * FROM knowledge_query_members WHERE result_id=%s ORDER BY position', (result_id,)).fetchall()
+            if len({row['publication_id'] for row in rows}) > 1:
+                self._lock_support(rows, actor, include_synthetic=include_synthetic, connection=connection)
             manifest, members, interpretations, cache = [], [], [], {}
             for selected in rows:
                 publication_id = str(selected['publication_id'])
@@ -185,6 +187,18 @@ class KnowledgeQueries:
             raise EvidenceError('knowledge_query_result_not_found')
         connection.execute("UPDATE knowledge_query_results SET query_scope=jsonb_set(jsonb_set(query_scope,'{text}','\"\"'::jsonb,false),"
                            "'{logical_terms}','[]'::jsonb,false) WHERE id=%s AND jsonb_typeof(query_scope)='object'", (result_id,))
+
+    def _lock_support(self, rows, actor, *, include_synthetic, connection) -> None:
+        """Take every source lock and then every interpretation lock of a saved result, each in ID order.
+
+        The materialization reads one publication after the other, and the publications hold the interpretation IDs in no
+        common order. Without this step two concurrent reads of the same support can wait for each other.
+        """
+        self.publications.evidence.validity(tuple((str(row['observation_id']), str(row['derivation_id'])) for row in rows), actor,
+                                            include_synthetic=include_synthetic, connection=connection)
+        connection.execute('SELECT a.id FROM knowledge_assertions a JOIN knowledge_runs r ON r.id=a.run_id '
+                           'WHERE r.workspace_id=%s AND a.id=ANY(%s::uuid[]) ORDER BY a.id FOR UPDATE OF a',
+                           (self.workspace_id, [i for row in rows for i in row['interpretation_ids']]))
 
     def statuses(self, result_id: str, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> dict[str, dict[str, bool]]:
         """Lock exact source policy/derivation health without locking interpretation copies."""
