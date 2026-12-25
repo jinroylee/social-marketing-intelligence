@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -401,3 +402,162 @@ def test_e60_e127_each_guard_reason_stored_as_the_admission_reason_comes_back_an
     page = render('operation', ledger.operations['refused'], {path: envelope})
     assert _catalog_text('spending.guardReason.' + code) in page['text']
     assert all(code not in text for text in page['text'])
+
+
+# S26 round 1 correction C1: a finite time that a Python datetime cannot hold.
+
+OUT_OF_RANGE = ('9999-12-31T23:59:59-05:00', '0001-01-01T00:00:00+05:00', '10000-01-01 00:00:00+00', '0001-01-01 00:00:00+00 BC')
+TIME_COLUMNS = {
+    'cost_entries.recorded_at': ("UPDATE cost_entries SET recorded_at=%s::timestamptz WHERE operation_id=%s AND kind='usage'", 'settled'),
+    'cost_operations.created_at': ('UPDATE cost_operations SET created_at=%s::timestamptz WHERE id=%s', 'settled'),
+    'cost_reconciliations.recorded_at': ('UPDATE cost_reconciliations SET recorded_at=%s::timestamptz WHERE operation_id=%s', 'violated'),
+    'cost_meter_recoveries.recorded_at': ('UPDATE cost_meter_recoveries SET recorded_at=%s::timestamptz WHERE operation_id=%s', 'violated'),
+    'cost_scopes.created_at': ("UPDATE cost_scopes SET created_at=%s::timestamptz WHERE scope_id='fixture-oct' AND %s::uuid IS NOT NULL", 'settled'),
+    'cost_ceilings.updated_at': ("UPDATE cost_ceilings SET updated_at=%s::timestamptz WHERE scope_id='fixture-oct' AND %s::uuid IS NOT NULL", 'settled'),
+}
+
+
+def shown_time(ledger, column):
+    """The field that shows the time ``column``, from the read that holds it."""
+    if column == 'cost_ceilings.updated_at':
+        return allowance(ledger, 'fixture-oct')['updated_at']
+    view = detail(ledger, TIME_COLUMNS[column][1])
+    return {'cost_entries.recorded_at': lambda: usage(view)['recorded_at'], 'cost_operations.created_at': lambda: view['created_at'],
+            'cost_reconciliations.recorded_at': lambda: view['reconciliations'][0]['recorded_at'],
+            'cost_meter_recoveries.recorded_at': lambda: view['meter_recoveries'][0]['recorded_at'],
+            'cost_scopes.created_at': lambda: view['scope']['configured_at']}[column]()
+
+
+@pytest.mark.parametrize('value', OUT_OF_RANGE)
+@pytest.mark.parametrize('column', TIME_COLUMNS)
+def test_c37_out_of_range_finite_times_are_the_marker(ledger, column, value):
+    statement, name = TIME_COLUMNS[column]
+    run(ledger, statement, value, ledger.operations[name])
+    s1 = S1(ledger.costs.db, definitions=DEFINITIONS)
+    paths = ('/spending', '/spending/operations?limit=100', '/spending/operations/' + ledger.operations['settled'],
+             '/spending/operations/' + ledger.operations['violated'], f'/spending/tasks/{ledger.task_id}')
+    assert [s1.get(path)[0] for path in paths] == [200] * len(paths)
+    assert shown_time(ledger, column) == MARK
+    # Only the time is the marker: each figure still reads.
+    assert usage(detail(ledger, 'settled'))['amount'] == '0.125' and allowance(ledger, 'fixture-oct')['actual_amount'] == '0.25'
+
+
+@pytest.mark.parametrize('value', ['9999-12-30T00:00:00+00:00', '0001-01-03T00:00:00+00:00', '2026-10-28T00:00:00.5+00:00'])
+@pytest.mark.parametrize('column', TIME_COLUMNS)
+def test_c37_controls_a_time_in_range_is_shown_as_the_same_instant(ledger, column, value):
+    statement, name = TIME_COLUMNS[column]
+    run(ledger, statement, value, ledger.operations[name])
+    assert datetime.fromisoformat(shown_time(ledger, column)) == datetime.fromisoformat(value)
+
+
+def test_c37_an_out_of_range_operation_time_keeps_the_page_order_and_the_cursor(ledger):
+    run(ledger, "UPDATE cost_operations SET created_at='10000-01-01 00:00:00+00' WHERE id=%s", ledger.operations['settled'])
+    run(ledger, "UPDATE cost_operations SET created_at='0001-01-01 00:00:00+00 BC' WHERE id=%s", ledger.operations['provider'])
+    s1, seen, cursor = S1(ledger.costs.db), [], ''
+    while cursor is not None:
+        status, envelope = s1.get('/spending/operations?limit=1' + (f'&cursor={cursor}' if cursor else ''))
+        assert status == 200, envelope
+        seen.append(envelope['data']['operations'][0]['operation_id'])
+        cursor = envelope['data']['next_cursor']
+    assert len(seen) == len(ledger.operations) and set(seen) == set(ledger.operations.values())
+    assert (seen[0], seen[-1]) == (ledger.operations['settled'], ledger.operations['provider'])
+
+
+@pytest.mark.parametrize(('value', 'place'), [('10000-01-01 00:00:00+00', -1), ('0001-01-01 00:00:00+00 BC', 0)])
+def test_c37_an_out_of_range_entry_time_keeps_the_stored_order(ledger, value, place):
+    entries = [entry['measurement_id'] for entry in detail(ledger, 'violated')['entries']]
+    assert len(entries) == 2 and 'bill-violated' in entries
+    run(ledger, "UPDATE cost_entries SET recorded_at=%s::timestamptz WHERE measurement_id='bill-violated'", value)
+    assert detail(ledger, 'violated')['entries'][place]['measurement_id'] == 'bill-violated'
+
+
+# S26 round 1 correction C3: a stored unit bound outside the domain of `contracts.decimal`.
+
+@pytest.mark.parametrize('value', ['10000000000000000000', '1000000000000000001', '0.0000000000001'])
+def test_e117_max_units_outside_the_producer_domain(ledger, value):
+    run(ledger, 'UPDATE cost_admissions SET max_units=%s::numeric WHERE operation_id=%s', value, ledger.operations['settled'])
+    view = detail(ledger, 'settled')
+    assert view['admission']['max_units'] == MARK and view['limits']['known_unit_bound'] == MARK
+    assert view['limits']['bound_status'] == MARK and summary(ledger, 'settled')['bound_status'] == MARK
+    assert view['admission']['reserved_amount'] == '0.125' == view['limits']['known_charge_bound'] and view['actuals']['amount'] == '0.125'
+
+
+@pytest.mark.parametrize(('value', 'shown', 'bound'), [('1', '1', 'within_bound'), ('1.0000000000000', '1', 'within_bound'),
+                                                       ('1000000000000000000', '1000000000000000000', 'within_bound'),
+                                                       ('0.000000000001', '0.000000000001', 'violated')])
+def test_e117_controls_max_units_in_the_producer_domain(ledger, value, shown, bound):
+    run(ledger, 'UPDATE cost_admissions SET max_units=%s::numeric WHERE operation_id=%s', value, ledger.operations['settled'])
+    view = detail(ledger, 'settled')
+    assert view['admission']['max_units'] == shown == view['limits']['known_unit_bound'] and view['limits']['bound_status'] == bound
+
+
+# S26 round 1 correction C4: a stored identity that fails `contracts.text`.
+
+DAMAGED_IDS = ('', '   ', 'x' * 201)
+
+
+@pytest.mark.parametrize('value', DAMAGED_IDS)
+@pytest.mark.parametrize(('statement', 'operation', 'listed', 'field'), [
+    ("UPDATE cost_entries SET measurement_id=%s WHERE operation_id=%s AND kind='usage'", 'settled', 'entries', 'measurement_id'),
+    ('UPDATE cost_reconciliations SET reconciliation_id=%s WHERE operation_id=%s', 'violated', 'reconciliations', 'reconciliation_id'),
+    ('UPDATE cost_meter_recoveries SET recovery_id=%s WHERE operation_id=%s', 'violated', 'meter_recoveries', 'recovery_id')])
+def test_e120_identity_columns_follow_the_text_rule(ledger, statement, operation, listed, field, value):
+    run(ledger, statement, value, ledger.operations[operation])
+    path = '/spending/operations/' + ledger.operations[operation]
+    status, envelope = S1(ledger.costs.db).get(path)
+    assert status == 200 and len(envelope['data'][listed]) == 1
+    row = envelope['data'][listed][0]
+    assert row[field] == MARK and row['provenance'] != MARK and row['recorded_at'] != MARK
+    assert allowance(ledger, 'fixture-oct')['actual_amount'] == '0.25'
+    page = render('operation', ledger.operations[operation], {path: envelope})
+    assert _catalog_text('spending.value.unreadable') in page['text'] and all('x' * 201 not in text for text in page['text'])
+
+
+@pytest.mark.parametrize('value', DAMAGED_IDS)
+def test_e120_the_measurement_of_a_reconciliation_follows_the_text_rule(ledger, value):
+    # The foreign key needs both rows: a copy of the entry gets the damaged ID, then the reconciliation names the copy.
+    run(ledger, "INSERT INTO cost_entries(workspace_id,measurement_id,operation_id,kind,body,recorded_at) "
+                "SELECT workspace_id,%s,operation_id,kind,body,recorded_at FROM cost_entries WHERE measurement_id='bill-violated'", value)
+    run(ledger, 'UPDATE cost_reconciliations SET measurement_id=%s WHERE operation_id=%s', value, ledger.operations['violated'])
+    run(ledger, "DELETE FROM cost_entries WHERE measurement_id='bill-violated'")
+    view = detail(ledger, 'violated')
+    assert view['reconciliations'][0]['measurement_id'] == MARK and usage(view)['measurement_id'] == MARK
+    assert view['reconciliations'][0]['reconciliation_id'] == 'final-violated' and view['limits']['bound_status'] == MARK
+
+
+@pytest.mark.parametrize('value', DAMAGED_IDS)
+def test_e120_a_scope_id_follows_the_text_rule(ledger, value):
+    ledger.costs.configure_scope(CostScope('lonely', 'synthetic-local', 'm', 'forecast_only', 'USD', START, END), HUMAN)
+    run(ledger, "UPDATE cost_scopes SET scope_id=%s WHERE scope_id='lonely'", value)
+    status, envelope = S1(ledger.costs.db, definitions=DEFINITIONS).get('/spending')
+    assert status == 200 and len(envelope['data']['other_scopes']) == 1
+    other = envelope['data']['other_scopes'][0]
+    assert other['scope_id'] == MARK == other['allowance']['scope_id'] and other['configuration']['service'] == 'm'
+    assert allowance(ledger, 'fixture-oct')['scope_id'] == 'fixture-oct'
+
+
+@pytest.mark.parametrize('value', DAMAGED_IDS)
+@pytest.mark.parametrize(('kind', 'listed', 'amount'), [('commitment', 'commitment_ids', 'commitments'), ('unknown', 'uncertainty_ids', None),
+                                                        ('forecast', None, 'forecasts')])
+def test_e120_a_figure_that_reads_a_damaged_id_is_the_marker(ledger, kind, listed, amount, value):
+    run(ledger, 'UPDATE cost_entries SET measurement_id=%s WHERE operation_id=%s AND kind=%s', value, ledger.operations['declared'], kind)
+    view, scope = detail(ledger, 'declared'), allowance(ledger, 'fixture-oct')
+    assert next(entry for entry in view['entries'] if entry['kind'] == kind)['measurement_id'] == MARK
+    for name, stored in (('commitment_ids', ['commitment-1']), ('uncertainty_ids', ['unknown-1'])):
+        damaged = name == listed
+        assert view['unresolved'][name] == (MARK if damaged else stored), name
+        assert view['unresolved_counts'][name] == (MARK if damaged else 1), name
+    for name, stored in (('commitments', '0.25'), ('forecasts', '0.5')):
+        assert view[name]['amount'] == (MARK if name == amount else stored), name
+    assert scope['unresolved_commitment_count'] == (MARK if kind == 'commitment' else 1)
+    assert scope['unresolved_uncertainty_count'] == (MARK if kind == 'unknown' else 1)
+    assert scope['blocked_reason'] == ('cost_coverage_unavailable' if kind == 'forecast' else MARK) and scope['actual_amount'] == '0.25'
+
+
+@pytest.mark.parametrize('value', DAMAGED_IDS)
+def test_e120_a_damaged_usage_id_leaves_the_bound_unknown_and_the_strict_read_unchanged(ledger, value):
+    run(ledger, "UPDATE cost_entries SET measurement_id=%s WHERE operation_id=%s AND kind='usage'", value, ledger.operations['settled'])
+    view = detail(ledger, 'settled')
+    assert view['limits']['bound_status'] == MARK and view['actuals']['amount'] == '0.125' and view['coverage']['status'] == 'synthetic_measured'
+    strict = ledger.costs.read(ledger.operations['settled'], HUMAN)
+    assert strict['entries'][0]['measurement_id'] == value and strict['actuals']['amount'] == '0.125'

@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from contextlib import contextmanager
-from datetime import UTC
+from datetime import UTC, datetime
 from decimal import Context, Decimal, localcontext
 from pathlib import Path
 from typing import Any
@@ -185,7 +185,7 @@ class UsageAccounting:
             others = []
             for row in rows:
                 view = self._scope_view(connection, row['scope_id'], checked, views)
-                others.append({'scope_id': row['scope_id'], 'configuration': views[row['scope_id'] + '\x00scope'], 'allowance': view})
+                others.append({'scope_id': view['scope_id'], 'configuration': views[row['scope_id'] + '\x00scope'], 'allowance': view})
         return {'definitions': states, 'others': others, 'other_count': total, 'checked_at': checked.isoformat()}
 
     def allowance_view(self, scope_id: str, actor: ActorContext) -> dict:
@@ -294,15 +294,15 @@ class UsageAccounting:
         return {'outcome': 'configured' if inserted is not None else 'unchanged', 'claim': claim}
 
     def _claim(self, connection, request_id):
-        row = connection.execute('SELECT request_id, scope_id, definition, definition_digest, request_digest, outcome, operator_id, '
-                                 'CASE WHEN isfinite(recorded_at) THEN recorded_at END AS recorded_at, isfinite(recorded_at) AS recorded_finite '
-                                 'FROM cost_scope_requests WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
+        row = connection.execute(sql.SQL('SELECT request_id, scope_id, definition, definition_digest, request_digest, outcome, operator_id, {} '
+                                         'FROM cost_scope_requests WHERE workspace_id=%s AND request_id=%s').format(_time('recorded_at')),
+                                 (self.workspace_id, request_id)).fetchone()
         if row is None:
             return None
         values = {name: ledger.text(('string', row[name])) for name in ('scope_id', 'definition', 'operator_id')}
         values.update({name: row[name] if _DIGEST.fullmatch(row[name]) else ledger.UNREADABLE for name in ('definition_digest', 'request_digest')})
         values['outcome'] = ledger.closed(frozenset({'configured', 'unchanged'}))(('string', row['outcome']))
-        values['recorded_at'] = row['recorded_at'].isoformat() if row['recorded_finite'] else ledger.UNREADABLE
+        values['recorded_at'] = _time_value(row, 'recorded_at')
         if any(value is ledger.UNREADABLE for value in values.values()):
             return ledger.UNREADABLE
         return {'request_id': row['request_id'], **values}
@@ -347,7 +347,7 @@ class UsageAccounting:
                                      "WHERE o.workspace_id=%s AND o.scope_id=%s AND a.state='dispatched'", (self.workspace_id, scope_id)).fetchall()
         operations = connection.execute('SELECT count(*) AS n FROM cost_operations WHERE workspace_id=%s AND scope_id=%s',
                                         (self.workspace_id, scope_id)).fetchone()['n']
-        decoded = [ledger.TOLERANT.figure_entry(e['kind'], e['measurement_id'], *_json_fields(e, 'b', figure_fields), scope['currency'])
+        decoded = [ledger.TOLERANT.figure_entry(e['kind'], _identity(e, 'measurement_id'), *_json_fields(e, 'b', figure_fields), scope['currency'])
                    for e in entries]
         lists = [_json_fields(r, 'b', (), ledger.RECONCILIATION_LISTS)[1] for r in reconciliations]
         resolved = ledger.resolved_ids(ledger.id_list(*fields[name]) for fields in lists for name in ledger.RECONCILIATION_LISTS)
@@ -361,7 +361,7 @@ class UsageAccounting:
             return ledger.UNREADABLE if values is ledger.UNREADABLE else len(values)
         unknown = ledger.UNREADABLE if ledger.UNREADABLE in (figures['open_uncertainty'], figures['open_commitments']) else bool(
             figures['open_uncertainty'] or figures['open_commitments'])
-        view = {'scope_id': scope_id, 'currency': scope['currency'], 'period_start': scope['period_start'], 'period_end': scope['period_end'],
+        view = {'scope_id': ledger.text(_column(scope_id)), 'currency': scope['currency'], 'period_start': scope['period_start'], 'period_end': scope['period_end'],
                 'classification': scope['classification'],
                 'ceiling_amount': ledger.shown(ledger.numeric(_column(control['amount']))) if control else None,
                 'paused': control['paused'] if control else False,
@@ -419,26 +419,28 @@ class UsageAccounting:
             body = decoder.body(kind, fields, ledger.ENTRY_REQUIRED[e['kind']], ledger.ENTRY_OPTIONAL.get(e['kind'], ()), ledger.ENTRY_READERS)
             if e['kind'] in ('forecast', 'commitment') and kind == 'object' and not ledger.currency_matches(fields['currency'], terms['currency']):
                 body = {name: ledger.UNREADABLE for name in body}
-            entry_views.append({'measurement_id': e['measurement_id'], 'kind': e['kind'], **{k: ledger.shown(v) for k, v in body.items()},
+            measurement_id = _identity(e, 'measurement_id')
+            entry_views.append({'measurement_id': measurement_id, 'kind': e['kind'], **{k: ledger.shown(v) for k, v in body.items()},
                                 'recorded_at': _time_value(e, 'recorded_at')})
-            figure_entries.append(decoder.figure_entry(e['kind'], e['measurement_id'], kind, fields, terms['currency']))
+            figure_entries.append(decoder.figure_entry(e['kind'], measurement_id, kind, fields, terms['currency']))
         reconciliation_views, figure_reconciliations = [], []
         for r in reconciliations:
             kind, fields = _json_fields(r, 'b', ledger.RECONCILIATION_SCALARS, ledger.RECONCILIATION_LISTS, ledger.OPERATOR_ACTORS)
             body = decoder.body(kind, fields, ledger.RECONCILIATION_REQUIRED, ledger.RECONCILIATION_OPTIONAL, ledger.RECONCILIATION_READERS)
-            reconciliation_views.append({'reconciliation_id': r['reconciliation_id'], 'measurement_id': r['measurement_id'], **body,
+            measurement_id = _identity(r, 'measurement_id')
+            reconciliation_views.append({'reconciliation_id': _identity(r, 'reconciliation_id'), 'measurement_id': measurement_id, **body,
                                          'recorded_at': _time_value(r, 'recorded_at')})
-            figure_reconciliations.append({'measurement_id': r['measurement_id'], 'settle_admission': body['settle_admission'],
+            figure_reconciliations.append({'measurement_id': measurement_id, 'settle_admission': body['settle_admission'],
                                            'commitment_ids': body['commitment_ids'], 'uncertainty_ids': body['uncertainty_ids'],
                                            'outcome': body['outcome']})
         recovery_views = []
         for r in recoveries:
             kind, fields = _json_fields(r, 'b', ledger.RECOVERY_SCALARS, ledger.RECOVERY_LISTS, ledger.OPERATOR_ACTORS)
             body = decoder.body(kind, fields, ledger.RECOVERY_REQUIRED, ledger.RECOVERY_OPTIONAL, ledger.RECOVERY_READERS)
-            recovery_views.append({'recovery_id': r['recovery_id'], **body, 'recorded_at': _time_value(r, 'recorded_at')})
+            recovery_views.append({'recovery_id': _identity(r, 'recovery_id'), **body, 'recorded_at': _time_value(r, 'recorded_at')})
         decoded_admission = None
         if admission is not None:
-            decoded_admission = {'max_units': ledger.numeric(_column(admission['max_units'])),
+            decoded_admission = {'max_units': ledger.numeric(_column(admission['max_units']), True),
                                  'reserved_amount': None if admission['reserved_amount'] is None else ledger.numeric(_column(admission['reserved_amount'])),
                                  'state': ledger.closed(ledger.ADMISSION_STATES)(_column(admission['state'])),
                                  'reason': None if admission['reason'] is None else ledger.text(_column(admission['reason']))}
@@ -835,13 +837,21 @@ def _json_fields(row, alias, scalars=(), lists=(), actors=()):
 
 
 def _time(column):
-    """A time column as itself when finite (else NULL) and its ``<column>_finite`` flag: an infinite time never reaches the driver."""
-    return sql.SQL('CASE WHEN isfinite({c}) THEN {c} END AS {c}, isfinite({c}) AS {f}').format(c=sql.Identifier(column),
-                                                                                            f=sql.Identifier(column + '_finite'))
+    """A time column as its text ``<column>_text``: the driver never decodes a stored time that Python cannot hold.
+
+    The other name keeps ``ORDER BY <column>`` on the stored time, so a damaged row stays at its place.
+    """
+    return sql.SQL('{c}::text AS {t}').format(c=sql.Identifier(column), t=sql.Identifier(column + '_text'))
 
 
 def _time_value(row, column):
-    return row[column].isoformat() if row[f'{column}_finite'] else ledger.UNREADABLE
+    found = ledger.time(_column(row[column + '_text']))
+    return found if found is ledger.UNREADABLE else datetime.fromisoformat(found).isoformat()
+
+
+def _identity(row, column):
+    """An identity column by the text rule of its producer."""
+    return ledger.text(_column(row[column]))
 
 
 def _column(value):

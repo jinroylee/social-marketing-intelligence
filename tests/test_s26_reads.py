@@ -298,7 +298,8 @@ def test_e18_e40_cursor_refusals(db):
            cursor_of('9224318016000000000', alpha[0]), cursor_of('9' * 4300, alpha[0]), cursor_of('+5', alpha[0]),
            cursor_of('05', alpha[0]), cursor_of('inf', alpha[0]), cursor_of(micros, alpha[0].upper()),
            base64.urlsafe_b64encode(json.dumps([micros, alpha[0]]).encode()).decode().rstrip('='),
-           cursor_of(micros, str(uuid.uuid4())), base64.urlsafe_b64encode(b'[1,2]').decode().rstrip('=')]
+           cursor_of(micros, str(uuid.uuid4())), base64.urlsafe_b64encode(b'[1,2]').decode().rstrip('='),
+           cursor_of('0', '\ud800'), cursor_of('\ud800', str(uuid.UUID(int=0))), cursor_of('\udfff', '\udbff')]
     for cursor in bad:
         status, envelope = s1.get('/spending/operations?cursor=' + cursor)
         assert (status, reason(envelope)) == (400, 'invalid_spending_cursor'), cursor[:40]

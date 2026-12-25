@@ -271,6 +271,8 @@ def test_e114_unreadable_claim_is_a_request_conflict_and_keeps_the_row(db):
     s1 = S1(db)
     costs = UsageAccounting(db)
     for column, value in (('request_digest', "'zz'"), ('outcome', "'x'"), ('recorded_at', "'infinity'"),
+                          ('recorded_at', "'9999-12-31T23:59:59-05:00'::timestamptz"), ('recorded_at', "'0001-01-01T00:00:00+05:00'::timestamptz"),
+                          ('recorded_at', "'10000-01-01 00:00:00+00'::timestamptz"), ('recorded_at', "'0001-01-01 00:00:00+00 BC'::timestamptz"),
                           ('definition', "repeat('d', 5000)")):
         request_id = str(uuid.uuid4())
         assert s1.configure(request_id=request_id)[0] == 200
@@ -279,7 +281,7 @@ def test_e114_unreadable_claim_is_a_request_conflict_and_keeps_the_row(db):
                                ('s1:configure-scope:' + request_id,))
         before = state(db)
         status, envelope = s1.configure(request_id=request_id)
-        assert (status, reason(envelope)) == (409, 'cost_scope_request_conflict'), column
+        assert (status, reason(envelope)) == (409, 'cost_scope_request_conflict'), (column, value)
         assert state(db) == before
         assert costs.scope_request('s1:configure-scope:' + request_id, HUMAN) is UNREADABLE
 
