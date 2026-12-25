@@ -1,0 +1,70 @@
+"""Temporary probe, not for commit: contract row E179, LR5 (and LR3) with CLI `record` or LC3, barrier after the first claim lock."""
+import json
+import threading
+import uuid
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+
+import psycopg
+import pytest
+
+from smi_review.quality import OperationalReviews
+
+from s30_support import HUMAN, note_body, packet_body, reason
+from test_campaigns import campaigns as campaigns_fixture
+from test_operational_reviews import review
+from test_s30_gate import Barrier, export, interpreted, lc2, lc3, lock_wait, lr3
+
+campaigns = campaigns_fixture
+
+
+def lr5(case):
+    return case['p1'].get(f'/learning/packets/{case["packet_id"]}')
+
+
+def do_record(case):
+    try:
+        found = OperationalReviews(case['db']).record(case['packet_id'], case['review'], HUMAN, request_id=str(uuid.uuid4()))
+        return found['recording_status']
+    except psycopg.Error as error:
+        return type(error).__name__
+
+
+def do_lc3(case):
+    status, body = lc3(case, packet_body(case['shortlist_id'], request_id=str(uuid.uuid4())))
+    return status, reason(body)
+
+
+@pytest.mark.parametrize('read', [lr5, lr3])
+@pytest.mark.parametrize('other', [do_record, do_lc3])
+def test_probe(campaigns, stack, monkeypatch, other, read):
+    case = interpreted(campaigns, stack, separate=True)
+    assert lc2(case, note_body(case['shortlist_id'], 'First note'))[0] == 200
+    case['packet_id'] = export(case)
+    case['review'] = review(OperationalReviews(case['db']).read(case['packet_id'], HUMAN))
+    barrier, execute, mine = Barrier(), psycopg.Cursor.execute, threading.local()
+
+    def stopping(cursor, query, *args, **options):
+        result = execute(cursor, query, *args, **options)
+        if getattr(mine, 'on', False) and 'FOR UPDATE OF a' in str(query):
+            barrier.reached()
+        return result
+    monkeypatch.setattr(psycopg.Cursor, 'execute', stopping)
+
+    def marked():
+        mine.on = True
+        return other(case)
+    seen = Counter()
+    for _ in range(20):
+        barrier.arm()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(marked)
+            assert barrier.held.wait(60)
+            second = pool.submit(read, case)
+            lock_wait(case['db'], 3)
+            barrier.release()
+            result = (str(first.result(120)), second.result(120)[0])
+        seen[str(result)] += 1
+        if 'Deadlock' in result[0] or '503' in str(result):
+            break
+    print('PROBE', other.__name__, read.__name__, json.dumps(seen))

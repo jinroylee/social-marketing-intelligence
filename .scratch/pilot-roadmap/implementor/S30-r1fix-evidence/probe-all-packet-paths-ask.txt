@@ -1,0 +1,5 @@
+managed run: role=implementor run_id=implementor-20261226014718-74057 (outputs/<role>/<generation>/runs/implementor-20261226014718-74057/stdout.log)
+PROBE do_record lr5 {"('recorded', 200)": 20}
+.PROBE do_record lr3 {"('recorded', 200)": 20}
+.PROBE do_lc3 lr5 {"(\"(200, 'absent')\", 200)": 20}
+.PROBE do_lc3 lr3 {"(\"(200, 'absent')\", 200)": 20}
