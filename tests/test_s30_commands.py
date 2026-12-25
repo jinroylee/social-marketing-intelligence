@@ -554,21 +554,29 @@ def test_planning_owner_guard_keeps_python_callers(case):
                              request_id='py')['status'] == 'recorded'
 
 
-def test_lc2_reads_the_shortlist_in_the_owner_transaction(campaigns, stack, monkeypatch):
-    """PO1 holds the campaign row lock and the support share locks; a shortlist read on a second connection waits on them.
+def test_lc2_and_lr3_on_a_frozen_knowledge_run_answer_after_a_revoke(campaigns, stack, monkeypatch):
+    """A revoke makes the support read of PO1 and PO2 purge the source copy in the owner transaction. A shortlist read
+    in that transaction reaches the frozen knowledge run, whose reads open their own connections and wait for that purge.
 
-    Over HTTP on the frozen-dataset path, that second connection waited for the first one forever (a self-deadlock). Each
-    shortlist read of LC2 must use the owner transaction.
+    The shortlist read must come before the locking transaction. Every connection here has a 5 s lock timeout, so a wait
+    becomes a 503 and not a hang.
     """
-    from smi_campaigns.store import CampaignStore
+    from smi_ingestion.db import Database
+    from psycopg import sql as pg_sql
     p1, campaign_id, shortlist_id, _ = frozen_note_case(campaigns, stack)
-    seen = []
-    original = CampaignStore.read_shortlist
+    connect = Database.connect
 
-    def spy(self, revision_id, actor, *args, **options):
-        seen.append(options.get('connection'))
-        return original(self, revision_id, actor, *args, **options)
-    monkeypatch.setattr(CampaignStore, 'read_shortlist', spy)
-    status, answer = p1.post(NOTES.format(campaign_id), note_body(shortlist_id, 'One transaction'))
+    def bounded(self):
+        connection = connect(self)
+        connection.execute(pg_sql.SQL("SET lock_timeout = '5s'"))
+        return connection
+    monkeypatch.setattr(Database, 'connect', bounded)
+    status, answer = p1.post(NOTES.format(campaign_id), note_body(shortlist_id, 'Before the revoke'))
     assert (status, answer['data']['status']) == (200, 'recorded')
-    assert seen and all(connection is not None for connection in seen)
+    observation_id = campaigns[0].shortlist_support(shortlist_id, HUMAN)['dependencies'][0]['observation_id']
+    revoke(stack[0], observation_id, revoked=True)
+    status, notes = p1.get(f'/learning/campaigns/{campaign_id}/notes')
+    assert status == 200, notes.get('error')
+    assert notes['data']['notes'][0]['support_state'] == 'unavailable' and notes['data']['notes'][0]['text'] is None
+    status, refused = p1.post(NOTES.format(campaign_id), note_body(shortlist_id, 'After the revoke', head=1))
+    assert (status, refused['error']['reason']) == (409, 'decision_note_support_unavailable')
