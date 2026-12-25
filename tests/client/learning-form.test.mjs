@@ -1,11 +1,12 @@
 /** S30 AC16-AC18: the learning form reducer against its model, one mutation for each rule and each fact end, and one test for each
- * edge-case row of the form (E97-E117, E152, E153, E157, E158, E174, E175, E181, E187, E192-E196). `--deep` adds the depth 12 run. */
+ * edge-case row of the form (E97-E117, E152, E153, E157, E158, E174, E175, E181, E187, E192-E196). The depth 12 run is the command
+ * `node tests/client/learning-form-check.mjs --deep`; this file checks its budget. */
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {ALPHABET, DEEP, checkLearning} from './learning-form-check.mjs';
 import * as form from '../../src/smi_review/static/client/learning-form.mjs';
-// The one place of the hand-made bodies. Change this line to `./learning-values.mjs` when the recording exists (AC22).
+// The bodies: `learning-form-fixtures.mjs` adapts the one recording of real responses (`learning-values.mjs`, AC22).
 import {BRIEF_1, BRIEF_2, CAMPAIGN, MARKER, NETWORK_ERROR, RECEIPTS, S1, S2, S3, errorEnvelope, lr1Data, receiptEnvelope, shortlistRow}
   from './learning-form-fixtures.mjs';
 
@@ -33,11 +34,12 @@ test('AC17, E115, E153: the default profile explores each order of events to dep
   assert.ok(report.states > 1_000 && report.states <= 2_000_000, String(report.states));
 });
 
-test('AC17, E116: --deep explores depth 12 with the DEEP budget and no broken rule', {skip: !process.argv.includes('--deep')}, () => {
-  const report = checkLearning(form, {depth: 12, limit: 20_000_000, most: DEEP});
-  console.log(`deep profile: ${report.states} states, ${report.transitions} transitions, exhausted ${report.exhausted}, ${report.seconds.toFixed(1)} s`);
-  assert.deepEqual(report.violations, {});
-  assert.equal(report.exhausted, true);
+test('AC17, E116: the deep profile (depth 12, `--deep` of the checker command) has a budget for each event of the alphabet', () => {
+  assert.deepEqual(Object.keys(DEEP).sort(), [...ALPHABET].sort());
+  for (const [event, most] of Object.entries(DEEP)) assert.ok(Number.isSafeInteger(most) && most >= 0, event);
+  const command = readFileSync(new URL('./learning-form-check.mjs', import.meta.url), 'utf8');
+  assert.match(command, /const depth = at > 0 \? Number\(process\.argv\[at \+ 1\]\) : deep \? 12 : 8;/);
+  assert.match(command, /most: deep \? DEEP : \{\}/);
 });
 
 const keepInFlight = handler => `(state, form, f, event) => { const r = ${handler}(state, form, f, event); `

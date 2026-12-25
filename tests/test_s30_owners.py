@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 import pytest
+from psycopg import errors
 
 from smi_campaigns.planning import DecisionNote, MeasurementPlan
 from smi_ingestion.evidence import EvidenceError
@@ -105,7 +106,7 @@ def test_guard_runs_after_the_campaign_lock_and_a_refusal_writes_nothing(case):
             try:
                 other.execute('SELECT id FROM campaigns WHERE id=%s FOR UPDATE', (case['campaign_id'],))
                 calls.append(False)
-            except Exception:
+            except errors.LockNotAvailable:
                 calls.append(True)
         raise EvidenceError('learning_request_conflict')
 

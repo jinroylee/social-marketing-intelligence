@@ -8,15 +8,20 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import cast
 
 import pytest
 from psycopg import errors
 
+from smi_campaigns.planning import CampaignPlanning
 from smi_ingestion.evidence import EvidenceError
 from smi_review.api import codes as api_codes
 from smi_review.api.contracts import ApiFault
 from smi_review.decisions import reply
 from smi_review.learning_reads import P1_REASONS, SHAPES, LearningReads, owner_call, p1_fault
+from smi_review.quality import OperationalReviews
+
+from s30_support import HUMAN
 
 ROOT = Path(__file__).parents[1]
 NOT_FOUND, CONFLICT, INVALID, CONFIG = (404, 'not_found', 'same-read'), (409, 'conflict', 'new-human-request'), \
@@ -119,7 +124,7 @@ def test_e132_scan_finds_the_known_owner_codes():
 
 
 def test_route_registration_uses_the_reply_path_and_declares_the_capped_lists():
-    routes = LearningReads(None, None, lambda: None).routes()  # type: ignore[arg-type]
+    routes = LearningReads(cast(CampaignPlanning, None), cast(OperationalReviews, None), lambda: HUMAN).routes()
     assert [(route.method, route.pattern) for route in routes] == [
         ('GET', '/learning/campaigns/(?P<campaign_id>[^/]+)'), ('GET', '/learning/campaigns/(?P<campaign_id>[^/]+)/plans'),
         ('GET', '/learning/campaigns/(?P<campaign_id>[^/]+)/notes'), ('GET', '/learning/packets'),
