@@ -106,6 +106,7 @@ const EVENTS = {
 const ANSWERS = Object.freeze(['answer', 'refused', 'failed', 'ended']);
 
 export function reduceHistory(state, event) {
+  if (!Object.hasOwn(EVENTS, event.type)) return step(state);
   if (ANSWERS.includes(event.type) && (state.topic === null || event.key !== readKey(state))) return step(state);
   return EVENTS[event.type](state, event);
 }
