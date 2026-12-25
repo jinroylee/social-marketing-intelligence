@@ -268,6 +268,27 @@ test('E66, AC11: a damaged or an unknown value has its text and is never a numbe
   assert.equal(chartRows({intervals: [null, 5, []]}).length, 3);
 });
 
+test('E66, S21-R1-C5: an unknown status alone draws no number', () => {
+  const unreadable = EN.t('monitoring.value.unreadable'), known = chartRows(page('page'))[1];
+  assert.deepEqual([known.number, known.marker, known.texts.numerator.text(EN), known.texts.denominator.text(EN), known.texts.support.text(EN)], [2, 'lower', '2', '2', '2 captures support this value']);
+  for (const [status, text] of [['future_status', 'Unrecognized value'], ['constructor', 'Unrecognized value'], [7, unreadable], [{}, unreadable], [null, unreadable], [undefined, unreadable], [[], unreadable]]) {
+    const data = page('page'), name = JSON.stringify(status) ?? 'no status';
+    data.intervals[1].status = status;
+    data.intervals[1].point.measurement_age_seconds = 600;
+    const rows = chartRows(data), row = rows[1], {texts} = row;
+    assert.deepEqual([row.number, row.marker, texts.status.text(EN)], [null, 'none', text], name);
+    for (const field of ['value', 'numerator', 'denominator', 'support', 'age']) assert.equal(texts[field].text(EN), unreadable, `${name} ${field}`);
+    const layout = chartLayout(rows);
+    assert.equal(layout.points.find(point => point.row.key === row.key).y, 208, name);
+    assert.deepEqual(rows.filter((_, index) => index !== 1).map(item => item.number), [null, null, null, null, 10, 0, 3], name);
+    // A null point keeps its reason, and a row with no point keeps the reason of the row.
+    Object.assign(data.intervals[1].point, {value: null, bound: null, numerator: null, denominator: null, support_ids: [], measurement_age_seconds: null, reason: 'not_assessed'});
+    assert.equal(chartRows(data)[1].texts.value.text(EN), EN.t('monitoring.historyPointReason.not_assessed'), name);
+    data.intervals[0].status = status;
+    assert.equal(chartRows(data)[0].texts.value.text(EN), EN.t('monitoring.historyReason.due_not_attempted'), name);
+  }
+});
+
 test('E101, E113: latest and selected are facts of the window ID and not of the order', () => {
   const data = page('page'), [selected] = data.intervals.filter(row => row.interval_end.includes('T06:00'));
   data.intervals.reverse();
