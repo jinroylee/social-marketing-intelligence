@@ -1,8 +1,62 @@
 # S30 fix F1 report: shared interpretation locks, and an ordered lock on request
 
-Goal: no read of saved knowledge gives a P1 read a 503 through a lock cycle (F1, S30-D1, S30-D2, S30-D3).
+Goal: no read of saved knowledge gives a P1 read a 503 through a lock cycle (F1, F2, S30-D1, S30-D2, S30-D3).
 
-**State: fixed. Each measured reader runs beside LR3 and LR5, and the P1 read does not wait for it.** One old deadlock between two other paths stays open, see "Open finding".
+**State: F1 and F2 are fixed. Two narrow cases after a retention loss can still give one 503 and need a decision, see "Fix 5".** One old deadlock between two paths outside P1 also stays open, see "Open finding".
+
+## Fix 5 (S30-r1fix5, finding F2)
+
+**The defect.** After one source of a saved query lost retention, two P1 reads at the same time gave a 503 in each round. `_lock_support` shared all interpretation rows, and `_purge_withdrawn` then locked the same rows for update in the same transaction. S30-D3 introduced this. My tests of S30-r1fix4 ran on healthy support only.
+
+**The fix** (`a3082734`):
+
+- `_lock_support` purges the copies of each source that lost retention before it shares the rows. It uses the `can_retain` of the `validity` call, so there is no new read.
+- An unreadable policy also gives `can_retain` false, but it must purge nothing. The fix checks `readable` first, and a test guards this.
+- `_purge_withdrawn` locks only copies that are not yet `withdrawn`. `reconcile(limit=...)` selects the same rows as before.
+- The shared lock and the callers of `ordered_locks` did not change.
+- **Contract edit** (`contracts/S30-contract.md`, "Lock order", line 611): the item now gives the purge before the shared lock, and says that a read waits for the first purge of another read. `docs/planning.md` and the sentence in `src/smi_campaigns/planning/AGENTS.md` say the same.
+
+**Tests** (`a889ccf7`, in `tests/test_s30_lock_ask.py`): 13 rows. Before the fix 12 failed and the unreadable-policy row passed (run `implementor-20261226063946-901`).
+
+| Row | Before | After |
+|---|---|---|
+| LR3+LR3, LR3+LR5, LR5+LR5, and LC2, LC3, `export`, `read`, `record` beside LR3; source and copies already purged; 20 rounds | 503 in round 1 | each operation gives its answer without concurrency (LC2 and LC3 409; `export`, `read`, `record` `support_unavailable`), LR3 200 without a wait |
+| first purge: source purged, copies active; the three pairs of P1 reads; 1 round, because the purge occurs one time | 200, 503 | 200, 200 |
+| two lost sources in crossed order, copies purged; plain read beside LR3; 20 rounds | 503 in round 1 | 200 without a wait |
+| unreadable policy | no purge | no purge |
+
+| Mutation | Tests that fail |
+|---|---|
+| the purge also locks `withdrawn` copies | the 8 pairs and the row of two lost sources (run `implementor-20261226065111-11407`) |
+| no purge before the shared lock | the 3 rows of the first purge (run `implementor-20261226065237-12237`) |
+| an unreadable policy purges | its row (run `implementor-20261226065704-14792`) |
+
+### Class check: a shared lock and then an update lock on one row in one transaction
+
+Only two statements lock these rows for update: `_purge_withdrawn` and the search (`retrieval_candidates`).
+
+| Path | Shared lock | Later update lock on the same row |
+|---|---|---|
+| LR3, LR5, LC2 (its read), LC3, `export`, `read`, `record` | `_lock_support` | was the purge; fixed |
+| plain readers, graph, conversation log, publication read, alert investigation read | `read_interpretations`, one publication after the other | none: the purge of a source comes before the shared lock of its copies |
+| `add_note` (LC2), `publish`, comparisons, insights | key check of a foreign key | none: no purge and no search after the insert |
+| `search`, `recommend`, graph search, alert investigation | after the update lock of the search | none: the update lock comes first |
+| `save_shortlist` | its read uses its own transaction | none |
+| `reconcile` (CLI, runtime), a policy change (`revoke`) | none | does not apply |
+| **each path above, when a source expires while its transaction runs** | yes | **yes: the purge. Not fixed, see case 1** |
+
+A policy change cannot come between the two locks, because the read holds the source lock. Only the clock can.
+
+I also used a lock watcher (`S30-r1fix-evidence/lockwatch.py.txt`, a pytest plugin). It reports each transaction that shares a row and then locks it for update. Control: 3 reports on the code before the fix (run `implementor-20261226065722-15083`), 0 on the fixed code with the same tests (run `implementor-20261226065743-15242`). Over 48 test files it reports 0. The first run (`implementor-20261226075953-61352`) lost database connections in 5 files, so its result is not complete for them: 1487 passed, 9 failed, 90 errors. The 9 failures are the 6 of Python 3.14 and 3 in those 5 files. The second run had those 5 files only (`implementor-20261226084309-71196`): 111 passed, 0 reports, no connection drop. The watcher sees only the paths that these tests run.
+
+### Two open cases that need a decision
+
+The probes are in `S30-r1fix-evidence/probe_loss_first_purge_expiry.py.txt`. Both cases also occur with the update locks from before S30-D3.
+
+1. **A source expires while two P1 reads run.** `validity` judges retention at the start of the transaction, and `IngestedEvidence.read` judges it with the current clock. If the expiry falls between the two, both reads hold the shared source lock, and both then want the update lock. One gets `DeadlockDetected` on `source_observations` (runs `implementor-20261226065001-10866` fixed code, `implementor-20261226065021-10991` update locks). The lock belongs to the ingestion owner, outside the scope limits of F2. After it, the same transaction also updates copies that it shares.
+2. **The first purge of the copies of two lost sources, by a plain read beside LR3.** The source rows are already purged, and the copies are active. The plain read purges one source after the other in member order, and LR3 purges both in ID order. LR3 gave 503 in the first round and 200 in the second (run `implementor-20261226064600-5236`). This is a crossed order of two update locks, not a shared lock that becomes an update lock.
+
+Each case needs a loss or an expiry and two reads at the same moment, and one read fails. In case 2 the next round was clean (measured). In case 1 the probe calls `KnowledgeQueries.read` directly, so a 503 of LR3 is inferred. The copies are `withdrawn` after it, so a clean next read is also inferred.
 
 ## The fix of S30-D3
 
@@ -67,6 +121,8 @@ Option S of that report, the shared row locks, is the decision S30-D3.
 | `bf7c4ed7` | the fix: the shared lock at the two places |
 | `bbf0a5c9` | type annotations in `src/smi_knowledge/store.py` |
 | `2153b693` | the contract item, the documents and the two AGENTS.md sentences |
+| `a889ccf7` | failing tests: P1 reads after a retention loss (S30-F2) |
+| `a3082734` | the fix of F2 with the contract item and the documents |
 
 Interface: one keyword, `ordered_locks=False`, on `KnowledgeQueries.read`. `KnowledgeAssistant.read`, `CampaignStore.read_comparison`, and `CampaignStore.read_shortlist` pass it on. `OperationalReviews._view` always asks. Without the keyword, `read` runs the statements of the base, with the shared lock mode.
 
@@ -92,7 +148,7 @@ Documents: `docs/planning.md`, `docs/evaluation.md`, `docs/knowledge.md`, the co
 
 ## Tests
 
-`tests/test_s30_lock_ask.py`, 47 tests:
+`tests/test_s30_lock_ask.py`, 60 tests; 13 of them are in "Fix 5". The other 47:
 
 - LR3, LC2, LR5 of a recommendation and LR5 of an answer: while the path waits for one claim, a claim with a higher ID that is earlier in member order is free.
 - `export`, LC3, `read` and `record`, each beside LR3 and LR5: 20 rounds, no 503. Before the fix all 8 gave 503 in round 1 (run `implementor-20261226024148-90930`).
@@ -116,6 +172,24 @@ Before the fix of S30-D3 (run `implementor-20261226041834-26999`): 34 failed, 13
 | `read` asks by default | the plain read row and `test_e25` |
 
 Before the fix (run `implementor-20261226013507-70150`): the three rows of the plain reads and `test_e25` failed.
+
+## Checks at `a3082734` (S30-r1fix5)
+
+The Python default is 3.14.9. The 79 files are the same as in S30-r1fix4, in four consecutive runs. No connection drop occurred in them.
+
+| Check | Run | Result |
+|---|---|---|
+| part 1 of 4 | `implementor-20261226065808-15578` | **exit 1**: 438 passed, 1 failed |
+| part 2 of 4 | `implementor-20261226070347-17950` | **exit 1**: 1046 passed, 2 failed |
+| part 3 of 4 | `implementor-20261226072218-29912` | exit 0: 481 passed |
+| part 4 of 4 | `implementor-20261226073345-41135` | **exit 1**: 704 passed, 4 failed |
+| total | | 2669 passed, 7 failed, 0 errors |
+| `tests/test_conversation_parity.py` alone | `implementor-20261226083900-70379` | exit 0: 5 passed |
+| ruff on `src tests tools`; mypy on the 3 changed Python files | | passed |
+| lint-imports; `tools/check_docs.py` | | 11 kept, 0 broken; passed |
+
+- 6 failures are the known ones of Python 3.14: `tests/test_graph_pages.py` 2 and `tests/test_task_status.py` 4, the same tests as below.
+- **1 failure is not in that list**: `tests/test_conversation_parity.py::test_e54_each_finding_has_the_label_of_the_owner_read_in_both_answer_views`. The test takes the text of the first interpretation as its question, and that interpretation differs between runs. If the text is one CJK character, the question compiler rejects it (`insufficient_single_character_cjk`) and the answer has no finding. I repeated the test 240 times: 1 failure, with the text `お` and this diagnostic (run `implementor-20261226083919-70560`). The log of part 1 shows the same assertion, but not the text, so the same cause there is inferred. The compiler and the test did not change in this ticket. I did not edit the test, because it is an existing test.
 
 ## Checks at `2153b693` (S30-r1fix4)
 
@@ -173,5 +247,6 @@ No full suite, recorder or Node run, as the ticket says. The approval commit `f4
 
 - IMPLEM-001: each caller of the shared owner is listed, and each kind of reader is measured.
 - IMPLEM-014: each document sentence about the lock order is corrected, now also the contract item.
+- IMPLEM-011 (Fix 5): after an accepted MAJOR I listed each path of the class and wrote a watcher that finds the class in any test.
 - IMPLEM-011: after the second correction of one class I looked for the cause that all readers share, the lock mode.
 - IMPLEM-017: each ask and the shared lock have a mutation that fails its test.

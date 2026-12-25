@@ -1,0 +1,69 @@
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+
+import psycopg
+import pytest
+
+from smi_ingestion import evidence
+from smi_ingestion.support import IngestedEvidence
+from smi_knowledge import KnowledgeQueries
+from s30_support import HUMAN, revoke
+from test_campaigns import campaigns as campaigns_fixture
+from test_s30_gate import lr3
+from test_s30_lock_ask import READERS, attempt, beside, copies, crossed_observations, first_claim, lose_retention, saved  # noqa: F401
+
+campaigns = campaigns_fixture
+WAIT = False
+
+
+@pytest.mark.parametrize('source', ['purged', 'fresh'])
+def test_first_purge_of_two(saved, source, monkeypatch):  # noqa: F811
+    lost = crossed_observations(saved)
+    lose_retention(saved, lost)
+    if source == 'purged':
+        with saved['db'].connect() as c:
+            pairs = tuple((str(r['observation_id']), str(r['derivation_id'])) for r in c.execute(
+                'SELECT observation_id,derivation_id FROM knowledge_query_members WHERE observation_id=ANY(%s::uuid[])', (lost,)).fetchall())
+        IngestedEvidence(saved['db']).validity(pairs, HUMAN)
+    before = copies(saved, lost)
+    for one, two, free in beside(saved, monkeypatch, lambda c: attempt(READERS['plain query'](c)), lr3, rounds=2, stop=r'FOR UPDATE OF a\b'):
+        print('\nPAIR two lost', source, before, one if isinstance(one, str) else 'ok', two, free, flush=True)
+
+
+@pytest.mark.clock_sensitive
+@pytest.mark.parametrize('ask', [True, False])
+def test_expiry(saved, ask, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(evidence, 'datetime', datetime)
+    _, observation = first_claim(saved)
+    expiry = datetime.now(UTC) + timedelta(seconds=4)
+    revoke(saved['db'], observation, expires_at=expiry.isoformat())
+    log = []
+    execute, held, meet = psycopg.Cursor.execute, threading.local(), threading.Barrier(2)
+
+    def stopping(cursor, query, *args, **options):
+        result = execute(cursor, query, *args, **options)
+        if 'FOR UPDATE' in str(query):
+            log.append((threading.get_ident() % 1000, str(query)[:60], cursor.rowcount, datetime.now(UTC) > expiry))
+        if 'OF a' in str(query) and not getattr(held, 'on', False):
+            held.on = True
+            log.append((threading.get_ident() % 1000, 'SHARE rows', cursor.rowcount, datetime.now(UTC) > expiry))
+            meet.wait(30) if WAIT else None
+            time.sleep(max(0, (expiry - datetime.now(UTC)).total_seconds() + 0.3))
+        return result
+    monkeypatch.setattr(psycopg.Cursor, 'execute', stopping)
+
+    def read():
+        try:
+            found = KnowledgeQueries(saved['db']).read(saved['result_id'], HUMAN, ordered_locks=ask)
+            return 'ok', next((m['availability'], m['policy']['can_retain']) for m in found['members'] if m['observation_id'] == observation)
+        except psycopg.Error as error:
+            return type(error).__name__ + ' ' + str(error.diag.context) + ' ' + str(error.diag.message_detail)[:0]
+    assert datetime.now(UTC) < expiry
+    with ThreadPoolExecutor(2) as pool:
+        print('\nPAIR expiry ask' if ask else '\nPAIR expiry plain', [f.result(60) for f in [pool.submit(read), pool.submit(read)]], flush=True)
+    for entry in [e for e in log if e[2] and 'SHARE' not in e[1]][:6]:
+        print('PAIR   ', entry)
+    print('PAIR    copies', copies(saved, [observation]))
+
