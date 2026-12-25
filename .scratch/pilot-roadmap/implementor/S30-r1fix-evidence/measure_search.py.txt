@@ -1,0 +1,17 @@
+import uuid
+
+from smi_knowledge import KnowledgeQueries, QueryScope
+from s30_support import HUMAN
+from test_campaigns import campaigns as campaigns_fixture
+
+from test_s30_lock_ask import attempt, beside, saved  # noqa: F401
+
+campaigns = campaigns_fixture
+
+
+def test_plain_read_beside_search(saved, monkeypatch):  # noqa: F811
+    def search(case):
+        found = attempt(lambda: KnowledgeQueries(case['db']).search(QueryScope(limit=20), HUMAN, request_id=str(uuid.uuid4()))['members'])
+        return ('error ' + found if isinstance(found, str) else 'ok', None)
+    for n, (one, two, free) in enumerate(beside(saved, monkeypatch, lambda c: attempt(lambda: KnowledgeQueries(c['db']).read(c['result_id'], HUMAN)['members']), search, rounds=5), 1):
+        print('\nPAIR', n, one if isinstance(one, str) else 'ok', two, free, flush=True)
