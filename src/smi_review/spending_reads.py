@@ -169,10 +169,12 @@ def decode_cursor(raw: str) -> tuple[int, int, str]:
     try:
         text = base64.urlsafe_b64decode(raw + '=' * (-len(raw) % 4))
         value = json.loads(text.decode())
-    except (ValueError, UnicodeDecodeError):
+        # `canonical` raises for a lone surrogate, which the escapes of the JSON text can hold.
+        exact = canonical(value) == text
+    except ValueError:
         raise refused from None
     if base64.urlsafe_b64encode(text).decode().rstrip('=') != raw or not isinstance(value, list) or len(value) != 2 \
-            or not all(isinstance(item, str) for item in value) or canonical(value) != text:
+            or not all(isinstance(item, str) for item in value) or not exact:
         raise refused
     moment, operation_id = value
     if not _canonical_id(operation_id):
