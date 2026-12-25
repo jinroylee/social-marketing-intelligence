@@ -344,3 +344,23 @@ def test_e129_display_denied_still_publishes(stack, tmp_path):
     publication = m2.data('/promotions/' + saved['promotion_id'])['items'][0]['publication_id']
     read = KnowledgePublications(m2.db).read(publication, OPERATOR, purpose='display', include_synthetic=True)
     assert read['members'][0]['availability'] == 'unavailable'
+
+
+# --- S22-R1 C2: a stored policy reference of a wrong type ----------------------------------------------------------
+
+WRONG_REFERENCES = ['{}', '[]', '{"a":1}', '["x"]']
+
+
+@pytest.mark.parametrize('reference', WRONG_REFERENCES)
+@pytest.mark.parametrize('method', ['volume', 'controversy'])
+def test_s22_r1_c2_a_policy_reference_of_a_wrong_type(stack, tmp_path, method, reference):
+    m2, alert, windows = case(method, stack, tmp_path)
+    saved = m2.investigate(method, alert['alert_id'])['investigation_id']
+    capture = m2.recent.read_window(windows[-1], OPERATOR)['observations'][0]['observation_id']
+    # The recent owner wrote the revision; the test writes a reference that its configuration writer refuses.
+    execute(m2.db, "UPDATE monitoring_topic_revisions SET document=jsonb_set(document,'{source_policy_id}',%s::jsonb)", (reference,))
+    assert len(m2.data(ic1(method, alert['alert_id']))['investigations']) == 1
+    assert m2.investigation(saved)['explanation_state'] == 'unreadable'
+    assert rows(m2.db, 'SELECT explanation_withheld FROM monitoring_alert_investigations')[0]['explanation_withheld'] is False
+    assert m2.refusal(ic1(method, alert['alert_id']), {'include_synthetic': False}) == (409, 'monitoring_state_unreadable', 'operator-reconciliation')
+    assert m2.refusal(ic2(windows[-1]), {'observation_ids': [capture]})[:2] == (409, 'monitoring_state_unreadable')

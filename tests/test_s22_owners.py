@@ -82,6 +82,14 @@ def test_s22_d2_a_damaged_policy_and_a_damaged_number_of_the_window():
     assert not window_damaged(changed(WINDOW, ('acquisition', 'bytes_read'), DAMAGED), good.get)
 
 
+@pytest.mark.parametrize('reference', [{}, [], {'a': 1}, ['x']], ids=['object', 'list', 'object-a', 'list-x'])
+def test_s22_r1_c2_a_policy_reference_of_a_wrong_type_makes_the_window_damaged(reference):
+    def policy(context):
+        return POLICY_ROW if context == 'offline-x' else None
+    assert not window_damaged(WINDOW, policy)
+    assert window_damaged(changed(WINDOW, ('configuration', 'source_policy_id'), reference), policy)
+
+
 def test_ac4_the_one_order_of_the_explanation_state():
     assert [explanation_state(*case) for case in [(False, False, False), (True, False, False), (False, True, False), (False, False, True),
                                                   (True, False, True), (False, True, True)]] == ['shown', 'withheld', 'withheld', 'unreadable', 'withheld', 'withheld']
