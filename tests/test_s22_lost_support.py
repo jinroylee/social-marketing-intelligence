@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from psycopg.types.json import Jsonb
 
-from s22_support import OPERATOR, READER, execute, kb_account, kb_post, rows, volume_case
+from s22_support import OPERATOR, READER, case, execute, kb_account, kb_post, rows, volume_case
 from smi_ingestion.canonical import CanonicalWriter
 from smi_ingestion.contracts import ExternalKey, FieldCandidate, NormalizedBatch
 from smi_ingestion.dependencies import SourceDependencies
@@ -152,3 +152,44 @@ def test_e106_lost_support_withholds_and_keeps_every_pinned_id(stack, tmp_path, 
         assert after['knowledge']['support'] == knowledge['support'] and after['knowledge']['support_count'] == knowledge['support_count']
     [row] = m2.data(f'/alerts/volume/{alert["alert_id"]}/investigations')['investigations']
     assert row['explanation_state'] == 'withheld'
+
+
+# --- S22-R1 C3 (decision S22-R1D1): readable lost support of the alert beside a damaged capture ----------------------
+
+def stored_flag(m2):
+    return rows(m2.db, 'SELECT explanation_withheld FROM monitoring_alert_investigations')[0]['explanation_withheld']
+
+
+@pytest.mark.parametrize('method', ['volume', 'controversy'])
+def test_s22_r1_c3_readable_lost_support_beside_a_damaged_capture(stack, tmp_path, method):
+    m2, alert, windows = case(method, stack, tmp_path)
+    saved = m2.investigate(method, alert['alert_id'])['investigation_id']
+    captures = m2.recent.read_window(windows[-1], OPERATOR)['observations']
+    withdrawn = captures[0]
+    damaged = next(capture for capture in captures[1:] if capture['native_id'] != withdrawn['native_id'])
+    [kept] = rows(m2.db, 'SELECT body::text AS v FROM recent_x_observations WHERE id=%s', (damaged['observation_id'],))
+    # The recent owner wrote the capture; the test writes the damaged body of E135.
+    execute(m2.db, "UPDATE recent_x_observations SET body='5'::jsonb WHERE id=%s", (damaged['observation_id'],))
+    # The control: damage alone gives `unreadable` and stores no flag.
+    assert m2.investigation(saved)['explanation_state'] == 'unreadable' and stored_flag(m2) is False
+    m2.recent.withdraw(withdrawn['native_id'], OPERATOR)
+    data = m2.investigation(saved)
+    assert (data['explanation_state'], data['explanation']) == ('withheld', None) and stored_flag(m2) is True
+    execute(m2.db, 'UPDATE recent_x_observations SET body=%s::jsonb WHERE id=%s', (kept['v'], damaged['observation_id']))
+    assert m2.investigation(saved)['explanation_state'] == 'withheld'
+
+
+@pytest.mark.parametrize('change', [{'can_display': False}, {'can_process': False}], ids=['display', 'process'])
+def test_s22_r1_c3_a_denied_policy_beside_a_damaged_capture_time(stack, tmp_path, change):
+    m2, alert, baseline, detection = volume_case(stack, tmp_path)
+    saved = m2.investigate('volume', alert['alert_id'])['investigation_id']
+    capture = m2.recent.read_window(detection, OPERATOR)['observations'][0]['observation_id']
+    [kept] = rows(m2.db, 'SELECT captured_at::text AS v FROM recent_x_observations WHERE id=%s', (capture,))
+    m2.recent.set_policy({**POLICY, **change}, OPERATOR, expected_version=1)
+    # The recent owner wrote the capture; the test writes a time that Python cannot hold.
+    execute(m2.db, "UPDATE recent_x_observations SET captured_at='9999-12-31T23:59:59-05:00' WHERE id=%s", (capture,))
+    data = m2.investigation(saved)
+    assert (data['explanation_state'], data['explanation']) == ('withheld', None) and stored_flag(m2) is True
+    m2.recent.set_policy(POLICY, OPERATOR, expected_version=2)
+    execute(m2.db, 'UPDATE recent_x_observations SET captured_at=%s::timestamptz WHERE id=%s', (kept['v'], capture))
+    assert m2.investigation(saved)['explanation_state'] == 'withheld'
