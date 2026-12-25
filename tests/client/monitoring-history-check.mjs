@@ -29,7 +29,7 @@ const missed = number => ({interval_key: `missed:${number}`, window_id: null});
 /** The pages of the server before and after the second writer. Page 1 holds the latest window, page 2 does not, page 3 has no window at first. */
 const PAGES = [[[missed(90), window(9), window(8)], [noStart(7), missed(60), window(5)], [missed(20), missed(10)]],
   [[noStart(10), missed(90), window(9)], [window(8), noStart(7), missed(60)], [window(5), missed(20)]]];
-const REASONS = ['expired', 'withheld', 'invalid_metadata'];
+const REASONS = ['expired', 'withheld', 'invalid_metadata', 'unavailable'];
 /** Event types that AC13 does not name. The last three are names of `Object.prototype`. */
 export const UNKNOWN = Object.freeze(['', 'unknown', 'Answer', 'constructor', 'toString', '__proto__']);
 export const ALPHABET = ['openA', 'openB', 'leave', 'selectAddress', 'clearAddress', 'metric', 'size', 'older', 'newest', 'retry', 'tableOpen', 'tableClose', 'focus', 'moveOlder',
