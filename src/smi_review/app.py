@@ -19,7 +19,7 @@ from smi_tasks.assistant import AssistantEnrichment
 from smi_costs import CostScope, UsageAccounting
 from smi_campaigns import CampaignStore
 from smi_campaigns.interpretation import ResponsesRoute, ResponsesTransport
-from smi_campaigns.planning import CampaignPlanning, DecisionNote, MeasurementPlan
+from smi_campaigns.planning import CampaignPlanning
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError, EvidenceStore
 from smi_ingestion.evidence_sets import ActorContext, EvidenceSetReader
@@ -37,7 +37,7 @@ from smi_runtime import RuntimeStore
 from smi_tasks.schedules import ScheduledDiscovery
 from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, CompletionInbox, EnrichmentProposal, OfflineRoute, TaskAuthority, ProfileSupplement
 
-from . import context_views, semantic_views, alert_views, recent_views, inbox_views, monitoring_views, planning_views, proposal_views, publication_views, query_views, task_views, views
+from . import context_views, semantic_views, alert_views, recent_views, inbox_views, monitoring_views, proposal_views, publication_views, query_views, task_views, views
 from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
@@ -155,18 +155,6 @@ class ReviewApp:
         catalog = self.knowledge.catalog(catalog_id, self.actor).document
         return self.page("Investigation scope", monitoring_views.scope_form(catalog, catalogs, self.csrf, investigation, current, submitted, error), status)
 
-    def _planning_page(self, campaign_id, submitted=None, kind=None, error=None, status=200):
-        campaign, current = self._campaign(campaign_id)
-        records = self.planning.read(campaign_id, self.actor)
-        if submitted is not None and kind == "note":
-            try:
-                selected = self.campaigns.read_shortlist(identifier(one(submitted, "shortlist_id")), self.actor)
-                if selected["campaign_id"] != campaign_id or selected["review_required"]:
-                    submitted = {**submitted, "text": [""]}
-            except (EvidenceError, ValueError):
-                submitted = {**submitted, "text": [""]}
-        return self.page("Measurement and learning", planning_views.planning_page(campaign, current, records, self.csrf, submitted, kind, error), status)
-
     def _task_page(self, campaign_id, submitted=None, error=None, status=200):
         campaign, brief = self._campaign(campaign_id)
         if submitted:
@@ -215,9 +203,6 @@ class ReviewApp:
                     match = re.fullmatch(r"/investigations/([^/]+)/scopes", path)
                     if match:
                         return self._scope_page(identifier(match[1]), {}, form, code, status)
-                    match = re.fullmatch(r"/campaigns/([^/]+)/(plans|notes)", path)
-                    if match:
-                        return self._planning_page(identifier(match[1]), form, "plan" if match[2] == "plans" else "note", code, status)
                 except (EvidenceError, ValueError, psycopg.Error):
                     pass
             return self.page("Action needs attention", views.error_message(code), status)
@@ -327,9 +312,6 @@ class ReviewApp:
             scope = next(s for s in investigation["scopes"] if s["id"] == insight["scope_id"])
             source = self.evidence.read(insight["dataset_id"], self.actor)
             return self.page("Snapshot insight", monitoring_views.insight_page(insight, scope, source))
-        match = re.fullmatch(r"/campaigns/([^/]+)/planning", path)
-        if match:
-            return self._planning_page(identifier(match[1]))
         if path in BUNDLED_ASSETS:
             return asset_response(path)
         if path == "/":
@@ -403,24 +385,6 @@ class ReviewApp:
             prepared = self.monitoring.prepare_insight(investigation_id, scope_id, run["run_id"], self.worker,
                                                        expected_version=int(one(form, "expected_version")), request_id=request_id)
             return Response(303, location=f"/insights/{prepared['insight_id']}")
-        match = re.fullmatch(r"/campaigns/([^/]+)/(plans|notes)", path)
-        if match:
-            campaign_id, shortlist_id = identifier(match[1]), identifier(one(form, "shortlist_id"))
-            context = {"csrf", "request_id", "expected_version", "shortlist_id", "brief_id"}
-            if match[2] == "plans":
-                if not form.keys() <= context | MeasurementPlan.__dataclass_fields__.keys():
-                    raise EvidenceError("invalid_form")
-                fields = {key: one(form, key).strip() or None for key in MeasurementPlan.__dataclass_fields__ if key not in {"product_ids", "gaps"}}
-                fields.update(product_ids=[s.strip() for s in one(form, "product_ids").split(",") if s.strip()],
-                              gaps=[s.strip() for s in one(form, "gaps").splitlines() if s.strip()])
-                self.planning.save_plan(campaign_id, identifier(one(form, "brief_id")), shortlist_id, MeasurementPlan.from_document(fields), self.actor,
-                                        expected_version=int(one(form, "expected_version")), request_id=request_id)
-            else:
-                if not form.keys() <= context | {"text"}:
-                    raise EvidenceError("invalid_form")
-                self.planning.add_note(campaign_id, shortlist_id, DecisionNote(one(form, "text")), self.actor,
-                                       expected_version=int(one(form, "expected_version")), request_id=request_id)
-            return Response(303, location=f"/campaigns/{campaign_id}/planning")
         match = re.fullmatch(r"/campaigns/([^/]+)/comparisons", path)
         if match:
             if not form.keys() <= {"csrf", "request_id", "brief_id", "dataset_id", "interpretation_id"}:
