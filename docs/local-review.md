@@ -169,7 +169,7 @@ After the parity tests, these legacy routes return 404:
 | `GET /shortlists/{id}` | `/?view=shortlist&shortlist=<id>` and R14 with the discovery task state |
 | `GET /inbox/{id}/regenerate`, `POST /inbox/{id}/regenerate` | `/?view=offer&offer=<id>` with R15 and R8 |
 
-The frozen-dataset comparison stays. Its form moves to the legacy page `GET /campaigns/{id}/dataset-comparison`. `POST /campaigns/{id}/comparisons` keeps its body and status, and its success redirect goes to `/?campaign=<id>&view=comparison&comparison=<comparison_id>`. The draft save of the legacy curation form is dropped on purpose. R6 saves only confirmed human revisions. An unconfirmed draft stays available only through the owner operation `save_shortlist` and the `smi-ingest save-shortlist` command. The planning and inbox pages keep their routes, and their links go to the new screen URLs. S13 replaces the task pages with the task screen T1 ([task routes retired by S13](#task-routes-retired-by-s13)). The inbox offer link opens `/?view=offer&offer=<event_id>`. The campaign history screen links to the task form, the planning page and the dataset-comparison page.
+The frozen-dataset comparison stays. Its form moves to the legacy page `GET /campaigns/{id}/dataset-comparison`. `POST /campaigns/{id}/comparisons` keeps its body and status, and its success redirect goes to `/?campaign=<id>&view=comparison&comparison=<comparison_id>`. The draft save of the legacy curation form is dropped on purpose. R6 saves only confirmed human revisions. An unconfirmed draft stays available only through the owner operation `save_shortlist` and the `smi-ingest save-shortlist` command. The inbox pages keep their routes, and their links go to the new screen URLs. Since S30, `/campaigns/{id}/planning` serves the P1 shell, and the P1 campaign view links to the new screen URLs ([P1](#measurement-and-learning-and-the-p1-screen)). S13 replaces the task pages with the task screen T1 ([task routes retired by S13](#task-routes-retired-by-s13)). The inbox offer link opens `/?view=offer&offer=<event_id>`. The campaign history screen links to the task form, the P1 campaign view and the dataset-comparison page.
 
 ### Developer checks
 
@@ -226,9 +226,9 @@ Open **Investigations**. It is not necessary to start a campaign first. Save the
 
 The scope and answer history stays after a restart. If the system cannot assess a language requirement, the page shows this requirement and does not silently ignore it. If the support for a finding is unavailable, the page also withholds the aggregate matching counts. See [monitoring](monitoring.md).
 
-From a campaign, open **Measurement plans and decision notes**. A measurement plan is a proposal for how to measure the objective of the campaign. A proposed plan pins the current brief and a relevant saved shortlist. It records the source and owner, the product, listing and currency, the period and baseline, the matching and attribution, and the gaps. Attribution assigns a result, for example a sale, to the campaign or the content that caused it. A decision note records human feedback for any relevant historical shortlist, also for a generated revision that has no human review.
+From the campaign history, the link **Measurement plans and decision notes** opens the P1 campaign view at `/campaigns/{id}/planning` ([P1](#measurement-and-learning-and-the-p1-screen)). A measurement plan is a proposal for how to measure the objective of the campaign. A proposed plan pins the current brief and a relevant saved shortlist. It records the source and owner, the product, listing and currency, the period and baseline, the matching and attribution, and the gaps. Attribution assigns a result, for example a sale, to the campaign or the content that caused it. A decision note records human feedback for any relevant historical shortlist, also for a generated revision that has no human review.
 
-Plans stay proposed and have no outcomes (measured campaign results). Notes inherit the policy of the selected source. Separate expected version heads and request IDs protect both histories. See [planning](planning.md).
+Plans stay proposed and have no outcomes (measured campaign results). Notes inherit the policy of the selected source. Separate expected version heads and request IDs protect both histories. P1 saves plans through LC1 and notes through LC2. See [planning](planning.md).
 
 ## Optional shortlist curation
 
@@ -293,7 +293,9 @@ An HTTP boundary error tells the user that the server did not save the request. 
 | `GET /investigations`, `GET /investigations/new`, `POST /investigations` | List of independent investigations, and scope creation by a human |
 | `GET /investigations/{id}`, `GET /investigations/{id}/edit`, `POST /investigations/{id}/scopes` | Scope and answer history, and a revised question |
 | `POST /investigations/{id}/insights`, `GET /insights/{id}` | Rule-based snapshot preparation and permitted finding panels |
-| `GET /campaigns/{id}/planning`, `POST /campaigns/{id}/plans`, `POST /campaigns/{id}/notes` | Revisions of proposed measurement and of human feedback |
+| `GET /learning`, `GET /campaigns/{id}/planning`, `GET /learning/packets/{id}` | Shell with the P1 measurement and learning screen: the campaign list and packets, the campaign view with plans, notes and packet export, and the packet preview ([P1](#measurement-and-learning-and-the-p1-screen)). An unknown, foreign or malformed ID also gets the shell (HTTP 200), and the screen shows the not-found text. `POST /campaigns/{id}/plans` and `POST /campaigns/{id}/notes` are retired (404, no row) |
+| LR1 to LR5: `GET /api/v1/learning/campaigns/{campaign_id}`, `GET /api/v1/learning/campaigns/{campaign_id}/plans`, `GET /api/v1/learning/campaigns/{campaign_id}/notes`, `GET /api/v1/learning/packets`, `GET /api/v1/learning/packets/{packet_id}` | S30 measurement and learning reads ([P1 reads](#p1-reads)) |
+| LC1 to LC3: `POST /api/v1/learning/campaigns/{campaign_id}/plans`, `POST /api/v1/learning/campaigns/{campaign_id}/notes`, `POST /api/v1/learning/packets` | S30 plan, note and packet export commands ([P1 commands](#p1-commands)) |
 
 `CampaignStore.campaign_page`, `read_campaign_overview` and the comparison and shortlist metadata in `read_campaign` give navigation without copied reasons. `KnowledgeStore.list_catalogs` lists human configuration. `EvidenceSetReader.list_sets` lists dataset metadata, and by default it excludes synthetic data. Each interface checks the configured workspace. The application does not query or write the tables of another module.
 
@@ -375,6 +377,87 @@ The operation view and the task view show the known charge bounds, the current b
 The one browser form is the S1 scope selection, which records one named trusted definition. There is no rate, ceiling or measurement form and no recovery form, and the screen starts no paid calls or worker execution. Configure and record through the trusted public [accounting operations](costs.md). Migration installs their schema.
 
 The reads go through the shared freshness controller: one key for SR1, one key for each open SR2 page, one for SR3 and one for SR4. The pure reducer `reduceSpending` of `spending-form.mjs` and its `offers` give the form state. An SC1 result that is not known keeps its request ID and body until the operator sends the same request again or discards it.
+
+## Measurement and learning and the P1 screen
+
+S30 replaces the old server page of `/campaigns/{id}/planning` with the P1 screen. A measurement plan is a proposal for how to measure the objective of a campaign. A decision note records human feedback or learning for a saved shortlist. An operational quality review packet is an exact saved result that a reviewer reviews for language and relevance. See the [glossary](../GLOSSARY.md) for these terms.
+
+Three addresses serve the shell `views.learning_shell`: `/learning` (view `index`), `/campaigns/{id}/planning` (view `campaign`, with `data-campaign-id`) and `/learning/packets/{id}` (view `packet`, with `data-packet-id`). The shell is `[data-learning]` with `data-learning-view` and `data-revalidation-interval-seconds`, and the page title is "Measurement and learning". The shell reads the ID segment with `uuid.UUID`, so an uppercase, braced, 32-hex or `urn:uuid:` spelling gives the canonical lowercase ID. Another segment stays escaped as it arrives, and the screen shows the not-found text without a read. An unknown campaign or packet, or one of another workspace, also gets the shell; its read gives 404, and the screen shows the not-found text. `/learning/`, `/learning/packets`, `/learning/packets/`, another path under `/learning/` and `/campaigns/{id}/planning/` give the 404 page. `HEAD` keeps the status that it had before S30. A query key on a shell address has no effect, except `locale` for that one page. The shell holds no plan, note or packet value. The `learning` navigation destination opens `/learning`. On `/campaigns/{id}/planning`, the campaigns destination stays the current page.
+
+`smi_review.learning_reads.LearningReads` serves five reads and three commands. It calls only the planning owner `CampaignPlanning` and the quality owner `OperationalReviews`, holds no SQL and registers each route through `decisions.reply` (the reply budget of 1,048,576 bytes and the admission check). See [planning](planning.md#p1-screen-s30) and [evaluation](evaluation.md#p1-packet-export-and-preview-s30) for the owner operations.
+
+### P1 reads
+
+| Route | Data |
+| --- | --- |
+| `GET /api/v1/learning/campaigns/{campaign_id}` (LR1) | The current brief (`brief_id`, `version`, `objective`, `product_ids`), the 50 newest shortlists by version, `shortlist_count` (all shortlists of the campaign), `shortlists_truncated`, `plan_head`, `note_head` and `allowed_actions` (`save_plan`, `add_note`, `export_packet`). Each shortlist has `shortlist_id`, `version`, `status`, `brief_id`, `actor_kind`, `method_version`, `source_mode`, `selected_count`, `export_offered` and `packet_count`. Source-free |
+| `GET /api/v1/learning/campaigns/{campaign_id}/plans` (LR2) | A page of plan revisions, newest first (`cursor`, `limit` 1–20, default 10). Each plan has `plan_id`, `version`, `brief_id`, `shortlist_id`, `status` `proposed`, `outcome_access` `not_verified`, `outcomes` null, the 12 plan fields in `document`, `recorded_by` and `recorded_at`. Source-free |
+| `GET /api/v1/learning/campaigns/{campaign_id}/notes` (LR3) | A page of decision notes, newest first (`cursor`, `limit` 1–20, default 10). Each note has `note_id`, `version`, `shortlist_id`, `basis` `human_supplied`, `support_state` (`available`, `review_required` or `unavailable`), `text` (only when `available`, else null), `support_ids`, `recorded_by` and `recorded_at`. Governed |
+| `GET /api/v1/learning/packets` (LR4) | A page of the packets of the workspace, newest first by `(exported_at, packet_id)` (`campaign`, `cursor`, `limit` 1–50, default 20). No packet exported with `--include-synthetic`. Source-free |
+| `GET /api/v1/learning/packets/{packet_id}` (LR5) | The packet preview: the result, the exporter, the recording status, the capped lists `membership` (200), `records` (50), `review_items` (200) and `sources` (100) with their counts and truncated flags, `denominators`, `quality`, `label_counts`, `submission` `operator_tool` and `truncated_fields`. Governed |
+
+`save_plan` is in `allowed_actions` when a shortlist of any age has the current brief and the brief document is readable. `add_note` is there when the campaign has a shortlist. `export_packet` is there when a shown shortlist has `export_offered`: `status` `generated`, `source_mode` `current_knowledge` and a `selected_count` above 0. No read item holds a request ID.
+
+Each read accepts only its listed query keys, each at most one time. Another key or a repeated key gives 400 `invalid_request`. `limit` is ASCII decimal digits with no sign and no leading zero, in its range. A path ID is a canonical lowercase UUID; a bad path ID and an unknown record give the same 404 (`campaign_not_found` or `operational_review_not_found`). The LR2 and LR3 cursor is the version of the last item of the previous page, from 1 to 2,147,483,647. The LR4 cursor is the packet ID of the last item, and LR4 `campaign` is a canonical lowercase UUID. Another cursor gives 400 `invalid_learning_cursor`.
+
+A read writes no row. The installed retention purge stays on LR3 and LR5. A stored value that its producer does not write reads as `{state: "unreadable", code: "learning_value_unreadable"}` at its own leaf, with HTTP 200; no P1 read answers 503 for a damaged value. LR2 and LR3 show a stored value in full, also above the P1 bounds. Only a value that alone cannot fit the reply becomes the marker. A page stops before the next item would not fit, and `next_cursor` then names its last item.
+
+LR3 is governed by the owners of the shortlists of the notes on its page (frontier key `shortlist:<shortlist_id>`). A shortlist with no support row counts as available. LR5 is governed by `support` and `knowledge` for a recommendation or an answer, and by `recent_x` for a semantic alert. A lost display or retention permission gives governed data with null leaves. A note keeps `recorded_by`, `recorded_at` and `support_ids`, and its `text` is null. A packet keeps `exported_by`, `exported_at` and the reviewer, version and purge flag of each record; `sources[].texts` is empty and `review_items` is null. A withheld read (`data` holds only the metadata `{selection, reason}`) occurs only for broken owner metadata or an expired lease. The screen then shows the withheld text and no attribution.
+
+### P1 commands
+
+Each command needs the CSRF token (`X-CSRF-Token`) and the Origin check. The LC1 and LC2 body has exactly `request_id` (a canonical lowercase UUID), `expected_head` (a JSON integer from 0 to 2,147,483,647) and `payload`. The LC3 body has exactly `request_id` and `payload`.
+
+| Route | Payload | Receipt status |
+| --- | --- | --- |
+| `POST /api/v1/learning/campaigns/{campaign_id}/plans` (LC1) | `brief_id`, `shortlist_id` and `plan` (the 12 plan fields) | `proposed` or `duplicate`, with `plan_id` and `version` |
+| `POST /api/v1/learning/campaigns/{campaign_id}/notes` (LC2) | `shortlist_id`, `text` and `support_ids` | `recorded` or `duplicate`, with `note_id` and `version` |
+| `POST /api/v1/learning/packets` (LC3) | `result_kind` (`recommendation`, `answer` or `semantic_alert`) and `result_id` | `exported` or `duplicate`, with `packet_id` |
+
+The P1 parser checks these bounds before the owner call. The bounds count the code points of the value as it arrives, and the owner stores the value unchanged.
+
+- `objective` and `outcome_definition`: 1 to 2,000 code points, not blank.
+- Each of the eight optional plan text fields: null, or 1 to 2,000 code points and not blank.
+- `product_ids`: 0 to 50 unique items, each 1 to 200 code points and not blank.
+- `gaps`: 1 to 20 unique items, each 1 to 500 code points and not blank.
+- The note `text`: 1 to 4,000 code points, not blank.
+- `support_ids`: 0 to 100 unique canonical lowercase UUIDs.
+
+A blank text is empty or holds only the 29 white-space code points of Python `str.isspace`. A value outside a bound, a key outside the body or payload set and the keys `recorded_by`, `reviewer`, `basis`, `status`, `outcomes`, `outcome_access`, `include_synthetic`, `quality`, `verified`, `observed` and `target` at any level give 400 `invalid_learning_payload`. A body string with U+0000 or a lone surrogate gives 400 `invalid_request` with the reason `invalid_learning_payload`.
+
+Every command writes as the server human actor with `include_synthetic=False`. No body field selects an actor. A server actor that is not human gives 503 `configuration_required` with the reason `human_action_required`. The owner request ID is `p1:plan:`, `p1:note:` or `p1:packet:` followed by the request ID. One request ID names one command on one target: the same request ID on another command or on another campaign gives 409 `learning_request_conflict`. An exact replay gives the first receipt with `duplicate`. A replay with a changed body (also `expected_head`) or by another actor gives `planning_request_conflict` (LC1, LC2) or `review_request_conflict` (LC3). A refused command keeps no claim. A version conflict carries no head detail.
+
+LC3 writes no review record. P1 has no command that records, edits or deletes a review; a reviewer uses `tools/operational_quality.py record` ([ADR 0027](adr/0027-p1-packet-preview-without-browser-review-records.md)).
+
+### P1 reasons
+
+The `error.reason` of a P1 route is one code of `P1_REASONS` (28 codes) or null.
+
+- 404 `not_found`: `campaign_not_found`, `campaign_brief_not_found`, `shortlist_not_found`, `operational_review_not_found`, `knowledge_answer_not_found`, `monitoring_semantic_alert_not_found`, `synthetic_evidence_excluded`.
+- 409 `conflict`, retry `new-human-request`: `planning_request_conflict`, `learning_request_conflict`, `review_request_conflict`, `measurement_plan_version_conflict`, `decision_note_version_conflict`, `brief_version_conflict`, `planning_reference_mismatch`, `decision_note_support_unavailable`, `review_support_unavailable`, `review_requires_current_kb_recommendation`, `review_result_support_unavailable_or_empty`.
+- 409 `conflict`, retry `operator-reconciliation`: `learning_state_unreadable`, `operational_review_packet_limit`.
+- 400 `invalid_request`: `measurement_product_scope_invalid`, `measurement_plan_requires_gaps`, `invalid_measurement_plan`, `invalid_decision_note`, `invalid_decision_note_support`, `invalid_learning_payload`, `invalid_learning_cursor`.
+- 503 `configuration_required`: `human_action_required`.
+
+The owner code `invalid_measurement_plan.<field>` gives `invalid_measurement_plan`. `planning_state_unreadable` and `operational_review_state_unreadable` give `learning_state_unreadable`. Another owner failure (a database error, a missing table or an unlisted owner code) is 503 `unavailable` with reason null.
+
+### P1 screen
+
+- `learning.mjs` mounts on `[data-learning]`. The pure reducer `reduceLearning` of `learning-form.mjs` and its `offers` give the form state, and `learning-display.mjs` gives every visible value. Every text comes from the `learning.*` keys of `catalogs.mjs` in EN and KO.
+- The campaign view shows the link back to the campaign history, the fixed notice that the measurement is proposed only, the status region, the plan form (when `save_plan` is offered), the note form (when `add_note` is offered), the plan history (LR2 pages), the note history (LR3 pages), the packets of the campaign (LR4 with `campaign`) and one export control for each shortlist with `export_offered`. Each plan shows "proposed" and that no outcome is measured. Each note shows that a human supplied it.
+- The plan form starts from the newest plan of the current brief, else from the brief objective with empty fields. Products are separated by commas, and gaps are one on each line. A blank optional field is sent as null. For a new plan, the gap field shows two default gap sentences in the UI locale. An untouched default gap follows a locale change until the user edits the gap field. The stored gap text is the text that the form shows at the save. Stored text is original human input, and the system does not translate it later.
+- The note form selects one of the 50 newest shortlists. When the campaign has more, the form says so with the count of all shortlists. The note form has no citation picker and sends `support_ids` `[]`.
+- An export control of a shortlist with packets shows their count and the loaded packets of that shortlist, and it sends LC3 only after a confirmation.
+- The index view shows the packets of the workspace (LR4) and the campaign list of `GET /api/v1/campaigns` (20 for each page, with a "more" control), with a link to each `/campaigns/{id}/planning`.
+- The packet view shows the LR5 preview and the fixed text that names `tools/operational_quality.py record`. It has no review control.
+- One command of a form is in flight at a time. When the result is not known, the form offers only **Send the same request again** and **Discard**; the resend sends the same request ID and body, and a saved request gives `duplicate`. A refusal or a conflict keeps the draft, shows the reason text in the status region and drops the request ID, so the next save makes a new one. For a note, `decision_note_support_unavailable`, `planning_reference_mismatch` and `shortlist_not_found` also remove the note text from the draft. The drafts and an unknown send stay across the three views and Back, until a page load.
+- The reads go through the shared freshness controller with one key for each open read: LR1, each open LR2 and LR3 page, each open LR4 page, LR5 and each open page of the campaign list. After a receipt, the screen reads LR1 and the first page of the list again, and "more" loads the later pages again in order.
+- After a rebuild, the focus goes to the same control, else to the heading of its form, else to the status region.
+- No action contacts a creator, publishes, buys media or changes an external campaign.
+
+### Routes retired by S30
+
+`POST /campaigns/{id}/plans` and `POST /campaigns/{id}/notes` answer 404 and write no row, for each spelling of the campaign segment. `GET /campaigns/{id}/planning` serves the P1 shell instead of the old server page, and the old planning view module is removed. The facts of the old page are in LR1 to LR3 and the P1 campaign view: `tests/client/learning-parity.test.mjs` and `tests/test_s30_parity.py` test the items P01–P74 against the recorded base renders of `tests/fixtures/s30/`. Three facts are dropped on purpose (S30-G44). An unknown or malformed campaign gets the 200 shell and the not-found text, not the 404 page. The note form lists the 50 newest shortlists and states the count of all shortlists. A refused form keeps the typed text in the draft.
 
 ## Bounded campaign criteria
 
@@ -1196,6 +1279,7 @@ S04 shipped source-free endpoints and a tested governed controller, not invented
 | S21 monitoring history | Installed in S21. MR10 is a governed read over the validity of the recent owner. The panel opens one `createFreshness` view (`monitoring-history:<topic>:<metric>:<limit>:<cursor>`), and the chart, the summary and the table depend on its lease. `monitoring-history.mjs` owns the reducer, the rows and the geometry, and `smi_monitoring.history` owns the method registration and the denominators. The catalog has the `monitoring.history*` keys |
 | S26 spending | Adapt the actual owner controls and reconciliation explicitly, and keep the distinct retry, health and liability semantics. Partition source-free accounting from governed support |
 | S29 inbox/email | Separate source-free attention and channel state from governed publication links. No lease or failure can authorize delivery or a task reissue |
+| S30 measurement and learning | Installed in S30. LR3 and LR5 are governed reads over the owner validity ports; LR1, LR2, LR4 and the receipts are source-free. The P1 screen opens one view of the shared `createFreshness` controller for each open read. It clears the note texts, original texts and review items on withhold, and it keeps the drafts. `learning-form.mjs` owns the form state. The catalog has the `learning.*` namespace |
 
 Each consumer adds EN/KO keys, replaces only its own legacy routes after parity and supplies its S25/S35 human checklist. See the [client human review checklist](client-review-checklist.md). Node tests, element-contract tests and HTTP tests prove technical behavior. They do not establish the layout, the actual enforcement of browser security, the pointer and focus behavior, the CJK quality at narrow widths or the human acceptance of language. U5 continues to decline browser automation.
 

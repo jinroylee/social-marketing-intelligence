@@ -105,11 +105,19 @@ def test_ac15_inbox_planning_and_task_pages_link_to_the_new_screens(stack, tmp_p
         app.planning.add_note(campaign_id, shortlist_id, DecisionNote('Keep for the spring plan'), app.actor, expected_version=0,
                               request_id=str(uuid.uuid4()))
         planning = request(client.url, path=f'/campaigns/{campaign_id}/planning')[2]
+        from s30_support import render
+        app.reviews.migrate()  # LR1 reads the packet counts of the quality owner, which this fixture does not migrate.
+        reads = {path: client.get(path) for path in (f'/learning/campaigns/{campaign_id}', f'/learning/campaigns/{campaign_id}/plans',
+                                                      f'/learning/campaigns/{campaign_id}/notes', f'/learning/packets?campaign={campaign_id}')}
+        assert all(status == 200 for status, _ in reads.values())
+        links = render('campaign', campaign_id, {path: envelope for path, (_, envelope) in reads.items()})['links']
         task_form = request(client.url, path=f'/campaigns/{campaign_id}/tasks/new')[2]
     assert f'href="/?view=offer&amp;offer={event_id}"' in detail
     assert f'href="/?campaign={campaign_id}"' in detail
     assert f'href="/?view=shortlist&amp;campaign={campaign_id}&amp;shortlist={shortlist_id}"' in detail
-    assert f'href="/?campaign={campaign_id}"' in planning and f'shortlist={shortlist_id}"' in planning
+    assert [f'/?campaign={campaign_id}', '← Campaign and shortlist history'] in links
+    assert f'/?view=shortlist&campaign={campaign_id}&shortlist={shortlist_id}' in [href for href, _ in links]
+    assert not any('/regenerate' in href or href.startswith('/shortlists/') or href == f'/campaigns/{campaign_id}' for href, _ in links)
     assert f'href="/?campaign={campaign_id}"' in task_form
     for page in (detail, planning, task_form):
         assert '/regenerate"' not in page and 'href="/shortlists/' not in page and f'href="/campaigns/{campaign_id}"' not in page

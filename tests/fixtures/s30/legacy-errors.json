@@ -1,0 +1,13 @@
+{
+ "brief_version_conflict": "The brief changed while this page was open. Open the current campaign and prepare a comparison for the new brief.",
+ "campaign_not_found": "This record or reference was not found.",
+ "database_unavailable": "The local database is unavailable or needs setup. Start PostgreSQL and run smi-ingest migrate, then reload.",
+ "decision_note_support_unavailable": "The pinned shortlist support is unavailable or requires review. Source-dependent note text is withheld.",
+ "decision_note_version_conflict": "Another decision note was recorded. Your edits remain below; reopen current history before appending a new note.",
+ "invalid_form": "The submitted form is invalid. Check the fields below or reopen the page.",
+ "invalid_measurement_plan.objective": "Check the required field: objective",
+ "measurement_plan_requires_gaps": "Record known missing measurement prerequisites; outcome access has not been verified.",
+ "measurement_plan_version_conflict": "Another plan revision was saved. Your edits remain below; reopen the current history before saving again.",
+ "planning_reference_mismatch": "Choose a shortlist from this campaign and, for plans, the current brief.",
+ "shortlist_not_found": "This record or reference was not found."
+}

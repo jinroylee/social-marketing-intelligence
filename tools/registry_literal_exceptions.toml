@@ -31,3 +31,8 @@ reason = "S20 AC11 form state and M1 baseline and capture state, not an API erro
 file = "src/smi_review/static/client/spending-form.mjs"
 literal = "conflict"
 reason = "S26 AC16 scope form event and fact F5 named by the contract, not an API error code."
+
+[[exception]]
+file = "src/smi_review/static/client/learning-form.mjs"
+literal = "conflict"
+reason = "S30 AC16 form event `conflict` named by the contract, not an API error code."

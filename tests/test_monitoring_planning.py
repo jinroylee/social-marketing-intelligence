@@ -317,17 +317,27 @@ def test_independent_investigation_and_campaign_planning_http_paths(monitoring):
         campaign_path, comparison_id = prepare((app, url))
         confirm_over_http((app, url), comparison_id)
         planning_path = campaign_path + "/planning"
-        _, _, html = request(url, path=planning_path)
-        plan_fields = form(html, campaign_path + "/plans")
-        plan_fields["outcome_definition"] = [PLAN.outcome_definition]
-        status, _, html = request(url, "POST", campaign_path + "/plans", plan_fields)
-        assert status == 303, html
-        _, _, html = request(url, path=planning_path)
-        assert "No measured results" in html and "not verified" in html
-        note_fields = form(html, campaign_path + "/notes")
-        note_fields["text"] = ["HUMAN_HTTP_NOTE"]
-        assert request(url, "POST", campaign_path + "/notes", note_fields)[0] == 303
-        assert "HUMAN_HTTP_NOTE" in request(url, path=planning_path)[2]
+        assert request(url, path=planning_path)[0] == 200
+        from decisions_support import HttpApi
+        from s30_support import note_body, plan_body, render
+        app.reviews.migrate()  # LR1 reads the packet counts of the quality owner, which this fixture does not migrate.
+        p1, campaign_id = HttpApi(app, url), campaign_path.rsplit("/", 1)[1]
+        lr1 = f"/learning/campaigns/{campaign_id}"
+        status, context = p1.get(lr1)
+        assert status == 200, context.get("error")
+        brief_id = context["data"]["brief"]["brief_id"]
+        shortlist_id = next(s["shortlist_id"] for s in context["data"]["shortlists"] if s["brief_id"] == brief_id)
+        status, receipt = p1.post(lr1 + "/plans", plan_body(brief_id, shortlist_id, outcome_definition=PLAN.outcome_definition))
+        assert status == 200 and receipt["receipt"]["status"] == "proposed", receipt
+        plan = p1.get(lr1 + "/plans")[1]["data"]["plans"][0]
+        assert plan["status"] == "proposed" and plan["outcome_access"] == "not_verified" and plan["outcomes"] is None
+        assert plan["document"]["outcome_definition"] == PLAN.outcome_definition
+        status, receipt = p1.post(lr1 + "/notes", note_body(shortlist_id, "HUMAN_HTTP_NOTE"))
+        assert status == 200 and receipt["receipt"]["status"] == "recorded", receipt
+        assert p1.get(lr1 + "/notes")[1]["data"]["notes"][0]["text"] == "HUMAN_HTTP_NOTE"
+        reads = {path: p1.get(path)[1] for path in (lr1, lr1 + "/plans", lr1 + "/notes", f"/learning/packets?campaign={campaign_id}")}
+        shown = render("campaign", campaign_id, reads)["text"]
+        assert "Outcome access: not verified · No measured results" in shown and "HUMAN_HTTP_NOTE" in shown
 
 
 def test_note_error_page_does_not_echo_withdrawn_source_text(monitoring):
@@ -335,15 +345,25 @@ def test_note_error_page_does_not_echo_withdrawn_source_text(monitoring):
     with running(app) as url:
         campaign_path, comparison_id = prepare((app, url))
         confirm_over_http((app, url), comparison_id)
-        planning_path = campaign_path + "/planning"
-        _, _, html = request(url, path=planning_path)
-        fields = form(html, campaign_path + "/notes")
-        fields["text"] = ["HTTP_SOURCE_COPY_SENTINEL"]
-        assert request(url, "POST", campaign_path + "/notes", fields)[0] == 303
+        from decisions_support import HttpApi
+        from s30_support import note_body, render
+        app.reviews.migrate()  # LR1 reads the packet counts of the quality owner, which this fixture does not migrate.
+        p1, campaign_id = HttpApi(app, url), campaign_path.rsplit("/", 1)[1]
+        lr1 = f"/learning/campaigns/{campaign_id}"
+        shortlist_id = p1.get(lr1)[1]["data"]["shortlists"][0]["shortlist_id"]
+        status, receipt = p1.post(lr1 + "/notes", note_body(shortlist_id, "HTTP_SOURCE_COPY_SENTINEL"))
+        assert status == 200 and receipt["receipt"]["status"] == "recorded", receipt
         member = app.evidence.read(DATASET, app.actor)["members"][0]
         with app.campaigns.db.connect() as connection:
             connection.execute("UPDATE source_observations SET policy=%s WHERE id=%s", (Jsonb({**member["policy"], "revoked": True}), member["observation_id"]))
-        fields.update(expected_version=["1"], request_id=["new-withdrawn-note"])
-        status, _, html = request(url, "POST", campaign_path + "/notes", fields)
-        assert status == 422 and "HTTP_SOURCE_COPY_SENTINEL" not in html
-        assert "marketer-reviewer" in html and "decision_note_support_unavailable" in html
+        status, error = p1.post(lr1 + "/notes", note_body(shortlist_id, "HTTP_SOURCE_COPY_SENTINEL", head=1, request_id=str(uuid.uuid4())))
+        assert status == 409 and "HTTP_SOURCE_COPY_SENTINEL" not in json.dumps(error, ensure_ascii=False)
+        assert error["error"]["reason"] == "decision_note_support_unavailable"
+        notes = p1.get(lr1 + "/notes")[1]["data"]["notes"]
+        assert notes and all(note["recorded_by"] == "marketer-reviewer" for note in notes)
+        reads = {path: p1.get(path)[1] for path in (lr1, lr1 + "/plans", lr1 + "/notes", f"/learning/packets?campaign={campaign_id}")}
+        page = render("campaign", campaign_id, {**reads, f"POST {lr1}/notes": error},
+                      actions=[{"edit": "note.text", "value": "HTTP_SOURCE_COPY_SENTINEL"}, {"click": "note.submit"}])
+        shown = {key: page[key] for key in ("text", "fields", "values", "links")}
+        assert "HTTP_SOURCE_COPY_SENTINEL" not in json.dumps(shown, ensure_ascii=False)
+        assert "The pinned shortlist support is unavailable or requires review. Source-dependent note text is withheld." in page["text"]

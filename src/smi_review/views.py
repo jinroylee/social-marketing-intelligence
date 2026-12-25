@@ -222,6 +222,44 @@ def spending_shell(view: str, attribute: str | None, identifier: str | None) -> 
             '<section data-workspace-detail aria-live="polite"></section>')
 
 
+LEARNING_ADDRESSES = ((re.compile(r'/learning'), 'index', None),
+                      (re.compile(r'/learning/packets/([^/]+)'), 'packet', 'data-packet-id'),
+                      (re.compile(r'/campaigns/([^/]+)/planning'), 'campaign', 'data-campaign-id'))
+
+
+def learning_mount(path: str) -> tuple[str, str | None, str | None] | None:
+    """The P1 view of a learning shell address (S30 AC1) as ``(view, attribute, ID)``, or None for another path.
+
+    A segment that ``uuid.UUID`` reads gives the canonical lowercase UUID. Another segment stays as it arrives (no
+    percent-decoding), and the client shows the not-found text without a read. The shell does not look up the record.
+    """
+    for pattern, view, attribute in LEARNING_ADDRESSES:
+        match = pattern.fullmatch(path)
+        if match is None:
+            continue
+        if attribute is None:
+            return view, None, None
+        try:
+            identifier = str(uuid.UUID(match[1]))
+        except ValueError:
+            identifier = match[1]
+        return view, attribute, identifier
+    return None
+
+
+def learning_shell(view: str, attribute: str | None, identifier: str | None, revalidation_interval_seconds: int) -> str:
+    """Static mount points of the S30 measurement and learning screen P1 (AC1); data comes from the LR1-LR5 reads.
+
+    ``learning.mjs`` mounts on ``[data-learning]`` and reads ``data-learning-view``, the ID attribute of the view and the
+    revalidation interval (seconds). The shell holds no plan, note or packet value.
+    """
+    target = f' {attribute}="{e(identifier)}"' if attribute else ''
+    return ('<div class="heading"><div><p class="eyebrow" data-i18n="nav.learning">Measurement &amp; learning</p></div></div>'
+            f'<section data-learning data-learning-view="{e(view)}"{target} '
+            f'data-revalidation-interval-seconds="{int(revalidation_interval_seconds)}" aria-live="polite"></section>'
+            '<section data-workspace-detail aria-live="polite"></section>')
+
+
 RESEARCH_ADDRESSES = ((re.compile(r'/proposals'), 'proposals', None),
                       (re.compile(r'/proposals/([^/]+)'), 'proposal', 'data-proposal-id'),
                       (re.compile(r'/knowledge/answers/([^/]+)/enrichment/new'), 'enrichment-new', 'data-answer-id'),

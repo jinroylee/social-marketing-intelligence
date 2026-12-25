@@ -19,7 +19,7 @@ from smi_tasks.assistant import AssistantEnrichment
 from smi_costs import CostScope, UsageAccounting
 from smi_campaigns import CampaignStore
 from smi_campaigns.interpretation import ResponsesRoute, ResponsesTransport
-from smi_campaigns.planning import CampaignPlanning, DecisionNote, MeasurementPlan
+from smi_campaigns.planning import CampaignPlanning
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError, EvidenceStore
 from smi_ingestion.evidence_sets import ActorContext, EvidenceSetReader
@@ -38,7 +38,7 @@ from smi_runtime import RuntimeStore
 from smi_tasks.schedules import ScheduledDiscovery
 from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, CompletionInbox, EnrichmentProposal, OfflineRoute, TaskAuthority, ProfileSupplement
 
-from . import context_views, semantic_views, alert_views, recent_views, inbox_views, monitoring_views, planning_views, proposal_views, publication_views, query_views, task_views, views
+from . import context_views, semantic_views, alert_views, recent_views, inbox_views, monitoring_views, proposal_views, publication_views, query_views, task_views, views
 from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
@@ -47,6 +47,8 @@ from .conversation_reads import ConversationReads
 from .history_reads import HistoryReads
 from .monitoring_reads import MonitoringReads
 from .spending_reads import SpendingReads
+from .learning_reads import LearningReads
+from .quality import OperationalReviews
 from .schedule_reads import ScheduleReads
 from .research_reads import ResearchReads
 from .task_reads import TaskReads
@@ -96,6 +98,8 @@ class ReviewApp:
         self.promotions = MonitoringPromotion(self.recent, EvidenceStore(db, None))
         self.monitoring_operator = monitoring_operator
         self.planning = CampaignPlanning(db, workspace_id)
+        # S30: the quality owner of the P1 packet export and preview, over the same recent monitoring reader.
+        self.reviews = OperationalReviews(db, workspace_id, recent=self.recent)
         self.tasks = AcquisitionTasks(db, workspace_id, route=offline_route, live_discovery_enabled=live_discovery_enabled, authority=TaskAuthority(campaign_humans=frozenset({actor_id}),
             campaign_automations=frozenset({self.worker.actor_id}), proposal_approvers=frozenset({actor_id}), schedule_operators=frozenset({actor_id}) if schedule_operator else frozenset()))
         self.enrichment = AssistantEnrichment(self.assistant, self.tasks)
@@ -123,7 +127,8 @@ class ReviewApp:
                                      monitoring_operator=monitoring_operator, topic_defaults=topic_defaults).routes(),
                     *HistoryReads(self.history, lambda: self.actor).routes(),
                     *SpendingReads(self.costs, self.tasks, lambda: self.actor, cost_scopes=cost_scopes,
-                                   spending_operator=spending_operator).routes()),
+                                   spending_operator=spending_operator).routes(),
+                    *LearningReads(self.planning, self.reviews, lambda: self.actor).routes()),
             preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
                 ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator),
@@ -153,18 +158,6 @@ class ReviewApp:
             return self.page("Create investigation", views.empty_inputs(), status)
         catalog = self.knowledge.catalog(catalog_id, self.actor).document
         return self.page("Investigation scope", monitoring_views.scope_form(catalog, catalogs, self.csrf, investigation, current, submitted, error), status)
-
-    def _planning_page(self, campaign_id, submitted=None, kind=None, error=None, status=200):
-        campaign, current = self._campaign(campaign_id)
-        records = self.planning.read(campaign_id, self.actor)
-        if submitted is not None and kind == "note":
-            try:
-                selected = self.campaigns.read_shortlist(identifier(one(submitted, "shortlist_id")), self.actor)
-                if selected["campaign_id"] != campaign_id or selected["review_required"]:
-                    submitted = {**submitted, "text": [""]}
-            except (EvidenceError, ValueError):
-                submitted = {**submitted, "text": [""]}
-        return self.page("Measurement and learning", planning_views.planning_page(campaign, current, records, self.csrf, submitted, kind, error), status)
 
     def _task_page(self, campaign_id, submitted=None, error=None, status=200):
         campaign, brief = self._campaign(campaign_id)
@@ -214,9 +207,6 @@ class ReviewApp:
                     match = re.fullmatch(r"/investigations/([^/]+)/scopes", path)
                     if match:
                         return self._scope_page(identifier(match[1]), {}, form, code, status)
-                    match = re.fullmatch(r"/campaigns/([^/]+)/(plans|notes)", path)
-                    if match:
-                        return self._planning_page(identifier(match[1]), form, "plan" if match[2] == "plans" else "note", code, status)
                 except (EvidenceError, ValueError, psycopg.Error):
                     pass
             return self.page("Action needs attention", views.error_message(code), status)
@@ -251,6 +241,10 @@ class ReviewApp:
             # S16 AC13: the discovery operations screen D1; the retired settings page and its form POSTs are removed (404).
             return self.page("Scheduled discovery", views.discovery_shell(self.runtime_interval_seconds, self.revalidation_interval_seconds),
                              translated=True)
+        learning = views.learning_mount(path)
+        if learning is not None:
+            # S30 AC1: the measurement and learning screen P1; an unknown, foreign or malformed ID also gets the shell.
+            return self.page("Measurement and learning", views.learning_shell(*learning, self.revalidation_interval_seconds), translated=True)
         spending = views.spending_mount(path)
         if spending is not None:
             # S26 AC1: the spending screen S1; an unknown, foreign or malformed ID also gets the shell (the screen shows not found).
@@ -322,9 +316,6 @@ class ReviewApp:
             scope = next(s for s in investigation["scopes"] if s["id"] == insight["scope_id"])
             source = self.evidence.read(insight["dataset_id"], self.actor)
             return self.page("Snapshot insight", monitoring_views.insight_page(insight, scope, source))
-        match = re.fullmatch(r"/campaigns/([^/]+)/planning", path)
-        if match:
-            return self._planning_page(identifier(match[1]))
         if path in BUNDLED_ASSETS:
             return asset_response(path)
         if path == "/":
@@ -398,24 +389,6 @@ class ReviewApp:
             prepared = self.monitoring.prepare_insight(investigation_id, scope_id, run["run_id"], self.worker,
                                                        expected_version=int(one(form, "expected_version")), request_id=request_id)
             return Response(303, location=f"/insights/{prepared['insight_id']}")
-        match = re.fullmatch(r"/campaigns/([^/]+)/(plans|notes)", path)
-        if match:
-            campaign_id, shortlist_id = identifier(match[1]), identifier(one(form, "shortlist_id"))
-            context = {"csrf", "request_id", "expected_version", "shortlist_id", "brief_id"}
-            if match[2] == "plans":
-                if not form.keys() <= context | MeasurementPlan.__dataclass_fields__.keys():
-                    raise EvidenceError("invalid_form")
-                fields = {key: one(form, key).strip() or None for key in MeasurementPlan.__dataclass_fields__ if key not in {"product_ids", "gaps"}}
-                fields.update(product_ids=[s.strip() for s in one(form, "product_ids").split(",") if s.strip()],
-                              gaps=[s.strip() for s in one(form, "gaps").splitlines() if s.strip()])
-                self.planning.save_plan(campaign_id, identifier(one(form, "brief_id")), shortlist_id, MeasurementPlan.from_document(fields), self.actor,
-                                        expected_version=int(one(form, "expected_version")), request_id=request_id)
-            else:
-                if not form.keys() <= context | {"text"}:
-                    raise EvidenceError("invalid_form")
-                self.planning.add_note(campaign_id, shortlist_id, DecisionNote(one(form, "text")), self.actor,
-                                       expected_version=int(one(form, "expected_version")), request_id=request_id)
-            return Response(303, location=f"/campaigns/{campaign_id}/planning")
         match = re.fullmatch(r"/campaigns/([^/]+)/comparisons", path)
         if match:
             if not form.keys() <= {"csrf", "request_id", "brief_id", "dataset_id", "interpretation_id"}:
