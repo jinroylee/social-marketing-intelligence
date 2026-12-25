@@ -277,6 +277,7 @@ def test_failed_final_alert_commit_leaves_non_reissuing_claim_without_partial_no
 
 
 def test_http_semantic_journey_inbox_restart_and_current_policy_are_distinct_from_volume(stack, tmp_path):
+    from smi_monitoring.context import AlertInvestigations
     from smi_review import ReviewApp
     from smi_campaigns import CampaignStore
     from smi_tasks import AcquisitionTasks
@@ -326,10 +327,17 @@ def test_http_semantic_journey_inbox_restart_and_current_policy_are_distinct_fro
     recent.withdraw('13', OPERATOR)
     restarted = ReviewApp(stack[0], OPERATOR.actor_id, monitoring_clock=recent.clock)
     with served(restarted) as client:
-        for route in ('/inbox', '/monitoring/semantic-alerts/' + owner.notifications(READER)[0]['alert_id']):
-            status, _, page = request(client.url, path=route)
-            assert status == 200 and 'unavailable' in page.lower()
-            assert 'quality_concern' not in page
+        alert_id = owner.notifications(READER)[0]['alert_id']
+        status, _, page = request(client.url, path='/inbox')
+        assert status == 200 and 'unavailable' in page.lower() and 'quality_concern' not in page
+        status, _, page = request(client.url, path='/monitoring/semantic-alerts/' + alert_id)
+        assert status == 200 and 'quality_concern' not in page
+        # S22 AC15: the semantic alert address serves the shell; IR1 reads the alert (with the investigation list of the context
+        # owner) and MR8 its assessment.
+        AlertInvestigations(recent).migrate()
+        status, read = client.get(f'/monitoring/alerts/controversy/{alert_id}/investigations')
+        assert status == 200 and read['data']['alert']['current_support'] == 'unavailable'
+        assert read['data']['alert']['assessment_id'] == assessment_id and 'quality_concern' not in json.dumps(read)
         status, _, page = request(client.url, path=path)
         assert status == 200 and 'quality_concern' not in page
         status, read = client.get('/monitoring/assessments/controversy/' + assessment_id)

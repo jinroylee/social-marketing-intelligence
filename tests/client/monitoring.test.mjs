@@ -485,7 +485,7 @@ test('E113: an invalid or repeated key selects nothing and sends no request; ass
   assert.equal(m.calls.filter(call => call.startsWith(`GET /tasks/${task}/lineage`)).length, 1);
 });
 
-test('E114: the inspector links the kept English pages only when they exist', async () => {
+test('E114: the two inspector links open in the shell and have the new text', async () => {
   const link = async (path, name) => { const m = await mounted({path}); const node = m.inspector.querySelector(`[data-monitoring-link="${name}"]`); return node && [node.getAttribute('href'), node.textContent]; };
   assert.deepEqual(await link(`${TOPIC}?window=${IDS.window}`, 'promote'), [`/monitoring/windows/${IDS.window}`, EN.t('monitoring.window.promoteLink')]);
   assert.deepEqual(await link(`${TOPIC}?assessment=volume:${IDS.volume}`, 'investigate'),
@@ -493,8 +493,22 @@ test('E114: the inspector links the kept English pages only when they exist', as
   assert.deepEqual(await link(`${TOPIC}?assessment=controversy:${IDS.controversy}`, 'investigate'),
     [`/monitoring/semantic-alerts/${recorded('controversy').data.alert_id}`, EN.t('monitoring.alert.investigateLink')]);
   assert.equal(await link(`${TOPIC}?assessment=volume:${IDS.alone}`, 'investigate'), null);
-  assert.match(EN.t('monitoring.window.promoteLink'), /in English/);
-  assert.match(EN.t('monitoring.alert.investigateLink'), /in English/);
+  assert.equal(EN.t('monitoring.window.promoteLink'), 'Select captures for promotion');
+  assert.equal(EN.t('monitoring.alert.investigateLink'), 'Investigate with existing knowledge');
+  // A Ctrl-click keeps the browser default; a plain click adds one history entry, loads no page and puts the focus on the view heading.
+  for (const [path, name, address, view] of [[`${TOPIC}?window=${IDS.window}`, 'promote', `/monitoring/windows/${IDS.window}`, 'promotion-window'],
+    [`${TOPIC}?assessment=volume:${IDS.volume}`, 'investigate', `/monitoring/alerts/${recorded('volume').data.alert_id}`, 'investigation-alert']]) {
+    const m = await mounted({path}), entries = m.place.history.entries, node = m.inspector.querySelector(`[data-monitoring-link="${name}"]`);
+    const modified = event('click', {button: 0, ctrlKey: true}), plain = event('click', {button: 0});
+    node.dispatchEvent(modified);
+    await m.settle();
+    assert.deepEqual([entries.length, modified.defaultPrevented, m.place.pathname], [1, false, '/monitoring/topics/cushion']);
+    node.dispatchEvent(plain);
+    await m.settle();
+    assert.deepEqual([entries.length, plain.defaultPrevented, m.place.pathname, m.place.search], [2, true, address, '']);
+    assert.ok(m.one(`[data-monitoring-panel="${view}"]`), 'the view shows in the same document: no page load');
+    focused(m, m.one('[data-view-heading]'), 'the view heading');
+  }
 });
 
 test('E130: a pause of an activation that another tab replaced names the paused version one time; the next read shows the new one', async () => {

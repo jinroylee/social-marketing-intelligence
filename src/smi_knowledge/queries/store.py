@@ -36,6 +36,11 @@ def _freshness(member, max_age_seconds, now):
             'age_seconds': int(age), 'max_age_seconds': max_age_seconds}
 
 
+def _max_age(scope):
+    """The saved freshness threshold; a saved scope that is not an object has none, so a read can show the other values (S22 E26)."""
+    return scope.get('max_age_seconds') if isinstance(scope, dict) else None
+
+
 def _unknowns(member, claims):
     unknowns = [a['field'] + ':' + a['state'] for a in member.get('assertions', []) if a['state'] != 'observed']
     coverage = member.get('coverage', {})
@@ -161,7 +166,7 @@ class KnowledgeQueries:
                              'derivation_id': str(selected['derivation_id']), 'assertion_ids': [str(i) for i in selected['assertion_ids']],
                              'metric_ids': [str(i) for i in selected['metric_ids']], 'interpretation_ids': [str(i) for i in selected['interpretation_ids']], **selected['versions']}
                 manifest.append(reference)
-                members.append({**member, 'assertion_ids': reference['assertion_ids'], 'metric_ids': reference['metric_ids'], 'publication_id': publication_id, 'freshness': _freshness(member, row['query_scope']['max_age_seconds'], datetime.now(timezone.utc)),
+                members.append({**member, 'assertion_ids': reference['assertion_ids'], 'metric_ids': reference['metric_ids'], 'publication_id': publication_id, 'freshness': _freshness(member, _max_age(row['query_scope']), datetime.now(timezone.utc)),
                                 'unknowns': _unknowns(member, claims)})
                 interpretations.extend(claims)
         return {'result_id': result_id, 'workspace_id': self.workspace_id, 'scope': row['query_scope'], 'purpose': row['purpose'],

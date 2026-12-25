@@ -6,15 +6,14 @@ from datetime import datetime, timedelta, UTC
 
 import pytest
 
-from decisions_support import served
+from decisions_support import api, served
 from edge_cases.hostile import TAMPER_VALUES
 from psycopg import sql
 from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.recent.route import instant
 from smi_monitoring.recent.rules import StateUnreadable, TopicVersionConflict
-from smi_review import recent_views
 from live_x_support import DETECTION_END, posts_in, save_live_window
-from s20_support import digest, fill_observations, fill_windows, live_topic, set_stored
+from s20_support import UNREADABLE, digest, fill_observations, fill_windows, live_topic, set_stored
 from test_recent_monitoring import (END, NOW, OPERATOR, POLICY, READER, RECORD, SETTINGS, configured, fixture_route,
                                     no_external_io as recent_no_external_io)
 from test_review import request
@@ -323,12 +322,16 @@ def test_kept_window_page_renders_an_over_limit_integer(stack, tmp_path):
     tamper_sql(recent, window_id, "repeat('9',5000)")
     window = recent.read_window(window_id, READER)
     assert window['acquisition']['elapsed_seconds'] == '9' * 5000 and window['retrieval_bound_seconds'] is None
-    assert '9' * 5000 in recent_views.window(window)
     with recent.db.connect() as connection:
         assert recent.read_window_in_transaction(connection, window_id, READER) == window
+    # S22 AC15: the address serves the shell, and the window view reads MR5. MR5 gives the integer that its reader cannot hold as
+    # the unreadable value and keeps the other values of the window.
     with served(review_app(stack, recent, monitoring_operator=True)) as client:
         status, _, page = request(client.url, path='/monitoring/windows/' + window_id)
-    assert status == 200 and '9' * 5000 in page
+        assert status == 200 and '<section data-monitoring ' in page and '9' * 5000 not in page
+        status, read = client.get('/monitoring/windows/' + window_id)
+    assert status == 200 and read['data']['acquisition']['elapsed_seconds'] == UNREADABLE
+    assert read['data']['acquisition']['requests'] == 1 and len(read['data']['members']) == 2
 
 
 @pytest.mark.parametrize('column', ['captured_at', 'published_at', 'metric_measured_at', 'imported_at', 'retain_until'])
@@ -345,7 +348,9 @@ def test_the_older_reads_give_the_text_of_a_time_that_python_cannot_hold(stack, 
     timeline = recent.timeline('cushion', READER)['observations']
     assert [row[column] for row in timeline] == ['infinity'] * 2
     json.dumps([window, timeline])
-    assert recent_views.window(window).count('<dd>infinity</dd>') == 2
+    # S22 AC15: the window view reads MR5, which gives each capture time that Python cannot hold as the unreadable value.
+    status, read = api(review_app(stack, recent, monitoring_operator=True)).get('/monitoring/windows/' + window_id)
+    assert status == 200 and [member[column] for member in read['data']['members']] == [UNREADABLE] * 2
 
 
 @pytest.mark.parametrize('damage', DAMAGES, ids=['list', 'null', 'string', 'number', 'depth_33', 'digits_5000', 'depth_5000', 'digits_401'])
@@ -355,5 +360,7 @@ def test_the_kept_window_page_renders_each_damaged_capture_document(stack, tmp_p
     window_id = save_live_window(recent, OPERATOR, DETECTION_END, posts_in(DETECTION_END, 2))
     [first, _] = recent.read_window(window_id, READER)['observations']
     set_stored(recent.db, 'recent_x_observations', column, damage, {'id': first['observation_id']})
-    page = recent_views.window(recent.read_window(window_id, READER), 'token', True)
-    assert page.count('Capture detail') == 2 and 'DAMAGED' not in page
+    # S22 AC15: the window view reads MR5; each capture keeps its ID (the capture link) and no damaged marker leaves the read.
+    status, read = api(review_app(stack, recent, monitoring_operator=True)).get('/monitoring/windows/' + window_id)
+    assert status == 200 and len(read['data']['members']) == 2 and 'DAMAGED' not in json.dumps(read)
+    assert [member['observation_id'] for member in read['data']['members']] == [row['observation_id'] for row in recent.read_window(window_id, READER)['observations']]

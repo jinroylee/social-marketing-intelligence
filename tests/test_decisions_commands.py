@@ -413,6 +413,10 @@ S20_ROUTES = {('GET', '/monitoring/topics'), ('GET', '/monitoring/topics/(?P<top
               ('POST', '/monitoring/topics/(?P<topic_key>[^/]+)/pause'), ('POST', '/monitoring/topics/(?P<topic_key>[^/]+)/collections'),
               ('POST', '/monitoring/assessments/volume'), ('POST', '/monitoring/assessments/controversy')}
 S21_ROUTES = {('GET', '/monitoring/topics/(?P<topic_key>[^/]+)/history')}
+S22_ROUTES = {('GET', '/monitoring/alerts/(?P<method>[^/]+)/(?P<alert_id>[^/]+)/investigations'),
+              ('GET', '/monitoring/alert-investigations/(?P<investigation_id>[^/]+)'), ('GET', '/monitoring/windows/(?P<window_id>[^/]+)/promotions'),
+              ('GET', '/monitoring/promotions/(?P<promotion_id>[^/]+)'), ('POST', '/monitoring/alerts/(?P<method>[^/]+)/(?P<alert_id>[^/]+)/investigations'),
+              ('POST', '/monitoring/windows/(?P<window_id>[^/]+)/promotions')}
 S26_ROUTES = {('GET', '/spending'), ('GET', '/spending/operations'), ('GET', '/spending/operations/(?P<operation_id>[^/]+)'),
               ('GET', '/spending/tasks/(?P<task_id>[^/]+)'), ('POST', '/spending/scopes')}
 S30_ROUTES = {('GET', '/learning/campaigns/(?P<campaign_id>[^/]+)'), ('GET', '/learning/campaigns/(?P<campaign_id>[^/]+)/plans'),
@@ -428,8 +432,8 @@ def test_e64_s12_routes_are_r1_to_r19_and_no_tool_route(stack, tmp_path):
     assert decisions == S12_ROUTES | GOVERNED_ROUTES and len(decisions) == 19
     assert all(r.reasons for r in app.decisions.routes())
     routes = [(r.method, r.pattern) for r in app.api.routes]
-    assert len(routes) == len(set(routes)) == len(S10_ROUTES) + 19 + len(S13_ROUTES) + len(S14_ROUTES) + len(S15_ROUTES) + len(S16_ROUTES) + len(S18_ROUTES) + len(S20_ROUTES) + len(S21_ROUTES) + len(S26_ROUTES) + len(S30_ROUTES)
-    assert set(routes) == S10_ROUTES | S12_ROUTES | GOVERNED_ROUTES | S13_ROUTES | S14_ROUTES | S15_ROUTES | S16_ROUTES | S18_ROUTES | S20_ROUTES | S21_ROUTES | S26_ROUTES | S30_ROUTES
+    assert len(routes) == len(set(routes)) == len(S10_ROUTES) + 19 + len(S13_ROUTES) + len(S14_ROUTES) + len(S15_ROUTES) + len(S16_ROUTES) + len(S18_ROUTES) + len(S20_ROUTES) + len(S21_ROUTES) + len(S22_ROUTES) + len(S26_ROUTES) + len(S30_ROUTES)
+    assert set(routes) == S10_ROUTES | S12_ROUTES | GOVERNED_ROUTES | S13_ROUTES | S14_ROUTES | S15_ROUTES | S16_ROUTES | S18_ROUTES | S20_ROUTES | S21_ROUTES | S22_ROUTES | S26_ROUTES | S30_ROUTES
     assert not any('tool' in pattern for _, pattern in routes)
     assert not any(r.reasons for r in app.api.routes if (r.method, r.pattern) in S10_ROUTES)
 

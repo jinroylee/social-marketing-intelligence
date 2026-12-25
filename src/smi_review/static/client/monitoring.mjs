@@ -19,6 +19,7 @@ import {METRIC_MEANING, MONITORING_DISPLAY as M, MONITORING_FIELD_TEXT as LABEL,
 import {CONFLICT_EVENT, INTEGER_SETTINGS, NEW_TOPIC, SETTINGS, fieldErrors, initialMonitoring, isDirty, newTopicRead, newerVersion, offers,
   reduceMonitoring, topicRead} from './monitoring-form.mjs';
 import {mountHistoryPanel} from './monitoring-history-view.mjs';
+import {mountInvestigation, readInvestigationAddress} from './investigation.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const TOPIC_KEY = /^[a-z0-9_-]{1,80}$/;
@@ -35,6 +36,9 @@ const code = value => (typeof value === 'string' ? value : null);
 export function readAddress(pathname) {
   let parts;
   try { parts = pathname.split('/').slice(1).map(decodeURIComponent); } catch { parts = pathname.split('/').slice(1).map(() => ''); }
+  // S22: the window, alert, investigation and promotion views of M2.
+  const m2 = readInvestigationAddress(parts);
+  if (m2 !== null) return m2;
   const [, kind, id] = parts;
   const record = UUID.test(id ?? '') ? id : null;
   if (kind === 'observations') return {view: 'capture', id: record};
@@ -93,6 +97,11 @@ const TITLE = Object.freeze({
   controversy: tr => tr.t('monitoring.title.controversy'),
   volumeAssessment: tr => tr.t('monitoring.title.volumeAssessment'),
   controversyAssessment: tr => tr.t('monitoring.title.controversyAssessment'),
+  window: tr => tr.t('promotion.title.window'),
+  volumeAlert: tr => tr.t('investigation.title.volumeAlert'),
+  controversyAlert: tr => tr.t('investigation.title.controversyAlert'),
+  investigation: tr => tr.t('investigation.title.record'),
+  promotion: tr => tr.t('promotion.title.record'),
 });
 const HISTORY_TITLE = Object.freeze({
   volume: tr => tr.t('monitoring.assessments.volumeTitle'),
@@ -281,7 +290,7 @@ function pager(k, name, cursor, next, turn) {
 function windowNodes(k, data, nav, {cursor, turn}) {
   const kind = M.window, id = code(data?.window_id);
   return [k.text('h3', tr => tr.t('monitoring.window.title'), {'data-monitoring-title': 'window'}), ...windowSummary(k, kind, data, nav),
-    ...(id ? [k.link(`/monitoring/windows/${id}`, tr => tr.t('monitoring.window.promoteLink'), 'promote')] : []),
+    ...(id ? [nav.link(k, `/monitoring/windows/${id}`, tr => tr.t('monitoring.window.promoteLink'), 'promote')] : []),
     ...k.fields(kind, data, 'collected_by', 'imported_at', 'support_permitted'),
     k.section('current_permissions', LABEL.current_permissions, ...k.all(kind.fields.current_permissions, data?.current_permissions)),
     k.section('window-settings', LABEL.configuration, ...k.all(kind.fields.configuration, data?.configuration)),
@@ -355,7 +364,7 @@ function assessmentNodes(k, data, nav) {
   nodes.push(...k.fields(kind, data, 'recorded_by', 'actor_kind', 'recorded_at', 'assessment_id'));
   if (UUID.test(data.alert_id)) {
     nodes.push(...k.fields(kind, data, 'alert_id', 'notification_id'),
-      k.link(`/monitoring/${volume ? 'alerts' : 'semantic-alerts'}/${data.alert_id}`, tr => tr.t('monitoring.alert.investigateLink'), 'investigate'));
+      nav.link(k, `/monitoring/${volume ? 'alerts' : 'semantic-alerts'}/${data.alert_id}`, tr => tr.t('monitoring.alert.investigateLink'), 'investigate'));
   } else nodes.push(k.note(tr => tr.t('monitoring.alert.none'), 'no-alert'));
   const headings = volume ? {baseline: tr => tr.t('monitoring.volume.baselineWindow'), detection: tr => tr.t('monitoring.volume.detectionWindow')}
     : {window: tr => tr.t('monitoring.assessment.window')};
@@ -499,6 +508,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
       paged(`/monitoring/assessments?method=${method}${topic === null ? '' : `&topic=${topic}`}`, cursor)];
   }
   const windowKey = id => `monitoring-window:${id}:${cursorOf(`window:${id}`)}`;
+  const windowRead = id => [windowKey(id), paged(`/monitoring/windows/${id}`, cursorOf(`window:${id}`))];
   /** The freshness key and the path of each read that the shown view needs. A malformed key or ID needs none (AC11). */
   function wanted() {
     const reads = new Map(), {view, topic, method, id} = address;
@@ -519,6 +529,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     if (view === 'assessment' && id !== null) reads.set(`monitoring-assessment:${method}:${id}`, `/monitoring/assessments/${method}/${id}`);
     if (selection?.kind === 'window') reads.set(windowKey(selection.id), paged(`/monitoring/windows/${selection.id}`, cursorOf(`window:${selection.id}`)));
     if (selection?.kind === 'assessment') reads.set(`monitoring-assessment:${selection.method}:${selection.id}`, `/monitoring/assessments/${selection.method}/${selection.id}`);
+    for (const [key, path] of investigation.sharedReads()) reads.set(key, path);  // S22: the MR5 and MR8 keys of the M2 views
     return reads;
   }
   /** Close each key that the view no longer needs and open each missing one. */
@@ -552,9 +563,11 @@ export function mountMonitoring({document, api, translator, freshness, inspector
         let seq = receipt;
         receipt = null;
         if (topic !== null && seq === null) { dispatch({type: 'readStarted', topic}); seq = form.next_seq; }
+        const ticket = investigation.started(key);  // S22 R1: the read number of the MR5 read of the open window view
         const response = await api.read(path, {signal});
         if (closed) return response;
         if (seq !== null) answerRead(topic, seq, response);
+        if (current()) investigation.answered(key, ticket, response);
         if (key === 'runtime-health' && response.kind !== 'read' && current()) { health = {...health, failed: true}; render(); }
         return response;
       },
@@ -571,6 +584,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
         // A failed read after the lease ended keeps the more exact state of the end.
         const ended = ['expired', 'withheld', 'invalid_metadata'].includes(entry.state) && (state === UNAVAILABLE || state === 'loading');
         Object.assign(entry, {state: ended ? entry.state : state, data: undefined});
+        investigation.ended(key, reason);
         render();
       }});
     entry.view.refresh('explicit');
@@ -914,6 +928,10 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   const filterOptions = optionList(filterField);
   // The interval history (S21) has its own reducer, its own freshness view and its own rendering.
   const stream = mountHistoryPanel({document, api, translator, freshness, nav});
+  // S22: the M2 views. They use the shared MR5 and MR8 keys of `resources` and the live region of M1.
+  const say = text => { const node = K.make('p'); node.textContent = text(translator); live.replaceChildren(node); };
+  const investigation = mountInvestigation({document, api, translator, freshness, newId, nav, go, kit, say, enable, requestRender: () => render(),
+    syncShared: () => sync(), windowRead, cursorOf, turnPage, resource, retry, views: {windowNodes, captureNodes, assessmentNodes, stateNodes}});
   const LAYOUT = {
     topics: [panel['topic-list'].node, newTopic.node, panel.snapshots.node],
     topic: [settings.node, polling.node, stream.node, panel['last-collection'].node, collect.node, volume.node, controversy.node, panel.windows.node, panel.captures.node,
@@ -921,6 +939,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     assessments: [filterField.node, panel.history.node],
     capture: [panel.capture.node],
     assessment: [panel.assessment.node],
+    ...investigation.layout,
   };
   mount.replaceChildren(live, heading.node, message.node, ...Object.values(LAYOUT).flat());
 
@@ -1032,7 +1051,8 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   }
 
   // Rendering --------------------------------------------------------------------------------------------------------------
-  const titleKey = () => (address.view === 'assessments' ? address.method : address.view === 'assessment' ? `${address.method}Assessment` : address.view);
+  const titleKey = () => (address.view === 'assessments' ? address.method : address.view === 'assessment' ? `${address.method}Assessment`
+    : address.view === 'alert' ? `${address.method}Alert` : address.view);
   const isMissing = () => address.id === null || address.topic === null || filter === undefined
     || address.view === 'topic' && !topicData.has(address.topic) && resource(`monitoring-topic:${address.topic}`).state === 'missing';
 
@@ -1075,6 +1095,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
       const key = `monitoring-assessment:${method}:${id}`, entry = resource(key);
       panel.assessment.update([key, entry.state, entry.data], k => (entry.state === 'shown' ? assessmentNodes(k, entry.data, nav) : stateNodes(k, entry.state, retry(key))));
     }
+    investigation.render(missing);
     renderInspector();
     // A focus move waits for the render of its event, so it sees the controls that this state offers.
     const move = focusNext;
@@ -1138,6 +1159,8 @@ export function mountMonitoring({document, api, translator, freshness, inspector
       if (form.open !== null) dispatch({type: 'leaveTopic', topic: form.open});
       if (target !== null) dispatch({type: 'openTopic', topic: target});
     }
+    // S22: a newly opened window view reads its shared MR5 key again, so that the reducer numbers that read.
+    for (const key of investigation.route(address, location.search)) { const entry = resources.get(key); resources.delete(key); entry?.view.close(); }
     sync();
     stream.address(address.view === 'topic' ? address.topic : null, selection?.kind === 'window' ? selection.id : null);
     depth -= 1;
@@ -1157,6 +1180,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     live.replaceChildren();
     for (const part of parts) part.relabel();
     stream.relabel();
+    investigation.relabel();
     if (address.view !== null) document.title = `${TITLE[titleKey()](translator)} · Social Marketing Intelligence`;
     render();
   });
@@ -1171,9 +1195,12 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     get state() { return form; },
     /** The interval history panel, for the tests. */
     stream,
+    /** The M2 views (S22), for the tests: `state` holds each value that they keep. */
+    investigation,
     close() {
       closed = true;
       stream.close();
+      investigation.close();
       unsubscribe();
       events?.removeEventListener('popstate', popstate);
       events?.removeEventListener('keydown', keydown);

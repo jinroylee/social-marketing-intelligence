@@ -72,10 +72,8 @@ def test_e46_the_route_tables_list_the_reads_the_commands_the_shells_and_the_kep
     assert table_routes(subsection('M1 screen')) == [
         'GET /monitoring/topics', 'GET /monitoring/topics/{key}', 'GET /monitoring/observations/{id}', 'GET /monitoring/assessments',
         'GET /monitoring/semantic-assessments', 'GET /monitoring/assessments/{id}', 'GET /monitoring/semantic-assessments/{id}']
-    assert table_routes(subsection('Monitoring pages that stay in English')) == [
-        'GET /monitoring/windows/{id}', 'POST /monitoring/windows/{id}/promote', 'GET /monitoring/alerts/{id}', 'POST /monitoring/alerts/{id}/investigations',
-        'GET /monitoring/semantic-alerts/{id}', 'POST /monitoring/semantic-alerts/{id}/investigations', 'GET /monitoring/alert-investigations/{id}',
-        'GET /monitoring/promotions/{id}', '/investigations', '/investigations/{id}', '/insights/{id}']
+    # S22 AC15 and AC16: the window, alert, alert investigation and promotion pages are retired; three English pages stay.
+    assert table_routes(subsection('Monitoring pages that stay in English')) == ['/investigations', '/investigations/{id}', '/insights/{id}']
     assert re.findall(r'`(POST [^`]+)`', subsection('Monitoring routes retired by S20')) == list(RETIRED)
     others = [route for route in table_routes(read(REVIEW).replace(section(REVIEW, M1_HEADING), '')) if route in RETIRED]
     assert others == []
