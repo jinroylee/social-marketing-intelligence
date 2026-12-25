@@ -118,7 +118,9 @@ class AlertInvestigations:
 
         The order is: arguments, knowledge frontier lock, recent workspace lock, alert existence,
         the `alert-context` lock and the saved request, damaged alert windows (`StateUnreadable`),
-        alert support, the limit of 5,000, then the KB query. The existence and saved-request
+        alert support, the limit of 5,000, then the KB query. A KB query that meets a stored value
+        that its owner cannot decode (`_DAMAGE`) raises `StateUnreadable` and writes no row; its
+        refusals (`EvidenceError`) keep their meaning (S22-R1D2). The existence and saved-request
         checks read no window, capture, policy or KB value, so an exact replay is not refused for
         a damaged or withdrawn window and reads no KB result. A caller ``connection`` keeps the
         locks through the caller's commit.
@@ -155,8 +157,12 @@ class AlertInvestigations:
             dependencies = [{'window_id': w['window_id'], 'observation_ids': [o['observation_id'] for o in w['observations']]}
                             for w in windows.values() if w]
             investigation_id = str(uuid.uuid4())
-            query = self.queries.search(QueryScope(text=window['configuration']['query'], limit=20), actor,
-                request_id='alert-context:' + investigation_id, purpose='display', include_synthetic=include_synthetic, connection=connection)
+            try:
+                with connection.transaction():
+                    query = self.queries.search(QueryScope(text=window['configuration']['query'], limit=20), actor,
+                        request_id='alert-context:' + investigation_id, purpose='display', include_synthetic=include_synthetic, connection=connection)
+            except _DAMAGE as error:
+                raise StateUnreadable from error
             connection.execute('INSERT INTO monitoring_alert_investigations(id,workspace_id,request_id,request_digest,alert_kind,alert_id,query_result_id,recent_dependencies,method_version,include_synthetic,recorded_by,actor_kind,recorded_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
                 (investigation_id, self.workspace_id, request_id, digest, kind, alert_id, query['result_id'], Jsonb(dependencies), self.method_version, include_synthetic, actor.actor_id, actor.kind, datetime.now(timezone.utc)))
             return investigation_id, True
