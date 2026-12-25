@@ -178,6 +178,8 @@ export function mountLearning({document, api, translator, freshness, history, lo
     const f = formState(state(), 'note');
     return {shortlist_id: f.chosen_shortlist ?? newest(shortlistRows())?.shortlist_id ?? null, text: ''};
   }
+  /** E172: the current brief document cannot be read: the brief, its `objective` or its `product_ids` is the marker. */
+  const briefUnreadable = brief => [brief, brief?.objective, brief?.product_ids].some(value => value?.state === 'unreadable');
   const shown = form => {
     const f = formState(state(), form);
     if (f.draft !== null) return f.draft;
@@ -223,7 +225,9 @@ export function mountLearning({document, api, translator, freshness, history, lo
     const s = state(), f = formState(s, form), on = offers(s, form);
     if (form === 'plan' || form === 'note') {
       const draft = shown(form);
-      const problems = f.draft === null ? {} : form === 'plan' ? planProblems(draft, draft.gaps === UNTOUCHED_GAPS ? defaultGaps() : undefined) : noteProblems(draft);
+      const found = form === 'plan' ? planProblems(draft, draft.gaps === UNTOUCHED_GAPS ? defaultGaps() : undefined) : noteProblems(draft);
+      // Before the first edit only a bound problem of the prefilled stored values shows (E174), not a field that is still empty.
+      const problems = f.draft !== null ? found : Object.fromEntries(Object.entries(found).filter(([, problem]) => problem.kind === 'tooLong'));
       for (const [key, target] of fields) {
         if (!key.startsWith(`${form}.`)) continue;
         const name = key.slice(form.length + 1), problem = problems[name === 'shortlist' ? 'shortlist_id' : name];
@@ -264,6 +268,11 @@ export function mountLearning({document, api, translator, freshness, history, lo
 
   function planForm() {
     const s = state(), on = offers(s, 'plan');
+    if (!on.edit && briefUnreadable(main.data?.brief)) {
+      const panel = make('section', {'data-learning-panel': 'briefUnreadable'});
+      panel.append(make('h2', {}, tr.t('learning.plan.heading')), make('p', {'data-learning-note': 'briefUnreadable'}, tr.t('learning.plan.briefUnreadable')));
+      return panel;
+    }
     if (!on.edit) {
       const panel = make('section', {'data-learning-panel': 'needShortlist'});
       panel.append(make('h2', {}, tr.t('learning.plan.needShortlist')), make('p', {}, tr.t('learning.plan.needShortlistBody')));

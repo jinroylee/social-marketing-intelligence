@@ -3,7 +3,8 @@
  *
  * `learningDisplay(kind, value)` and `learningDisplayAt(kind, value, path)` are the one total render function over the shared engine
  * `createDisplay` of `catalogs.mjs`. Null gives `learning.value.none` (or the null text of the leaf), the unreadable value and a wrong
- * JSON type give `learning.value.unreadable`, and a code outside its map gives `learning.code.unknown`. The result is `{text, codes}`;
+ * JSON type give `learning.value.unreadable`, and a code outside its map gives `learning.code.unknown` (a reason gives
+ * `learning.reason.unknown`, E128). The result is `{text, codes}`;
  * the screen shows `text(tr)` as a text node and puts the codes in `data-value`.
  *
  * Each code map is `catalogMap('learning.<name>.')`: its codes are the catalog keys of the namespace, and
@@ -42,6 +43,10 @@ const ID = leaf(DATA, 'id'), TEXT = leaf(DATA, 'text'), WHEN = leaf(TIME, 'time'
 /** A user-supplied plan value: null shows `learning.value.unknown` (P37); `planFact` also shows `""` so. */
 const FACT = leaf(DATA, 'text', 'unknownValue');
 const codes = name => leaf(code(LEARNING_MAPS[name]), 'code');
+/** The reason leaf (E128): a code outside `LEARNING_MAPS.reason` takes the `unknown` entry of its second map. No other map has an
+ * `unknown` entry, so each other code leaf keeps `learning.code.unknown`. */
+const REASON_UNKNOWN = Object.freeze({unknown: tr => tr.t('learning.reason.unknown')});
+const REASON = leaf(code(LEARNING_MAPS.reason, REASON_UNKNOWN), 'code');
 const required = name => Object.freeze({...codes(name), required: true});
 const rec = fields => Object.freeze({...record(fields), leaf: 'record'});
 const many = item => Object.freeze({...list(item), leaf: 'list'});
@@ -81,13 +86,13 @@ export const LEARNING_DISPLAY = Object.freeze({
       original_text: TEXT, original_language: required('originalLanguage'), source_published_at: none(WHEN, 'notRecorded')}))})),
     source_count: N, sources_truncated: YES_NO, submission: required('submission'), truncated_fields: many(TEXT)}),
   receipt: rec({status: required('receipt'), plan_id: ID, note_id: ID, packet_id: ID, version: N}),
-  error: rec({reason: codes('reason')}),
+  error: rec({reason: REASON}),
   campaignRow: rec({campaign_id: ID, created_at: WHEN, owner_id: TEXT, brief_version: N, shortlist_version: N, objective: TEXT, brand_id: TEXT,
     target_market: TEXT}),
 });
 
 const VIEW = createDisplay({fields: LEARNING_FIELDS, none: text('none'), unreadable: text('unreadable'), unknown: text('unknown'),
-  yes: text('yes'), no: text('no'), name: 'learning'});
+  yes: text('yes'), no: text('no'), unknownEntry: true, name: 'learning'});
 
 /** Show one P1 value of the schema kind `kind`. Total: each value gives `{text, codes}`, and no branch shows a raw code, a field name
  * or JSON text. */
@@ -101,7 +106,7 @@ export function planFact(value) { return VIEW.display(FACT, value === '' ? null 
 
 /** The text of a P1 reason: its `LEARNING_MAPS.reason` text, else `learning.reason.unknown` (E128). */
 export function reasonText(reason) {
-  return typeof reason === 'string' && Object.hasOwn(LEARNING_MAPS.reason, reason) ? LEARNING_MAPS.reason[reason] : tr => tr.t('learning.reason.unknown');
+  return typeof reason === 'string' && Object.hasOwn(LEARNING_MAPS.reason, reason) ? LEARNING_MAPS.reason[reason] : REASON_UNKNOWN.unknown;
 }
 
 // Import-time check: each record key below the roots has a `learning.field.*` label, and each leaf has a kind of LEAF_KINDS.

@@ -424,6 +424,12 @@ class LearningReads:
                 raise EvidenceError(LEARNING_REQUEST_CONFLICT)
         return check
 
+    def _lock(self, request_id: str) -> Callable[[Any], None]:
+        """The lock half of the request rule (S30-GF2): the request lock only, no decision; LC3 takes it first in its transaction."""
+        def lock(connection) -> None:
+            self.planning.request_lock(request_id, connection=connection)
+        return lock
+
     # Reads.
 
     def campaign(self, context, campaign_id: str) -> ApiRead:
@@ -517,9 +523,11 @@ class LearningReads:
 
     def export(self, context, command: dict) -> ApiRead:
         """LC3: export one review packet through ``OperationalReviews.export_with_disposition``; no review record is written."""
+        # S30-GF2: the request lock comes first in the owner transaction; the conflict decision stays at the guard.
         result = owner_call(self.reviews.export_with_disposition, command['result_kind'], command['result_id'], self.actor(),
                             request_id=PACKET_REQUEST + command['request_id'], include_synthetic=False,
-                            guard=self._guard(command['request_id'], 'packet', None), post=True)
+                            guard=self._guard(command['request_id'], 'packet', None),
+                            lock=self._lock(command['request_id']), post=True)
         if result['disposition'] == 'support_unavailable':
             raise p1_fault(REVIEW_SUPPORT_UNAVAILABLE, post=True)
         receipt = {'status': result['disposition'], 'packet_id': result['packet_id']}

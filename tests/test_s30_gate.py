@@ -41,7 +41,7 @@ def lc3(case, body):
 
 
 def lr3(case):
-    return case['p1'].get(f'/learning/campaigns/{case["campaign_id"]}/notes')
+    return case['p1'].get(f'/learning/campaigns/{case["campaign_id"]}/notes?limit=20')
 
 
 def export(case):
@@ -184,7 +184,9 @@ def test_e179_lr3_and_lc2_on_the_same_support_do_not_deadlock(campaigns, stack, 
             (written, receipt), (shown, page) = write.result(120), read.result(120)
         assert (written, shown) == (200, 200), (head, receipt, page)
         assert page['content_state'] == 'governed'
-        assert page['data']['note_count'] in (head, head + 1) and len(page['data']['notes']) == page['data']['note_count']
+        # One consistent state: the count is that before or after the concurrent note, and the page (limit 20) shows its newest notes.
+        count = page['data']['note_count']
+        assert count in (head, head + 1) and [note['version'] for note in page['data']['notes']] == list(range(count, max(count - 20, 0), -1))
     assert counts(case['db'])['decision_note_revisions'] == 21
 
 
