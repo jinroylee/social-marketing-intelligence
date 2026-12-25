@@ -63,3 +63,4 @@ Independent acceptance tests ran at the product head. The differences that they 
 - Intermittent database tests can fail at random in full runs and pass alone. They are not S30.
 - The protected files and the 6 test entries wait for owner approval at sign-off (S30-Q6; pre-approved).
 - Round 2 and 3 correct only MAJOR and BLOCKER findings; MINOR findings become known issues.
+- Known open defect (E179, G25): with four concurrent calls (two LR3 reads, one LC2 command, one LR5 read) a lock conflict can still give 503 to the LR3 reads. The Implementor fixed the LR3/LC2 order at gate fix 1, and a rare case remains. The correction round fixes it. Report it only with new evidence (a different pair of calls or a different lock).
