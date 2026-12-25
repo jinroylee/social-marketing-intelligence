@@ -442,7 +442,8 @@ class KnowledgeStore:
             self._purge_withdrawn(connection, withdrawn)
             # Source locks precede copy locks, matching preparation/publication.
             # Refresh values after locking so a concurrent tombstone stays final.
-            rows = connection.execute(selection + ' FOR UPDATE OF a', (self.workspace_id, list(interpretation_ids))).fetchall()
+            # Readers share the rows: they never wait for each other, and a purge waits for them.
+            rows = connection.execute(selection + ' FOR SHARE OF a', (self.workspace_id, list(interpretation_ids))).fetchall()
             output = {}
             for row in rows:
                 observation_id = str(row["observation_id"])

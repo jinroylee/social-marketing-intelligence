@@ -134,7 +134,7 @@ class KnowledgeQueries:
         """Reopen exact actual support under current purpose policy, never rerunning search.
 
         With ``ordered_locks`` a result of several publications first takes every source and interpretation lock in ID
-        order (``_lock_support``). A caller asks for it when it runs beside another locker of the same interpretations.
+        order (``_lock_support``). The P1 paths and the packet operations ask for it (E179).
         """
         actor.require_workspace(self.workspace_id)
         if purpose not in {'display', 'process'}:
@@ -193,15 +193,16 @@ class KnowledgeQueries:
                            "'{logical_terms}','[]'::jsonb,false) WHERE id=%s AND jsonb_typeof(query_scope)='object'", (result_id,))
 
     def _lock_support(self, rows, actor, *, include_synthetic, connection) -> None:
-        """Take every source lock and then every interpretation lock of a saved result, each in ID order.
+        """Take every source lock and then every shared interpretation lock of a saved result, each in ID order.
 
         The materialization reads one publication after the other, and the publications hold the interpretation IDs in no
-        common order. Without this step two concurrent reads of the same support can wait for each other.
+        common order. Readers share the rows and never wait for each other; the order counts beside a search or a purge,
+        which lock the rows for update in ID order.
         """
         self.publications.evidence.validity(tuple((str(row['observation_id']), str(row['derivation_id'])) for row in rows), actor,
                                             include_synthetic=include_synthetic, connection=connection)
         connection.execute('SELECT a.id FROM knowledge_assertions a JOIN knowledge_runs r ON r.id=a.run_id '
-                           'WHERE r.workspace_id=%s AND a.id=ANY(%s::uuid[]) ORDER BY a.id FOR UPDATE OF a',
+                           'WHERE r.workspace_id=%s AND a.id=ANY(%s::uuid[]) ORDER BY a.id FOR SHARE OF a',
                            (self.workspace_id, [i for row in rows for i in row['interpretation_ids']]))
 
     def statuses(self, result_id: str, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> dict[str, dict[str, bool]]:
