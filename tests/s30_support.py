@@ -11,7 +11,7 @@ import json
 import shutil
 import subprocess
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 from psycopg import sql
@@ -33,7 +33,7 @@ NODE = shutil.which('node') or 'node'
 MARKER = {'state': 'unreadable', 'code': 'learning_value_unreadable'}
 
 
-def publish_posts(stack, native_id: str, captions: tuple[str, ...] = (), *, captured_at=datetime(2026, 10, 1, tzinfo=timezone.utc)):
+def publish_posts(stack, native_id: str, captions: tuple[str, ...] = (), *, captured_at=datetime(2026, 10, 1, tzinfo=UTC)):
     """Publish one account observation that holds one post subject for each caption (several posts in one observation)."""
     db = stack[0]
     run_id, observation = ingest_account(stack, native_id=native_id, captured_at=captured_at)
@@ -60,6 +60,41 @@ def current(stack, accounts: dict[str, tuple[str, ...]] | None = None):
     store, campaign = current_campaign(stack)
     observations = {name: publish_posts(stack, name, captions) for name, captions in accounts.items()}
     return store, campaign, recommend(store, campaign), observations
+
+
+def build(stack, accounts: dict[str, tuple[str, ...]] | None = None) -> dict:
+    """One P1 scenario over ``current``: the owners, the campaign IDs, the generated shortlist and a ``P1`` application."""
+    store, campaign, shortlist_id, observations = current(stack, accounts)
+    reviews(stack)
+    return {'stack': stack, 'db': stack[0], 'store': store, 'campaign': campaign, 'campaign_id': campaign['campaign_id'],
+            'brief_id': campaign['brief_id'], 'shortlist_id': shortlist_id, 'observations': observations, 'p1': P1(stack[0])}
+
+
+def curate(store, shortlist_id: str, request_id: str = 'curate') -> str:
+    """A human successor of a generated shortlist (status ``draft``, actor ``human``) with its first selection; returns its ID."""
+    from smi_campaigns import Selection
+    original = store.read_shortlist(shortlist_id, HUMAN)
+    first = original['selected'][0]
+    return store.save_shortlist(original['comparison_id'], (Selection(first['candidate_id'], 'Investigate this account.', (), ()),), HUMAN,
+                                confirmed=False, expected_version=original['current_shortlist_version'], request_id=request_id,
+                                source_shortlist_id=shortlist_id)['shortlist_id']
+
+
+class Statements:
+    """Record the text of each SQL statement that psycopg sends while installed (the E15 and E149 statement log)."""
+
+    def __init__(self, monkeypatch):
+        import psycopg
+        self.texts: list[str] = []
+        original = psycopg.Cursor.execute
+
+        def execute(cursor, query, *args, **options):
+            self.texts.append(query.as_string(cursor.connection) if hasattr(query, 'as_string') else str(query))
+            return original(cursor, query, *args, **options)
+        monkeypatch.setattr(psycopg.Cursor, 'execute', execute)
+
+    def writes(self) -> list[str]:
+        return [text for text in self.texts if text.lstrip().split(None, 1)[0].upper() in {'INSERT', 'UPDATE', 'DELETE'}]
 
 
 def reviews(stack, **options) -> OperationalReviews:
@@ -120,7 +155,7 @@ def packet_body(result_id: str, kind: str = 'recommendation', *, request_id: str
 
 
 def reason(envelope: dict):
-    return envelope['error'].get('reason', 'absent')
+    return envelope.get('error', {}).get('reason', 'absent')
 
 
 def counts(db) -> dict[str, int]:
@@ -149,5 +184,5 @@ def render(view: str, identifier: str | None, routes: dict, locale: str = 'en', 
     return json.loads(process.stdout)
 
 
-__all__ = ['AUTOMATION', 'HUMAN', 'MARKER', 'P1', 'counts', 'current', 'note_body', 'packet_body', 'plan_body', 'plan_document',
+__all__ = ['AUTOMATION', 'HUMAN', 'MARKER', 'P1', 'Statements', 'build', 'counts', 'curate', 'current', 'note_body', 'packet_body', 'plan_body', 'plan_document',
            'planning', 'publish_posts', 'reason', 'recommend', 'render', 'reviews', 'revoke']
