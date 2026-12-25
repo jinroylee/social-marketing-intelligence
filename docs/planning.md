@@ -36,6 +36,8 @@ Plan heads and note heads are separate sequences for each campaign. A save locks
 
 `save_plan` and `add_note` check in this order (S30 PO1): the campaign lock, the optional `guard`, the saved request, the shortlist reference, the head, and then the brief, the catalog and the products (plan) or the support state and the citations (note). Thus an exact replay returns `duplicate` before any check of the current state, also after the head moved, the support was withdrawn or the brief was revised. A replay with a changed body or by another actor returns `planning_request_conflict`. `guard` is an optional callable of the caller connection. The P1 adapter uses it to keep one request ID for one P1 command on one campaign. Without `guard`, every result stays the same.
 
+`add_note` inserts its note support rows sorted by interpretation ID. The key check of each row locks its `knowledge_assertions` row, and the knowledge owner reads lock those rows sorted by ID too. Thus a note save and a governed note read (LR3) take the rows in one order and do not deadlock (S30 E179).
+
 `save_plan` reads the stored brief document as text (S30 PO2). These states give `planning_state_unreadable`, and the save writes nothing: a brief document that the owner cannot read, a brief without a readable `catalog_id`, `brand_id` or `product_ids`, a catalog that is gone (`knowledge_catalog_not_found`) and a catalog document that does not have the read shape. Another `EvidenceError` passes unchanged.
 
 `add_note` and `note_page` read each shortlist (`CampaignStore.read_shortlist`) before their transaction starts. A frozen knowledge-run shortlist reads through knowledge and ingestion owners that open their own connections. Inside the note transaction, these reads would wait for the support locks and the retention purge of that same transaction. `add_note` raises a refusal of this read at its usual place in the check order. In `note_page`, a shortlist that a newer note adds between the two reads counts as one that requires review.
@@ -47,7 +49,8 @@ S30 adds four reads for the P1 adapter. `read`, `contracts.py` and the schema do
 - `context(campaign_id, actor)` returns the LR1 campaign context from one REPEATABLE READ transaction: `learning_context` of the campaign owner (the current brief, the 50 newest shortlists and the count of all shortlists) and the two heads. It writes nothing.
 - `plan_page(campaign_id, actor, before=..., limit=...)` returns plan revisions below the version `before`, newest first.
 - `note_page(campaign_id, actor, before=..., limit=...)` returns decision notes in the same order. It also returns the governed owners of each shortlist of the page (`shortlist_owners` of the campaign owner) and keeps the installed retention purge.
-- `request_holder(request_id, connection=...)` takes the request lock `learning-request:<workspace>:<request_id>` and returns each plan or note that holds the P1 request ID.
+- `request_lock(request_id, connection=...)` takes only the request lock `learning-request:<workspace>:<request_id>` until the caller transaction ends. LC3 takes it first in its transaction, before its source locks.
+- `request_holder(request_id, connection=...)` takes the request lock and returns each plan or note that holds the P1 request ID.
 
 `plan_page` and `note_page` select each stored JSON column as text and each time only when it is finite. A stored value that its producer does not write becomes the unreadable sentinel at its own field. The other fields stay readable.
 
