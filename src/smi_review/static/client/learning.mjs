@@ -89,6 +89,8 @@ export function mountLearning({document, api, translator, freshness, history, lo
   let main = {state: 'loading', data: undefined}, lists = {}, shownSeq = 0;
   /** The receipt status of the last answer of each form, for the status text after its reads end F6. */
   const announced = new Map();
+  /** The form whose command answer came last: the status region speaks its status line (P05). */
+  let spoken = null;
   const fields = new Map();
 
   const state = () => states.get(id);
@@ -503,6 +505,7 @@ export function mountLearning({document, api, translator, freshness, history, lo
     const owner = control === null ? null : control.startsWith('export:') ? control.slice(0, control.lastIndexOf('.')) : control.split('.')[0];
     renderHeader();
     renderContent();
+    renderStatus();
     if (control === null) return;
     const controls = [...mount.querySelectorAll('[data-learning-control]')].map(node => node.getAttribute('data-learning-control'));
     const forms = [...mount.querySelectorAll('[data-learning-form-heading]')].map(node => node.getAttribute('data-learning-form-heading'));
@@ -519,6 +522,11 @@ export function mountLearning({document, api, translator, freshness, history, lo
     if (old === null) { render(); return; }
     const fresh = formMeta(form);
     old.replaceChildren(...[...(fresh.childNodes ?? fresh.children)]);
+    renderStatus();
+  }
+  function renderStatus() {
+    const s = state();
+    status.textContent = spoken === null || s === undefined ? '' : formStatus(spoken, formState(s, spoken));
   }
 
   // The reducer and its effects --------------------------------------------------------------------------------------------
@@ -555,6 +563,7 @@ export function mountLearning({document, api, translator, freshness, history, lo
         if (closed) return;
         const event = learningEvent(response);
         if (event.type !== 'uncertain') handles.delete(requestId);
+        if (campaign === id) spoken = form;
         dispatch({...event, form, requestId}, form, campaign);
       });
     },
@@ -600,6 +609,7 @@ export function mountLearning({document, api, translator, freshness, history, lo
     lists = {};
     shownSeq = 0;
     announced.clear();
+    spoken = null;
     if (view === 'campaign') {
       if (!states.has(id)) states.set(id, initialLearning(id));
       const campaign = id;
