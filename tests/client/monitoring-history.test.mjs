@@ -51,6 +51,7 @@ const MUTATIONS = [
   ['HF4 answer', 'HF4', '{page: shown, failure: null, focus: focusRow', '{failure: null, focus: focusRow'],
   ['HF4 another read key', 'HF4', 'changed(next, {page: null, failure: null, focus: null})', 'changed(next, {failure: null, focus: null})'],
   ['HF4 lease ended', 'HF4', ENDED, 'return step(changed(state, {focus: null, failure: reason}));'],
+  ['HF4 lease ended unavailable', 'HF4', 'ended(state, {reason}) {', 'ended(state, {reason}) { if (reason === UNAVAILABLE) return step(state);'],
   ['HF4 refused', 'HF4', REFUSED, "return step(changed(state, {focus: null, failure: UNAVAILABLE}), {kind: 'end', key: readKey(state)});"],
   ['HF4 topic left', 'HF4', OPENED, 'const next = {...initialHistory(), topic, selection, page: state.page};'],
   ['HF5 address with and without a window', 'HF5', 'return step(changed(state, {selection}));', 'return step(state);'],
