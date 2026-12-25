@@ -8,8 +8,8 @@ import pytest
 from decisions_support import served
 from live_x_support import BASELINE_END, DETECTION_END, posts_in, save_live_window
 from s20_support import M1, digest, live_topic
-from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
+from smi_monitoring.recent.rules import StateUnreadable
 from test_recent_monitoring import OPERATOR, SETTINGS, no_external_io as recent_no_external_io
 from test_monitoring_promotion import prepared
 from test_review import request
@@ -149,9 +149,11 @@ def test_s20_r1_c4_a_promotion_keeps_the_digits_and_refuses_an_unreadable_time(s
     with recent.db.connect() as connection:
         # The rows are made by `RecentMonitoring.poll`; the test writes values that the readers refuse.
         connection.execute("UPDATE recent_x_observations SET acquisition=jsonb_set(acquisition,'{bytes_read}',repeat('9',5000)::jsonb) WHERE id=%s", (first,))
-        connection.execute("UPDATE recent_x_observations SET captured_at='infinity' WHERE id=%s", (second,))
     assert promotion.promote(window['window_id'], (first,), OPERATOR, request_id='digits')['status'] == 'published'
+    with recent.db.connect() as connection:
+        # After this time the window is damaged (S22-G6).
+        connection.execute("UPDATE recent_x_observations SET captured_at='infinity' WHERE id=%s", (second,))
     before = digest(recent.db)
-    with pytest.raises(EvidenceError) as refused:
+    with pytest.raises(StateUnreadable) as refused:
         promotion.promote(window['window_id'], (second,), OPERATOR, request_id='time')
-    assert str(refused.value) == 'invalid_recent_x_time' and digest(recent.db) == before
+    assert type(refused.value) is StateUnreadable and digest(recent.db) == before
