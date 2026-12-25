@@ -403,6 +403,20 @@ test('E18, E120: the ten result items, and a metric with no method', async () =>
   assert.deepEqual([m.all('[data-history-tick="value"]').length, m.all('[data-history-row]').length], [0, 8]);
 });
 
+test('E66, S21-R1-C5: a row with an unknown status shows no number in the chart, the summary, the table and the accessible names', async () => {
+  const m = await mounted({server: {[POSTS]: answer('page', data => { data.intervals[1].status = 'future_status'; })}});
+  const point = m.point('12:00'), row = m.all('[data-history-row]')[1], cell = name => row.querySelector(`[data-history-field="${name}"]`).textContent, unreadable = EN.t('monitoring.value.unreadable');
+  assert.equal(point.getAttribute('aria-label'), `${time('12:00')}, Unrecognized value, ${unreadable}, Latest`);
+  assert.equal(point.querySelector('[data-history-marker]').getAttribute('data-history-marker'), 'none');
+  assert.deepEqual(['status', 'value', 'numerator', 'denominator'].map(cell), ['Unrecognized value', unreadable, unreadable, unreadable]);
+  assert.deepEqual(['value', 'numerator', 'denominator'].map(name => m.text(`[data-history-fact="${name}"] [data-history-field="${name}"]`)), [unreadable, unreadable, unreadable]);
+  assert.ok(m.item('source_coverage').startsWith('Unrecognized value') && m.item('evidence').startsWith(unreadable));
+  const texts = m.all('[data-history-value]').map(node => `${node.textContent} ${node.getAttribute('aria-label') ?? ''}`);
+  assert.ok(texts.some(text => text.includes('at least 10 posts')) && texts.length > 50);
+  assert.equal(texts.filter(text => text.trim() === '2').length, 1, 'only the tick 2 of the value axis');
+  assert.equal(texts.some(text => /at least 2 |2 captures/.test(text)), false);
+});
+
 test('E101: a window that is latest and selected has both marks, also in the status lane', async () => {
   const m = await mounted({query: `?window=${id('12:00')}`, server: {[POSTS]: answer('revoked', data => { data.latest_window_id = id('12:00'); data.intervals[1].window_id = id('12:00'); })}});
   assert.deepEqual([m.all('[data-history-latest]').length, band(m), m.one('[data-history-latest]').getAttribute('cy')], [1, 1, '208']);
