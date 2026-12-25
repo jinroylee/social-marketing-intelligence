@@ -586,7 +586,13 @@ export function mountLearning({document, api, translator, freshness, history, lo
       if (list === undefined) return;
       dropPages(name, 1);
       list.wanted = 1;
-      views.get(pageKey(name, list.owner, null))?.handle.refresh('explicit');
+      const handle = views.get(pageKey(name, list.owner, null))?.handle;
+      if (handle === undefined) return;
+      // A read that was pending before the receipt can show the list without the saved item. `refresh` then starts no read and
+      // gives the promise of the pending one, so the read of R4 starts when that one ends. A closed view starts no read.
+      const {generation} = handle.state;
+      const older = handle.refresh('explicit');
+      if (handle.state.generation === generation) older.then(() => handle.refresh('explicit'));
     },
   };
 
