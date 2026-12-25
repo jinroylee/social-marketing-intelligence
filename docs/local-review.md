@@ -746,8 +746,8 @@ The panel **Stream over time** is below the collection attempts of `GET /monitor
 - **Selection.** A point or a row of a window sets the query key `window=<window_id>`, and the inspector opens that window. The mark **Latest** stays on the newest window. The arrow keys, Home and End move between the points, and Enter or Space selects.
 - **Summary.** The panel shows the ten result items for the selected window, or for the latest window when none is selected. Market coverage is unknown in each case.
 - **Table.** The table has the same values, texts and reasons as the chart.
-- **Removal.** The chart, the summary and the table depend on one lease of the shared [freshness controller](#shared-client-foundation). When it ends, the panel removes all three at once. A failed read while the lease is live removes nothing.
-- **Restart.** When the server refuses a page position, the panel goes to the newest intervals one time and says so.
+- **Removal.** The chart, the summary and the table depend on one lease of the shared [freshness controller](#shared-client-foundation). When it ends, the panel removes all three at once. A read that fails without a 400 answer removes nothing while the lease is live. With no lease, it shows the failure state with a retry.
+- **Refused read.** A 400 answer of the shown page ends it at once, also while the lease is live. With a page position, the panel goes to the newest intervals one time and says so. With another metric, it goes to `posts`. With `posts` and no page position, it shows the failure state with a retry.
 
 The state is the pure reducer of `monitoring-history.mjs`. `tests/client/monitoring-history-check.mjs` checks it in each order of its events to depth 9.
 

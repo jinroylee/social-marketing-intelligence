@@ -230,7 +230,7 @@ Times without a date are of the UTC day of H1. "H1" as input means MR10 of H1 fo
 | E18 | S21-A05 | MR10 `metric=coded_negative_share` with no series | 200; eight rows of H1; each `point` null; the chart shows the text of `method_not_installed` and no y tick | AC7, AC10 |
 | E19 | S21-A05 | Saturated live window with 10 posts | `bound` `lower_bound`, row `collected`; lower-bound marker; "at least 10" in the chart, table and summary | AC5, AC11 |
 | E20 | S21-A06, C6.12 | Panel open; revoke the display right; the timer fires | the next answer has no value; chart, summary and table show the reason text; no page load; one MR10 read | AC9, AC14 |
-| E21 | S21-A06 | As E20, but each later read fails | the values stay until the deadline of the last answer, then the failure state with a retry | AC9, AC14 |
+| E21 | S21-A06 | As E20, but each later read fails as in FR4 | the values stay until the deadline of the last answer, then the failure state with a retry | AC9, AC14 |
 | E22 | S21 §Invariants | Offline window with `collection_status` `complete` and 0 members | `value` 0, `bound` `exact`, `denominator` 0; the zero text | AC5, AC11 |
 | E23 | S21 §Invariants | Live window with class `incomplete` and 0 members | `partial`, `value` 0, `lower_bound`; "at least 0"; no zero text and no zero marker | AC5, AC11 |
 | E24 | S21 §Invariants | Offline window with `collection_status` `missing` | `missing`, `collection_missing`; `value` null; the window stays selectable | AC2, AC5 |
@@ -298,7 +298,7 @@ Times without a date are of the UTC day of H1. "H1" as input means MR10 of H1 fo
 | E86 | C6.13 | Each control event that `offers` does not give, in each reached state | the state is the same object; no effect | AC13, AC16 |
 | E87 | C6.13 | Each mutation of AC16 | the checker names the broken rule | AC16 |
 | E88 | C6.12 | A read of the shown key started before a policy change and arrived after it | the shared controller rule; the next revalidation removes the values; no older answer replaces a newer one | AC14 |
-| E89 | C6.12 | Envelope of MR10 for each content state: governed, withheld, expired metadata, invalid metadata, error with a lease, error with no lease | shown; cleared; cleared; cleared; kept to the deadline; failure state | AC14 |
+| E89 | C6.12 | Envelope of MR10 for each content state: governed, withheld, expired metadata, invalid metadata, error of FR4 with a lease, error of FR4 with no lease | shown; cleared; cleared; cleared; kept to the deadline; failure state | AC14 |
 | E90 | C6.12 | The lease of MR10 ends while the inspector has a valid lease, and the reverse | only the values of the ended entry go away | AC14 |
 | E91 | S21-A06, C6.12 | A stub point with the value 987654321 and one support ID shows; the entry ends as in E20; change the language; send click, focus and key events to each detached node. Search the document, the text and attributes of the detached nodes, the state of the reducer and of the controller as JSON, and each event that the handlers dispatch | no `987654321`, no `987,654,321` and no such support ID | AC9 |
 | E92 | AC15 | Focus on a chart point: ArrowLeft, ArrowRight, Home, End | the focus row moves over the selectable rows only; at the end it stays | AC15 |
