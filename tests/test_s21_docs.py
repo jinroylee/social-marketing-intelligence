@@ -53,6 +53,19 @@ def test_the_frontier_states_the_limit_of_the_clock():
     assert limit in position and 'known limit' in position
 
 
+def test_local_review_states_the_failure_rules():
+    """S21-R1-C6: FR1 to FR4 of AC13."""
+    text = section(REVIEW, HEADING)
+    assert 'A failed read while the lease is live removes nothing.' not in read(REVIEW)
+    [removal] = [line for line in text.splitlines() if line.startswith('- **Removal.**')]
+    [refusal] = [line for line in text.splitlines() if line.startswith('- **Refused read.**')]
+    assert 'A read that fails without a 400 answer removes nothing while the lease is live.' in removal
+    assert 'A 400 answer of the shown page ends it at once, also while the lease is live.' in refusal
+    for rule in ('With a page position, the panel goes to the newest intervals one time and says so.', 'With another metric, it goes to `posts`.',
+                 'With `posts` and no page position, it shows the failure state with a retry.'):
+        assert rule in refusal, rule
+
+
 def test_e105_the_data_model_shows_the_stop_time():
     text = read('docs/data-model.md')
     [table] = re.findall(r'^    monitoring_poll_activations \{\n(.*?)^    \}', text, re.M | re.S)
