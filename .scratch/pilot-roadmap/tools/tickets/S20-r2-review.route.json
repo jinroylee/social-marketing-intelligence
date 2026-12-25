@@ -8,7 +8,7 @@
  "result": "/Users/makinarocks/smi-h2/outputs/review/e806e692c5f34e23883867383b39da9e/dispatches/S20-r2-review/result.md",
  "terminal": {
   "agent": "codex",
-  "handle": "t7x",
+  "handle": "t81",
   "where": "smi / Reviewer"
  },
  "database_label": "review",
