@@ -183,9 +183,8 @@ def test_e113_the_four_view_modules_are_removed_and_nothing_imports_them():
             if path.suffix not in {'.py', '.mjs'} or not path.is_file():
                 continue
             text = path.read_text(encoding='utf-8', errors='replace')
-            for name in REMOVED:
-                if re.search(rf'^\s*(?:from|import)\b[^\n]*\b{name}\b', text, re.M) or re.search(rf'\b{name}\.\w', text):
-                    found.append(f'{path.relative_to(ROOT)}: {name}')
+            found.extend(f'{path.relative_to(ROOT)}: {name}' for name in REMOVED
+                         if re.search(rf'^\s*(?:from|import)\b[^\n]*\b{name}\b', text, re.M) or re.search(rf'\b{name}\.\w', text))
     assert found == []
 
 
