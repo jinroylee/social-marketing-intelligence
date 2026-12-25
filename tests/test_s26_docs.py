@@ -3,6 +3,7 @@ equals the number of tables that the schema files create (so the ticket that mer
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -51,3 +52,14 @@ def test_ac22_the_cost_owner_table_count_equals_its_schema():
     assert len(tables) == len(set(tables)) == 9 and 'cost_scope_requests' in tables
     assert re.findall(r'owns (\w+) tables', doc('costs.md')) == ['nine']
     assert re.findall(r'### Cost accounting — (\d+) tables', doc('data-model.md')) == ['9']
+
+
+def test_ac7_the_documented_sc1_receipt_has_the_keys_of_the_adapter():
+    tree = ast.parse((ROOT / 'src/smi_review/spending_reads.py').read_text(encoding='utf-8'))
+    configure = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == 'configure')
+    receipt = next(node.value for node in ast.walk(configure) if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict)
+                   and any(isinstance(target, ast.Name) and target.id == 'receipt' for target in node.targets))
+    keys = [key.value for key in receipt.keys if isinstance(key, ast.Constant)]
+    assert keys == ['status', 'request_id', 'definition', 'scope_id', 'definition_digest', 'recorded_at']
+    row = next(line for line in doc('costs.md').splitlines() if line.startswith('| `POST /spending/scopes` (SC1)'))
+    assert re.findall(r'The receipt is `\{([^}]*)\}`', row) == [', '.join(keys)]
