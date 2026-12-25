@@ -298,6 +298,8 @@ A process reopen applies the process permission. After a withdrawal, the read re
 
 `statuses(result_id, actor, connection=None)` returns the content-free current permissions for process, display and retention and the derivation health for the pinned source support. It holds the source locks in a transaction of the caller. It does not lock interpretation copies. Campaigns use these interfaces for eligibility in a comparison and for dependent policy checks. A comparison evaluates candidate creator accounts against the criteria of a campaign.
 
+`member_support(result_id, actor, include_synthetic=False, connection=None)` returns, for each pinned member of the result, `readable`, `can_process`, `can_display`, `can_retain`, `current` and `claims_supported` (every pinned interpretation of the member is supported). It checks each member alone: a stored source policy that cannot be read gives `readable: false` and no permission for that member only, where `read` and `statuses` stop for the whole result. It reads no source or interpretation value. The alert investigation uses it to find lost support beside a damaged member (S22-GF4).
+
 The local browser exposes `/knowledge/search` and `/knowledge/results/RESULT_ID`. The CLI exposes `search-knowledge` and `inspect-query`. These surfaces use the same public operations. They keep the named local human actor and show only current permitted source text. Technical checks do not establish language quality, semantic usefulness or complete coverage.
 
 ## Local commands
