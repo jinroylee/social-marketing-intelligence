@@ -249,3 +249,15 @@ def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
     pinned = ('docs/adr/0021-pinned-local-alert-context.md', 'docs/adr/0022-promoted-source-lifecycle-inheritance.md', 'docs/development.md',
               'src/smi_monitoring/recent/AGENTS.md', 'src/smi_monitoring/alerts/AGENTS.md', 'src/smi_monitoring/semantic/AGENTS.md')
     assert git('diff', '--name-only', BASE, '--', *pinned) == ''
+
+
+# --- S22-R1 C4: the documents state what the screen keeps ------------------------------------------------------------
+
+def test_s22_r1_c4_the_documents_state_what_the_screen_keeps():
+    text = read('docs/local-review.md')
+    assert 'The screen state holds IDs, codes, flags and numbers only' not in text
+    assert 'The screen state holds IDs and codes only, never a source value.' not in text
+    for heading in ('## Alert investigation and promotion (M2)', '## Selected monitoring promotion'):
+        found = section('docs/local-review.md', heading)
+        assert 'command and selection state holds IDs, codes, flags and numbers only' in found
+        assert 'applied answers' in found and 'no browser storage' in found
