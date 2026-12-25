@@ -21,6 +21,7 @@ import pytest
 from smi_assistant import KnowledgeAssistant
 from smi_campaigns import reads as campaign_reads
 from smi_campaigns.planning import CampaignPlanning
+from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.support import IngestedEvidence
 from smi_knowledge import KnowledgePublications, KnowledgeQueries, KnowledgeStore, QueryScope
 from smi_knowledge.graph import GraphScope, GraphTraversal, KnowledgeGraph
@@ -58,6 +59,12 @@ def member_order(case, result_id):
                                   'ORDER BY position', (result_id,)).fetchall()
     assert len(rows) >= 3
     return [str(i) for row in rows for i in sorted(row['interpretation_ids'])]
+
+
+def members_of(case):
+    with case['db'].connect() as connection:
+        rows = connection.execute('SELECT observation_id,derivation_id,interpretation_ids FROM knowledge_query_members WHERE result_id=%s', (case['result_id'],)).fetchall()
+    return [(row['observation_id'], row['derivation_id'], row['interpretation_ids']) for row in rows]
 
 
 def answer_packet(case):
@@ -131,15 +138,15 @@ PACKET_PATHS = {
 }
 
 
-def beside(case, monkeypatch, path, read, rounds=20):
-    """Run ``path`` and ``read`` at the same time: ``path`` stops after its first interpretation lock until ``read`` ends or
-    waits for a lock. Yields for each round the result of ``path``, the status of ``read`` and whether ``read`` ended while
+def beside(case, monkeypatch, path, read, rounds=20, stop=r'FOR (UPDATE|SHARE) OF a\b'):
+    """Run ``path`` and ``read`` at the same time: ``path`` stops after its first interpretation lock (the first statement
+    that matches ``stop``) until ``read`` ends or waits for a lock. Yields for each round the result of ``path``, the status of ``read`` and whether ``read`` ended while
     ``path`` held its locks."""
     barrier, execute, marked = Barrier(), psycopg.Cursor.execute, threading.local()
 
     def stopping(cursor, query, *args, **options):
         result = execute(cursor, query, *args, **options)
-        if getattr(marked, 'on', False) and re.search(r'FOR (UPDATE|SHARE) OF a\b', str(query)):
+        if getattr(marked, 'on', False) and re.search(stop, str(query)):
             barrier.reached()
         return result
     monkeypatch.setattr(psycopg.Cursor, 'execute', stopping)
@@ -353,6 +360,106 @@ def test_a_retention_loss_waits_for_a_reader_of_a_saved_query(saved):
         after = running.result(60)
     assert next(c for c in after['interpretations'] if c['id'] == claim)['state'] == 'unavailable'
     assert stored(saved, claim) == {'support_state': 'withdrawn', 'excerpt': None}
+
+
+# S30-F2: after a source of the saved query lost retention, no read takes an update lock on a row that it shares.
+
+def lose_retention(case, observations):
+    for observation in observations:
+        revoke(case['db'], observation, can_retain=False)
+
+
+def copies(case, observations):
+    """The support states and the kept excerpts of every interpretation copy of the observations."""
+    with case['db'].connect() as connection:
+        rows = connection.execute('SELECT support_state,excerpt FROM knowledge_assertions WHERE observation_id=ANY(%s::uuid[])', (observations,)).fetchall()
+    assert rows
+    return {(row['support_state'], row['excerpt'] is not None) for row in rows}
+
+
+def after_loss(call):
+    """The result of an owner call, or the code of its refusal, or the name of its database error."""
+    try:
+        return attempt(call)
+    except EvidenceError as error:
+        return error.code
+
+
+def status(send):
+    return lambda case: send(case)[0]
+
+
+LOSS_PATHS = {
+    'LR3': (status(lr3), 200),
+    'LR5': (status(lr5), 200),
+    'LC2': (status(lambda case: lc2(case, note_body(case['shortlist_id'], 'Second note', head=1))), 409),
+    'LC3': (lc3_new, 409),
+    'export': (lambda case: after_loss(lambda: OperationalReviews(case['db']).export('recommendation', case['shortlist_id'], HUMAN,
+                                                                                     request_id=str(uuid.uuid4()))['recording_status']), 'support_unavailable'),
+    'read': (lambda case: after_loss(lambda: OperationalReviews(case['db']).read(case['packet_id'], HUMAN)['recording_status']), 'support_unavailable'),
+    'record': (lambda case: after_loss(lambda: OperationalReviews(case['db']).record(case['packet_id'], case['review'], HUMAN,
+                                                                                     request_id=str(uuid.uuid4()))['recording_status']), 'support_unavailable'),
+}
+P1_READS = {'LR3': lr3, 'LR5': lr5}
+LOSS_PAIRS = [('LR3', 'LR3'), ('LR3', 'LR5'), ('LR5', 'LR5'), *((path, 'LR3') for path in ('LC2', 'LC3', 'export', 'read', 'record'))]
+
+
+@pytest.mark.parametrize(('path', 'read'), LOSS_PAIRS)
+def test_e179_two_p1_reads_after_a_retention_loss_do_not_deadlock(saved, path, read, monkeypatch):
+    saved['review'] = review(OperationalReviews(saved['db']).read(saved['packet_id'], HUMAN))
+    _, observation = first_claim(saved)
+    lose_retention(saved, [observation])
+    assert (lr3(saved)[0], lr5(saved)[0]) == (200, 200)
+    assert copies(saved, [observation]) == {('withdrawn', False)}
+    operation, good = LOSS_PATHS[path]
+    assert operation(saved) == good, 'the operation alone gives another answer'
+    for number, answers in enumerate(beside(saved, monkeypatch, operation, P1_READS[read], stop=r'FOR SHARE OF a\b'), 1):
+        assert answers == (good, 200, True), f'round {number}'
+
+
+@pytest.mark.parametrize(('path', 'read'), LOSS_PAIRS[:3])
+def test_e179_the_first_purge_of_the_copies_beside_a_p1_read_does_not_deadlock(saved, path, read, monkeypatch):
+    """Another owner read already purged the source, and the interpretation copies are still active."""
+    _, observation = first_claim(saved)
+    lose_retention(saved, [observation])
+    with saved['db'].connect() as connection:
+        row = connection.execute('SELECT derivation_id FROM knowledge_query_members WHERE observation_id=%s', (observation,)).fetchone()
+    IngestedEvidence(saved['db']).validity(((observation, str(row['derivation_id'])),), HUMAN)
+    assert copies(saved, [observation]) == {('active', True)}
+    (first, second, _), = beside(saved, monkeypatch, LOSS_PATHS[path][0], P1_READS[read], rounds=1, stop=r'FOR SHARE OF a\b')
+    assert (first, second) == (200, 200)
+    assert copies(saved, [observation]) == {('withdrawn', False)}
+
+
+def crossed_observations(case):
+    """Two observations of the saved query whose member order is not the ID order of their interpretations."""
+    with case['db'].connect() as connection:
+        rows = connection.execute('SELECT observation_id,interpretation_ids FROM knowledge_query_members WHERE result_id=%s '
+                                  'AND cardinality(interpretation_ids)>0 ORDER BY position', (case['result_id'],)).fetchall()
+    lowest = [(str(row['observation_id']), min(str(i) for i in row['interpretation_ids'])) for row in rows]
+    return next([early, late] for i, (early, first) in enumerate(lowest) for late, second in lowest[i + 1:] if second < first)
+
+
+def test_e179_a_plain_read_beside_a_p1_read_after_two_lost_sources_does_not_deadlock(saved, monkeypatch):
+    lost = crossed_observations(saved)
+    lose_retention(saved, lost)
+    assert (lr3(saved)[0], lr5(saved)[0]) == (200, 200)
+    assert copies(saved, lost) == {('withdrawn', False)}
+    # The plain read stops after the purge statement of the first lost source.
+    for number, (result, status_code, free) in enumerate(beside(saved, monkeypatch, lambda case: attempt(READERS['plain query'](case)), lr3,
+                                                                stop=r'FOR UPDATE OF a\b'), 1):
+        assert isinstance(result, list) and (status_code, free) == (200, True), f'round {number}: {result if isinstance(result, str) else "read"}, {status_code}'
+
+
+def test_a_read_purges_no_copy_of_a_source_with_an_unreadable_policy(saved):
+    claim, observation = first_claim(saved)
+    before = stored(saved, claim)
+    with saved['db'].connect() as connection:
+        connection.execute("UPDATE source_observations SET policy=policy-'can_retain' WHERE id=%s", (observation,))
+    rows = [{'observation_id': o, 'derivation_id': d, 'interpretation_ids': i} for o, d, i in members_of(saved)]
+    with saved['db'].connect() as connection:
+        KnowledgeQueries(saved['db'])._lock_support(rows, HUMAN, include_synthetic=False, connection=connection)
+    assert stored(saved, claim) == before and before['support_state'] == 'active'
 
 
 OTHER_READS = {

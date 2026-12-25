@@ -1,0 +1,60 @@
+"""Pytest plugin: report each transaction that takes a shared lock on a `knowledge_assertions` row and later an update lock on the
+same row (a lock upgrade). It observes `psycopg.Cursor.execute`. The key share of a foreign key insert counts as a shared lock."""
+import json
+import os
+import re
+import traceback
+import weakref
+from collections import Counter
+from pathlib import Path
+
+import psycopg
+from psycopg.pq import TransactionStatus
+
+FK = re.compile(r'INSERT INTO (decision_note_support|campaign_\w*support\w*|candidate_support\w*|comparison_\w*|knowledge_publication_interpretations|monitoring_\w*support\w*)', re.I)
+LOCK = re.compile(r'FOR (UPDATE|SHARE) OF a\b')
+state = weakref.WeakKeyDictionary()
+seen, upgrades = Counter(), Counter()
+plain = psycopg.Cursor.execute
+
+
+def stack():
+    frames = [f'{Path(f.filename).parent.name}/{Path(f.filename).name}:{f.name}' for f in traceback.extract_stack() if '/src/smi_' in f.filename]
+    return ' > '.join(frames)
+
+
+def execute(cursor, query, params=None, **options):
+    connection, text = cursor.connection, str(query)
+    if connection.info.transaction_status == TransactionStatus.IDLE:
+        state.pop(connection, None)
+    result = plain(cursor, query, params, **options)
+    held = state.setdefault(connection, {'share': {}, 'update': set()})
+    if FK.search(text) and params:
+        for value in params if isinstance(params, (list, tuple)) else params.values():
+            held['share'].setdefault(str(value), 'foreign key: ' + FK.search(text)[1])
+    match = LOCK.search(text) if 'knowledge_assertions' in text else None
+    if match:
+        rows = cursor.fetchall()
+        if rows:
+            cursor.scroll(0, 'absolute')
+        ids = {str(row['id']) for row in rows}
+        seen[match[1] + (' with rows' if ids else ' without rows')] += 1
+        if match[1] == 'UPDATE':
+            bad = {held['share'][i] for i in ids - held['update'] if i in held['share']}
+            for first in bad:
+                upgrades[f'shared by [{first}] then updated by [{stack()}]'] += 1
+            held['update'] |= ids
+        else:
+            for i in ids:
+                held['share'].setdefault(i, stack())
+    return result
+
+
+psycopg.Cursor.execute = execute
+
+
+def pytest_sessionfinish(session):
+    print('\nLOCKWATCH statements', json.dumps(seen, sort_keys=True))
+    print('LOCKWATCH upgrades', sum(upgrades.values()))
+    for text, count in upgrades.most_common():
+        print('LOCKWATCH UPGRADE', count, text)

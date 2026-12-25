@@ -17,6 +17,7 @@ from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.support import IngestedEvidence, SupportReference
 
 from ..publications import KnowledgePublications
+from ..store import KnowledgeStore
 
 
 from .scope import LIMIT_DIAGNOSTICS, QueryScope, timestamp as _timestamp
@@ -202,10 +203,13 @@ class KnowledgeQueries:
 
         The materialization reads one publication after the other, and the publications hold the interpretation IDs in no
         common order. Readers share the rows and never wait for each other; the order counts beside a search or a purge,
-        which lock the rows for update in ID order.
+        which lock the rows for update in ID order. The copies of each source that lost retention are purged first, so the
+        later reads of this transaction take no update lock on a row that it shares. An unreadable policy purges nothing.
         """
-        self.publications.evidence.validity(tuple((str(row['observation_id']), str(row['derivation_id'])) for row in rows), actor,
-                                            include_synthetic=include_synthetic, connection=connection)
+        support = self.publications.evidence.validity(tuple((str(row['observation_id']), str(row['derivation_id'])) for row in rows), actor,
+                                                      include_synthetic=include_synthetic, connection=connection)
+        lost = [identity for identity, state in support['members'].items() if state['readable'] and not state['can_retain']]
+        KnowledgeStore(self.db, self.workspace_id)._purge_withdrawn(connection, lost)
         connection.execute('SELECT a.id FROM knowledge_assertions a JOIN knowledge_runs r ON r.id=a.run_id '
                            'WHERE r.workspace_id=%s AND a.id=ANY(%s::uuid[]) ORDER BY a.id FOR SHARE OF a',
                            (self.workspace_id, [i for row in rows for i in row['interpretation_ids']]))
