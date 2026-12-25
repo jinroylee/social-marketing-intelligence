@@ -201,8 +201,8 @@ class CampaignPlanning:
             connection.execute("INSERT INTO decision_note_revisions(id,campaign_id,shortlist_id,version,text,support_ids,request_id,request_digest,recorded_by) "
                                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                                (note_id, campaign_id, shortlist_id, version, note.text, list(document["support_ids"]), request_id, hashed_request, actor.actor_id))
-            # The key check of each row locks its `knowledge_assertions` row: take them in ID order, the order of every other
-            # locker of those rows (E179, G25). A row without an interpretation locks none.
+            # The key check of each row locks its `knowledge_assertions` row: take them in ID order, the order of the
+            # reads of LR3 and LR5 (E179, S30-D1). A row without an interpretation locks none.
             for d in sorted(reference["dependencies"], key=lambda d: (d["interpretation_id"] is None, d["interpretation_id"] or "",
                                                                        d["observation_id"], d["source_assertion_id"] or "")):
                 connection.execute("INSERT INTO decision_note_support(note_id,observation_id,source_assertion_id,interpretation_id) VALUES (%s,%s,%s,%s)",
@@ -214,10 +214,11 @@ class CampaignPlanning:
 
         A frozen knowledge-run shortlist reads through knowledge and ingestion owners that open their own connections. In
         a transaction that holds the support locks and the installed retention purge of a revoke, those reads would wait for
-        it forever; before the transaction they commit their own purge, as the read of the base page did.
+        it forever; before the transaction they commit their own purge, as the read of the base page did. LC2 and LR3 use
+        this read, so it asks for the ordered locks of a saved query (E179).
         """
         try:
-            return self.campaigns.read_shortlist(shortlist_id, actor)
+            return self.campaigns.read_shortlist(shortlist_id, actor, ordered_locks=True)
         except (EvidenceError, ValueError) as error:
             return error
 

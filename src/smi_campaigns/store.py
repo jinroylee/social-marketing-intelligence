@@ -674,8 +674,12 @@ class CampaignStore:
             connection.execute("UPDATE shortlist_selections SET reason=NULL,reason_withdrawn=TRUE WHERE candidate_id=ANY(%s::uuid[])",
                                (list(affected),))
 
-    def read_comparison(self, comparison_id: str, actor: ActorContext, *, purpose: str = "display", include_synthetic: bool = False, connection=None) -> dict[str, Any]:
-        """Read the pinned draft with current source health; denied bodies never reappear from copied reasons."""
+    def read_comparison(self, comparison_id: str, actor: ActorContext, *, purpose: str = "display", include_synthetic: bool = False, connection=None,
+                        ordered_locks: bool = False) -> dict[str, Any]:
+        """Read the pinned draft with current source health; denied bodies never reappear from copied reasons.
+
+        ``ordered_locks`` goes to ``KnowledgeQueries.read``; a frozen comparison has no saved query and ignores it.
+        """
         actor.require_workspace(self.workspace_id)
         require(purpose in {"display", "process"}, "invalid_evidence_purpose")
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
@@ -683,7 +687,8 @@ class CampaignStore:
             query = None
             if draft['knowledge_query_result_id'] is not None:
                 query = KnowledgeQueries(self.db, self.workspace_id).read(str(draft['knowledge_query_result_id']), actor,
-                                                                          purpose=cast(Literal['display', 'process'], purpose), include_synthetic=include_synthetic, connection=connection)
+                                                                          purpose=cast(Literal['display', 'process'], purpose), include_synthetic=include_synthetic, connection=connection,
+                                                                          ordered_locks=ordered_locks)
                 knowledge = query
             else:
                 knowledge = self.knowledge.read(str(draft["knowledge_run_id"]), actor, purpose=cast(Literal['display', 'process'], purpose), include_synthetic=include_synthetic)
@@ -825,17 +830,20 @@ class CampaignStore:
                                 'recorded_by': row['recorded_by'], 'recorded_at': row['recorded_at'].isoformat()}],
                     'interpretations': [self.read_interpretation(str(i['id']), actor) for i in interpretations]}}
 
-    def read_shortlist(self, shortlist_id: str, actor: ActorContext, *, include_synthetic: bool = False, purpose: str = "display", connection=None) -> dict[str, Any]:
-        """Reopen pinned membership/order/producer with a current support-health overlay."""
+    def read_shortlist(self, shortlist_id: str, actor: ActorContext, *, include_synthetic: bool = False, purpose: str = "display", connection=None,
+                       ordered_locks: bool = False) -> dict[str, Any]:
+        """Reopen pinned membership/order/producer with a current support-health overlay; ``ordered_locks`` as in ``read_comparison``."""
         if connection is None:
             with self.db.connect() as connection:
-                return self.read_shortlist(shortlist_id, actor, include_synthetic=include_synthetic, purpose=purpose, connection=connection)
+                return self.read_shortlist(shortlist_id, actor, include_synthetic=include_synthetic, purpose=purpose, connection=connection,
+                                           ordered_locks=ordered_locks)
         actor.require_workspace(self.workspace_id)
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
             revision = connection.execute("SELECT r.* FROM shortlist_revisions r JOIN campaigns c ON c.id=r.campaign_id "
                                           "WHERE r.id=%s AND c.workspace_id=%s", (shortlist_id, self.workspace_id)).fetchone()
             require(revision is not None, "shortlist_not_found")
-        comparison = self.read_comparison(str(revision["comparison_id"]), actor, include_synthetic=include_synthetic, purpose=purpose, connection=connection)
+        comparison = self.read_comparison(str(revision["comparison_id"]), actor, include_synthetic=include_synthetic, purpose=purpose, connection=connection,
+                                          ordered_locks=ordered_locks)
         candidates = {c["candidate_id"]: c for c in comparison["candidates"]}
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
             rows = connection.execute("SELECT * FROM shortlist_selections WHERE revision_id=%s ORDER BY position NULLS LAST,id", (shortlist_id,)).fetchall()
