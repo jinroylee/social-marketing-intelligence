@@ -44,3 +44,10 @@ def test_ac17_the_client_instructions_state_the_number_of_mutations():
     assert sorted(names) == [f'M{number:02}' for number in range(1, 27)]
     instructions = (ROOT / 'src/smi_review/static/client/AGENTS.md').read_text(encoding='utf-8')
     assert re.findall(r'(\d+) mutations', next(line for line in instructions.splitlines() if line.startswith('S26 adds'))) == [str(len(names))]
+
+
+def test_ac22_the_cost_owner_table_count_equals_its_schema():
+    tables = re.findall(r'(?im)^create table if not exists (\w+)', (ROOT / 'src/smi_costs/schema.sql').read_text(encoding='utf-8'))
+    assert len(tables) == len(set(tables)) == 9 and 'cost_scope_requests' in tables
+    assert re.findall(r'owns (\w+) tables', doc('costs.md')) == ['nine']
+    assert re.findall(r'### Cost accounting — (\d+) tables', doc('data-model.md')) == ['9']
