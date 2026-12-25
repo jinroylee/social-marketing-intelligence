@@ -12,9 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 import pytest
-from psycopg.types.json import Jsonb
 
-from smi_campaigns.planning import CampaignPlanning, DecisionNote, MeasurementPlan
+from smi_campaigns.planning import DecisionNote, MeasurementPlan
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.stored_json import DAMAGED

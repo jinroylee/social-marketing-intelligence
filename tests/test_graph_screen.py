@@ -474,6 +474,7 @@ STATIC_FILES = {
     'client/graph.mjs', 'client/graph-state.mjs', 'client/graph-layout.mjs', 'client/graph-display.mjs',
     'client/monitoring.mjs', 'client/monitoring-form.mjs', 'client/monitoring-display.mjs',
     'client/spending.mjs', 'client/spending-form.mjs', 'client/spending-display.mjs',
+    'client/learning.mjs', 'client/learning-form.mjs', 'client/learning-display.mjs',
 }
 
 
