@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
+import psycopg
 from psycopg.types.json import Jsonb
 
 from smi_ingestion.evidence import EvidenceError
@@ -18,7 +19,7 @@ from smi_monitoring.contracts import require
 from smi_monitoring.recent import RecentMonitoring
 from smi_monitoring.recent.documents import iso, window_damaged
 from smi_monitoring.recent.route import fingerprint
-from smi_monitoring.recent.rules import StateUnreadable
+from smi_monitoring.recent.rules import StateUnreadable, policy_readable
 from smi_monitoring.semantic import SemanticAlerts
 from smi_monitoring.semantic import codes as controversy_codes
 
@@ -30,9 +31,33 @@ FINDING_NONE = 'No matching permitted published KB context was selected. The kno
 MAX_INVESTIGATIONS = 5000
 # The knowledge owner refusals that keep their meaning in a read; every other failure of the pinned result is damage.
 _KNOWLEDGE_REFUSALS = frozenset({'knowledge_query_result_not_found', 'synthetic_evidence_excluded'})
+# The failures of a KB read that mean a damaged stored value: the decoder refuses a value, the stored form is not one that
+# the owner writes, or the value is deeper than the read bound. `psycopg.DataError` is a stored time that Python cannot
+# hold (`infinity`, a year after 9999); it is the one database error here, so a lost connection or a lock failure stays a fault.
+_DAMAGE = (ValueError, TypeError, KeyError, AttributeError, RecursionError, psycopg.DataError)
 # The stored columns of one investigation that a read gives.
 _ROW = ('SELECT id,alert_kind,alert_id,query_result_id,recent_dependencies,method_version,include_synthetic,explanation_withheld,recorded_by,'
         'actor_kind,recorded_at FROM monitoring_alert_investigations WHERE id=%s AND workspace_id=%s FOR UPDATE')
+
+
+def _readable_loss(moment, window: dict) -> bool:
+    """Whether a snapshot window shows a loss of support that does not depend on a damaged value (S22-R1D1).
+
+    A readable loss is a capture whose body the recent owner removed with a stored reason (`state` is the
+    stored purge reason, for example `source_withdrawn`), or a source policy of the window or of a capture
+    that can be read and does not permit process, display or retain at the snapshot time. A policy that
+    cannot be read and a policy reference that is not text are damage, not loss.
+    """
+    captures = window['observations']
+    if any(capture['body'] is None and capture['state'] not in ('available', 'permission_denied') for capture in captures):
+        return True
+    configuration = window['configuration']
+    references = [configuration.get('source_policy_id') if isinstance(configuration, dict) else None, *(capture['policy_context_id'] for capture in captures)]
+    for reference in {reference for reference in references if isinstance(reference, str)}:
+        row = moment.policy(reference)
+        if row is not None and policy_readable(row['document'], row['context_id']) and not all(moment.allows(reference, purpose) for purpose in ('process', 'display', 'retain')):
+            return True
+    return False
 
 
 def explanation_state(withheld: bool, lost: bool, damaged: bool) -> str:
@@ -102,10 +127,17 @@ class AlertInvestigations:
         return {'assessment': assessment, 'windows': windows, 'damaged': damaged}
 
     @staticmethod
-    def _alert_lost(alert: dict) -> bool:
-        """Whether the alert lost support; the alert owner gives such values also for a damaged window, so damage is not loss (AC4)."""
-        assessment = alert['assessment']
-        return not alert['damaged'] and not (assessment['current_support'] == 'available' and assessment.get('usable', True) is True)
+    def _alert_lost(moment, alert: dict) -> bool:
+        """Whether one or more original dependencies of the alert lost support (S22 AC4, S22-R1D1).
+
+        When no alert window is damaged, `current_support` and `usable` of the alert owner decide. The alert
+        owner gives such values also for a damaged window, so for a damaged alert they are no evidence: then
+        only a readable loss in an alert window decides (`_readable_loss`). Damage alone is not loss.
+        """
+        if not alert['damaged']:
+            assessment = alert['assessment']
+            return not (assessment['current_support'] == 'available' and assessment.get('usable', True) is True)
+        return any(_readable_loss(moment, window) for window in alert['windows'].values() if window is not None)
 
     def save(self, kind: Literal['quantitative', 'semantic'], alert_id: str, actor: ActorContext, *, request_id: str,
              include_synthetic: bool = False, connection=None) -> tuple[str, bool]:
@@ -113,7 +145,9 @@ class AlertInvestigations:
 
         The order is: arguments, knowledge frontier lock, recent workspace lock, alert existence,
         the `alert-context` lock and the saved request, damaged alert windows (`StateUnreadable`),
-        alert support, the limit of 5,000, then the KB query. The existence and saved-request
+        alert support, the limit of 5,000, then the KB query. A KB query that meets a stored value
+        that its owner cannot decode (`_DAMAGE`) raises `StateUnreadable` and writes no row; its
+        refusals (`EvidenceError`) keep their meaning (S22-R1D2). The existence and saved-request
         checks read no window, capture, policy or KB value, so an exact replay is not refused for
         a damaged or withdrawn window and reads no KB result. A caller ``connection`` keeps the
         locks through the caller's commit.
@@ -139,10 +173,11 @@ class AlertInvestigations:
             if row:
                 require(row['request_digest'] == digest, 'alert_investigation_request_conflict')
                 return str(row['id']), False
-            alert = self.alert(self.recent.snapshot(connection), kind, alert_id)
+            moment = self.recent.snapshot(connection)
+            alert = self.alert(moment, kind, alert_id)
             if alert['damaged']:
                 raise StateUnreadable
-            require(not self._alert_lost(alert), 'alert_context_support_unavailable')
+            require(not self._alert_lost(moment, alert), 'alert_context_support_unavailable')
             count = connection.execute('SELECT count(*) AS n FROM monitoring_alert_investigations WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
             require(count < MAX_INVESTIGATIONS, 'alert_investigation_limit')
             windows = alert['windows']
@@ -150,8 +185,12 @@ class AlertInvestigations:
             dependencies = [{'window_id': w['window_id'], 'observation_ids': [o['observation_id'] for o in w['observations']]}
                             for w in windows.values() if w]
             investigation_id = str(uuid.uuid4())
-            query = self.queries.search(QueryScope(text=window['configuration']['query'], limit=20), actor,
-                request_id='alert-context:' + investigation_id, purpose='display', include_synthetic=include_synthetic, connection=connection)
+            try:
+                with connection.transaction():
+                    query = self.queries.search(QueryScope(text=window['configuration']['query'], limit=20), actor,
+                        request_id='alert-context:' + investigation_id, purpose='display', include_synthetic=include_synthetic, connection=connection)
+            except _DAMAGE as error:
+                raise StateUnreadable from error
             connection.execute('INSERT INTO monitoring_alert_investigations(id,workspace_id,request_id,request_digest,alert_kind,alert_id,query_result_id,recent_dependencies,method_version,include_synthetic,recorded_by,actor_kind,recorded_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
                 (investigation_id, self.workspace_id, request_id, digest, kind, alert_id, query['result_id'], Jsonb(dependencies), self.method_version, include_synthetic, actor.actor_id, actor.kind, datetime.now(timezone.utc)))
             return investigation_id, True
@@ -191,8 +230,9 @@ class AlertInvestigations:
     def _knowledge(self, connection, result_id: str, actor: ActorContext, include_synthetic: bool) -> tuple[Any, Any]:
         """Return `(query, statuses)` of the pinned KB result, or `(DAMAGED, DAMAGED)` when the knowledge owner cannot read it.
 
-        A value that the decoder refuses, a stored form that the owner cannot use and a value deeper
-        than the read bound are damage; the not-found and synthetic refusals keep their meaning.
+        A value that the decoder refuses, a stored time that Python cannot hold, a stored form that the
+        owner cannot use and a value deeper than the read bound are damage (`_DAMAGE`); the not-found
+        and synthetic refusals keep their meaning.
         """
         try:
             with connection.transaction():
@@ -202,7 +242,7 @@ class AlertInvestigations:
             if error.code in _KNOWLEDGE_REFUSALS:
                 raise
             return DAMAGED, DAMAGED
-        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        except _DAMAGE:
             return DAMAGED, DAMAGED
         needed = [query['scope'], query['coverage'], query['unknowns'],
                   *(member.get(key) for member in query['members'] for key in ('coverage', 'assertions', 'metrics'))]
@@ -223,7 +263,7 @@ class AlertInvestigations:
             if error.code in _KNOWLEDGE_REFUSALS:
                 raise
             return False
-        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        except _DAMAGE:
             return False
         names = ('can_process', 'can_display', 'can_retain', 'current', 'claims_supported')
         return any(member['readable'] and not all(member[name] for name in names) for member in support.values())
@@ -247,7 +287,7 @@ class AlertInvestigations:
         require(not row['include_synthetic'] or include_synthetic, 'synthetic_evidence_excluded')
         alert = self.alert(moment, row['alert_kind'], str(row['alert_id']))
         query, statuses = self._knowledge(connection, str(row['query_result_id']), actor, include_synthetic)
-        lost = self._alert_lost(alert)
+        lost = self._alert_lost(moment, alert)
         permitted: Any = DAMAGED
         if query is not DAMAGED:
             permitted = {key: all(status.get(p, False) for p in ('can_process', 'can_display', 'can_retain', 'current')) for key, status in statuses.items()}

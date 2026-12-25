@@ -7,7 +7,8 @@ import pytest
 from psycopg import sql
 
 from s20_support import copy_rows
-from s22_support import UNREADABLE, OPERATOR, READER, M2, case, execute, forbidden_ports, kb_account, promotion_case, rows, tables, volume_case
+from s22_support import (KB_TIMES, UNREADABLE, UNREADABLE_TIMES, OPERATOR, READER, M2, case, damage_time, execute, forbidden_ports, kb_account,
+                         promotion_case, rows, tables, volume_case)
 from smi_ingestion.evidence_sets import ActorContext
 from test_recent_monitoring import POLICY, no_external_io as recent_no_external_io
 
@@ -344,3 +345,57 @@ def test_e129_display_denied_still_publishes(stack, tmp_path):
     publication = m2.data('/promotions/' + saved['promotion_id'])['items'][0]['publication_id']
     read = KnowledgePublications(m2.db).read(publication, OPERATOR, purpose='display', include_synthetic=True)
     assert read['members'][0]['availability'] == 'unavailable'
+
+
+# --- S22-R1 C2: a stored policy reference of a wrong type ----------------------------------------------------------
+
+WRONG_REFERENCES = ['{}', '[]', '{"a":1}', '["x"]']
+
+
+@pytest.mark.parametrize('reference', WRONG_REFERENCES)
+@pytest.mark.parametrize('method', ['volume', 'controversy'])
+def test_s22_r1_c2_a_policy_reference_of_a_wrong_type(stack, tmp_path, method, reference):
+    m2, alert, windows = case(method, stack, tmp_path)
+    saved = m2.investigate(method, alert['alert_id'])['investigation_id']
+    capture = m2.recent.read_window(windows[-1], OPERATOR)['observations'][0]['observation_id']
+    # The recent owner wrote the revision; the test writes a reference that its configuration writer refuses.
+    execute(m2.db, "UPDATE monitoring_topic_revisions SET document=jsonb_set(document,'{source_policy_id}',%s::jsonb)", (reference,))
+    assert len(m2.data(ic1(method, alert['alert_id']))['investigations']) == 1
+    assert m2.investigation(saved)['explanation_state'] == 'unreadable'
+    assert rows(m2.db, 'SELECT explanation_withheld FROM monitoring_alert_investigations')[0]['explanation_withheld'] is False
+    assert m2.refusal(ic1(method, alert['alert_id']), {'include_synthetic': False}) == (409, 'monitoring_state_unreadable', 'operator-reconciliation')
+    assert m2.refusal(ic2(windows[-1]), {'observation_ids': [capture]})[:2] == (409, 'monitoring_state_unreadable')
+
+
+# --- S22-R1 C1: a stored time that the knowledge owner cannot decode ------------------------------------------------
+
+IC2_TIMES = [name for name in KB_TIMES if name != 'knowledge_query_results.queried_at']
+
+
+@pytest.mark.parametrize('value', UNREADABLE_TIMES, ids=['infinity', 'year-10000'])
+@pytest.mark.parametrize('name', IC2_TIMES)
+def test_s22_r1_c1_a_promoted_capture_with_an_unreadable_time(stack, tmp_path, name, value):
+    m2, window = promotion_case(stack, tmp_path)
+    first = window['observations'][0]['observation_id']
+    saved = m2.promote(window['window_id'], [first])
+    [item] = m2.data('/promotions/' + saved['promotion_id'])['items']
+    repair = damage_time(m2.db, name, item['observation_id'], value)
+    assert m2.refusal(ic2(window['window_id']), {'observation_ids': [first]}) == (409, 'monitoring_state_unreadable', 'operator-reconciliation')
+    repair()
+    assert m2.promote(window['window_id'], [first])['status'] == 'recorded'
+
+
+# --- S22-R1 D2 (decision S22-R1D2): a new investigation whose KB search meets a damaged row -------------------------
+
+@pytest.mark.parametrize('damage', ['time', 'policy-true', 'policy-long-number'])
+def test_s22_r1_d2_a_new_investigation_over_a_damaged_kb_row(stack, tmp_path, damage):
+    m2, alert, baseline, detection = volume_case(stack, tmp_path)
+    _, account = kb_account(stack, 'r1-d2')
+    if damage == 'time':
+        damage_time(m2.db, 'source_observations.captured_at', account.id, 'infinity')
+    else:
+        # The ingestion owner wrote the policy; the test writes a value that its decoder refuses.
+        stored = 'true' if damage == 'policy-true' else '9' * 5000
+        assert execute(m2.db, 'UPDATE source_observations SET policy=%s::jsonb WHERE id=%s', (stored, account.id)) == 1
+    assert m2.refusal(ic1('volume', alert['alert_id']), {'include_synthetic': False}) == (409, 'monitoring_state_unreadable', 'operator-reconciliation')
+    assert m2.data(ic1('volume', alert['alert_id']))['investigations'] == []

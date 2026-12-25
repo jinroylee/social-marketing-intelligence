@@ -220,3 +220,58 @@ def forbidden_ports(monkeypatch):
         monkeypatch.setattr(transport, method, fail('acquisition'))
     yield counts
     assert counts == {'external': 0, 'model': 0, 'acquisition': 0}
+
+
+def kb_metric_account(stack, request_id, native_id):
+    """Publish one account with a handle and one metric (`test_knowledge_queries` metric-only producer, with a handle)."""
+    from datetime import UTC, datetime
+
+    from smi_ingestion.canonical import CanonicalWriter
+    from smi_ingestion.contracts import ExternalKey, FieldCandidate, MetricCandidate, NormalizedBatch
+    from smi_ingestion.support import IngestedEvidence
+    from smi_knowledge import KnowledgePublications
+    from test_publications import HUMAN, WORKER, ingest_account
+    db = stack[0]
+    run_id, observation = ingest_account(stack, native_id=native_id)
+    key = ExternalKey('test', 'public', 'account', native_id)
+    CanonicalWriter(db).apply(observation.id, NormalizedBatch((key,), (FieldCandidate(key, 'handle', 'not_returned', None, '$.handle'),), (
+        MetricCandidate(key, 'test.followers.v1', 'followers', 17, '17', 'exact', 'count', datetime(2026, 10, 1, tzinfo=UTC), '$.followers'),
+    )), 'metrics:v2')
+    publications = KnowledgePublications(db)
+    publications.migrate()
+    publication = publications.publish(IngestedEvidence(db).select_run(run_id, HUMAN), WORKER, request_id=request_id)
+    return publication, observation
+
+
+# The stored times of a KB member that the knowledge readers decode (S22-R1 C1). Each entry gives the table and the rows
+# of one source observation (`%(observation)s`); `knowledge_query_results` names every saved result.
+KB_TIMES = {
+    'source_observations.captured_at': ('source_observations', 'captured_at', 'id=%(observation)s'),
+    'source_observations.source_as_of': ('source_observations', 'source_as_of', 'id=%(observation)s'),
+    'source_observations.ingested_at': ('source_observations', 'ingested_at', 'id=%(observation)s'),
+    'derivations.created_at': ('derivations', 'created_at', 'observation_id=%(observation)s'),
+    'knowledge_publications.published_at': ('knowledge_publications', 'published_at', 'TRUE'),
+    'metric_observations.measured_at': ('metric_observations', 'measured_at', 'derivation_id IN (SELECT id FROM derivations WHERE observation_id=%(observation)s)'),
+    'knowledge_query_results.queried_at': ('knowledge_query_results', 'queried_at', 'TRUE'),
+}
+UNREADABLE_TIMES = ('infinity', '9999-12-31T23:59:59-05:00')
+
+
+def damage_time(db, name, observation, value):
+    """Write one stored time that Python cannot hold into the rows of `KB_TIMES[name]`; return the function that repairs them.
+
+    The owners wrote the rows; the test writes only this one value. At least one row must change.
+    """
+    from psycopg import sql
+    table, column, where = KB_TIMES[name]
+    selected = sql.SQL(where)
+    kept = rows(db, sql.SQL('SELECT id, {}::text AS v FROM {} WHERE ').format(sql.Identifier(column), sql.Identifier(table)) + selected,
+                {'observation': observation})
+    assert kept, name
+    update = sql.SQL('UPDATE {} SET {}=%(value)s::timestamptz WHERE ').format(sql.Identifier(table), sql.Identifier(column)) + selected
+    execute(db, update, {'observation': observation, 'value': value})
+
+    def repair():
+        for row in kept:
+            execute(db, sql.SQL('UPDATE {} SET {}=%s::timestamptz WHERE id=%s').format(sql.Identifier(table), sql.Identifier(column)), (row['v'], row['id']))
+    return repair
