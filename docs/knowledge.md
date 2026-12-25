@@ -144,7 +144,7 @@ A workspace and request ID binds the ordered support, the interpretation selecti
 
 `KnowledgePublications.list(actor, limit=None, newest_first=False)` returns committed publication metadata that contains no source content. `read(publication_id, actor, purpose="display")` reopens the exact membership, the producer, the publication method and time, the original coverage and the current support counts. Members keep their capture, source-as-of and ingestion times, their source publication assertions and their mapper and policy versions. The knowledge publication time never refreshes an old capture. Process reads and display reads apply their own permissions. Denied members expose only IDs and support health.
 
-Superseded members keep their old IDs and need review. They do not use a new derivation. List and read exclude synthetic publications, unless development visibility is explicitly enabled. List and read accept a `connection` that the caller owns. The source and derivation locks stay held until the dependent transaction commits. A supplied list limit must be from 1 to 1,000.
+Superseded members keep their old IDs and need review. They do not use a new derivation. List and read exclude synthetic publications, unless development visibility is explicitly enabled. List and read accept a `connection` that the caller owns. The source and derivation locks stay held until the dependent transaction commits. A read holds a shared lock on the interpretation rows until then. Thus other reads continue, and a purge waits. A supplied list limit must be from 1 to 1,000.
 
 `KnowledgePublications.find_request(request_id, actor, include_synthetic=False, connection=None)` returns these items, or `None`:
 

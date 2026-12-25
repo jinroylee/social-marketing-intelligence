@@ -148,7 +148,7 @@ class KnowledgeStore:
         document = json.loads(json.dumps([asdict(r) for r in support]))
         producer = {'actor_id': actor.actor_id, 'kind': actor.kind}
         digest = hashlib.sha256(json.dumps([document, sorted(catalog_ids), include_synthetic, producer], sort_keys=True).encode()).hexdigest()
-        runs, claim_ids = [], []
+        runs, claim_ids = [], list[str]()
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
             # Keep an idle non-autocommit caller's transaction outside the batch savepoint.
             connection.execute('SELECT 1')
@@ -181,7 +181,7 @@ class KnowledgeStore:
                         coverage = {'members': len(support), 'processed': 0, 'missing_caption': 0, 'zero_matches': 0,
                                     'not_retained': 0, 'interpretations': 0, 'support_digest': digest,
                                     'include_synthetic': include_synthetic, 'producer': producer}
-                        prepared = []
+                        prepared: list[tuple] = []
                         for member in members:
                             if not member['policy']['can_retain']:
                                 coverage['not_retained'] += 1
@@ -376,16 +376,16 @@ class KnowledgeStore:
                                          'unavailable': sum(m['availability'] != 'available' for m in source)},
                     'interpretations': claims}
         self.reconcile(run["dataset_id"], actor, include_synthetic=include_synthetic)
-        source = self.evidence.read(run["dataset_id"], actor, purpose=purpose, include_synthetic=include_synthetic)
-        members = {m["observation_id"]: m for m in source["members"]}
+        dataset = self.evidence.read(run["dataset_id"], actor, purpose=purpose, include_synthetic=include_synthetic)
+        members = {m["observation_id"]: m for m in dataset["members"]}
         with self.db.connect() as connection:
             rows = connection.execute("SELECT * FROM knowledge_assertions WHERE run_id=%s ORDER BY observation_id,span_start,predicate,id",
                                       (run_id,)).fetchall()
         output = []
         for row in rows:
             member = members[str(row["observation_id"])]
-            item = {"id": str(row["id"]), "subject_id": str(row["subject_id"]),
-                    "source_assertion_id": str(row["source_assertion_id"]), "observation_id": str(row["observation_id"])}
+            item: dict[str, Any] = {"id": str(row["id"]), "subject_id": str(row["subject_id"]),
+                                    "source_assertion_id": str(row["source_assertion_id"]), "observation_id": str(row["observation_id"])}
             if row["support_state"] == "withdrawn" or member["availability"] != "available":
                 item.update(state="unavailable", reason="source_support_withdrawn_or_denied")
             elif member["support_status"] != "current":
@@ -401,7 +401,7 @@ class KnowledgeStore:
         return {"run_id": run_id, "dataset_id": run["dataset_id"], "catalog_id": run["catalog_id"],
                 "method_version": run["method_version"], "request_id": run["request_id"], "recorded_by": run["recorded_by"],
                 "recorded_at": run["recorded_at"].isoformat(), "preparation_coverage": run["coverage"],
-                "current_coverage": source["coverage"], "interpretations": output}
+                "current_coverage": dataset["coverage"], "interpretations": output}
 
     def read_interpretations(
         self, interpretation_ids: tuple[str, ...], actor: ActorContext, *,
@@ -442,7 +442,8 @@ class KnowledgeStore:
             self._purge_withdrawn(connection, withdrawn)
             # Source locks precede copy locks, matching preparation/publication.
             # Refresh values after locking so a concurrent tombstone stays final.
-            rows = connection.execute(selection + ' FOR UPDATE OF a', (self.workspace_id, list(interpretation_ids))).fetchall()
+            # Readers share the rows: they never wait for each other, and a purge waits for them.
+            rows = connection.execute(selection + ' FOR SHARE OF a', (self.workspace_id, list(interpretation_ids))).fetchall()
             output = {}
             for row in rows:
                 observation_id = str(row["observation_id"])
