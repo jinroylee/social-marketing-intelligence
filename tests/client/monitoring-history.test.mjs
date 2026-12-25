@@ -8,7 +8,7 @@ import {catalogs} from '../../src/smi_review/static/client/catalogs.mjs';
 import {createI18n} from '../../src/smi_review/static/client/i18n.mjs';
 import * as display from '../../src/smi_review/static/client/monitoring-history-display.mjs';
 import * as history from '../../src/smi_review/static/client/monitoring-history.mjs';
-import {ALPHABET, checkHistory} from './monitoring-history-check.mjs';
+import {ALPHABET, checkHistory, UNKNOWN} from './monitoring-history-check.mjs';
 import {HISTORY} from './monitoring-history-values.mjs';
 
 const {chartLayout, chartRows, initialHistory, offers, readKey, reduceHistory} = history;
@@ -107,6 +107,18 @@ test('AC16, E87: the checker finds each mutation and names its rule', async () =
   }
 });
 
+/** `[rule, new text]`: two reducers that break the rule for an unknown event type. */
+const UNKNOWN_GUARD = 'if (!Object.hasOwn(EVENTS, event.type)) return step(state);';
+const UNKNOWN_MUTATIONS = [['no guard', ''], ['a new state object', 'if (!Object.hasOwn(EVENTS, event.type)) return step({...state});']];
+
+test('AC16, S21-GF3: the checker finds a reducer that does not ignore an unknown event type', async () => {
+  assert.equal(SOURCE.split(UNKNOWN_GUARD).length, 2, 'the text to change occurs one time');
+  for (const [rule, to] of UNKNOWN_MUTATIONS) {
+    const [text] = Object.keys(checkHistory(await mutated(UNKNOWN_GUARD, to), {firstOnly: true}).violations);
+    assert.ok(text?.startsWith('unknown event: '), `${rule}: ${text}`);
+  }
+});
+
 // Named journeys of the reducer ------------------------------------------------------------------------------------------------
 
 /** One panel state with its effects: `run(event)` applies an event, and `answer(data)` gives the current read key an answer. */
@@ -130,6 +142,31 @@ test('E77, E78: another metric clears the cursor and reads its newest page; only
   for (const type of ['answer', 'refused', 'failed', 'ended']) assert.equal(s.run({type, key: old, page: page('six2'), reason: 'expired'}).state, waiting, type);
   assert.equal(s.answer(page('inputs')).state.page.metric.metric_key, 'controversy_inputs');
   assert.equal(s.run({type: 'answer', key: old, page: page('six2')}).state.page.metric.metric_key, 'controversy_inputs');
+});
+
+test('AC13, S21-GF3: an unknown event type gives the same state object and no effect in each kind of state', () => {
+  const failed = session(), closed = {state: initialHistory()};
+  failed.run({type: 'failed', key: readKey(failed.state)});
+  const states = [closed, session(), session().answer(page('six1')), failed].map(item => item.state);
+  assert.deepEqual(states.map(state => [state.topic !== null, state.page !== null, state.failure !== null]), [[false, false, false], [true, false, false], [true, true, false], [true, false, true]]);
+  assert.equal(UNKNOWN.length, 6);
+  for (const state of states) {
+    for (const type of [...UNKNOWN, undefined, null, 7]) {
+      const result = reduceHistory(state, {type, key: readKey(state), reason: 'expired', page: page('six1')});
+      assert.equal(result.state, state, String(type));
+      assert.deepEqual(result.effects, [], String(type));
+    }
+  }
+});
+
+test('AC13, S21-GF2: each reason of `ended` sets the failure state with a retry; `failed` with a page shown changes nothing', () => {
+  for (const reason of ['withheld', 'expired', 'invalid_metadata', 'unavailable']) {
+    const s = session().answer(page('six1')), shown = s.state;
+    assert.equal(s.run({type: 'failed', key: readKey(shown)}).state, shown, reason);
+    assert.equal(offers(shown).retry, false, reason);
+    s.run({type: 'ended', key: readKey(shown), reason});
+    assert.deepEqual([s.state.page, s.state.failure, offers(s.state).retry, s.effects], [null, reason, true, []]);
+  }
 });
 
 test('E79, E80: a refused page restarts at the newest page with the notice; a refused metric goes to posts, and a second refusal does not loop', () => {

@@ -106,7 +106,7 @@ test('E08, E09, E97: pages of the server show one at a time; the last page hides
   assert.equal(m.one('[data-history-action="older"]'), null);
   focused(m, m.heading);
   assert.equal(m.text('[data-history-note="not-loaded"]'), EN.t('monitoring.historySummary.latestNotLoaded'));
-  assert.equal(m.one('[data-history-action="evidence"]').getAttribute('data-window-id'), id('12:00'));
+  assert.equal(m.one('[data-history-action="evidence"]').getAttribute('data-history-window-id'), id('12:00'));
   assert.equal(m.panel.textContent.includes('at least'), false);
   await m.press(m.one('[data-history-action="newest"]'));
   assert.equal(m.all('[data-history-row]').length, 6);
@@ -204,6 +204,19 @@ test('E89: each content state of the envelope has its panel state', async () => 
   assert.deepEqual([m.values(), m.all('[data-history-action="retry"]').length], [0, 1]);
 });
 
+test('AC10, S21-GF6: each data attribute in the panel starts with data-history, except data-value', async () => {
+  const other = '11111111-1111-4111-8111-111111111111';
+  const screens = {page: {}, selected: {query: `?window=${id('06:00')}`}, 'not loaded': {query: `?window=${other}`}, failure: {server: {[POSTS]: () => failure()}}};
+  const seen = new Set();
+  for (const [name, options] of Object.entries(screens)) {
+    const m = await mounted(options), names = new Set([...m.panel.descendants()].flatMap(node => Object.keys(node.attributes)).filter(item => item.startsWith('data-')));
+    assert.ok(names.size > 5, name);
+    assert.deepEqual([...names].filter(item => !item.startsWith('data-history') && item !== 'data-value'), [], name);
+    for (const item of names) seen.add(item);
+  }
+  for (const item of ['data-value', 'data-history-window-id', 'data-history-band', 'data-history-state', 'data-history-note', 'data-history-row']) assert.ok(seen.has(item), item);
+});
+
 /** The text and the attributes of `node` and of each node below it. */
 const written = node => [node, ...node.descendants()].map(item => `${item.ownText} ${item.value} ${Object.values(item.attributes).join(' ')}`).join('\n');
 
@@ -244,7 +257,7 @@ test('E81, E82, E163, E164: the address selects; Back and Forward move the selec
   await m.settle();
   assert.deepEqual([shown(), m.reads().length, m.tabStops().length], [[key('08:00')], 1, 1]);
   const other = '11111111-1111-4111-8111-111111111111', far = await mounted({query: `?window=${other}`});
-  assert.deepEqual([far.text('[data-history-note="not-loaded"]'), band(far), far.all('[data-history-summary] [data-history-value]').length, far.one('[data-history-action="evidence"]').getAttribute('data-window-id')],
+  assert.deepEqual([far.text('[data-history-note="not-loaded"]'), band(far), far.all('[data-history-summary] [data-history-value]').length, far.one('[data-history-action="evidence"]').getAttribute('data-history-window-id')],
     [EN.t('monitoring.historySummary.selectedNotLoaded'), 0, 0, other]);
   const bad = await mounted({query: '?window=abc'});
   assert.deepEqual([bad.text('[data-history-summary] h3'), band(bad)], ['Latest interval', 0]);

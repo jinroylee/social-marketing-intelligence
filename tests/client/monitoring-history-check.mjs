@@ -30,6 +30,8 @@ const missed = number => ({interval_key: `missed:${number}`, window_id: null});
 const PAGES = [[[missed(90), window(9), window(8)], [noStart(7), missed(60), window(5)], [missed(20), missed(10)]],
   [[noStart(10), missed(90), window(9)], [window(8), noStart(7), missed(60)], [window(5), missed(20)]]];
 const REASONS = ['expired', 'withheld', 'invalid_metadata'];
+/** Event types that AC13 does not name. The last three are names of `Object.prototype`. */
+export const UNKNOWN = Object.freeze(['', 'unknown', 'Answer', 'constructor', 'toString', '__proto__']);
 export const ALPHABET = ['openA', 'openB', 'leave', 'selectAddress', 'clearAddress', 'metric', 'size', 'older', 'newest', 'retry', 'tableOpen', 'tableClose', 'focus', 'moveOlder',
   'moveNewer', 'moveOldest', 'moveNewest', 'select', 'timer', 'writer', 'policy', 'restart', 'fault', 'answer', 'refused', 'lost', 'otherAnswer', 'otherRefused', 'otherLost',
   ...REASONS, 'invalidated', 'otherEnded'];
@@ -179,7 +181,14 @@ export function checkHistory({reduceHistory, initialHistory, offers, readKey}, {
     });
     return out;
   }
-  /** E86: each control event that the table does not give changes nothing. */
+  /** Whether the reducer keeps the state object and gives no effect; a reducer that throws does not. */
+  const ignores = (state, event) => {
+    try {
+      const result = reduceHistory(state, event);
+      return result.state === state && result.effects.length === 0;
+    } catch { return false; }
+  };
+  /** E86: each control event that the table does not give changes nothing. S21-GF3: an unknown event type changes nothing. */
   function inspect(w) {
     const offered = table(w.facts);
     for (const [name, on] of Object.entries(offered)) if (on === true || Array.isArray(on) && on.length) controls[name] = (controls[name] ?? 0) + 1;
@@ -190,6 +199,7 @@ export function checkHistory({reduceHistory, initialHistory, offers, readKey}, {
       const result = reduceHistory(w.state, event);
       if (result.state !== w.state || result.effects.length) return `not offered: ${event.type}`;
     }
+    for (const type of UNKNOWN) if (!ignores(w.state, {type, key: keyOf(w.facts)})) return `unknown event: ${type}`;
     return null;
   }
 
