@@ -1,0 +1,86 @@
+{
+ "controversy-alert": {
+  "status": 200,
+  "request": "GET /monitoring/semantic-alerts/f3061a41-b712-4e0c-a7b5-dd1c90ef2e50"
+ },
+ "controversy-refused": {
+  "status": 422,
+  "request": "POST /monitoring/semantic-alerts/f3061a41-b712-4e0c-a7b5-dd1c90ef2e50/investigations"
+ },
+ "database": {
+  "status": 503,
+  "request": "GET /monitoring/windows/91a2bf1e-e8c2-4319-abc4-c22f7d1d7597"
+ },
+ "investigation-controversy": {
+  "status": 200,
+  "request": "GET /monitoring/alert-investigations/c0bdd827-b0d0-4a1e-a43b-3acd25054dcb"
+ },
+ "investigation-empty": {
+  "status": 200,
+  "request": "GET /monitoring/alert-investigations/a536a364-3be9-4ddf-9757-ecf6618f94f9"
+ },
+ "investigation-populated": {
+  "status": 200,
+  "request": "GET /monitoring/alert-investigations/dd93d831-0371-4b7e-82c5-347d130abb12"
+ },
+ "investigation-synthetic": {
+  "status": 200,
+  "request": "GET /monitoring/alert-investigations/62d0a746-5ab1-46ff-a41e-d697e7dc88f7?include_synthetic=yes"
+ },
+ "investigation-withheld": {
+  "status": 200,
+  "request": "GET /monitoring/alert-investigations/bfecbe09-f246-4a53-9903-01b4a94c8d47"
+ },
+ "not-found": {
+  "status": 404,
+  "request": "GET /monitoring/windows/00000000-0000-0000-0000-000000000017"
+ },
+ "promotion-partial": {
+  "status": 200,
+  "request": "GET /monitoring/promotions/36d959db-eeb7-4c75-bafc-975633f9671b"
+ },
+ "promotion-published": {
+  "status": 200,
+  "request": "GET /monitoring/promotions/2b730b4b-e501-4de0-8c09-35da3079c899"
+ },
+ "promotion-unavailable": {
+  "status": 200,
+  "request": "GET /monitoring/promotions/15c2846b-37a4-4e28-be69-79d33567f9c3"
+ },
+ "synthetic-excluded": {
+  "status": 422,
+  "request": "GET /monitoring/alert-investigations/62d0a746-5ab1-46ff-a41e-d697e7dc88f7"
+ },
+ "volume-alert": {
+  "status": 200,
+  "request": "GET /monitoring/alerts/2d6d9b66-9d21-416e-b389-837cb9658bef"
+ },
+ "volume-alert-lost": {
+  "status": 200,
+  "request": "GET /monitoring/alerts/2d6d9b66-9d21-416e-b389-837cb9658bef"
+ },
+ "volume-refused": {
+  "status": 409,
+  "request": "POST /monitoring/alerts/2d6d9b66-9d21-416e-b389-837cb9658bef/investigations"
+ },
+ "window-empty": {
+  "status": 200,
+  "request": "GET /monitoring/windows/a891c81c-9e56-44ee-8fa6-71e091926e2c"
+ },
+ "window-lost": {
+  "status": 200,
+  "request": "GET /monitoring/windows/91a2bf1e-e8c2-4319-abc4-c22f7d1d7597"
+ },
+ "window-operator": {
+  "status": 200,
+  "request": "GET /monitoring/windows/91a2bf1e-e8c2-4319-abc4-c22f7d1d7597"
+ },
+ "window-reader": {
+  "status": 200,
+  "request": "GET /monitoring/windows/91a2bf1e-e8c2-4319-abc4-c22f7d1d7597"
+ },
+ "window-refused": {
+  "status": 409,
+  "request": "POST /monitoring/windows/91a2bf1e-e8c2-4319-abc4-c22f7d1d7597/promote"
+ }
+}
