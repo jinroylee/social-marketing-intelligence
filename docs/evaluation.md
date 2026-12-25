@@ -93,6 +93,8 @@ The usefulness of follow-up questions, the composer behavior with Korean and Jap
 
 The S1 spending screen shows recorded accounting metadata, not commercial charges. A configured scope is the selection of a trusted definition by the spending operator; it is not evidence that a rate is correct or that a bill is complete. The EN/KO screen text, the layout and the focus behaviour of S1 need actual human review in the [S26 checklist](client-review-checklist.md#s26-spending). The technical tests of S26 do not establish them.
 
+The P1 measurement and learning screen shows proposed plans, human notes and packet previews. A packet export in P1 is not a review, and a packet preview is not a review receipt. The EN/KO screen text, the layout and the focus behaviour of P1 need actual human review in the [S30 checklist](client-review-checklist.md#s30-measurement-and-learning-p1). The technical tests of S30 do not establish them.
+
 The [shared acceptance scenarios](implementation-spec.md#acceptance-scenarios) cover authority, eligibility, publication, recovery, costs and policy independently. The technical verification and the four quality dimensions below stay separate.
 
 ## Operational result-review packets
@@ -140,3 +142,33 @@ The four `quality` dimensions deliberately have no automatic overall pass:
 - `marketer_usefulness` is pending without actual human input. It is failed for an explicit negative judgment or an uncorrected material error. It is recorded for an explicit positive judgment.
 
 The system infers no claim about source truth, Japanese-original accuracy, generalization, causal speed or sales. Software tests that use synthetic actors and translations are not receipts of actual human review. A real named review stays a separate prerequisite.
+
+### P1 packet export and preview (S30)
+
+The P1 screen of the [browser application](local-review.md#measurement-and-learning-and-the-p1-screen) exports and previews packets. It makes no browser review record. A reviewer records a review only with `tools/operational_quality.py record` or with `OperationalReviews.record`. No P1 command records, edits or deletes a review, a translation, a label, a correction or a usefulness judgment. [ADR 0027](adr/0027-p1-packet-preview-without-browser-review-records.md) gives the reasons.
+
+The P1 adapter `smi_review.learning_reads.LearningReads` uses these owner operations:
+
+- LC3 (`POST /api/v1/learning/packets`) calls `export_with_disposition(kind, result_id, actor, request_id='p1:packet:<request_id>', include_synthetic=False, guard=...)` as the server human actor. The owner reads the saved request first, so an exact replay returns `duplicate` also after the result changed or became unreadable. Then the owner reads the result, takes the workspace lock, runs `guard` and reads the saved request again. Unavailable support commits the retention cleanup, writes no packet and gives 409 `review_support_unavailable`. The receipt is `{status, packet_id}` with `exported` or `duplicate`. `export` keeps its order and its result.
+- LR4 (`GET /api/v1/learning/packets`) calls `packet_page`. It lists the packets of the workspace, newest first by `(exported_at, packet_id)`, with `limit` from 1 to 50, default 20. It does not list a packet exported with `--include-synthetic`, and `packet_count` and the cursor ignore such a packet. The query key `campaign` keeps only the recommendation packets of that campaign.
+- LR5 (`GET /api/v1/learning/packets/{packet_id}`) calls `preview`. `preview` returns the `read` projection and the validity metadata of one transaction, in the lock order of `read`.
+- LR1 counts the packets of each shown shortlist through `packet_counts`, without synthetic packets.
+
+LC3 accepts the three owner kinds. The P1 screen offers the export only for a generated current-KB shortlist of the campaign with at least one selected candidate. If the shortlist has packets, the export control lists them and asks for a confirmation before it makes another packet.
+
+LR5 shows the packet with these bounds. Each capped list has a count and a truncated flag:
+
+- `membership`: at most 200 members.
+- `records`: at most 50 records, newest first. Each record shows its reviewer, times, method, reviewed item count, translators and purge flag.
+- `review_items`: null, or at most 200 items.
+- `sources`: at most 100 observations. `sources` holds every query member of the result, also members that are not selected. `membership`, `denominators` and `review_items` cover the selected members only.
+
+`original_text`, `translation`, `error` and `correction` above 2,000 code points are cut at 2,000 code points, and `truncated_fields` names their paths. Otherwise `original_text` is the owner text with no normalization, translation or case change. `original_language` is `not_recorded` for each text: P1 does not guess a language. `submission` is the fixed value `operator_tool`, and the packet view shows the text that names `tools/operational_quality.py record`.
+
+An export writes no record. After LC3, LR5 shows `records` `[]`, `recording_status` `pending` and the start value of each quality dimension: `technical` `pending`, `translation_assisted` `pending`, `japanese_original` `not_validated` and `marketer_usefulness` `pending`. No P1 value is `passed`. `label_counts` shows `unsupported`, `ambiguous` and `not_assessable` as their own counts. An incomplete review (fewer submitted items than `selected`) with no uncorrected material error keeps `translation_assisted` `pending`. An incomplete review with an uncorrected material error gives `failed`, as the owner assessment does.
+
+LR5 is a governed read: the owner keys are `support` and `knowledge` for a recommendation or an answer, and `recent_x` for a semantic alert. A lost display or retention permission gives governed data with null leaves. The packet keeps `exported_by`, `exported_at` and the reviewer, version and purge flag of each record. `sources[].texts` is empty and `review_items` is null. A retention loss purges the review bodies as the owner does, and LR5 then shows `records[].purged` true. LR5 is withheld only when the owner metadata is broken or the display lease expired. Then the `data` holds only the metadata `{selection, reason}`, and the screen shows the withheld text and no attribution.
+
+S30 also changes how the owner fetches stored values (QO4). Each packet and record fetch selects a JSON column as text and a time only when it is finite. A damaged stored value becomes `{state: "unreadable", code: "operational_review_state_unreadable"}` at its own leaf. Thus the CLI `read` shows such marker leaves and does not fail. LR4 and LR5 show the P1 marker `{state: "unreadable", code: "learning_value_unreadable"}` at the same leaf. `record` on a packet whose stored membership is not readable raises `operational_review_state_unreadable` and writes nothing. An LC3 replay of a packet with damaged columns still returns `duplicate`.
+
+The same screen saves proposed plans and human notes ([planning](planning.md#p1-screen-s30)). Its form routes `POST /campaigns/{id}/plans` and `POST /campaigns/{id}/notes` are retired (404, no row), and LR1 to LR3 with LC1 and LC2 replace them. A default gap sentence of a new plan is stored in the UI locale that the form shows. Stored text is original human input, and the system does not translate it later.

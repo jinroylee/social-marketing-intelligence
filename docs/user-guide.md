@@ -31,9 +31,9 @@ You choose the request IDs, for example `guide-campaign-1`. Keep them for retrie
 | Periodic live X polling | [19](#19-configure-separate-periodic-live-x-authority) | Explicit CLI, Python worker or the continuous runtime. No verified live readiness |
 | Continuous local runtime | [2.4](#24-continuous-local-runtime) | One configured process: due schedules, admitted tasks, polling, volume and maintenance |
 | Graph search/traversal and task lineage | [20](#20-explore-the-graph-and-task-lineage) | Bounded, governed read projections |
-| Proposed measurement and decision notes | [21](#21-record-measurement-intent-and-human-learning) | Human intent and feedback. No ingestion of commercial outcomes |
+| Proposed measurement and decision notes | [21](#21-record-measurement-intent-and-human-learning) | Human intent and feedback in the P1 screen. No ingestion of commercial outcomes |
 | Usage, forecasts, ceilings, reconciliation and meter recovery | [22](#22-configure-and-inspect-costs) | Explicit scope and rates. Synthetic or provider-reported basis |
-| Quality packet export, annotation and reopening | [23](#23-export-record-and-reopen-quality-review) | The software is installed. Actual human validation is still pending |
+| Quality packet export, annotation and reopening | [23](#23-export-record-and-reopen-quality-review) | The software is installed. The P1 screen exports and previews packets; records need the CLI. Actual human validation is still pending |
 | Model composition, source gates, verification and troubleshooting | [24](#24-configure-model-and-live-source-operations), [25](#25-check-build-and-troubleshoot) | Trusted operator configuration. No fictional CLI model flags |
 
 ## 2. Install, configure, start and stop
@@ -1073,7 +1073,7 @@ Historical published counts stay after a policy loss. Current navigation needs p
 
 ## 21. Record measurement intent and human learning
 
-**Action/prerequisites.** From a campaign with a saved shortlist, the marketer opens **Measurement plans and decision notes**, `/campaigns/CAMPAIGN_ID/planning`. The marketer can refer directly to a generated revision. Human confirmation is not necessary first. The marketer saves these items:
+**Action/prerequisites.** Use the P1 screen. From a campaign with a saved shortlist, the marketer opens the campaign history (`/?campaign=CAMPAIGN_ID`) and selects **Measurement plans and decision notes**. The link opens the P1 campaign view, `/campaigns/CAMPAIGN_ID/planning`. `/learning` lists the campaigns and the review packets of the workspace. The marketer can refer directly to a generated revision. Human confirmation is not necessary first. The marketer saves these items:
 
 - the proposed objective and outcome definition
 - the intended source and owner
@@ -1084,11 +1084,27 @@ Historical published counts stay after a policy loss. Current navigation needs p
 
 (An outcome is a business result, for example sales. A listing is the page of a product in an online store. Marketing attribution assigns an outcome, for example a sale, to the marketing activity that caused it.) Separately, the marketer saves human feedback and learning against a relevant historical shortlist.
 
+1. Open `/campaigns/CAMPAIGN_ID/planning`. The campaign view shows the current brief, the 50 newest shortlists, the plan history, the note history and the packets of the campaign. The notice says that the measurement is proposed only.
+2. In the plan form, select a shortlist of the current brief. Write the objective and the outcome definition. Write the optional fields that you know, and keep an unknown field empty. Separate the products with commas. Write one gap on each line.
+3. Select **Save proposed plan revision**. The status shows the receipt, and the plan history shows the new revision as proposed.
+4. In the note form, select a shortlist and write the feedback or learning. Select **Record decision note**. The note history shows the note as human supplied.
+5. To export a review packet of a generated current-KB shortlist, select its export control. If the shortlist has packets, the control lists them; confirm before you export another one. The status says that no review is recorded. Open the packet to see its preview at `/learning/packets/PACKET_ID`.
+6. If the status says that the result is not known, select **Send the same request again** or **Discard**. Do not make a new save for the same intent before you know the result.
+7. If the status shows a conflict, for example because another tab saved a plan first, your draft stays. Read the current history, then save again.
+
+For a new plan, the gap field shows two default gap sentences in the language of the screen. If you do not edit them, they change with the language. The saved gap text is the text that the field shows at the save. Saved text is original human input, and the system does not translate it later.
+
+The P1 form accepts an objective and an outcome definition of 1 to 2,000 code points, optional plan texts of 1 to 2,000 code points, at most 50 products of at most 200 code points, 1 to 20 gaps of at most 500 code points and a note of 1 to 4,000 code points. A text that holds only white space counts as empty. The screen sends nothing until the draft is in these bounds. The note form has no citation picker.
+
+**API.** The screen uses LR1 to LR5 and LC1 to LC3 under `/api/v1` ([P1 reads and commands](local-review.md#measurement-and-learning-and-the-p1-screen)). LC1 (`POST /api/v1/learning/campaigns/CAMPAIGN_ID/plans`) and LC2 (`POST /api/v1/learning/campaigns/CAMPAIGN_ID/notes`) save through the owner operations below as the server human actor. LC3 (`POST /api/v1/learning/packets`) exports a packet. P1 makes no review record. The old form routes `POST /campaigns/CAMPAIGN_ID/plans` and `POST /campaigns/CAMPAIGN_ID/notes` answer 404 and write no row.
+
 The public operations are `CampaignPlanning(db).save_plan(campaign_id, brief_id, shortlist_id, MeasurementPlan.from_document(...), human, expected_version=..., request_id=...)`, `add_note(campaign_id, shortlist_id, DecisionNote(text=..., support_ids=()), human, expected_version=..., request_id=...)` and `read(campaign_id, human)`, imported from `smi_campaigns.planning`. Use the [sample plan](../examples/campaigns/sales-measurement-plan.json). Record `plan_id` and `note_id`, the independent version heads of plans and notes, the exact brief and shortlist, and the actual human and time.
 
 **Observe/path/boundary.** `CampaignPlanning` validates the campaign, shortlist and catalog through public support. It locks the expected heads and saves separate histories of proposed plans and human notes. Plans stay `proposed`, outcome access stays `not_verified` and `outcomes=null`. A caller cannot submit a sales, revenue, conversion or lift result. (A conversion is a desired action of a person, for example a purchase. Lift is the increase of an outcome that the campaign causes.) The system invents no default attribution window and no verified data access.
 
 Humans supply the notes. The notes are not independent facts. All selected candidate dependencies govern the note text, even without explicit citations. A current denial hides the note, and a loss of retention purges it. The attribution and revision stay. Empty selections allow a note that is only human.
+
+In P1, a note whose support lost permission shows with no text and keeps its author, time and support IDs. The note history is withheld only when the owner metadata is broken or the display lease expired. Then the screen shows the withheld text and no author or time.
 
 Retries with the same request reopen the original. Changed or stale saves cause a conflict. The actual ingestion of commercial outcomes, attribution and causal lift (lift that a causal measurement method proves) are still future work. [Contract](planning.md).
 
@@ -1279,6 +1295,8 @@ Keep the full denominator, also for a partial review. Do not invent annotations.
 **Technical path.** Tool → `OperationalReviews.export/record/read` → result-owner transactional readers → exact full input/source/interpretation dependencies → review packet/serial annotations in PostgreSQL. The CLI currently calls migration on **every action**, including `read`. For an inventory with strictly no migration, use `OperationalReviews(db, "local", recent=...).read(packet_id, human)` after the schemas exist. A supplied `recent` must use the same workspace and database and a deliberate retention clock. The review owner accepts no provider or model credential. It calls no translation or model service.
 
 The safe IDs, method and attribution stay after a loss of support. Any actual input, including unselected or unresolved inputs, controls the visibility of derivative annotations. A loss of retention permanently clears the stored annotation bodies. JSON exports and submission files that an operator makes need their own retention cleanup.
+
+**P1 preview.** The P1 screen can export a packet of a generated current-KB shortlist (LC3) and show the packet preview at `/learning/packets/PACKET_ID` (LR5). `/learning` lists the packets of the workspace (LR4), without packets exported with `--include-synthetic`. The preview shows at most 200 members, 50 records, 200 review items and 100 source observations, each with its count. It cuts a text above 2,000 code points at 2,000 code points and names the path in `truncated_fields`. `original_language` is `not_recorded`: the screen does not guess a language. P1 makes no review record. To record a review, use the `record` command above; the packet view shows this instruction. A lost permission removes the texts and review items and keeps the exporter, the reviewers, the versions and the purge flags. The preview is withheld only when the owner metadata is broken or the display lease expired.
 
 Exact request retries reopen the packet or record. New review IDs append corrections, with a bound of 50 records for each packet and 5,000 packets for each workspace. Reopen before you use an export. Inspect the selected, submitted, currently countable and unavailable denominators. Separately inspect the technical, translation-assisted, Japanese-original and marketer-usefulness dimensions.
 
