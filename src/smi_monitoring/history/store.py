@@ -180,7 +180,7 @@ class MonitoringHistory:
 
         `read_points(moment, topic, window_ids)` gets the window IDs of one page and returns
         `{window_id: point}` under the lock and the clock of the moment. It must do no
-        external I/O. See `valid_point` for a point.
+        external I/O. A point has no `method_version`: this owner adds `version`. See `valid_point`.
         """
         if not isinstance(method_key, str) or not _METHOD_KEY.fullmatch(method_key):
             raise ValueError('invalid method key')
