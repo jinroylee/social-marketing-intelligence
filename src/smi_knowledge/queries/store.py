@@ -130,8 +130,12 @@ class KnowledgeQueries:
             return self.read(result_id, actor, purpose=purpose, include_synthetic=include_synthetic, connection=connection)
 
     def read(self, result_id: str, actor: ActorContext, *, purpose: Literal['display', 'process'] = 'display',
-             include_synthetic: bool = False, connection=None) -> dict[str, Any]:
-        """Reopen exact actual support under current purpose policy, never rerunning search."""
+             include_synthetic: bool = False, connection=None, ordered_locks: bool = False) -> dict[str, Any]:
+        """Reopen exact actual support under current purpose policy, never rerunning search.
+
+        With ``ordered_locks`` a result of several publications first takes every source and interpretation lock in ID
+        order (``_lock_support``). A caller asks for it when it runs beside another locker of the same interpretations.
+        """
         actor.require_workspace(self.workspace_id)
         if purpose not in {'display', 'process'}:
             raise EvidenceError('invalid_evidence_purpose')
@@ -142,7 +146,7 @@ class KnowledgeQueries:
             if row['synthetic'] and not include_synthetic:
                 raise EvidenceError('synthetic_evidence_excluded')
             rows = connection.execute('SELECT * FROM knowledge_query_members WHERE result_id=%s ORDER BY position', (result_id,)).fetchall()
-            if len({row['publication_id'] for row in rows}) > 1:
+            if ordered_locks and len({row['publication_id'] for row in rows}) > 1:
                 self._lock_support(rows, actor, include_synthetic=include_synthetic, connection=connection)
             manifest, members, interpretations, cache = [], [], [], {}
             for selected in rows:
