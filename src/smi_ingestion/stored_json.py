@@ -5,7 +5,7 @@ import math
 import re
 from typing import Any
 
-from psycopg import DataError
+from psycopg import DataError, sql
 from psycopg.types.datetime import TimestamptzLoader
 from psycopg.types.json import set_json_loads
 
@@ -150,6 +150,15 @@ class _MarkedTimestamptzLoader(TimestamptzLoader):
             return super().load(data)
         except DataError:
             return DAMAGED
+
+
+def readable_time(*column: str) -> sql.Composed:
+    """The SQL of a stored ``timestamptz`` column (its name, or its table alias and name) that is null when the driver cannot decode it.
+
+    The driver decodes a finite time whose year in the session time zone is 1 to 9999 and raises for each other one.
+    """
+    return sql.SQL("CASE WHEN isfinite({c}) AND {c} AT TIME ZONE current_setting('TimeZone') >= '0001-01-01' "
+                   "AND {c} AT TIME ZONE current_setting('TimeZone') < '10000-01-01' THEN {c} END").format(c=sql.Identifier(*column))
 
 
 def marked_cursor(connection: Any) -> Any:

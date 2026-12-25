@@ -11,7 +11,7 @@ from psycopg.types.json import Jsonb
 from smi_assistant import KnowledgeAssistant
 from smi_campaigns import CampaignStore
 from smi_ingestion.evidence_sets import ActorContext
-from smi_ingestion.stored_json import bounded, cut_deep, marked_loads
+from smi_ingestion.stored_json import bounded, cut_deep, marked_loads, readable_time
 from smi_ingestion.support import IngestedEvidence
 from smi_knowledge import KnowledgeQueries
 from smi_monitoring.recent import RecentMonitoring
@@ -25,11 +25,11 @@ STATE_UNREADABLE = 'operational_review_state_unreadable'
 # The P1 owner request ID of a packet export (S30 "Owner request ID"); `request_holder` reads it.
 PACKET_REQUEST = 'p1:packet:'
 MANIFEST_KEYS = ('membership', 'input_support_ids', 'dependencies', 'versions', 'result_context')
-# Tolerant fetches (S30 QO4): JSON columns as text and times only when finite, so a damaged row never raises in the driver.
-_PACKET = ('SELECT id,request_digest,result_kind,result_id,include_synthetic,manifest::text AS manifest,exported_by,'
-           'CASE WHEN isfinite(exported_at) THEN exported_at END AS exported_at FROM operational_review_packets ')
-_RECORDS = ('SELECT id,version,attribution::text AS attribution,body::text AS body,purged,'
-            'CASE WHEN isfinite(recorded_at) THEN recorded_at END AS recorded_at FROM operational_review_records WHERE packet_id=%s ORDER BY version')
+# Tolerant fetches (S30 QO4): JSON columns as text and times by `readable_time`, so a damaged row never raises in the driver.
+_PACKET = sql.SQL('SELECT id,request_digest,result_kind,result_id,include_synthetic,manifest::text AS manifest,exported_by,'
+                  '{} AS exported_at FROM operational_review_packets ').format(readable_time('exported_at'))
+_RECORDS = sql.SQL('SELECT id,version,attribution::text AS attribution,body::text AS body,purged,'
+                   '{} AS recorded_at FROM operational_review_records WHERE packet_id=%s ORDER BY version').format(readable_time('recorded_at'))
 
 
 def unreadable():
@@ -173,7 +173,7 @@ class OperationalReviews:
             'actor_kind': actor.kind, 'synthetic': include_synthetic})
 
     def _saved(self, connection, request_id, request_digest):
-        row = connection.execute(_PACKET + 'WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
+        row = connection.execute(_PACKET + sql.SQL('WHERE workspace_id=%s AND request_id=%s'), (self.workspace_id, request_id)).fetchone()
         if row:
             require(row['request_digest'] == request_digest, 'review_request_conflict')
         return row
@@ -193,7 +193,7 @@ class OperationalReviews:
         packet_id = str(uuid.uuid4())
         connection.execute('INSERT INTO operational_review_packets(id,workspace_id,request_id,request_digest,result_kind,result_id,include_synthetic,manifest,exported_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)',
             (packet_id, self.workspace_id, request_id, request_digest, kind, result_id, include_synthetic, Jsonb(record), actor.actor_id))
-        return connection.execute(_PACKET + 'WHERE id=%s', (packet_id,)).fetchone()
+        return connection.execute(_PACKET + sql.SQL('WHERE id=%s'), (packet_id,)).fetchone()
 
     def export(self, kind, result_id, actor: ActorContext, *, request_id, include_synthetic=False):
         """Pin one result's exact membership; fresh original text and unanswered human fields.
@@ -298,7 +298,7 @@ class OperationalReviews:
         packet_id = identity(packet_id)
         require(isinstance(request_id, str) and 1 <= len(request_id) <= 200 and '\x00' not in request_id, 'invalid_review_request')
         with self.db.connect() as connection:
-            row = connection.execute(_PACKET + 'WHERE id=%s AND workspace_id=%s', (packet_id, self.workspace_id)).fetchone()
+            row = connection.execute(_PACKET + sql.SQL('WHERE id=%s AND workspace_id=%s'), (packet_id, self.workspace_id)).fetchone()
             require(row is not None, 'operational_review_not_found')
             require(not row['include_synthetic'] or include_synthetic, 'synthetic_evidence_excluded')
             view = self._view(connection, row['result_kind'], str(row['result_id']), actor, include_synthetic)
@@ -321,7 +321,7 @@ class OperationalReviews:
             return current
 
     def _packet(self, connection, packet_id, include_synthetic):
-        row = connection.execute(_PACKET + 'WHERE id=%s AND workspace_id=%s', (packet_id, self.workspace_id)).fetchone()
+        row = connection.execute(_PACKET + sql.SQL('WHERE id=%s AND workspace_id=%s'), (packet_id, self.workspace_id)).fetchone()
         require(row is not None, 'operational_review_not_found')
         require(not row['include_synthetic'] or include_synthetic, 'synthetic_evidence_excluded')
         return row
@@ -389,7 +389,7 @@ class OperationalReviews:
                                                          values).fetchone() is None:
                 return None
             rows = connection.execute(sql.SQL(
-                "SELECT p.id,p.result_kind,p.result_id,p.exported_by,CASE WHEN isfinite(p.exported_at) THEN p.exported_at END AS exported_at,"
+                "SELECT p.id,p.result_kind,p.result_id,p.exported_by,") + readable_time('p', 'exported_at') + sql.SQL(" AS exported_at,"
                 "jsonb_typeof(p.manifest #> '{result_context,campaign_id}') AS campaign_type,p.manifest #>> '{result_context,campaign_id}' AS campaign_id,"
                 "CASE WHEN jsonb_typeof(p.manifest->'membership')='array' THEN jsonb_array_length(p.manifest->'membership') END AS membership_count,"
                 "(SELECT count(*) FROM operational_review_records r WHERE r.packet_id=p.id) AS record_count "

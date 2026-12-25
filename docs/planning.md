@@ -52,7 +52,7 @@ S30 adds four reads for the P1 adapter. `read`, `contracts.py` and the schema do
 - `request_lock(request_id, connection=...)` takes only the request lock `learning-request:<workspace>:<request_id>` until the caller transaction ends. LC3 takes it first in its transaction, before its source locks.
 - `request_holder(request_id, connection=...)` takes the request lock and returns each plan or note that holds the P1 request ID.
 
-`plan_page` and `note_page` select each stored JSON column as text and each time only when it is finite. A stored value that its producer does not write becomes the unreadable sentinel at its own field. The other fields stay readable.
+`plan_page` and `note_page` select each stored JSON column as text and each time only when it is finite and its year in the session time zone is 1 to 9999. A stored value that its producer does not write becomes the unreadable sentinel at its own field. The other fields stay readable.
 
 Support that has only metrics needs no field assertion. Callers do not query ingestion tables. Only a human can write, and reads are limited to one workspace.
 

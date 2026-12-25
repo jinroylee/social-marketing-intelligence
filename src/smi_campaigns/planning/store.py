@@ -6,12 +6,13 @@ import uuid
 from pathlib import Path
 
 import psycopg
+from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext, EvidenceSetReader
-from smi_ingestion.stored_json import DAMAGED, cut_deep, marked_loads
+from smi_ingestion.stored_json import DAMAGED, cut_deep, marked_loads, readable_time
 from smi_knowledge import KnowledgeStore
 
 from .. import reads as campaign_reads
@@ -63,7 +64,7 @@ def _known(read):
 
 
 def _instant(value):
-    """The ISO text of a finite stored time; a time that SQL gave as null (not finite) is ``DAMAGED``."""
+    """The ISO text of a stored time; a time that SQL gave as null (``readable_time``) is ``DAMAGED``."""
     return value.isoformat() if value is not None else DAMAGED
 
 
@@ -275,9 +276,9 @@ class CampaignPlanning:
             connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             self._campaign_row(connection, campaign_id)
             rows = connection.execute(
-                "SELECT id,brief_id,shortlist_id,version,status,document::text AS document,recorded_by,"
-                "CASE WHEN isfinite(recorded_at) THEN recorded_at END AS recorded_at FROM measurement_plan_revisions "
-                "WHERE campaign_id=%s AND (%s::int IS NULL OR version<%s) ORDER BY version DESC LIMIT %s",
+                sql.SQL("SELECT id,brief_id,shortlist_id,version,status,document::text AS document,recorded_by,"
+                        "{} AS recorded_at FROM measurement_plan_revisions "
+                        "WHERE campaign_id=%s AND (%s::int IS NULL OR version<%s) ORDER BY version DESC LIMIT %s").format(readable_time("recorded_at")),
                 (campaign_id, before, before, limit + 1)).fetchall()
             count = connection.execute("SELECT count(*) AS n FROM measurement_plan_revisions WHERE campaign_id=%s", (campaign_id,)).fetchone()["n"]
         return {"plans": [{"plan_id": str(r["id"]), "version": r["version"], "brief_id": str(r["brief_id"]), "shortlist_id": str(r["shortlist_id"]),
@@ -305,9 +306,9 @@ class CampaignPlanning:
         with self.db.connect() as connection:
             self._campaign_row(connection, campaign_id)
             rows = connection.execute(
-                "SELECT id,shortlist_id,version,text,basis,support_ids,recorded_by,"
-                "CASE WHEN isfinite(recorded_at) THEN recorded_at END AS recorded_at FROM decision_note_revisions "
-                "WHERE campaign_id=%s AND (%s::int IS NULL OR version<%s) ORDER BY version DESC LIMIT %s",
+                sql.SQL("SELECT id,shortlist_id,version,text,basis,support_ids,recorded_by,"
+                        "{} AS recorded_at FROM decision_note_revisions "
+                        "WHERE campaign_id=%s AND (%s::int IS NULL OR version<%s) ORDER BY version DESC LIMIT %s").format(readable_time("recorded_at")),
                 (campaign_id, before, before, limit + 1)).fetchall()
             count = connection.execute("SELECT count(*) AS n FROM decision_note_revisions WHERE campaign_id=%s", (campaign_id,)).fetchone()["n"]
             more, rows = len(rows) > limit, rows[:limit]
