@@ -251,6 +251,35 @@ test('E70, E72: the alert view loses support and then shows a new row of a secon
   assert.equal(m.live().textContent, '', 'a read announces nothing');
 });
 
+test('E147: the IR1 lease of an alert view with 3 rows ends after a failed read; the topic wording and the support leave, investigate is not offered, the rows and the count stay', async () => {
+  const wording = 'cushion spring sale wording', rows = ['cccccccc-0000-4000-8000-000000000011', 'cccccccc-0000-4000-8000-000000000012', IDS.investigation];
+  const three = changed(M2.IR1, data => {
+    data.alert.query = wording;
+    data.investigations = rows.map(id => ({...data.investigations[0], investigation_id: id}));
+    data.investigation_count = 3;
+  });
+  const m = await mountedM2({path: ADDRESS.alert, server: {[PATHS.investigations]: three}});
+  const alert = () => m.panel('investigation-alert');
+  assert.ok(alert().textContent.includes(wording));
+  assert.equal(m.within(alert(), '[data-monitoring-field="current_support"]').length, 1);
+  assert.ok(m2Keys(m).includes('investigate'));
+  m.server.routes[PATHS.investigations] = failure('unavailable');
+  await tick(m, 15_000);
+  assert.ok(alert().textContent.includes(wording), 'a failed reload keeps the values to the end of the lease');
+  await tick(m, 15_000);
+  assert.equal(m.document.body.textContent.includes(wording), false, 'the topic wording leaves the document');
+  assert.equal(m.within(alert(), '[data-monitoring-field="current_support"]').length, 0, 'the IR1 support value leaves the document');
+  assert.equal(m.all('[data-monitoring-field="query"]').length, 0);
+  // The MR8 evidence panel shows its own support value under its own lease (E73), which this test does not end.
+  const evidence = m.within(m.panel('investigation-evidence'), '[data-monitoring-field="current_support"]');
+  assert.deepEqual([m.all('[data-monitoring-field="current_support"]').length, evidence.length], [1, 1]);
+  assert.equal(m2Keys(m).includes('investigate'), false);
+  assert.equal(target(m, ALERT).allowed, false);
+  assert.deepEqual(keysWith(m, 'investigation-'), rows.map(id => `investigation-${id}`));
+  const count = m.one('[data-monitoring-field="investigation_count"]');
+  assert.ok(count !== null && count.textContent.includes('3'), 'the count stays');
+});
+
 test('E71: the promotion view keeps the original result after the original is withdrawn, with the note about current support', async () => {
   const m = await mountedM2({path: ADDRESS.promotion}), before = m.panel('promotion-record').textContent;
   m.server.routes[PATHS.members] = withheld(M2.MR5);
