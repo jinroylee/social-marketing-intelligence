@@ -1,9 +1,10 @@
 /** Bounded check of the interval history reducer (S21 AC16): each order of the events up to a depth, against a model server.
  *
  * `checkHistory(module, {depth, limit, firstOnly})` explores breadth first and returns
- * `{states, transitions, depth, exhausted, seconds, violations, paths, seen, controls}`. `violations` maps a broken rule to the number of
- * transitions that broke it, `paths` maps it to a shortest list of events, `seen` lists the events that occurred, and `controls` counts
- * the reached states that offer each control.
+ * `{states, transitions, depth, exhausted, seconds, violations, paths, seen, controls, controlTable}`. `violations` maps a broken rule to
+ * the number of transitions that broke it, `paths` maps it to a shortest list of events, `seen` lists the events that occurred, and
+ * `controls` counts the reached states that offer each control. `controlTable` has one item `{state, controls, states}` for each class of
+ * state (`closed`, `loading`, `page` or `failure`) and each distinct set of offered controls, with the number of reached states that have it.
  *
  * Model: a server with the topics `a` and `b`, the metrics `posts` and `stub`, and three pages of each. A second writer adds a newer
  * window, so each page moves. A policy change makes each cursor before it invalid. A restart removes `stub`. A fault makes the server
@@ -111,8 +112,11 @@ function expected(before, event) {
 const table = facts => ({metric: facts.topic !== null, size: facts.topic !== null, table: facts.topic !== null, older: facts.page !== null && facts.page.next_cursor !== null,
   newest: facts.topic !== null && facts.cursor !== null, retry: facts.failed, rows: windowsOf(facts).map(row => row.interval_key), points: pointsOf(facts).map(row => row.interval_key)});
 
+/** The class of a state in the control table: no open topic, a shown page, the failure state, or a read with no answer yet. */
+const classOf = facts => (facts.topic === null ? 'closed' : facts.page !== null ? 'page' : facts.failed ? 'failure' : 'loading');
+
 export function checkHistory({reduceHistory, initialHistory, offers, readKey}, {depth = 9, limit = 400_000, firstOnly = false} = {}) {
-  const started = process.hrtime.bigint(), violations = {}, paths = {}, seen = new Set(), controls = {};
+  const started = process.hrtime.bigint(), violations = {}, paths = {}, seen = new Set(), controls = {}, sets = new Map();
   let transitions = 0, states = 0;
 
   /** The first fact of the reducer state that is not the fact of the oracle, or null. */
@@ -191,7 +195,6 @@ export function checkHistory({reduceHistory, initialHistory, offers, readKey}, {
   /** E86: each control event that the table does not give changes nothing. S21-GF3: an unknown event type changes nothing. */
   function inspect(w) {
     const offered = table(w.facts);
-    for (const [name, on] of Object.entries(offered)) if (on === true || Array.isArray(on) && on.length) controls[name] = (controls[name] ?? 0) + 1;
     const events = [...['older', 'newest', 'retry'].filter(name => !offered[name]).map(type => ({type})), ...(offered.metric ? [] : [{type: 'metric', metric: 'stub'}, {type: 'size', size: 6}, {type: 'table', open: true}]),
       {type: 'size', size: 7}, {type: 'select', row: 'missed:90'}, {type: 'focus', row: 'missed:90'}, {type: 'select', row: 'window:99'}, {type: 'focus', row: 'window:7'}, {type: 'focus', row: 'window:10'},
       ...(offered.points.length ? [] : ['older', 'newer', 'oldest', 'newest'].map(to => ({type: 'move', to})))];
@@ -203,12 +206,21 @@ export function checkHistory({reduceHistory, initialHistory, offers, readKey}, {
     return null;
   }
 
+  /** Count one reached state in the control table and in the total of each control that it offers. */
+  function count(facts) {
+    const names = Object.entries(table(facts)).filter(([, on]) => on === true || Array.isArray(on) && on.length > 0).map(([name]) => name);
+    const key = JSON.stringify([classOf(facts), names]);
+    sets.set(key, (sets.get(key) ?? 0) + 1);
+    for (const name of names) controls[name] = (controls[name] ?? 0) + 1;
+  }
+
   const visited = new Set();
   const enter = w => {
     const key = createHash('sha1').update(JSON.stringify([w.facts, w.state, w.server, w.net])).digest('latin1').slice(0, 12);
     if (visited.has(key)) return false;
     visited.add(key);
     states += 1;
+    count(w.facts);
     return true;
   };
   const report = (text, w, name) => {
@@ -217,7 +229,8 @@ export function checkHistory({reduceHistory, initialHistory, offers, readKey}, {
     paths[text] = [name];
     for (let at = w.trail; at !== null; at = at.from) paths[text].unshift(at.name);
   };
-  const done = (level, exhausted) => ({states, transitions, depth: level, exhausted, seconds: Number(process.hrtime.bigint() - started) / 1e9, violations, paths, seen: [...seen].sort(), controls});
+  const done = (level, exhausted) => ({states, transitions, depth: level, exhausted, seconds: Number(process.hrtime.bigint() - started) / 1e9, violations, paths, seen: [...seen].sort(), controls,
+    controlTable: [...sets].sort(([first], [second]) => (first < second ? -1 : 1)).map(([key, number]) => { const [state, names] = JSON.parse(key); return {state, controls: names, states: number}; })});
   let frontier = [{state: initialHistory(), facts: {topic: null, ...FRESH}, server: {written: false, epoch: 0, restarted: false, fault: false}, net: [], broken: null, trail: null}];
   frontier.forEach(enter);
   const [first] = frontier, wrong = compare(first.state, first.facts);
@@ -248,8 +261,9 @@ export function checkHistory({reduceHistory, initialHistory, offers, readKey}, {
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const at = process.argv.indexOf('--depth');
   const module = await import(new URL('../../src/smi_review/static/client/monitoring-history.mjs', import.meta.url));
-  const {violations, paths, seen, ...values} = checkHistory(module, at > 0 ? {depth: Number(process.argv[at + 1]), limit: 5_000_000} : {});
+  const {violations, paths, seen, controlTable, ...values} = checkHistory(module, at > 0 ? {depth: Number(process.argv[at + 1]), limit: 5_000_000} : {});
   console.log(JSON.stringify(values));
+  for (const {state, controls, states} of controlTable) console.log(`${state}: ${controls.join(', ') || 'no control'}: ${states} states`);
   for (const text of Object.keys(violations)) console.log(`${violations[text]} x ${text}\n    ${paths[text].join(' > ')}`);
   const missing = ALPHABET.filter(name => !seen.includes(name));
   if (missing.length > 0) console.log(`not seen: ${missing.join(', ')}`);
