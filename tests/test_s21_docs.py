@@ -46,6 +46,13 @@ def test_e104_monitoring_states_each_rule_code_metric_and_the_registration():
     assert 'timestamp receipt' not in read(MONITORING)
 
 
+def test_the_frontier_states_the_limit_of_the_clock():
+    """S21-R1-C3."""
+    limit = 'the same clock value as the read of the cursor counts as covered'
+    position = section(MONITORING, '### Page position')
+    assert limit in position and 'known limit' in position
+
+
 def test_e105_the_data_model_shows_the_stop_time():
     text = read('docs/data-model.md')
     [table] = re.findall(r'^    monitoring_poll_activations \{\n(.*?)^    \}', text, re.M | re.S)
