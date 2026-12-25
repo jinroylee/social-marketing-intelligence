@@ -112,7 +112,7 @@ A marketer sees the stream over time, recognizes the latest interval and inspect
    - A series that raises an exception, that returns a value that is not a dict, or that returns a key that is not one of the given IDs gives 200, and each window of the page has a null point with `point_unreadable`. Other metrics do not change. The history owner calls a series in a savepoint and rolls it back after a failure, so nothing is written. A lost database connection stays 503. (S21-G20)
    - For each metric, a row with status `unavailable` or `missing` gives a null point with the reason of the row, and no value, comparison outcome or support ID of the series. A support ID that is not a member of the window is cut. (S21-G21)
    - `matched_age_likes` and `coded_negative_share` have state `unavailable`, `version` null and reason `method_not_installed` until a series with that key is registered. MR10 for such a metric is 200 with the interval rows and `point` null.
-   - A registered point is valid when it obeys each rule. If not, it becomes `value` null with `point_unreadable`. The other points stay.
+   - A registered point is valid when it obeys each rule. If not, it becomes `value` null with `point_unreadable`. The other points stay, and the savepoint of the series rolls back, so nothing that the series wrote stays. (S21-R1-C4)
      - It has exactly the keys of the definition, and `unit` is the registered unit.
      - `value` is null or a number (not a boolean) that is 0 or more and finite as a 64-bit float. For the unit `posts` it is an integer.
      - With a value, `bound` is `exact` or `lower_bound` and `reason` is null. With null, `reason` is one of `POINT_REASONS` and the other fields are as in the definition of `point`.
