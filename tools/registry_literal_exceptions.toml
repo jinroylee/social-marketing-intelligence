@@ -36,3 +36,8 @@ reason = "S26 AC16 scope form event and fact F5 named by the contract, not an AP
 file = "src/smi_review/static/client/learning-form.mjs"
 literal = "conflict"
 reason = "S30 AC16 form event `conflict` named by the contract, not an API error code."
+
+[[exception]]
+file = "src/smi_review/static/client/learning-display.mjs"
+literal = "unavailable"
+reason = "S30 LR5 packet denominator key of the quality owner, not an API error code."

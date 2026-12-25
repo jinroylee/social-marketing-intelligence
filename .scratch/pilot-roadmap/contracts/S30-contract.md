@@ -581,7 +581,7 @@ Recovery steps: a refused POST showed the form again with the typed values; a re
 - **`src/smi_review`**: new `learning_reads.py`; `app.py` (the route tuple entry `LearningReads(...).routes()`, three shell branches, removal of the planning branches and of the `planning_views` import); `views.py` (`learning_shell`; the nav title copy stays); `http.py` (`BUNDLED_ASSETS`: three modules).
 - **`src/smi_review/static/client`**: new `learning.mjs`, `learning-form.mjs`, `learning-display.mjs`; `entry.mjs` (one import and one branch `document.querySelector('[data-learning]') ? mountLearning` before `mountDecisions`; the line `mountWorkspace({...options, urlSelection: mountScreen !== mountGraph})` stays byte-equal); `catalogs.mjs` (the `learning.*` block in each locale; no other key changes); `navigation.json` (the `learning` `href` and `prefixes`). `shell.mjs`, `workspace.mjs`, `decision-briefs.mjs`, `api.mjs`, `registry.mjs`, `freshness.mjs` and `review.css` do not change. No new inspector kind.
 - **Tables**: none (installed tables stay 98). **CLI**: none; `tools/operational_quality.py` unchanged (its `record` can now raise `operational_review_state_unreadable`). **Configuration**: none.
-- **`tools/registry_literal_exceptions.toml`** (protected): one entry only if `learning-form.mjs` holds the literal `conflict` as a reducer event name (as S26).
+- **`tools/registry_literal_exceptions.toml`** (protected): one entry only if `learning-form.mjs` holds the literal `conflict` as a reducer event name (as S26). A second entry (S30-Q10): file `src/smi_review/static/client/learning-display.mjs`, literal `unavailable`, reason "S30 LR5 packet denominator key of the quality owner, not an API error code." The client scan counts the object key `unavailable` of the LR5 `denominators` record; the display schema keeps the owner wire keys.
 - **Docs**: AC23 list, new ADR 0027.
 - **Instruction files** (protected): `AGENTS.md` in `src/smi_review/`, `src/smi_review/static/client/`, `src/smi_review/api/` (the production command route list gets LC1–LC3), `src/smi_review/quality/`, `src/smi_campaigns/` (`learning_context`, `shortlist_owners`) and `src/smi_campaigns/planning/` (PO1, PO2, the guard, the new reads). Each `CLAUDE.md` link stays.
 - **New test files** (no approval needed): `tests/test_s30_*.py` (also the route registration test of the LR/LC routes, the `learning` destination test of AC2 and the owner regression tests below), `tests/s30_support.py`, `tests/client/learning*.test.mjs`, `tests/client/learning-form-check.mjs`, `tests/client/learning-values.mjs`, `tests/client/learning-render.mjs`, `tests/fixtures/s30/`.
@@ -601,7 +601,7 @@ Recovery steps: a refused POST showed the form again with the typed values; a re
 - **Migration/DDL**: no. The plan and review schemas stay (S30 §Data). No stored packet is rewritten.
 - **Auth, secrets, credentials, live provider**: authority only. LC1–LC3 write as the server human actor; LC3 adds a browser path to the installed packet export (S30-Q4). No credential, model or provider call.
 - **Public `/api/v1` change**: yes. 8 new routes.
-- **`tools/check.py`, CI, agent configuration, protected file**: `tools/check.py`, `tools/h1/` and CI no. Protected: the six `AGENTS.md` files above, `tools/registry_literal_exceptions.toml` (one entry, conditional). `navigation.json` is not protected. The existing tests below (S30-Q6).
+- **`tools/check.py`, CI, agent configuration, protected file**: `tools/check.py`, `tools/h1/` and CI no. Protected: the six `AGENTS.md` files above, `tools/registry_literal_exceptions.toml` (the conditional `conflict` entry and the S30-Q10 entry). `navigation.json` is not protected. The existing tests below (S30-Q6).
 - **Owner behaviour for other callers** (each with an owner regression test in `tests/test_s30_owners.py`):
   - PO1 changes only the refusal of a changed-body replay (E162, E163) and the refusal of an unknown campaign with a bad shortlist (`campaign_not_found` first). Every other call of the tests of the table below keeps its result.
   - PO2 turns a damaged brief or catalog, and a missing catalog, from an exception into `planning_state_unreadable`; a readable brief keeps every result.
@@ -621,8 +621,9 @@ Recovery steps: a refused POST showed the form again with the typed values; a re
 | `tests/test_decisions_retirement.py` (:106-114, the `planning` page lines) | read LR1 and LR2/LR3 in place of the planning HTML; the client render of the campaign view holds the link `/?campaign=<id>` and the pinned shortlist link with `shortlist=<id>`; the shell page holds no `/regenerate"`, no `href="/shortlists/` | the back link and pinned shortlist links stay; no retired link |
 | `tests/test_decisions_commands.py::test_e64_s12_routes_are_r1_to_r19_and_no_tool_route` (:426-427, new constant after :416) | add `S30_ROUTES` (LR1–LR5, LC1–LC3) to the union and the count | same |
 | `tests/test_graph_screen.py`, `STATIC_FILES` (:468-476) | add `learning.mjs`, `learning-form.mjs`, `learning-display.mjs` | same |
+| `tests/test_task_reads_http.py::test_r4_c1_every_governed_read_passes_the_owner_request_time` (:485, :489; S30-Q9) | the count of `compose_governed` calls becomes 9 (S21 made it 8 with `smi_review/history_reads.py`), and `smi_review/learning_reads.py` joins the path set; LR3 and LR5 compose `compose_governed` (AC5, AC9) | each `compose_governed` call passes `request_time` (the assertion stays) |
 
-These 5 entries are the S30-Q6 set. No assertion becomes weaker.
+These 6 entries are the S30-Q6 set (the 6th by S30-Q9). No assertion becomes weaker.
 
 ### Existing tests that S30 reaches, with no edit
 
@@ -643,7 +644,7 @@ These 5 entries are the S30-Q6 set. No assertion becomes weaker.
 | `tests/test_conversation_retirement.py:79-81`, `tests/test_discovery_retirement.py:96-97` | they read only the `assistant` and `discovery` destinations; the new `learning` `href` and `prefixes` have their own new test (AC2) |
 | `tests/client/http-integration.mjs:41` | reads only the `campaigns` destination text |
 | `tests/test_conversation_docs.py:41`, `tests/test_graph_pages.py:1268`, `:1836`, `tests/test_s20_docs.py:140` | installed table count stays 98 |
-| `tests/test_h3_registries.py`, `tests/h3_registry_scan.py` | `learning_reads.py` is not in `CONSUMERS`, so the scan does not read it; no registry code set changes; the marker `code` slot holds `learning_value_unreadable`, which is not a registered code |
+| `tests/test_h3_registries.py`, `tests/h3_registry_scan.py` | `learning_reads.py` is not in `CONSUMERS`, so the scan does not read it; the client scan reads the object key `unavailable` of `learning-display.mjs`, and the S30-Q10 entry exempts it; no registry code set changes; the marker `code` slot holds `learning_value_unreadable`, which is not a registered code |
 | `tests/test_h3_docs_freshness.py:1217` | `tools/operational_quality.py` stays outside the protected set |
 | `tests/client/i18n.test.mjs`, `tests/client/decisions-catalog.test.mjs` | the catalog checker passes with the `learning.*` keys |
 | S20 and S26 parity tests over recorded fixtures | the fixtures keep the base navigation markup (`href="/"` for `learning`); the tests compare recorded facts, not the current navigation (to confirm by a run before the first commit) |

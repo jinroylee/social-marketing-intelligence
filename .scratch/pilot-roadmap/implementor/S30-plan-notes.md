@@ -142,3 +142,10 @@ All 12 tests of the gap file are in the new table "Existing tests that S30 reach
 ### Counts after the merge
 
 23 ACs; 199 edge rows (E01–E199); 74 parity items (P01–P74); 45 of 45 gaps mapped to rows (table "Gap coverage"); 0 open questions.
+
+## Decisions Q9 and Q10
+
+The full pytest run of round 1 found two existing tests that S30 fails and that the contract did not list. The coordinator decided both (S30-constraints.md lines S30-Q9 and S30-Q10, option 1 each).
+
+- S30-Q9: `tests/test_task_reads_http.py::test_r4_c1_every_governed_read_passes_the_owner_request_time` pins the `compose_governed` call sites. S21 made the count 8 with `smi_review/history_reads.py`. LR3 and LR5 add the call in `smi_review/learning_reads.py`, so the count becomes 9 and that path joins the set (:485, :489). The `request_time` assertion stays. This is the 6th entry of the S30-Q6 set.
+- S30-Q10: the client registry scan counts the object key `unavailable` of the LR5 `denominators` record in `learning-display.mjs` as the API code `unavailable`. `tools/registry_literal_exceptions.toml` gets a second entry for that file and literal. The display schema keeps the owner wire keys.
