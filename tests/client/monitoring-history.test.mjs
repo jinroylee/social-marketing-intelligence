@@ -20,14 +20,40 @@ const copy = value => structuredClone(value);
 const clock = row => new Date(row.end).toISOString().slice(11, 16);
 const DAY = '2026-10-28';
 
+/** The one run of the checker at its default profile that the tests share. */
+let finished = null;
+const defaultRun = () => (finished ??= checkHistory(history));
+
 test('AC16, E87: each order of the events to the default depth keeps each rule', t => {
-  const report = checkHistory(history), {states, transitions, depth, seconds, controls} = report;
+  const report = defaultRun(), {states, transitions, depth, seconds, controls} = report;
   t.diagnostic(`interval history checker: ${JSON.stringify({states, transitions, depth, seconds, controls})}`);
   assert.deepEqual(report.violations, {});
   assert.deepEqual(ALPHABET.filter(name => !report.seen.includes(name)), []);
   assert.deepEqual([report.depth, report.exhausted], [9, true]);
   assert.ok(report.states > 100_000, String(report.states));
   for (const name of ['metric', 'size', 'table', 'older', 'newest', 'retry', 'rows', 'points']) assert.ok(report.controls[name] > 100, name);
+});
+
+test('AC16, S21-R1-C2: the run writes the controls offered for each class of state', t => {
+  const report = defaultRun(), rows = report.controlTable, open = ['metric', 'size', 'table'];
+  assert.ok(Array.isArray(rows) && rows.length > 0);
+  for (const {state, controls, states} of rows) t.diagnostic(`${state}: ${controls.join(', ') || 'none'}: ${states} states`);
+  assert.equal(new Set(rows.map(({state, controls}) => JSON.stringify([state, controls]))).size, rows.length, 'one line for each distinct set');
+  assert.equal(rows.reduce((sum, item) => sum + item.states, 0), report.states);
+  assert.deepEqual([...new Set(rows.map(item => item.state))].sort(), ['closed', 'failure', 'loading', 'page']);
+  for (const {state, controls, states} of rows) {
+    const has = name => controls.includes(name);
+    assert.ok(Number.isInteger(states) && states > 0);
+    // AC13: a closed panel offers nothing, retry needs the failure state, and Older and a selection need a shown page.
+    if (state === 'closed') assert.deepEqual(controls, []); else assert.ok(open.every(has), state);
+    assert.equal(has('retry'), state === 'failure');
+    if (state !== 'page') assert.ok(!has('older') && !has('rows') && !has('points'), state);
+    if (has('points')) assert.ok(has('rows'));
+  }
+  assert.ok(rows.some(item => item.state === 'page' && item.controls.includes('older') && !item.controls.includes('newest')));
+  for (const [name, count] of Object.entries(report.controls)) {
+    assert.equal(rows.filter(item => item.controls.includes(name)).reduce((sum, item) => sum + item.states, 0), count, name);
+  }
 });
 
 const TURN = 'return turn(state, {metric, cursor: null, notice: false});', SIZE = 'return turn(state, {size, cursor: null, notice: false});';
