@@ -438,7 +438,7 @@ class UsageAccounting:
             recovery_views.append({'recovery_id': r['recovery_id'], **body, 'recorded_at': _time_value(r, 'recorded_at')})
         decoded_admission = None
         if admission is not None:
-            decoded_admission = {'max_units': ledger.numeric(_column(admission['max_units'])),
+            decoded_admission = {'max_units': ledger.numeric(_column(admission['max_units']), True),
                                  'reserved_amount': None if admission['reserved_amount'] is None else ledger.numeric(_column(admission['reserved_amount'])),
                                  'state': ledger.closed(ledger.ADMISSION_STATES)(_column(admission['state'])),
                                  'reason': None if admission['reason'] is None else ledger.text(_column(admission['reason']))}

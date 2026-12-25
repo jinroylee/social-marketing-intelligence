@@ -99,6 +99,15 @@ def from_python(value: Any, present: bool = True) -> tuple[str | None, Any]:
 
 # Readers. Each takes one JSON value and returns the value or UNREADABLE.
 
+def _in_contract(number: Decimal) -> Any:
+    """The number when ``contracts.decimal`` accepts the spelling that ``contracts.amount`` writes for it."""
+    try:
+        decimal(amount(number))
+    except EvidenceError:
+        return UNREADABLE
+    return number
+
+
 def stored_decimal(value: tuple, contract: bool = False) -> Any:
     """A JSON string in the exact spelling of ``contracts.amount``, at most 37 integer and 24 fractional digits."""
     kind, text = value
@@ -108,23 +117,22 @@ def stored_decimal(value: tuple, contract: bool = False) -> Any:
     if len(whole) > 37 or len(fraction) > 24:
         return UNREADABLE
     number = Decimal(text)
-    if contract:
-        try:
-            decimal(text)
-        except EvidenceError:
-            return UNREADABLE
-    return number
+    return _in_contract(number) if contract else number
 
 
-def numeric(value: tuple) -> Any:
-    """The text of a ``numeric`` column: finite, not negative, at most 37 integer and 24 fractional digits."""
+def numeric(value: tuple, contract: bool = False) -> Any:
+    """The text of a ``numeric`` column: finite, not negative, at most 37 integer and 24 fractional digits.
+
+    ``contract`` also applies ``contracts.decimal`` to the value (its trailing zeros do not count).
+    """
     kind, text = value
     if kind != 'string' or not isinstance(text, str) or not _NUMERIC.fullmatch(text):
         return UNREADABLE
     whole, _, fraction = text.partition('.')
     if len(whole.lstrip('0')) > 37 or len(fraction.rstrip('0')) > 24:
         return UNREADABLE
-    return Decimal(text)
+    number = Decimal(text)
+    return _in_contract(number) if contract else number
 
 
 def time(value: tuple) -> Any:
