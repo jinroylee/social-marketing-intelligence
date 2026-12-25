@@ -865,7 +865,7 @@ test('I: the investigation states (P44, P46, P53, P56, P57, P61, P62, P67, P69, 
       value: '17', measured_at: null}], metric_count: 1, claims: [supported, lost], claim_count: 2});
   })});
   await place('P53', () => assert.deepEqual(changes.all('[data-knowledge-diagnostics] li').map(node => node.textContent), [EN.t('investigation.unknown.derived_targets_limited')]));
-  await place('P61', () => assert.equal(noteOf(changes, 'unavailable'), EN.t('investigation.member.unavailable')));
+  await place('P61', () => assert.equal(noteOf(changes, 'member-unavailable'), EN.t('investigation.member.unavailable')));
   await place('P62', () => assert.equal(noteOf(changes, 'superseded'), EN.t('investigation.member.superseded')));
   await place('P118', () => assert.equal(noteOf(changes, 'no-source'), EN.t('investigation.member.sourceUnavailable')));
   await place('P67', () => {

@@ -21,7 +21,7 @@
  * opened key, and the receipt makes no other read (the R13 rule of M1).
  */
 import {UNAVAILABLE} from './freshness.mjs';
-import {INVESTIGATION_DISPLAY as D, INVESTIGATION_FIELD_TEXT as LABEL, investigationDisplay, investigationDisplayAt} from './investigation-display.mjs';
+import {INVESTIGATION_DISPLAY as D, INVESTIGATION_FIELD_TEXT as LABEL, INVESTIGATION_MAPS, investigationDisplay, investigationDisplayAt} from './investigation-display.mjs';
 import {MAX_SELECTED, alertTarget, initialInvestigation, investigationEvent, offers, reduceInvestigation, targetState, windowTarget} from './investigation-form.mjs';
 import {MONITORING_DISPLAY as M, monitoringDisplayAt} from './monitoring-display.mjs';
 import {ERROR} from './registry.mjs';
@@ -541,7 +541,8 @@ export function mountInvestigation({document, api, translator, freshness, newId,
     const publication = id(member.publication_id);
     if (publication) node.append(k.keyed(`/knowledge/publications/${publication}`, tr => tr.t('investigation.member.publicationLink', {id: publication}), `publication-${publication}`));
     node.append(...k.fields(MEMBER, member, ['publication_id', 'derivation_id', 'availability']));
-    if (member.availability === 'unavailable') node.append(k.note(tr => tr.t('investigation.member.unavailable'), 'unavailable'));
+    // A known availability code that is not `available` (the map has two codes); an unknown code adds no note.
+    if (member.availability !== 'available' && Object.hasOwn(INVESTIGATION_MAPS.availability, member.availability)) node.append(k.note(tr => tr.t('investigation.member.unavailable'), 'member-unavailable'));
     node.append(...k.fields(MEMBER, member, ['support_status']));
     if (member.support_status === 'superseded_review_required') node.append(k.note(tr => tr.t('investigation.member.superseded'), 'superseded'));
     node.append(...k.fields(MEMBER, member, ['freshness']));
