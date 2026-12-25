@@ -9,6 +9,7 @@ import {mountDiscovery} from './discovery.mjs';
 import {mountGraph} from './graph.mjs';
 import {mountMonitoring} from './monitoring.mjs';
 import {mountSpending} from './spending.mjs';
+import {mountLearning} from './learning.mjs';
 
 const initialLocale = new URL(globalThis.location.href).searchParams.get('locale');
 startShell(document, {initialLocale}).then(shell => {
@@ -26,6 +27,7 @@ startShell(document, {initialLocale}).then(shell => {
   // window and assessment selections in the same inspector.
   // A page with the `[data-spending]` mount (`/costs`, `/costs/{operation_id}`, `/tasks/{task_id}/costs`, S26) shows the S1 screen;
   // its task view opens the `task_lineage` inspector through the shared history.
+  // A page with the `[data-learning]` mount (`/learning`, `/learning/packets/{id}`, `/campaigns/{id}/planning`, S30) shows the P1 screen.
   // The screens read one URL, so a selection that one of them pushes routes the others too.
   const screens = [];
   const shared = {
@@ -40,7 +42,8 @@ startShell(document, {initialLocale}).then(shell => {
         : document.querySelector('[data-discovery]') ? mountDiscovery
           : document.querySelector('[data-graph-screen]') ? mountGraph
             : document.querySelector('[data-monitoring]') ? mountMonitoring
-              : document.querySelector('[data-spending]') ? mountSpending : mountDecisions;
+              : document.querySelector('[data-spending]') ? mountSpending
+                : document.querySelector('[data-learning]') ? mountLearning : mountDecisions;
   // The graph screen reads only `search`, `select` and `locale`: the URL keys of the workspace select nothing there (S18 AC2).
   const workspace = mountWorkspace({...options, urlSelection: mountScreen !== mountGraph});
   screens.push(workspace, mountScreen({...options, inspector: workspace}));
