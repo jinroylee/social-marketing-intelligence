@@ -7,7 +7,8 @@ import pytest
 from psycopg import sql
 
 from s20_support import copy_rows
-from s22_support import UNREADABLE, OPERATOR, READER, M2, case, execute, forbidden_ports, kb_account, promotion_case, rows, tables, volume_case
+from s22_support import (KB_TIMES, UNREADABLE, UNREADABLE_TIMES, OPERATOR, READER, M2, case, damage_time, execute, forbidden_ports, kb_account,
+                         promotion_case, rows, tables, volume_case)
 from smi_ingestion.evidence_sets import ActorContext
 from test_recent_monitoring import POLICY, no_external_io as recent_no_external_io
 
@@ -364,3 +365,21 @@ def test_s22_r1_c2_a_policy_reference_of_a_wrong_type(stack, tmp_path, method, r
     assert rows(m2.db, 'SELECT explanation_withheld FROM monitoring_alert_investigations')[0]['explanation_withheld'] is False
     assert m2.refusal(ic1(method, alert['alert_id']), {'include_synthetic': False}) == (409, 'monitoring_state_unreadable', 'operator-reconciliation')
     assert m2.refusal(ic2(windows[-1]), {'observation_ids': [capture]})[:2] == (409, 'monitoring_state_unreadable')
+
+
+# --- S22-R1 C1: a stored time that the knowledge owner cannot decode ------------------------------------------------
+
+IC2_TIMES = [name for name in KB_TIMES if name != 'knowledge_query_results.queried_at']
+
+
+@pytest.mark.parametrize('value', UNREADABLE_TIMES, ids=['infinity', 'year-10000'])
+@pytest.mark.parametrize('name', IC2_TIMES)
+def test_s22_r1_c1_a_promoted_capture_with_an_unreadable_time(stack, tmp_path, name, value):
+    m2, window = promotion_case(stack, tmp_path)
+    first = window['observations'][0]['observation_id']
+    saved = m2.promote(window['window_id'], [first])
+    [item] = m2.data('/promotions/' + saved['promotion_id'])['items']
+    repair = damage_time(m2.db, name, item['observation_id'], value)
+    assert m2.refusal(ic2(window['window_id']), {'observation_ids': [first]}) == (409, 'monitoring_state_unreadable', 'operator-reconciliation')
+    repair()
+    assert m2.promote(window['window_id'], [first])['status'] == 'recorded'

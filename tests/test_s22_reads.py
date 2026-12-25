@@ -6,7 +6,8 @@ from datetime import timedelta
 import pytest
 from psycopg import sql
 
-from s22_support import UNREADABLE, OPERATOR, READER, M2, case, controversy_case, execute, kb_account, kb_post, promotion_case, rows, tables, volume_case
+from s22_support import (KB_TIMES, UNREADABLE, UNREADABLE_TIMES, OPERATOR, READER, M2, case, controversy_case, damage_time, execute, kb_account,
+                         kb_metric_account, kb_post, promotion_case, rows, tables, volume_case)
 from smi_knowledge import KnowledgeQueries, QueryScope
 from smi_review.investigation_reads import M2_REASONS, m2_fault
 from test_recent_monitoring import no_external_io as recent_no_external_io
@@ -593,3 +594,36 @@ def test_controversy_ir2_reads_its_one_window(stack, tmp_path):
     data = m2.investigation(saved['investigation_id'])
     assert data['alert']['method'] == 'controversy' and data['alert']['baseline_window_id'] is None
     assert [entry['window_id'] for entry in data['recent_dependencies']] == [window]
+
+
+# --- S22-R1 C1: a stored time that the knowledge owner cannot decode ------------------------------------------------
+
+@pytest.mark.parametrize('value', UNREADABLE_TIMES, ids=['infinity', 'year-10000'])
+@pytest.mark.parametrize('name', list(KB_TIMES))
+def test_s22_r1_c1_a_stored_time_that_cannot_be_read_is_unreadable(stack, tmp_path, name, value):
+    m2, alert, baseline, detection = volume_case(stack, tmp_path)
+    _, account = kb_metric_account(stack, 'r1-c1', 'cushion-metric')
+    saved = m2.investigate('volume', alert['alert_id'])['investigation_id']
+    original = m2.investigation(saved)
+    assert original['explanation_state'] == 'shown' and original['knowledge']['member_count'] == 1
+    assert len(original['knowledge']['metrics']) == 1
+    repair = damage_time(m2.db, name, account.id, value)
+    data = m2.investigation(saved)
+    assert data['knowledge'] == UNREADABLE and (data['explanation_state'], data['explanation']) == ('unreadable', None)
+    assert rows(m2.db, 'SELECT explanation_withheld FROM monitoring_alert_investigations')[0]['explanation_withheld'] is False
+    repair()
+    assert m2.investigation(saved) == original
+
+
+def test_s22_r1_c1_an_unreadable_time_beside_a_revoked_member_withholds(stack, tmp_path):
+    m2, alert, baseline, detection = volume_case(stack, tmp_path)
+    _, damaged = kb_metric_account(stack, 'r1-c1-damaged', 'cushion-metric')
+    _, revoked = kb_account(stack, 'r1-c1-revoked')
+    saved = m2.investigate('volume', alert['alert_id'])['investigation_id']
+    assert m2.investigation(saved)['knowledge']['member_count'] == 2
+    # No public operation of the ingestion owner changes the revoked flag alone (as in E105).
+    execute(m2.db, "UPDATE source_observations SET policy=jsonb_set(policy,'{revoked}','true') WHERE id=%s", (revoked.id,))
+    damage_time(m2.db, 'source_observations.captured_at', damaged.id, 'infinity')
+    data = m2.investigation(saved)
+    assert (data['explanation_state'], data['explanation']) == ('withheld', None)
+    assert rows(m2.db, 'SELECT explanation_withheld FROM monitoring_alert_investigations')[0]['explanation_withheld'] is True
