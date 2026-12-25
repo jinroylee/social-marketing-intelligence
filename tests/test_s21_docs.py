@@ -8,9 +8,9 @@ import subprocess
 from pathlib import Path
 
 from decisions_support import served
-from s21_support import h1
+from s21_support import h1, stub_point
 from smi_monitoring.history import codes
-from smi_monitoring.history.store import DEFAULT_LIMIT, MAX_LIMIT, MAX_SUPPORT_IDS
+from smi_monitoring.history.store import DEFAULT_LIMIT, MAX_LIMIT, MAX_SUPPORT_IDS, valid_point
 from smi_monitoring.polling.store import INDEXING_DELAY
 from smi_review.monitoring_reads import M1_REASONS
 from test_recent_monitoring import no_external_io as recent_no_external_io
@@ -64,6 +64,17 @@ def test_local_review_states_the_failure_rules():
     for rule in ('With a page position, the panel goes to the newest intervals one time and says so.', 'With another metric, it goes to `posts`.',
                  'With `posts` and no page position, it shows the failure state with a retry.'):
         assert rule in refusal, rule
+
+
+def test_registration_point_has_no_method_version():
+    """S21-R1-C7: the documented point of a series is the point that `valid_point` accepts."""
+    text = section(MONITORING, '### Registration of a series')
+    [listed] = re.findall(r'A registered point has exactly these keys: ([^.]+)\.', text)
+    keys = set(re.findall(r'`(\w+)`', listed))
+    assert keys == set(stub_point()) and len(keys) == 10 and 'method_version' not in keys
+    assert 'It has no `method_version`: the history owner adds the registered version.' in text
+    assert valid_point(stub_point(), 'percent') and not valid_point({**stub_point(), 'method_version': 'stub-v1'}, 'percent')
+    assert 'without `method_version`' in read('src/smi_monitoring/history/AGENTS.md')
 
 
 def test_e105_the_data_model_shows_the_stop_time():
