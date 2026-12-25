@@ -179,7 +179,7 @@ class CampaignPlanning:
             for dependency in reference["dependencies"]:
                 state = statuses[dependency["observation_id"]]
                 require(state["can_process"] and state["can_display"] and state["can_retain"] and state["current"], "decision_note_support_unavailable")
-            shortlist = self.campaigns.read_shortlist(shortlist_id, actor)
+            shortlist = self.campaigns.read_shortlist(shortlist_id, actor, connection=connection)
             require(not shortlist["review_required"], "decision_note_support_unavailable")
             allowed = {claim["id"] for selected in shortlist["selected"] for claim in selected["evidence"]}
             require(set(note.support_ids) <= allowed, "invalid_decision_note_support")
