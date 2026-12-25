@@ -552,3 +552,23 @@ def test_planning_owner_guard_keeps_python_callers(case):
     assert planning.save_plan(case['campaign_id'], case['brief_id'], case['shortlist_id'], plan, HUMAN, expected_version=0, request_id='py')['status'] == 'proposed'
     assert planning.add_note(case['campaign_id'], case['shortlist_id'], DecisionNote('Python note'), HUMAN, expected_version=0,
                              request_id='py')['status'] == 'recorded'
+
+
+def test_lc2_reads_the_shortlist_in_the_owner_transaction(campaigns, stack, monkeypatch):
+    """PO1 holds the campaign row lock and the support share locks; a shortlist read on a second connection waits on them.
+
+    Over HTTP on the frozen-dataset path, that second connection waited for the first one forever (a self-deadlock). Each
+    shortlist read of LC2 must use the owner transaction.
+    """
+    from smi_campaigns.store import CampaignStore
+    p1, campaign_id, shortlist_id, _ = frozen_note_case(campaigns, stack)
+    seen = []
+    original = CampaignStore.read_shortlist
+
+    def spy(self, revision_id, actor, *args, **options):
+        seen.append(options.get('connection'))
+        return original(self, revision_id, actor, *args, **options)
+    monkeypatch.setattr(CampaignStore, 'read_shortlist', spy)
+    status, answer = p1.post(NOTES.format(campaign_id), note_body(shortlist_id, 'One transaction'))
+    assert (status, answer['data']['status']) == (200, 'recorded')
+    assert seen and all(connection is not None for connection in seen)
