@@ -259,7 +259,7 @@ export function mountHistoryPanel({document, api, translator, freshness, nav}) {
     const {page, selection} = state, id = selection ?? page.latest_window_id;
     const nodes = [summary.text('h3', selection === null ? tr => tr.t('monitoring.historySummary.latest') : tr => tr.t('monitoring.historySummary.selected'))];
     if (typeof id !== 'string') return [...nodes, summary.text('p', tr => tr.t('monitoring.historySummary.noWindow'), {'data-history-note': 'no-window'})];
-    const evidence = button(summary, tr => tr.t('monitoring.historySummary.evidence'), 'evidence', () => nav.select('window', id), {'data-history-action': 'evidence', 'data-window-id': id});
+    const evidence = button(summary, tr => tr.t('monitoring.historySummary.evidence'), 'evidence', () => nav.select('window', id), {'data-history-action': 'evidence', 'data-history-window-id': id});
     const row = rows.find(item => item.window === id);
     if (row === undefined) {
       return [...nodes, summary.text('p', selection === null ? tr => tr.t('monitoring.historySummary.latestNotLoaded') : tr => tr.t('monitoring.historySummary.selectedNotLoaded'),
