@@ -24,4 +24,9 @@ Start `ba7464b7`. Correction head `517fcbf063b7` on integration/pilot-roadmap.
 
 ## Tests
 
-@SUMMARY@
+- Python: 374 passed (all S21 files and four related files). The E115 and E152 tests ran again at the correction head: 10 passed.
+- Node: 840 tests, 839 passed, 1 failed, 0 skipped. The failure is the S14 test at `tests/client/research.test.mjs:375`, which fails when a random request ID contains `4242`. That file ran again: 23 of 23 passed.
+- History checker: 146,654 states, 1,439,943 transitions, depth 9, no broken rule.
+- ruff, mypy, import contracts, client catalog and documentation checks pass.
+- Recorder `S21-r1corr`, base `747f505b`: exit 1 at the guard, 56 findings (15 PROTECTED_CHANGE, 20 TEST_CHANGE, 21 ASSERTION_CHANGE): 30 for S21 and 26 for S26 and S30 commits in the same range.
+- Full pytest did not run.

@@ -33,7 +33,16 @@ Goal: correct C1, C2, C4, C5, C6, C7 and C8 of S21 round 1 at the root, fix the 
 Output of `node tests/client/monitoring-history-check.mjs`:
 
 ```text
-@CHECKER@
+{"states":146654,"transitions":1439943,"depth":9,"exhausted":true,"seconds":9.78158675,"controls":{"metric":146206,"size":146206,"table":146206,"older":49948,"rows":50144,"points":50144,"retry":60081,"newest":39290}}
+closed: no control: 448 states
+failure: metric, size, table, newest, retry: 16468 states
+failure: metric, size, table, retry: 43613 states
+loading: metric, size, table, newest: 12998 states
+loading: metric, size, table: 21969 states
+page: metric, size, table, newest, rows, points: 196 states
+page: metric, size, table, newest: 1014 states
+page: metric, size, table, older, newest, rows, points: 8614 states
+page: metric, size, table, older, rows, points: 41334 states
 ```
 
 ### C3: an import at the clock value of the cursor
@@ -76,7 +85,20 @@ Output of `node tests/client/monitoring-history-check.mjs`:
 
 ## Checks at `517fcbf063b7`
 
-@CHECKS@
+- Python, managed wrapper: all `tests/test_s21_*.py` with `test_s20_docs`, `test_s19_regression_docs`, `test_graph_docs` and `test_graph_screen`: 374 passed (run `implementor-20261225153342-16026`). This run started at `70348d17`. `517fcbf0` then changed one loop variable in the new C4 test. The E115 and E152 tests ran again at `517fcbf0`: 10 passed (run `implementor-20261225153844-19675`).
+- Node, all `tests/client/*.test.mjs`: 840 tests, **839 passed, 1 failed**, 0 skipped, exit 1 (2,338 s). The run started at `70348d17`; `517fcbf0` changes no client file.
+  - The failure is `E46: null, the unreadable value, a number and an unknown code ...` at `tests/client/research.test.mjs:375` (S14): `receipt.status=4242 (ko): 4242`.
+  - Cause: the test requires that no element holds the text `4242`, and the receipt page shows a random request ID. The test fails when this ID contains `4242`. Proof with a scratch copy of the test: a fixed ID that contains `4242` fails with the same assertion, and a fixed ID without it passes.
+  - The full file ran again: 23 of 23 passed. The complete Node suite did not run a second time.
+  - This correction changes no file of that test or of the research screen. I did not edit the test, because the ticket forbids another existing-test edit without a question. It can fail at random again.
+- History checker, default profile: 146,654 states, 1,439,943 transitions, depth 9, exhausted, no broken rule. Every older mutation, the new C1 mutation and the two mutations of S21-GF3 are found.
+- `tools/check_client.mjs`, ruff (`src tests tools`), import contracts (11 kept) and `tools/check_docs.py`: pass. mypy: no issue in 21 files, which are the Python files changed since the S21 base.
+- `tools/check.py --static`: exit 1 at the guard.
+- Recorder `S21-r1corr` with base `747f505b`: exit 1 at the guard, 56 findings (15 PROTECTED_CHANGE, 20 TEST_CHANGE, 21 ASSERTION_CHANGE). Record: `/Users/makinarocks/workspace/personal/social-marketing-intelligence/.scratch/pilot-roadmap/harness/check-records/517fcbf063b7-1798180453995775000-3480fc7c25d8459c879bb901776df661.json`.
+  - 30 are the approved S21 entries: 9 protected files and 21 findings on the 11 test entries.
+  - 26 are not S21 entries. They come from the S26 and S30 commits that the merge brought in: 6 protected files and 20 test findings. The ticket expected S21 entries only. This correction adds no finding.
+  - The guard stops the later stages, so they ran one by one, as above.
+- Full pytest did not run (ticket).
 
 ## Lessons applied
 
