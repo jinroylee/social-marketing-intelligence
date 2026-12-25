@@ -4,6 +4,7 @@ import json
 import uuid
 from pathlib import Path
 
+import psycopg
 from psycopg.types.json import Jsonb
 
 from smi_ingestion.adapters.registry import AdapterRegistry
@@ -107,11 +108,15 @@ class MonitoringPromotion:
             return self._receipt('recorded', row)
 
     def _published(self, connection, publication_id, actor):
-        """The process read of an earlier publication; a stored value that its owners cannot decode raises `StateUnreadable`."""
+        """The process read of an earlier publication; a stored value that its owners cannot decode raises `StateUnreadable`.
+
+        `psycopg.DataError` is a stored time that Python cannot hold (`infinity`, a year after 9999). It is the one database
+        error that counts as damage, so a lost connection or a lock failure stays a fault.
+        """
         try:
             with connection.transaction():
                 return self.publications.read(publication_id, actor, purpose='process', include_synthetic=True, connection=connection)
-        except (ValueError, TypeError, KeyError, AttributeError, RecursionError) as error:
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError, psycopg.DataError) as error:
             raise StateUnreadable from error
 
     @staticmethod

@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
+import psycopg
 from psycopg.types.json import Jsonb
 
 from smi_ingestion.evidence import EvidenceError
@@ -30,6 +31,10 @@ FINDING_NONE = 'No matching permitted published KB context was selected. The kno
 MAX_INVESTIGATIONS = 5000
 # The knowledge owner refusals that keep their meaning in a read; every other failure of the pinned result is damage.
 _KNOWLEDGE_REFUSALS = frozenset({'knowledge_query_result_not_found', 'synthetic_evidence_excluded'})
+# The failures of a KB read that mean a damaged stored value: the decoder refuses a value, the stored form is not one that
+# the owner writes, or the value is deeper than the read bound. `psycopg.DataError` is a stored time that Python cannot
+# hold (`infinity`, a year after 9999); it is the one database error here, so a lost connection or a lock failure stays a fault.
+_DAMAGE = (ValueError, TypeError, KeyError, AttributeError, RecursionError, psycopg.DataError)
 # The stored columns of one investigation that a read gives.
 _ROW = ('SELECT id,alert_kind,alert_id,query_result_id,recent_dependencies,method_version,include_synthetic,explanation_withheld,recorded_by,'
         'actor_kind,recorded_at FROM monitoring_alert_investigations WHERE id=%s AND workspace_id=%s FOR UPDATE')
@@ -191,8 +196,9 @@ class AlertInvestigations:
     def _knowledge(self, connection, result_id: str, actor: ActorContext, include_synthetic: bool) -> tuple[Any, Any]:
         """Return `(query, statuses)` of the pinned KB result, or `(DAMAGED, DAMAGED)` when the knowledge owner cannot read it.
 
-        A value that the decoder refuses, a stored form that the owner cannot use and a value deeper
-        than the read bound are damage; the not-found and synthetic refusals keep their meaning.
+        A value that the decoder refuses, a stored time that Python cannot hold, a stored form that the
+        owner cannot use and a value deeper than the read bound are damage (`_DAMAGE`); the not-found
+        and synthetic refusals keep their meaning.
         """
         try:
             with connection.transaction():
@@ -202,7 +208,7 @@ class AlertInvestigations:
             if error.code in _KNOWLEDGE_REFUSALS:
                 raise
             return DAMAGED, DAMAGED
-        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        except _DAMAGE:
             return DAMAGED, DAMAGED
         needed = [query['scope'], query['coverage'], query['unknowns'],
                   *(member.get(key) for member in query['members'] for key in ('coverage', 'assertions', 'metrics'))]
@@ -223,7 +229,7 @@ class AlertInvestigations:
             if error.code in _KNOWLEDGE_REFUSALS:
                 raise
             return False
-        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        except _DAMAGE:
             return False
         names = ('can_process', 'can_display', 'can_retain', 'current', 'claims_supported')
         return any(member['readable'] and not all(member[name] for name in names) for member in support.values())
