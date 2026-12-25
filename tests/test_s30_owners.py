@@ -247,6 +247,28 @@ def test_qo4_read_gives_markers_and_record_refuses_damaged_membership(case):
         assert connection.execute('SELECT count(*) AS n FROM operational_review_records').fetchone()['n'] == 1
 
 
+BODY_DAMAGE = {
+    'no marketer_usefulness': lambda body: body.pop('marketer_usefulness'),
+    'no correction of a material error': lambda body: (body['items'][0].update(material_error=True), body['items'][0].pop('correction')),
+    'translation 999': lambda body: body['items'][0].update(translation=999),
+    'one member two times': lambda body: body['items'].__setitem__(1, body['items'][0]),
+}
+
+
+@pytest.mark.parametrize('damage', BODY_DAMAGE)
+def test_qo4_read_of_a_review_body_that_no_producer_writes(case, damage):
+    owner = reviews(case['stack'])
+    packet = owner.export('recommendation', case['shortlist_id'], HUMAN, request_id='cli')
+    body = review(packet)
+    owner.record(packet['packet_id'], body, HUMAN, request_id='review')
+    BODY_DAMAGE[damage](body)
+    with case['db'].connect() as connection:
+        connection.execute('UPDATE operational_review_records SET body=%s::jsonb', (json.dumps(body),))
+    marker = {'state': 'unreadable', 'code': 'operational_review_state_unreadable'}
+    found = owner.read(packet['packet_id'], HUMAN)
+    assert found['review'] == marker and found['quality']['translation_assisted'] == marker and found['denominators']['countable'] == marker
+
+
 def test_qo2_preview_owners_and_qo3_page_and_counts(case):
     owner = reviews(case['stack'])
     first = owner.export_with_disposition('recommendation', case['shortlist_id'], HUMAN, request_id='p1:packet:A')
