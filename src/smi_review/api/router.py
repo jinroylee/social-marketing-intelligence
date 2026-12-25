@@ -108,12 +108,12 @@ class ApiRouter:
         dispatched, projecting, reasons = False, False, False
         try:
             parsed = urlsplit(target)
-            path = parsed.path.removeprefix('/api/v1')
-            reasons = is_api_target(target) and self._reasons(method, path)
             if parsed.scheme or parsed.netloc or parsed.fragment or len(target.encode()) > 8192:
                 raise ApiFault()
             if not is_api_target(target):
                 raise ApiFault(api_codes.NOT_FOUND, 404)
+            path = parsed.path.removeprefix('/api/v1')
+            reasons = self._reasons(method, path)
             if method == 'POST':
                 if len(csrf_tokens) != 1 or not csrf_tokens[0].isascii() or not hmac.compare_digest(csrf_tokens[0], self.csrf):
                     raise ApiFault(api_codes.CSRF_REQUIRED, 403)

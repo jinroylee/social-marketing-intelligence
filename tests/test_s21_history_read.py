@@ -12,6 +12,8 @@ from s21_support import DAY, HOUR, History, at, brief, h1, moment_of, only_row, 
 from smi_monitoring.history import codes
 from smi_monitoring.history.store import DEFAULT_LIMIT, MAX_LIMIT
 from smi_monitoring.recent import live_page_sample
+from smi_review.api.contracts import ApiFault
+from smi_review.history_reads import HistoryReads
 from smi_review.monitoring_reads import M1_REASONS
 from test_recent_monitoring import OPERATOR, POLICY, READER, no_external_io as recent_no_external_io
 
@@ -60,9 +62,20 @@ def test_e45_e46_the_limit(filled, monkeypatch):
 def test_e47_each_bad_time_is_refused_before_the_owner(filled, monkeypatch):
     monkeypatch.setattr(filled.recent, 'moment', None)
     late = {'from_': at('07:00'), 'to': at('07:00')}, {'from_': at('08:00'), 'to': at('07:00')}
-    values = ('2026-10-28T07:00:00', '2026-10-28T07:00:00.' + '1' * 300_000 + 'Z', '9999-12-31T23:59:59-05:00', '0001-01-01T00:00:00+05:00', '', 'x', '1')
+    values = ('2026-10-28T07:00:00', '2026-10-28T07:00:00.' + '1' * 5000 + 'Z', '9999-12-31T23:59:59-05:00', '0001-01-01T00:00:00+05:00', '', 'x', '1')
     for query in (*late, *({'from_': value} for value in values), *({'to': value} for value in values)):
         assert refused(filled, **query) == BAD_REQUEST, str(query)[:80]
+
+
+def test_e47_a_time_with_300000_digits_is_refused_by_the_router_and_by_the_parser(filled, monkeypatch):
+    monkeypatch.setattr(filled.recent, 'moment', None)
+    value = '2026-10-28T07:00:00.' + '1' * 300_000 + 'Z'
+    # The router refuses each target over 8,192 bytes before it finds a route, thus with no key `reason` (S26 G25).
+    status, envelope = filled._send('GET', filled.path(from_=value))
+    assert (status, envelope['error']['code']) == (400, 'invalid_request') and 'reason' not in envelope['error']
+    with pytest.raises(ApiFault) as fault:
+        HistoryReads(filled.history, lambda: READER).query({'from': [value]}, {'topic_key': 'cushion'})
+    assert (fault.value.status, fault.value.code, fault.value.detail) == (400, 'invalid_request', {'reason': None})
 
 
 def test_e48_a_time_with_an_offset_is_normalized(filled):
