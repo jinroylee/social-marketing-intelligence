@@ -298,6 +298,57 @@ test('E102, R5: an LR1 read below the receipt floor changes nothing on the scree
   assert.ok(revision(lost.page, 77));
 });
 
+test('E124, E195, R4: a receipt reads the first page again while an older read of that page is pending', async () => {
+  const after = {
+    plan: () => { const body = R('plans'); body.data.plans.unshift({...body.data.plans[0], version: 26, plan_id: '00000000-0000-4000-8000-000000000026'}); return body; },
+    note: () => { const body = R('notes'); body.data.notes.unshift({...body.data.notes[0], version: 26, text: 'The saved note', note_id: '00000000-0000-4000-8000-000000000026'}); return body; },
+    export: () => { const body = R('packetsCampaign'); body.data.packets.unshift({...body.data.packets[0], packet_id: '00000000-0000-4000-8000-000000000026'}); return body; },
+  };
+  const FORM = {
+    plan: {list: LR2, before: 'plans', post: POST_PLAN, first: 'planProposed', duplicate: 'planDuplicate', edit: {edit: 'plan.objective', value: 'Sent objective'},
+      submit: 'plan.submit', saved: shot => shot.text.some(item => /^Plan 26 /.test(item))},
+    note: {list: LR3, before: 'notes', post: POST_NOTE, first: 'noteRecorded', duplicate: 'noteDuplicate', edit: {edit: 'note.text', value: 'The saved note'},
+      submit: 'note.submit', saved: shot => shot.text.includes('The saved note')},
+    export: {list: LR4, before: 'packetsCampaign', post: POST_PACKET, first: 'packetExported', duplicate: 'packetDuplicate', edit: null,
+      submit: `export:${SID}.submit`, saved: shot => shot.links.some(([href]) => href === '/learning/packets/00000000-0000-4000-8000-000000000026')},
+  };
+  for (const [name, form] of Object.entries(FORM)) {
+    for (const receipt of ['first', 'duplicate']) {
+      for (const cause of ['focus', 'timer', 'none']) {
+        const label = `${name} ${receipt} ${cause}`;
+        const older = later();
+        let calls = 0, saved = false;
+        const page = await campaign({
+          [form.list]: () => { calls += 1; return calls === 2 && cause !== 'none' ? older.route() : saved ? after[name]() : R(form.before); },
+          [form.post]: () => { saved = true; return R(form[receipt]); },
+        }, {intervalMs: 5_000});
+        if (cause === 'focus') await page.act({focus: true});
+        if (cause === 'timer') await page.act({tick: 5_000});
+        if (form.edit) await page.act(form.edit);
+        const before = {list: count(page, form.list), context: count(page, LR1)};
+        await page.act({click: form.submit});
+        assert.equal(count(page, LR1), before.context + 1, `${label}: one LR1 read`);
+        older.resolve(R(form.before));
+        await page.settle();
+        assert.equal(count(page, form.list), before.list + 1, `${label}: one more read of the first page`);
+        assert.ok(form.saved(page.snapshot()), `${label}: the saved item shows with no more focus or tick`);
+        page.screen.close();
+      }
+    }
+  }
+  // The view closed before the older read ended: no request goes to the list that left the screen.
+  const older = later();
+  let calls = 0;
+  const page = await campaign({[LR2]: () => { calls += 1; return calls === 2 ? older.route() : R('plans'); }});
+  await page.act({focus: true});
+  await page.act(FORM.plan.edit);
+  await page.act({click: 'plan.submit'});
+  await page.act({back: `/learning/packets/${PID}`});
+  older.resolve(R('plans'));
+  await page.settle();
+  assert.equal(count(page, LR2), 2);
+});
+
 test('E187, S30-G33: untouched default gaps follow the locale and are stored as shown; an edited gap stays', async () => {
   const korean = await campaign({[LR2]: R('plansEmpty')}, {locale: 'ko'});
   await korean.act({edit: 'plan.outcome_definition', value: '주문 수'});
