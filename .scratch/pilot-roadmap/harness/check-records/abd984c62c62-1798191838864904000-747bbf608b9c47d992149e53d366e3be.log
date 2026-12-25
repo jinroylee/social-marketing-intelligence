@@ -612,3 +612,8 @@ Client catalogs passed: 3841 keys in EN/KO; 1480 references checked.
 ✔ the proposal list revalidates through shared freshness (7.804375ms)
 ✔ owner gap purpose is localized in EN and KO (221.387666ms)
 ✔ a purpose that holds markup shows as text on the scope review, the list and the follow-up, never as elements (37.6065ms)
+schedule-form-check E90: 711949 states
+load current takes the rejected read: R1: a value of a rejected older DR1 read reached the form
+keep mine saves at the rejected read: R1: a value of a rejected older DR1 read reached the form
+schedule-form-check S16-R1-C1: 5567 states
+schedule-form-check: 5850736 states
