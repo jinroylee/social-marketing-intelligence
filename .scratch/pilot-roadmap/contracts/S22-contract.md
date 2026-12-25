@@ -668,11 +668,17 @@ Entries 19 to 21 are the S20 r1 tests of S22-Q2c. They read the retired pages or
 | 20 | `tests/test_s20_retirement.py`, fixture `alerts` :104, `test_s20_r1_c3_the_assess_volume_link_of_each_kept_page_opens_the_topic_view` :114, `test_s20_r1_c4_the_kept_alert_pages_render_damaged_values` :125 | the five addresses serve the shell; the page assertions go to MR5, MR8, IR1 and IR2; the C3 link rule goes to the topic link of the window and alert views; the `/inbox` assertions stay |
 | 21 | `tests/test_s20_retirement.py::test_s20_r1_c4_a_promotion_keeps_the_digits_and_refuses_an_unreadable_time` :146 | promote the capture with the digits before the second capture gets `captured_at` `infinity` (after that the window is damaged, S22-G6); the time case raises `StateUnreadable` (IC2: 409 `monitoring_state_unreadable`) in place of `EvidenceError` `invalid_recent_x_time`; the `digest` assertion stays. No assertion is removed |
 
-The count line: S22 changes 21 existing test entries (17 of S22-Q2, entry 18, entries 19 to 21 of S22-Q2c).
+The count line: S22 changes 22 existing test entries (17 of S22-Q2, entry 18, entries 19 to 21 of S22-Q2c, entry 22 of S22-Q1).
 
 | Entry 18 | Exact change |
 |---|---|
 | `tests/test_s20_monitoring_limits.py:203`, `test_e64_the_application_starts_with_no_connection` | the number of routes that start with `/monitoring/`: 16 → 22 (IR1–IR4, IC1, IC2; the 16 include MR10 of S21) |
+
+Entry 22 is the S21 test of S22-Q1 (the decision of the question S22-r1-Q1, option A):
+
+| Entry 22 | Exact change |
+|---|---|
+| `tests/test_s21_history_routes.py::test_e01_e76_the_application_serves_mr10_and_keeps_the_installed_pages` | line 21: the number of routes that start with `/monitoring`: 16 → 22 (the same count as entry 18); line 28: `'<form' in page` → `'<section data-monitoring ' in page` (the shell, AC15); one MR5 read of the same window (`GET /monitoring/windows/<id>` through the existing client) asserts `body['data']['topic_key'] == 'cushion'`, so the topic link fact of the old page stays as a fact of MR5 (the C3 topic link stays proven by entry 20); the `import re` of line 3 goes with the `re.search` that moves to the MR5 fact. No assertion is removed without a replacement |
 
 Expected without change (read at `53b63288`, not run for this plan; "stays" means unchanged from the S22 base):
 
