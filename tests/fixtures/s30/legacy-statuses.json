@@ -1,0 +1,10 @@
+{
+ "history": 200,
+ "malformed-campaign": 404,
+ "no-shortlist": 200,
+ "older-brief": 200,
+ "one-shortlist": 200,
+ "refused-note": 422,
+ "refused-plan": 409,
+ "unknown-campaign": 404
+}
