@@ -10,7 +10,7 @@
  * `tests/test_s20_client_display.py` compares each map with its owner set. A field that the owner can write as null, or can leave
  * out of an older document, has the kind `optional`; each other coded field is `required`.
  */
-import {DISPLAY_KINDS, catalogMap, createDisplay} from './catalogs.mjs';
+import {DISPLAY_KINDS, catalogMap, createDisplay, isUnreadable} from './catalogs.mjs';
 
 const {DATA, COUNT, FLAG, TIME, code, record, list} = DISPLAY_KINDS;
 const names = ['reason', 'limitation', 'position', 'captureState', 'pollingState', 'stalled', 'blocker', 'text', 'attemptState', 'storedReason',
@@ -183,8 +183,16 @@ export function monitoringDisplay(kind, value) {
   return VIEW.display(kind, value);
 }
 
-/** The schema kind and the value at `path` below `kind` and `value`; an unreadable parent gives the unreadable value. */
-export function monitoringDisplayAt(kind, value, path) { return VIEW.displayAt(kind, value, path); }
+/** The schema kind and the value at `path` below `kind` and `value`; an unreadable parent gives the unreadable value. The leaf shows
+ * through `monitoringDisplay`, so an empty list with a none text shows that text (S22 P24: "None reported" for no missing field). */
+export function monitoringDisplayAt(kind, value, path) {
+  for (const key of path) {
+    kind = kind.kind === 'record' ? kind.fields[key] : undefined;
+    if (!kind) throw new Error('invalid_monitoring_display_path');
+    value = isUnreadable(value) ? value : value !== null && typeof value === 'object' && !Array.isArray(value) ? value[key] : undefined;
+  }
+  return monitoringDisplay(kind, value);
+}
 
 /** One counted value with its bound (AC10): `lower_bound` shows "at least N"; `exact` shows N; null shows none. */
 export function countDisplay(kind, value, bound) {
