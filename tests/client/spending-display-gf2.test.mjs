@@ -6,6 +6,7 @@ import {test} from 'node:test';
 import {catalogs} from '../../src/smi_review/static/client/catalogs.mjs';
 import {createI18n} from '../../src/smi_review/static/client/i18n.mjs';
 import * as display from '../../src/smi_review/static/client/spending-display.mjs';
+import {RECORDED} from './spending-values.mjs';
 
 const keys = (locale, prefix) => Object.keys(catalogs[locale]).filter(key => key.startsWith(prefix)).sort();
 
@@ -49,4 +50,35 @@ test('E164 (S26-GF4): each trusted operation shows its catalog text in EN and KO
       assert.notEqual(shown, code);
     }
   }
+});
+
+test('S26 post-review fix: the commercial charge of a synthetic operation shows No; null and the unreadable marker keep their texts', () => {
+  const actuals = display.SPENDING_DISPLAY.operation.fields.actuals.fields;
+  const marker = {state: 'unreadable', code: 'spending_value_unreadable'};
+  assert.equal(RECORDED.operationSettled.data.actuals.commercial_charge, false);
+  assert.equal(RECORDED.operationProvider.data.actuals.commercial_charge, null);
+  for (const [locale, no, notVerified, unreadable] of [['en', 'No', 'Not verified', 'The stored value cannot be read'],
+    ['ko', '아니요', '확인되지 않음', '저장된 값을 읽을 수 없습니다']]) {
+    const shown = value => display.spendingDisplay(actuals.commercial_charge, value).text(createI18n(undefined, locale));
+    assert.deepEqual([RECORDED.operationSettled.data.actuals.commercial_charge, null, marker].map(shown), [no, notVerified, unreadable], locale);
+  }
+});
+
+test('S26 post-review fix: each boolean of each recorded S1 read has a yes or no leaf', () => {
+  const wrong = [];
+  let booleans = 0;
+  const walk = (kind, value, path) => {
+    if (Array.isArray(value)) value.forEach(item => walk(kind.item, item, `${path}[]`));
+    else if (value !== null && typeof value === 'object' && value.state !== 'unreadable') {
+      for (const [key, item] of Object.entries(value)) walk(kind.fields[key], item, `${path}.${key}`);
+    } else if (typeof value === 'boolean') {
+      booleans += 1;
+      if (kind.leaf !== 'flag') wrong.push(path);
+    }
+  };
+  for (const [name, root] of Object.entries({overview: 'overview', overviewViewer: 'overview', operationsFirst: 'operations', operationSettled: 'operation',
+    operationReconciled: 'operation', operationDeclared: 'operation', operationProvider: 'operation', operationForecast: 'operation',
+    operationRefused: 'operation', task: 'task'})) walk(display.SPENDING_DISPLAY[root], RECORDED[name].data, name);
+  assert.ok(booleans > 0);
+  assert.deepEqual(wrong, []);
 });
