@@ -383,3 +383,19 @@ def test_s22_r1_c1_a_promoted_capture_with_an_unreadable_time(stack, tmp_path, n
     assert m2.refusal(ic2(window['window_id']), {'observation_ids': [first]}) == (409, 'monitoring_state_unreadable', 'operator-reconciliation')
     repair()
     assert m2.promote(window['window_id'], [first])['status'] == 'recorded'
+
+
+# --- S22-R1 D2 (decision S22-R1D2): a new investigation whose KB search meets a damaged row -------------------------
+
+@pytest.mark.parametrize('damage', ['time', 'policy-true', 'policy-long-number'])
+def test_s22_r1_d2_a_new_investigation_over_a_damaged_kb_row(stack, tmp_path, damage):
+    m2, alert, baseline, detection = volume_case(stack, tmp_path)
+    _, account = kb_account(stack, 'r1-d2')
+    if damage == 'time':
+        damage_time(m2.db, 'source_observations.captured_at', account.id, 'infinity')
+    else:
+        # The ingestion owner wrote the policy; the test writes a value that its decoder refuses.
+        stored = 'true' if damage == 'policy-true' else '9' * 5000
+        assert execute(m2.db, 'UPDATE source_observations SET policy=%s::jsonb WHERE id=%s', (stored, account.id)) == 1
+    assert m2.refusal(ic1('volume', alert['alert_id']), {'include_synthetic': False}) == (409, 'monitoring_state_unreadable', 'operator-reconciliation')
+    assert m2.data(ic1('volume', alert['alert_id']))['investigations'] == []
