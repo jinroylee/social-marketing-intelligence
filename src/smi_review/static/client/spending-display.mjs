@@ -128,7 +128,7 @@ export const SPENDING_DISPLAY = Object.freeze({
     meter_recoveries_truncated: YES_NO,
     admission: none(rec({max_units: AMOUNT, reserved_amount: MONEY, state: required('admissionState'),
       reason: codeOrText('code', 'guardReason')}), 'noAdmission'),
-    actuals: rec({amount: none(MONEY, 'unknown'), synthetic: YES_NO, commercial_charge: none(AMOUNT, 'notVerified')}),
+    actuals: rec({amount: none(MONEY, 'unknown'), synthetic: YES_NO, commercial_charge: none(YES_NO, 'notVerified')}),
     forecasts: rec({amount: none(MONEY, 'unknown')}), commitments: rec({amount: none(MONEY, 'unknown')}),
     coverage: rec({status: required('coverageStatus'), unknown_cost: YES_NO}),
     limits: rec({known_unit_bound: none(AMOUNT, 'notBounded'), known_charge_bound: none(MONEY, 'unknown'), bound_status: required('boundStatus'),
