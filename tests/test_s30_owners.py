@@ -146,6 +146,35 @@ def test_po2_damaged_catalog_document_is_planning_state_unreadable(case):
         save(case)
 
 
+CATALOG_DAMAGE = {
+    'unsupported_catalog_version': lambda document: document.update(version='v2'),
+    'duplicate_catalog_reference (brand)': lambda document: document['brands'].append(document['brands'][0]),
+    'duplicate_catalog_reference (product)': lambda document: document['products'].append(document['products'][0]),
+    'catalog_brand_not_found': lambda document: document['products'][0].update(brand_id='gone'),
+    'invalid_product_specificity': lambda document: document['products'][0].update(specificity='other'),
+}
+
+
+@pytest.mark.parametrize('damage', CATALOG_DAMAGE)
+def test_po2_each_catalog_refusal_is_planning_state_unreadable(case, damage):
+    with case['db'].connect() as connection:
+        row = connection.execute('SELECT k.catalog_id,k.document FROM knowledge_catalogs k JOIN campaign_briefs b ON k.catalog_id=b.document->>%s '
+                                 'WHERE b.id=%s', ('catalog_id', case['brief_id'])).fetchone()
+        CATALOG_DAMAGE[damage](row['document'])
+        connection.execute('UPDATE knowledge_catalogs SET document=%s::jsonb WHERE catalog_id=%s', (json.dumps(row['document']), row['catalog_id']))
+    with pytest.raises(EvidenceError, match='^planning_state_unreadable$'):
+        save(case)
+    assert case['planning'].context(case['campaign_id'], HUMAN)['plan_head'] == 0
+
+
+def test_po2_a_refusal_that_is_not_of_the_catalog_document_keeps_its_code(case, monkeypatch):
+    def denied(*_args):
+        raise EvidenceError('workspace_access_denied')
+    monkeypatch.setattr(case['planning'].knowledge, 'catalog', denied)
+    with pytest.raises(EvidenceError, match='^workspace_access_denied$'):
+        save(case)
+
+
 def test_po2_readable_brief_keeps_the_product_rule(case):
     with pytest.raises(EvidenceError, match='^measurement_product_scope_invalid$'):
         save(case, plan=replace(PLAN, product_ids=('not-a-product',)))

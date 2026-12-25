@@ -414,6 +414,13 @@ def test_e69_e151_lc3_parser_refusals(case):
     assert counts(case['db'])['operational_review_packets'] == 0
 
 
+def test_e58_lc1_catalog_version_that_the_owner_refuses(case):
+    with case['db'].connect() as connection:
+        connection.execute('''UPDATE knowledge_catalogs SET document=jsonb_set(document,'{version}','"v2"')''')
+    refused(lc1(case, plan_body(case['brief_id'], case['shortlist_id'])), 409, 'conflict', 'learning_state_unreadable')
+    assert counts(case['db'])['measurement_plan_revisions'] == 0
+
+
 def test_e88_e161_e168_lc3_replays(case):
     body = packet_body(case['shortlist_id'])
     packet_id = lc3(case, body)[1]['data']['packet_id']
