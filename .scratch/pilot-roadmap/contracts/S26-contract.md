@@ -95,7 +95,7 @@ An authorized operator sees actuals, commitments, forecasts and meter health and
      - Closed code: a string of its owner set (classification, measurement basis, entry kind, admission state, `outcome` `succeeded`/`failed`, `report_basis`, actor kind).
      - Actor record (`actor`, `recorder`, `operator`, `dispatched_by`): an object with exactly `actor_id` (text) and `kind` (closed code) (G10).
      - Boolean: JSON `true` or `false`.
-     - Text (`provider`, `service`, `unit`, `rate_version`, `provenance`, `method`, `evidence_id`, `measurement_id`, `reason`): the rule of `contracts.text` (a string, not blank, at most 200 code points) (S26-G11).
+     - Text (`provider`, `service`, `unit`, `rate_version`, `provenance`, `method`, `evidence_id`, `scope_id`, `measurement_id`, `reconciliation_id`, `recovery_id`, `reason`): the rule of `contracts.text` (a string, not blank, at most 200 code points) (S26-G11).
      - Currency: a string that matches `^[A-Z]{3}$`. An entry currency that differs from its scope currency makes that entry the marker (S26-G11).
      - Code-or-text (`entries[].reason`, `admission.reason`): the text rule. The client shows the catalog text when the value is a registered code and the stored text otherwise (S26-G16, G17).
    - A total, status, health, bound, decision or blocked reason that reads an `UNREADABLE` value is `UNREADABLE`. No total omits an unreadable amount, and no status reads a damaged value as healthy. A total is the exact `Decimal` sum (precision 80) shown by `amount()`; the 37-digit bound applies to stored fields only (G14).

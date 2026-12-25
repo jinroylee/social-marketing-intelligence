@@ -311,9 +311,12 @@ class Decoder:
                 'provider': self.read(text, fields['provider']),
                 'measurement_basis': 'synthetic' if basis == MISSING else self.read(closed(MEASUREMENT_BASES), basis)}
 
-    def figure_entry(self, kind: str, measurement_id: str, document_kind: str | None, fields: Mapping[Any, Any],
+    def figure_entry(self, kind: str, measurement_id: Any, document_kind: str | None, fields: Mapping[Any, Any],
                      scope_currency: Any) -> dict[str, Any]:
-        """The figure inputs of one entry: amount, units and reason. An entry currency other than its scope currency is UNREADABLE."""
+        """The figure inputs of one entry: amount, units and reason. An entry currency other than its scope currency is UNREADABLE.
+
+        The tolerant reads give the ``measurement_id`` that ``text`` read, which can be UNREADABLE; the strict reads give the stored ID.
+        """
         found: dict[str, Any] = {'measurement_id': measurement_id, 'kind': kind, 'amount': None, 'units': None, 'reason': None}
         if document_kind != 'object':
             if kind in ('usage', 'forecast', 'commitment'):
@@ -390,13 +393,13 @@ def resolved_ids(lists: Iterable[Any]) -> Any:
 
 
 def unresolved(entries: list[Mapping[str, Any]], kinds: frozenset[str], done: Any) -> Any:
-    """The sorted IDs of the entries of ``kinds`` that ``done`` does not name, or UNREADABLE."""
-    mine = sorted(e['measurement_id'] for e in entries if e['kind'] in kinds)
+    """The sorted IDs of the entries of ``kinds`` that ``done`` does not name, or UNREADABLE when ``done`` or one of the IDs is."""
+    mine = [e['measurement_id'] for e in entries if e['kind'] in kinds]
     if not mine:
         return []
-    if done is UNREADABLE:
+    if _any_unreadable(done, *mine):
         return UNREADABLE
-    return [mid for mid in mine if mid not in done]
+    return sorted(mid for mid in mine if mid not in done)
 
 
 def allowance_figures(classification: Any, control: Mapping[str, Any] | None, entries: list[Mapping[str, Any]], resolved: Any,
@@ -510,6 +513,9 @@ def operation_figures(operation_id: str, scope: Mapping[str, Any], admission: Ma
         if bounded is not None:
             units, bound = bounded['units'], admission['max_units']
             bound_status = UNREADABLE if _any_unreadable(units, bound) else 'violated' if units > bound else 'within_bound'
+        elif any(e['kind'] == 'usage' and e['measurement_id'] is UNREADABLE for e in entries):
+            # The entry with the damaged ID can be the final one.
+            bound_status = UNREADABLE
         else:
             bound_status = UNREADABLE if meter_reason is UNREADABLE else 'unverified' if meter_reason else 'declared'
     classification = scope['classification']
@@ -539,7 +545,7 @@ def operation_figures(operation_id: str, scope: Mapping[str, Any], admission: Ma
             estimates[kind + 's'] = None
             continue
         mine = [e for e in entries if e['kind'] == kind]
-        if resolved is UNREADABLE:
+        if _any_unreadable(resolved, *(e['measurement_id'] for e in mine)):
             estimates[kind + 's'] = UNREADABLE
         else:
             estimates[kind + 's'] = _sum(e['amount'] for e in mine if e['measurement_id'] not in resolved)

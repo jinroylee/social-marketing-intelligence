@@ -185,7 +185,7 @@ class UsageAccounting:
             others = []
             for row in rows:
                 view = self._scope_view(connection, row['scope_id'], checked, views)
-                others.append({'scope_id': row['scope_id'], 'configuration': views[row['scope_id'] + '\x00scope'], 'allowance': view})
+                others.append({'scope_id': view['scope_id'], 'configuration': views[row['scope_id'] + '\x00scope'], 'allowance': view})
         return {'definitions': states, 'others': others, 'other_count': total, 'checked_at': checked.isoformat()}
 
     def allowance_view(self, scope_id: str, actor: ActorContext) -> dict:
@@ -347,7 +347,7 @@ class UsageAccounting:
                                      "WHERE o.workspace_id=%s AND o.scope_id=%s AND a.state='dispatched'", (self.workspace_id, scope_id)).fetchall()
         operations = connection.execute('SELECT count(*) AS n FROM cost_operations WHERE workspace_id=%s AND scope_id=%s',
                                         (self.workspace_id, scope_id)).fetchone()['n']
-        decoded = [ledger.TOLERANT.figure_entry(e['kind'], e['measurement_id'], *_json_fields(e, 'b', figure_fields), scope['currency'])
+        decoded = [ledger.TOLERANT.figure_entry(e['kind'], _identity(e, 'measurement_id'), *_json_fields(e, 'b', figure_fields), scope['currency'])
                    for e in entries]
         lists = [_json_fields(r, 'b', (), ledger.RECONCILIATION_LISTS)[1] for r in reconciliations]
         resolved = ledger.resolved_ids(ledger.id_list(*fields[name]) for fields in lists for name in ledger.RECONCILIATION_LISTS)
@@ -361,7 +361,7 @@ class UsageAccounting:
             return ledger.UNREADABLE if values is ledger.UNREADABLE else len(values)
         unknown = ledger.UNREADABLE if ledger.UNREADABLE in (figures['open_uncertainty'], figures['open_commitments']) else bool(
             figures['open_uncertainty'] or figures['open_commitments'])
-        view = {'scope_id': scope_id, 'currency': scope['currency'], 'period_start': scope['period_start'], 'period_end': scope['period_end'],
+        view = {'scope_id': ledger.text(_column(scope_id)), 'currency': scope['currency'], 'period_start': scope['period_start'], 'period_end': scope['period_end'],
                 'classification': scope['classification'],
                 'ceiling_amount': ledger.shown(ledger.numeric(_column(control['amount']))) if control else None,
                 'paused': control['paused'] if control else False,
@@ -419,23 +419,25 @@ class UsageAccounting:
             body = decoder.body(kind, fields, ledger.ENTRY_REQUIRED[e['kind']], ledger.ENTRY_OPTIONAL.get(e['kind'], ()), ledger.ENTRY_READERS)
             if e['kind'] in ('forecast', 'commitment') and kind == 'object' and not ledger.currency_matches(fields['currency'], terms['currency']):
                 body = {name: ledger.UNREADABLE for name in body}
-            entry_views.append({'measurement_id': e['measurement_id'], 'kind': e['kind'], **{k: ledger.shown(v) for k, v in body.items()},
+            measurement_id = _identity(e, 'measurement_id')
+            entry_views.append({'measurement_id': measurement_id, 'kind': e['kind'], **{k: ledger.shown(v) for k, v in body.items()},
                                 'recorded_at': _time_value(e, 'recorded_at')})
-            figure_entries.append(decoder.figure_entry(e['kind'], e['measurement_id'], kind, fields, terms['currency']))
+            figure_entries.append(decoder.figure_entry(e['kind'], measurement_id, kind, fields, terms['currency']))
         reconciliation_views, figure_reconciliations = [], []
         for r in reconciliations:
             kind, fields = _json_fields(r, 'b', ledger.RECONCILIATION_SCALARS, ledger.RECONCILIATION_LISTS, ledger.OPERATOR_ACTORS)
             body = decoder.body(kind, fields, ledger.RECONCILIATION_REQUIRED, ledger.RECONCILIATION_OPTIONAL, ledger.RECONCILIATION_READERS)
-            reconciliation_views.append({'reconciliation_id': r['reconciliation_id'], 'measurement_id': r['measurement_id'], **body,
+            measurement_id = _identity(r, 'measurement_id')
+            reconciliation_views.append({'reconciliation_id': _identity(r, 'reconciliation_id'), 'measurement_id': measurement_id, **body,
                                          'recorded_at': _time_value(r, 'recorded_at')})
-            figure_reconciliations.append({'measurement_id': r['measurement_id'], 'settle_admission': body['settle_admission'],
+            figure_reconciliations.append({'measurement_id': measurement_id, 'settle_admission': body['settle_admission'],
                                            'commitment_ids': body['commitment_ids'], 'uncertainty_ids': body['uncertainty_ids'],
                                            'outcome': body['outcome']})
         recovery_views = []
         for r in recoveries:
             kind, fields = _json_fields(r, 'b', ledger.RECOVERY_SCALARS, ledger.RECOVERY_LISTS, ledger.OPERATOR_ACTORS)
             body = decoder.body(kind, fields, ledger.RECOVERY_REQUIRED, ledger.RECOVERY_OPTIONAL, ledger.RECOVERY_READERS)
-            recovery_views.append({'recovery_id': r['recovery_id'], **body, 'recorded_at': _time_value(r, 'recorded_at')})
+            recovery_views.append({'recovery_id': _identity(r, 'recovery_id'), **body, 'recorded_at': _time_value(r, 'recorded_at')})
         decoded_admission = None
         if admission is not None:
             decoded_admission = {'max_units': ledger.numeric(_column(admission['max_units']), True),
@@ -845,6 +847,11 @@ def _time(column):
 def _time_value(row, column):
     found = ledger.time(_column(row[column + '_text']))
     return found if found is ledger.UNREADABLE else datetime.fromisoformat(found).isoformat()
+
+
+def _identity(row, column):
+    """An identity column by the text rule of its producer."""
+    return ledger.text(_column(row[column]))
 
 
 def _column(value):
