@@ -103,11 +103,13 @@
     },
     {
       "id": "learning",
-      "href": "/",
+      "href": "/learning",
       "label_key": "nav.learning",
       "fallback": "Measurement & learning",
       "group": "operations",
-      "prefixes": [],
+      "prefixes": [
+        "/learning"
+      ],
       "help_key": "shell.learningHelp"
     },
     {

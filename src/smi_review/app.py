@@ -45,6 +45,8 @@ from .decisions import DecisionWorkspace
 from .conversation_reads import ConversationReads
 from .monitoring_reads import MonitoringReads
 from .spending_reads import SpendingReads
+from .learning_reads import LearningReads
+from .quality import OperationalReviews
 from .schedule_reads import ScheduleReads
 from .research_reads import ResearchReads
 from .task_reads import TaskReads
@@ -93,6 +95,8 @@ class ReviewApp:
         self.promotions = MonitoringPromotion(self.recent, EvidenceStore(db, None))
         self.monitoring_operator = monitoring_operator
         self.planning = CampaignPlanning(db, workspace_id)
+        # S30: the quality owner of the P1 packet export and preview, over the same recent monitoring reader.
+        self.reviews = OperationalReviews(db, workspace_id, recent=self.recent)
         self.tasks = AcquisitionTasks(db, workspace_id, route=offline_route, live_discovery_enabled=live_discovery_enabled, authority=TaskAuthority(campaign_humans=frozenset({actor_id}),
             campaign_automations=frozenset({self.worker.actor_id}), proposal_approvers=frozenset({actor_id}), schedule_operators=frozenset({actor_id}) if schedule_operator else frozenset()))
         self.enrichment = AssistantEnrichment(self.assistant, self.tasks)
@@ -119,7 +123,8 @@ class ReviewApp:
                     *MonitoringReads(self.recent, self.recent_polling, self.alerts, self.semantic_alerts, self.monitoring, lambda: self.actor,
                                      monitoring_operator=monitoring_operator, topic_defaults=topic_defaults).routes(),
                     *SpendingReads(self.costs, self.tasks, lambda: self.actor, cost_scopes=cost_scopes,
-                                   spending_operator=spending_operator).routes()),
+                                   spending_operator=spending_operator).routes(),
+                    *LearningReads(self.planning, self.reviews, lambda: self.actor).routes()),
             preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
                 ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator),
@@ -247,6 +252,10 @@ class ReviewApp:
             # S16 AC13: the discovery operations screen D1; the retired settings page and its form POSTs are removed (404).
             return self.page("Scheduled discovery", views.discovery_shell(self.runtime_interval_seconds, self.revalidation_interval_seconds),
                              translated=True)
+        learning = views.learning_mount(path)
+        if learning is not None:
+            # S30 AC1: the measurement and learning screen P1; an unknown, foreign or malformed ID also gets the shell.
+            return self.page("Measurement and learning", views.learning_shell(*learning, self.revalidation_interval_seconds), translated=True)
         spending = views.spending_mount(path)
         if spending is not None:
             # S26 AC1: the spending screen S1; an unknown, foreign or malformed ID also gets the shell (the screen shows not found).
