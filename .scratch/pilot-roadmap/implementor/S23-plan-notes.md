@@ -174,3 +174,96 @@ Recommendation: A. The MR8 limitations of the assessment give the cause; the cha
 ## 9. Lane and size
 
 Full lane: migration (three new tables), public `/api/v1` change (MC7, MR7/MR8 values, MR1 key), protected AGENTS.md files, runtime and configuration closed lists. Expected product diff: about 1,500 to 2,200 lines (owner 500, M1 and history 300, client 400, catalogs 200, docs 200, runtime and configuration 150).
+
+## 10. Gap merge (S23-gapmerge, at `65f60f36`)
+
+Inputs: `reviews/S23-contract-gaps.md` (G1 to G37, 12 questions of intent, 12 items that cannot be tested as written), `reviews/S23-constraints.md` and the three answer files (copied from `coord/pilot-roadmap` with `git checkout`; no merge, decision S22-D5).
+
+### 10.1 Constraints copied
+
+Twelve lines added to `reviews/S23-constraints.md`, one for each decision: S23-G2, G11, G14, G15, G18, G19, G20, G21 (decision b), G22, G24, G32, G34. Each RULE is the text of the answer file.
+
+### 10.2 Contract changes, by gap
+
+| Gap | Change | Rows |
+| --- | --- | --- |
+| G1 | `support_ids` are observation UUIDs (`observation_id`); `capture_id` is not used. AC4 and AC10 changed. | E108, E117 |
+| G2 | Tie rule: newest measurement time, then the smallest `capture_id`, then the smallest observation UUID (code-point order); `support_ids` sorted by observation UUID. | E16, E118 |
+| G3 | The assess result, also `duplicate`, is the marked `assessment` read; no `int`/`sorted` on text. | E119 |
+| G4 | Cadence not `int` 1..1440 is engagement damage: assess 409, MR8 comparison null, MR10 `window_unreadable`, runtime no pair. | E120 |
+| G5 | `route` not str or `synthetic` not bool is engagement damage; a long str route is `route_incomparable`. | E121 |
+| G6 | `window_readable` does not change. The owner uses `window_damaged` (S22), whose `capture_readable` checks `metric_measured_at`, the metric types and a body without metrics. The `documents.py` line left Interfaces touched; `recent/AGENTS.md` left the protected-file list. | E122 |
+| G7 | The damaged `like_count` and `metrics` forms are listed; 10^15 valid, 10^15+1 damage. | E123 |
+| G8 | The key in `body.metrics` decides; `missing_fields` is not read. | E124 |
+| G9, G10 | Boundary and zero rows. | E125, E126 |
+| G11 | Number form (integer when whole, else float); MR8 number reader. | E127 |
+| G12, G31 | Age in integer microseconds, no rounding; offsets and session zone do not change it; digest holds microseconds. | E128, E150 |
+| G13 | A negative age is known and out of band. | E129 |
+| G14 | Sample definition: chosen capture per post; `missing` and `out_of_band` per post; unknown time on any member. | E130, E131, E132 |
+| G15 | Exact `native_id` identity; the engagement AGENTS.md states it. | E133 |
+| G16 | Overlap, self pair, reversed pair; saved and counted. | E134 |
+| G17 | Unknown or foreign window: 404 before the request check, as `QuantitativeAlerts.detect`. | E135 |
+| G18 | Assess reads with purpose `process`; E37 is process denial; display-only denial stores the real outcome. | E37, E136 |
+| G19 | "a member of either window" in AC6. | E137 |
+| G20 | Lost support adds only `source_support_unavailable`. | E138 |
+| G21 | The point and `newest_for_windows` name the newest assessment under the configured definition, else `not_assessed`. | E139, E140 |
+| G22 | The closed list of window-level codes; `bound` always `exact`. | E141 |
+| G23 | Constructor with `clock` and `automations`; composition passes the runtime automation. | E142 |
+| G24 | `STORED_REASONS` +2; `CALL_RULES` sites; `_engagement_failed`; E83 changed to `runtime_item_failed`. | E83, E143 |
+| G25 | Own page walk and pairing; new wait code `engagement_baseline_unavailable`. | E144 |
+| G26 | Each read guards absent tables (`to_regclass`, as the volume owner); no DDL on read. | E145 |
+| G27 | Limit rows for the replay and the new request ID of a saved pair. | E146 |
+| G28 | Separate owner request IDs; an upper-case UUID is a 400. | E147 |
+| G29 | Concurrent MC7 and runtime; one request UUID with two bodies. | E148 |
+| G30 | The recent owner clock is the time authority. | E149 |
+| G32 | Four fixed sentences. | E151 |
+| G33 | Definition values and inherited limitation codes have texts. | E152 |
+| G34 | Table AC9a of the ten statement items. | E153 |
+| G35 | A stored definition that the dataclass refuses is the marker. | E154 |
+| G36 | Error code and path, `invalid_table`, TOML errors, digest kept without the table. E76 and E80 changed. | E155 |
+| G37 | E26 states that no producer writes a null `published_at`. | E26 |
+
+### 10.3 The 12 items that could not be tested
+
+| Item | Fix |
+| --- | --- |
+| E48 | Two threads, a barrier before the call; the workspace lock orders them; no fault seam. |
+| E50 | A fault-only trigger on the alert INSERT; then drop it and restart. |
+| E92, AC15 | A recording script at the base commit; the list of fields that may differ. |
+| AC9 MR1 | The state `capability_absent` is removed (states `ready` and `unconfigured`; `metric_capability_absent` stays a window limitation). |
+| AC12 sites | The closed lists of reducer and checker sites. |
+| AC12 mutations | The 34 installed mutations plus five named mutations, one for each reducer site. |
+| AC12 report | States, transitions and seconds; the bound is the 2,000,000-transition `limit`. |
+| AC12 focus | 0 rows (native controls, no key handler); E156 proves no `keydown` listener. |
+| AC12 leases | Six rows (MR8 four statuses, MR1 two); E157. |
+| AC14 | A table of documents with the required statements. |
+| AC16 | The five checklist outcomes; E158. |
+| E58 | 503 (MC5 refuses an unconfigured volume owner with 503 in `CONFIGURATION_REASONS`), not 409. |
+
+### 10.4 Code facts found in the re-check
+
+- `ReviewApp` does not migrate at start (`app.py`); `MonitoringStore.migrate` calls each owner. So each engagement read needs the table guard (G26).
+- `QuantitativeAlerts.detect` reads the windows before the saved-request check: an unknown window is a 404 also for a replay (G17).
+- `capabilities.entry(route_id)` raises `unknown_source_route` for a non-str or unknown ID; the engagement owner calls it only with a str (G5).
+- `settings.py:345` limits `[monitoring]` to `('volume', 'controversy')`; an extra key is `unknown_key`. No test pins this tuple.
+- A 4,301-digit integer and a duplicate key are `tomllib` errors, so `configuration_unreadable` (G36).
+- `runtime.py` `_volume` reads `cadence_minutes` with no type guard; the volume step does not change (no fix in S23; the engagement step guards its own read).
+- `tests/test_s26_client_display.py:195-198` pins the digest and count of `STORED_REASONS` and of the two catalog prefixes. The two new runtime codes change these pins (T11).
+- `tests/test_runtime_tick.py:502-525` finds every `self.<owner>.<method>` in `runtime.py`; `OWNERS` and `CALL_SITES` must gain the engagement sites (T10).
+- `tests/test_s20_client_values.py` records and compares the M1 stubs; the new MR1 key changes `monitoring-values.mjs` (T12, T13).
+- The S21 recorder uses `s21_support` with a bare `MonitoringHistory` (no engagement registration), and `notInstalled` uses `coded_negative_share`. So plan §6 items 9 to 11 are unchanged (corrected).
+- No test pins `monitoring.historyDefinition.matched_age_likes` by value (plan §6 item 13: no table entry).
+- No focus table exists in the M1 form tests.
+
+### 10.5 Existing tests
+
+The contract table "Existing tests that change" has 14 entries (T1 to T14) and a list of reached tests that stay unchanged. Changes from plan §6: added T5 `COMMANDS` and the M1 screen list (`test_s20_docs.py:40,73-74`), T9 to T11 (runtime and S26 pins), T12 to T14 (recorded stubs and the S20 helper); items 9, 10, 11, 13, 14, 15 and 16 of §6 moved to the unchanged list.
+
+### 10.6 Deviations
+
+- G30: the time authority is the recent owner clock (snapshot `now`), as in the installed owners, not the database clock.
+- E47: the configuration is checked before the saved request, as `volume_threshold_unconfigured` is in `detect`.
+
+### 10.7 Counts
+
+16 AC (AC1 to AC16) plus the sub-table AC9a; 158 rows (E1 to E158); 14 existing-test entries. No question: each gap and item is settled by a constraint, the gap table or the installed code.
