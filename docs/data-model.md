@@ -814,6 +814,7 @@ erDiagram
         timestamptz activated_at
         boolean enabled
         timestamptz checked_at
+        timestamptz disabled_at
     }
     monitoring_poll_occurrences {
         uuid id PK
@@ -834,7 +835,7 @@ erDiagram
     }
 ```
 
-`monitoring_poll_activations` pins the exact topic revision, route, version, query mode and bounds. The workspace and request pair is unique. A partial unique index permits one enabled activation for each workspace and topic. Only the next interval, the fair-visit time and the enabled state change. A successor activation keeps the prior authority.
+`monitoring_poll_activations` pins the exact topic revision, route, version, query mode and bounds. The workspace and request pair is unique. A partial unique index permits one enabled activation for each workspace and topic. Only the next interval, the fair-visit time, the enabled state and the stop time `disabled_at` change. The stop writes `disabled_at` one time. It is null for an enabled activation and for a stop before S21. A successor activation keeps the prior authority.
 
 `monitoring_poll_occurrences` has a workspace, topic and end identity that is unique across activations. Each row keeps the original revision and initiator, a source-free bounded acquisition receipt, the dispatch state and reason, the cost reference and the original window. Exact lookup uses all of the retained history, not only the newest 100 that the presentation shows. The system keeps at most 100 activations and 1000 attempts for each topic.
 
@@ -2084,7 +2085,7 @@ Owners: [promotion](../src/smi_monitoring/promotion/schema.sql) and [polling](..
 | --- | --- | --- |
 | `monitoring_promotions` | An exact selection with actor, request and window, an immutable digest, the outcome and a receipt for each item. | Promote selected captures without another provider request. A retry reopens the original partial or usable results. |
 | `monitoring_promoted_captures` | One link from a workspace and original capture to its normal ingestion run, source observation and publication. | A different promotion request cannot duplicate the same capture or bring back withdrawn support. |
-| `monitoring_poll_activations` | Explicit operator authority for one topic revision and version, with the exact configuration of route, bounds and policy. It also has the next window end and the enabled state. | Runtime enablement alone cannot activate recurring collection. A topic edit needs fresh recorded authority. |
+| `monitoring_poll_activations` | Explicit operator authority for one topic revision and version, with the exact configuration of route, bounds and policy. It also has the next window end, the enabled state and the stop time `disabled_at`. | Runtime enablement alone cannot activate recurring collection. A topic edit needs fresh recorded authority. |
 | `monitoring_poll_occurrences` | One stable attempt for a workspace, topic and window end, with the original activation and actor and the acquisition state. It also has the reason, the actual dispatcher, the cost operation and an optional committed window. | An uncertain dispatched attempt keeps its liability. After restart, it gets no second HTTP request. |
 | `monitoring_source_cooldowns` | One next-request time for the whole route. In the installed schema, all workspaces share it. | The X route enforces local spacing and the provider cooldown. It does not claim coordination with other installations. |
 

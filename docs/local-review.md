@@ -640,6 +640,34 @@ These server pages stay, and M1 links to the first three:
 `POST /monitoring/topics`, `POST /monitoring/topics/{key}`, `POST /monitoring/topics/{key}/poll`, `POST /monitoring/assessments` and `POST /monitoring/semantic-assessments` answer 404 after the shared Host, Origin and CSRF checks. They write no row.
 
 
+## Monitoring interval history (MR10)
+
+S21 adds one governed read and one panel to the topic view of M1. No route is replaced. `smi_review.history_reads.HistoryReads` serves the read through the shared reply path, and `smi_monitoring.history` owns the [interval rules](monitoring.md#interval-history).
+
+| Route | Data |
+| --- | --- |
+| `GET /api/v1/monitoring/topics/{topic_key}/history` (MR10) | One page of intervals of one topic, newest first, with one metric. `metrics` lists the metrics, `latest_window_id` names the newest window of the topic, and `loaded_from` and `loaded_to` give the range of the page. Governed |
+
+The query keys are `metric` (default `posts`), `from` and `to` (times with a UTC offset, `from` earlier than `to`), `cursor` and `limit` (1–50, default 12). Each key occurs at most one time. A key or a value that is not valid gives 400 `invalid_request`. A cursor that is no longer valid gives the reason `invalid_monitoring_cursor`. `M1_REASONS` stays at 53 codes. The read needs no operator role, and it writes no row of its own.
+
+This local check needs a migrated database and the topic `cushion`:
+
+```bash
+curl -s "http://127.0.0.1:8765/api/v1/monitoring/topics/cushion/history?metric=posts&limit=12"
+```
+
+The panel **Stream over time** is below the collection attempts of `GET /monitoring/topics/{key}`.
+
+- **Controls.** The marketer selects the metric and a page of 6, 12 or 24 intervals. **Older intervals** and **Newest intervals** replace the page. The page is that of the server, so the panel never joins two pages.
+- **Chart.** The SVG chart shows one marker for each interval, with a different shape for a value, a zero, a lower bound, a missing interval and a gap. A missing interval is in the lane "No value" and never at zero. A line joins two values only when `joins_previous` permits it. The times are in UTC.
+- **Selection.** A point or a row of a window sets the query key `window=<window_id>`, and the inspector opens that window. The mark **Latest** stays on the newest window. The arrow keys, Home and End move between the points, and Enter or Space selects.
+- **Summary.** The panel shows the ten result items for the selected window, or for the latest window when none is selected. Market coverage is unknown in each case.
+- **Table.** The table has the same values, texts and reasons as the chart.
+- **Removal.** The chart, the summary and the table depend on one lease of the shared [freshness controller](#shared-client-foundation). When it ends, the panel removes all three at once. A failed read while the lease is live removes nothing.
+- **Restart.** When the server refuses a page position, the panel goes to the newest intervals one time and says so.
+
+The state is the pure reducer of `monitoring-history.mjs`. `tests/client/monitoring-history-check.mjs` checks it in each order of its events to depth 9.
+
 ## Bounded offline recent X topics
 
 **Market monitoring** opens `/monitoring/topics`, the [M1 screen](#monitoring-workspace-and-the-m1-screen). It is independent of campaigns, scheduled keywords and frozen snapshot investigations. Run the migrations with the existing `smi-ingest migrate`. Its monitoring migration installs the separate recent schema as an addition. Configure the current source policy through the trusted Python `RecentMonitoring.set_policy`, with the exact fields in [the monitoring contract](monitoring.md#topic-and-policy-operations). The default suggestion for the source policy is `offline-x`, and it gives no policy until an operator explicitly creates it. With no stored policy, the screen shows that a policy is necessary and offers no topic form.
@@ -1165,7 +1193,7 @@ S04 shipped source-free endpoints and a tested governed controller, not invented
 | S15 conversations | Installed in S15. CR3 and CR4 are governed reads over the owner validity ports (one `compose_governed` call over every actual input of the answer). The conversation screen opens CR2, CR3, CR4 and the `conversation_turn` inspector through `createFreshness` and keeps no source snapshot. `composer.mjs` owns the composer and draft reducer, and the drafts are durable owner rows (`conversation_drafts`). The catalog has the `conversation.*` namespace |
 | S18 graph | Installed in S18. PR is a governed read; GC1 and GR1 are source-free. The graph screen opens one `createFreshness` view for each search (`graph:<search_id>`), replays its pages at each revalidation and clears every governed label, name and inspector value on withhold. `graph-state.mjs` owns the state model, `graph-layout.mjs` the layouts and the camera, and the selection and positions stay in screen memory. The catalog has the `graph.*` namespace |
 | S20 monitoring workspace | Use real topic and window authority and complete recent-policy metadata. Do not use capture time as display validity |
-| S21 monitoring history | Own the series reducer, the method registration and the exact denominators. Govern series and summary copies with the same lease |
+| S21 monitoring history | Installed in S21. MR10 is a governed read over the validity of the recent owner. The panel opens one `createFreshness` view (`monitoring-history:<topic>:<metric>:<limit>:<cursor>`), and the chart, the summary and the table depend on its lease. `monitoring-history.mjs` owns the reducer, the rows and the geometry, and `smi_monitoring.history` owns the method registration and the denominators. The catalog has the `monitoring.history*` keys |
 | S26 spending | Adapt the actual owner controls and reconciliation explicitly, and keep the distinct retry, health and liability semantics. Partition source-free accounting from governed support |
 | S29 inbox/email | Separate source-free attention and channel state from governed publication links. No lease or failure can authorize delivery or a task reissue |
 

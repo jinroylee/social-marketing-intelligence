@@ -155,6 +155,8 @@ class RecentPolling:
     def deactivate(self, key, actor, *, activation_id=None):
         """Stop future dispatch; an already admitted call keeps its accounting identity.
 
+        The stop writes its time to `disabled_at`; a repeated stop changes nothing.
+
         With `activation_id` only that activation stops, and an activation that is already
         stopped is a `duplicate`. This form reads no settings and no policy, so it works when
         their documents are damaged; an ID that the topic does not hold raises `ActivationNotFound`.
@@ -167,13 +169,13 @@ class RecentPolling:
                                          (activation_id, self.workspace_id, key)).fetchone()
                 if row is None:
                     raise ActivationNotFound
-                connection.execute('UPDATE monitoring_poll_activations SET enabled=false WHERE id=%s AND enabled', (activation_id,))
+                connection.execute('UPDATE monitoring_poll_activations SET enabled=false,disabled_at=%s WHERE id=%s AND enabled', (self._now(), activation_id))
             return {'topic_key': key, 'status': polling_codes.DEACTIVATED if row['enabled'] else polling_codes.DUPLICATE}
         # Acquire recent policy/authority lock first, matching dispatch lock order.
         with self.db.connect() as connection:
             configuration = self.recent.read_topic(key, actor)
             self.recent.read_source_policy_in_transaction(connection, configuration['revisions'][-1]['document']['source_policy_id'], actor)
-            connection.execute('UPDATE monitoring_poll_activations SET enabled=false WHERE workspace_id=%s AND topic_key=%s AND enabled', (self.workspace_id, key))
+            connection.execute('UPDATE monitoring_poll_activations SET enabled=false,disabled_at=%s WHERE workspace_id=%s AND topic_key=%s AND enabled', (self._now(), self.workspace_id, key))
         return {'topic_key': key, 'status': polling_codes.DEACTIVATED}
 
     def _installed(self, connection):
@@ -273,6 +275,27 @@ class RecentPolling:
                             'baseline_window_id': str(baseline['window_id']) if baseline else None})
         return lineage
 
+    def schedule(self, moment, topic):
+        """Return `{activations, attempts}` of one topic for a history read: times, states and pinned lengths, source-free.
+
+        The activations are in the order of `activated_at` and then of the ID, with the
+        enabled one last. `disabled_at` is the time of the stop when it can be used: it is
+        `None` for an enabled activation, an unrecorded stop, a time that is not finite and a
+        time before `activated_at`. `cadence_minutes` and `window_minutes` are the stored
+        values of the pinned revision, each read alone, and each can be `DAMAGED`.
+        """
+        if not self._installed(moment.connection):
+            return {'activations': [], 'attempts': []}
+        cursor, lengths = marked_cursor(moment.connection), "r.document->'cadence_minutes' AS cadence_minutes,r.document->'window_minutes' AS window_minutes "
+        activations = cursor.execute('SELECT a.id::text AS activation_id,r.version AS topic_version,a.enabled,a.activated_at,a.next_window_end,'
+                                     'CASE WHEN NOT a.enabled AND isfinite(a.disabled_at) AND a.disabled_at>=a.activated_at THEN a.disabled_at END AS disabled_at,' + lengths +
+                                     'FROM monitoring_poll_activations a JOIN monitoring_topic_revisions r ON r.id=a.topic_revision_id '
+                                     'WHERE a.workspace_id=%s AND a.topic_key=%s ORDER BY a.enabled,a.activated_at,a.id', (self.workspace_id, topic['topic_key'])).fetchall()
+        attempts = cursor.execute('SELECT o.id::text AS occurrence_id,o.activation_id::text AS activation_id,r.version AS topic_version,o.window_end,o.state,' + lengths +
+                                  'FROM monitoring_poll_occurrences o JOIN monitoring_topic_revisions r ON r.id=o.topic_revision_id '
+                                  'WHERE o.workspace_id=%s AND o.topic_key=%s ORDER BY o.window_end', (self.workspace_id, topic['topic_key'])).fetchall()
+        return {'activations': activations, 'attempts': attempts}
+
     def read(self, key, actor):
         """Reopen bounded source-free activation/attempt lineage without runtime credentials."""
         actor.require_workspace(self.workspace_id)
@@ -282,7 +305,7 @@ class RecentPolling:
             activations = connection.execute('SELECT * FROM monitoring_poll_activations WHERE workspace_id=%s AND topic_key=%s ORDER BY activated_at DESC,id LIMIT 100', (self.workspace_id, key)).fetchall()
             occurrences = connection.execute('SELECT * FROM monitoring_poll_occurrences WHERE workspace_id=%s AND topic_key=%s ORDER BY window_end DESC LIMIT 100', (self.workspace_id, key)).fetchall()
         def document(row):
-            return {k: v.isoformat() if hasattr(v, 'isoformat') else str(v) if isinstance(v, uuid.UUID) else v for k, v in row.items() if k != 'request_digest'}
+            return {k: v.isoformat() if hasattr(v, 'isoformat') else str(v) if isinstance(v, uuid.UUID) else v for k, v in row.items() if k not in ('request_digest', 'disabled_at')}
         return {'topic_key': key, 'activations': [document(a) for a in activations], 'occurrences': [document(o) for o in occurrences]}
 
     def collected_windows(self, actor, *, after=None, limit=1000):

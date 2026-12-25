@@ -109,6 +109,19 @@ State: not run. These cases belong to S25/S35. They are not a build gate, and no
 9. Keep a window open, withdraw its display policy and wait for the next revalidation. Expected: the texts, metrics and counts go away, and a language switch does not show them again. Proof: `E107, E108: a revocation removes every governed value`.
 10. Review all texts of the screen in EN and KO with the intended user, the limitation, blocker and reason texts included. Expected: the user can say what each text permits and what it does not prove. Proof: `AC10, AC16: each view shows no failure text`.
 
+## S21 interval history
+
+State: not run. These cases belong to S25/S35. They are not a build gate, and no agent executed them in S21. Do each case one time in EN and one time in KO. Use the panel **Stream over time** (KO: **시간에 따른 스트림**) of a topic with a collected window, a saturated window, an empty window, a missed interval and a paused period ([interval history](local-review.md#monitoring-interval-history-mr10)). Each step names its expected outcome and the Node test of `tests/client/monitoring-history-screen.test.mjs` that proves the outcome without a browser.
+
+1. Look at the chart at a narrow and at a wide width. Expected: the axis texts, the legend and the markers are legible, and each marker has its own shape. Proof: `AC10: the panel holds its parts in order`.
+2. Compare the chart with the table. Expected: each value, each "at least" and each missing reason is the same in the two. Proof: `E02, AC11: the table has the texts of each row`.
+3. Select a point. Expected: the inspector opens the evidence of that window, the summary says that it is selected, and the mark for the latest window stays. Proof: `E06, E90: a selection sets the address`.
+4. Use only the keyboard: Tab to the chart, then the arrow keys, Home, End, Enter and Space. Expected: the focus is visible, moves by one interval in time order and selects the interval. Proof: `E92, E93, E94, E95, E167: the keys of a chart point`.
+5. Open older intervals and go back to the newest intervals. Expected: one page shows at a time, and the focus does not get lost. Proof: `E08, E09, E97: pages of the server`.
+6. Keep the panel open, revoke the display right of the source policy and wait for the next revalidation. Expected: the values go away from the chart, the summary and the table together. Proof: `E15, E20: a withdrawn window shows its reason`.
+7. Change the language with a selected point and an open table. Expected: the texts change, and the selection, the focus and the open table stay. Proof: `E84, AC11: the disclosure stays open`.
+8. Read all texts of the panel in EN and KO with the intended user. Expected: the user can say what a missing interval, a lower bound and a zero mean, and that the chart does not measure the market. Proof: `E18, E120: the ten result items`.
+
 ## S26 spending (S1)
 
 State: not run. These cases belong to S25/S35. They are not a build gate, and no agent executed them in S26. Do each case one time in EN and one time in KO. Use the S1 screen ([spending](local-review.md#spending-and-the-s1-screen)) on a server started with `--spending-operator` and a file with two `[cost_scopes]` definitions, one of them configured. Each step names the Node test that proves the expected outcome with the real client module; the human check adds the browser, the layout, the focus and the language.

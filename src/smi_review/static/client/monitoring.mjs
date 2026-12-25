@@ -18,6 +18,7 @@ import {METRIC_MEANING, MONITORING_DISPLAY as M, MONITORING_FIELD_TEXT as LABEL,
   monitoringDisplayAttributes} from './monitoring-display.mjs';
 import {CONFLICT_EVENT, INTEGER_SETTINGS, NEW_TOPIC, SETTINGS, fieldErrors, initialMonitoring, isDirty, newTopicRead, newerVersion, offers,
   reduceMonitoring, topicRead} from './monitoring-form.mjs';
+import {mountHistoryPanel} from './monitoring-history-view.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const TOPIC_KEY = /^[a-z0-9_-]{1,80}$/;
@@ -911,9 +912,11 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     if (url.href !== location.href) go(url.pathname + url.search);
   });
   const filterOptions = optionList(filterField);
+  // The interval history (S21) has its own reducer, its own freshness view and its own rendering.
+  const stream = mountHistoryPanel({document, api, translator, freshness, nav});
   const LAYOUT = {
     topics: [panel['topic-list'].node, newTopic.node, panel.snapshots.node],
-    topic: [settings.node, polling.node, panel['last-collection'].node, collect.node, volume.node, controversy.node, panel.windows.node, panel.captures.node,
+    topic: [settings.node, polling.node, stream.node, panel['last-collection'].node, collect.node, volume.node, controversy.node, panel.windows.node, panel.captures.node,
       panel['history-volume'].node, panel['history-controversy'].node, panel.policy.node, panel.health.node, panel.capability.node, panel.revisions.node],
     assessments: [filterField.node, panel.history.node],
     capture: [panel.capture.node],
@@ -1136,6 +1139,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
       if (target !== null) dispatch({type: 'openTopic', topic: target});
     }
     sync();
+    stream.address(address.view === 'topic' ? address.topic : null, selection?.kind === 'window' ? selection.id : null);
     depth -= 1;
     document.title = `${TITLE[titleKey()](translator)} · Social Marketing Intelligence`;
     render();
@@ -1152,6 +1156,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     mount.setAttribute('lang', translator.locale);
     live.replaceChildren();
     for (const part of parts) part.relabel();
+    stream.relabel();
     if (address.view !== null) document.title = `${TITLE[titleKey()](translator)} · Social Marketing Intelligence`;
     render();
   });
@@ -1164,8 +1169,11 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     route,
     /** The form state of the reducer, for the tests. */
     get state() { return form; },
+    /** The interval history panel, for the tests. */
+    stream,
     close() {
       closed = true;
+      stream.close();
       unsubscribe();
       events?.removeEventListener('popstate', popstate);
       events?.removeEventListener('keydown', keydown);

@@ -513,18 +513,23 @@ def _canonical(value: Any) -> bool:
         return False
 
 
-def _query(document: dict, allowed: tuple[str, ...]) -> dict[str, str]:
+def query_keys(document: dict, allowed: tuple[str, ...]) -> dict[str, str]:
     """Each query key is allowed and given at most one time."""
     if not set(document) <= set(allowed) or any(len(values) != 1 for values in document.values()):
         raise invalid()
     return {name: values[0] for name, values in document.items()}
 
 
-def _limited(query: dict[str, str], highest: int) -> int:
-    raw = query.get('limit', '25')
+def page_limit(query: dict[str, str], highest: int, default: int) -> int:
+    """The page size of a request: a decimal number from 1 to ``highest``, or ``default`` with no key."""
+    raw = query.get('limit', str(default))
     if not _LIMIT.fullmatch(raw) or int(raw) > highest:
         raise invalid()
     return int(raw)
+
+
+def _limited(query: dict[str, str], highest: int) -> int:
+    return page_limit(query, highest, 25)
 
 
 def _offset(query: dict[str, str], highest: int) -> int:
@@ -534,7 +539,8 @@ def _offset(query: dict[str, str], highest: int) -> int:
     return int(raw)
 
 
-def _topic_path(captures: dict) -> str:
+def topic_path(captures: dict) -> str:
+    """The topic key of the path, or 404 ``monitoring_topic_not_found`` for another form."""
     if not _TOPIC_KEY.fullmatch(captures['topic_key']):
         raise not_found('monitoring_topic_not_found')
     return captures['topic_key']
@@ -552,19 +558,19 @@ def _assessment_reason(method: str) -> str:
 
 def no_query(document: dict, captures: dict) -> None:
     """MR1 and MR9: no query key."""
-    _query(document, ())
+    query_keys(document, ())
 
 
 def topic_query(document: dict, captures: dict) -> str:
     """MR2: the topic key."""
-    _query(document, ())
-    return _topic_path(captures)
+    query_keys(document, ())
+    return topic_path(captures)
 
 
 def windows_query(document: dict, captures: dict) -> Page:
     """MR3: the topic key, ``limit`` 1-100 and the position of the last row of the page before."""
-    query = _query(document, ('cursor', 'limit'))
-    key, limit, before = _topic_path(captures), _limited(query, 100), query.get('cursor')
+    query = query_keys(document, ('cursor', 'limit'))
+    key, limit, before = topic_path(captures), _limited(query, 100), query.get('cursor')
     if before is not None and not _WINDOW_CURSOR.fullmatch(before):
         raise invalid('invalid_monitoring_cursor')
     return Page(limit, key=key, before=before)
@@ -572,27 +578,27 @@ def windows_query(document: dict, captures: dict) -> Page:
 
 def captures_query(document: dict, captures: dict) -> Page:
     """MR4: the topic key, ``limit`` 1-100 and a decimal cursor 0-20,000."""
-    query = _query(document, ('cursor', 'limit'))
-    key, limit = _topic_path(captures), _limited(query, 100)
+    query = query_keys(document, ('cursor', 'limit'))
+    key, limit = topic_path(captures), _limited(query, 100)
     return Page(limit, key=key, offset=_offset(query, MAX_OBSERVATIONS))
 
 
 def window_query(document: dict, captures: dict) -> Page:
     """MR5: the window ID, ``limit`` 1-100 and a decimal cursor 0-100."""
-    query = _query(document, ('cursor', 'limit'))
+    query = query_keys(document, ('cursor', 'limit'))
     key, limit = _record_path(captures, 'window_id', 'monitoring_window_not_found'), _limited(query, 100)
     return Page(limit, key=key, offset=_offset(query, MEMBER_CURSOR))
 
 
 def capture_query(document: dict, captures: dict) -> str:
     """MR6: the observation ID."""
-    _query(document, ())
+    query_keys(document, ())
     return _record_path(captures, 'observation_id', 'recent_x_observation_not_found')
 
 
 def assessments_query(document: dict, captures: dict) -> Page:
     """MR7: the method, ``limit`` 1-50, the position and ID of the last row before, and an optional topic key."""
-    query = _query(document, ('method', 'topic', 'cursor', 'limit'))
+    query = query_keys(document, ('method', 'topic', 'cursor', 'limit'))
     if query.get('method') not in METHODS:
         raise not_found('monitoring_assessment_not_found')
     limit, before, topic = _limited(query, 50), None, query.get('topic')
@@ -608,7 +614,7 @@ def assessments_query(document: dict, captures: dict) -> Page:
 
 def assessment_query(document: dict, captures: dict) -> tuple[str, str]:
     """MR8: the method and the assessment ID."""
-    _query(document, ())
+    query_keys(document, ())
     method = captures['method']
     if method not in METHODS:
         raise not_found('monitoring_assessment_not_found')

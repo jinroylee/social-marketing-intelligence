@@ -11,6 +11,7 @@ import {health} from './discovery-values.mjs';
 import {location} from './dom.mjs';
 import {deferred} from './fixtures.mjs';
 import {clockAt, createGraphDocument, event} from './graph-dom.mjs';
+import {HISTORY} from './monitoring-history-values.mjs';
 import {RECORDED} from './monitoring-values.mjs';
 
 export const ORIGIN = 'http://127.0.0.1:1';
@@ -38,6 +39,7 @@ export const failure = (code = 'unavailable', retry = 'same-read', next = 'retry
 function routes() {
   return {
     '/monitoring/topics': recorded('topics'), '/monitoring/snapshots': recorded('snapshots'), '/monitoring/topics/cushion': recorded('topic'),
+    '/monitoring/topics/cushion/history?metric=posts&limit=12': copy(HISTORY.page),
     '/monitoring/topics/cushion/windows': recorded('windows'), '/monitoring/topics/cushion/captures': recorded('captures'),
     '/monitoring/assessments?method=volume&topic=cushion': recorded('historyVolume'), '/monitoring/assessments?method=volume': recorded('historyVolume'),
     '/monitoring/assessments?method=controversy&topic=cushion': recorded('historyControversy'), '/monitoring/assessments?method=controversy': recorded('historyControversy'),

@@ -473,6 +473,7 @@ STATIC_FILES = {
     'client/shell.mjs', 'client/tasks.mjs', 'client/workspace.mjs',
     'client/graph.mjs', 'client/graph-state.mjs', 'client/graph-layout.mjs', 'client/graph-display.mjs',
     'client/monitoring.mjs', 'client/monitoring-form.mjs', 'client/monitoring-display.mjs',
+    'client/monitoring-history.mjs', 'client/monitoring-history-view.mjs', 'client/monitoring-history-display.mjs',
     'client/spending.mjs', 'client/spending-form.mjs', 'client/spending-display.mjs',
 }
 
