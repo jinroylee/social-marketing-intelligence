@@ -5,10 +5,19 @@
  * `metric`, `size`, `cursor`, `page` (the page entry), `selection`, `focus` (a row key), `notice` and `table`; `failure` is the
  * reason of the failure state or null.
  *
- * Events: `address {topic, window}`, `metric {metric}`, `size {size}`, `older`, `newest`, `retry`, `table {open}`, `focus {row}`,
- * `move {to}`, `select {row}`, and for a read key `answer {key, page}`, `refused {key}` (400), `failed {key}` (another failed read) and
- * `ended {key, reason}` (the lease ended; `reason` null: read again). A page shows only while it has a lease, so `failed` with a page
- * changes nothing. An event of another read key changes nothing.
+ * Events of the address and the controls: `address {topic, window}`, `metric {metric}`, `size {size}`, `older`, `newest`, `retry`,
+ * `table {open}`, `focus {row}`, `move {to}` (`older`, `newer`, `oldest` or `newest`) and `select {row}`.
+ *
+ * Events of a read key:
+ * - `answer {key, page}`: the page shows, and a failure ends.
+ * - `refused {key}`: a 400 answer (FR1 to FR3).
+ * - `failed {key}`: another failed read (FR4). With no page it sets the failure state `unavailable`. With a page shown it changes nothing,
+ *   because a page shows only while it has a lease.
+ * - `ended {key, reason}`: the lease ended, and the page entry ends. The reasons `withheld`, `expired`, `invalid_metadata` and
+ *   `unavailable` each set the failure state, and `offers` then gives `retry`. `unavailable` with no page keeps an earlier failure reason.
+ *   The reason null sets no failure: another read follows.
+ *
+ * An event of another read key and an event of an unknown type change nothing: the same state object and no effect.
  *
  * Effects: `read {key}`, `end {key}` (drop the lease of a refused page), `close`, `select {window}` and `focus {row}`.
  */

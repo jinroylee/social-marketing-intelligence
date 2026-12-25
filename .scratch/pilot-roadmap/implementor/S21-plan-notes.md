@@ -237,3 +237,19 @@ Two decisions of the coordinator (`reviews/S21-constraints.md`, 2026-12-25) answ
 | D5 | E47 | the value with 300,000 digits: no key `reason` through the router, reason null in the MR10 parser |
 
 `src/smi_review/api/router.py` stays as at the ticket base (D5).
+
+## Gate fix 1
+
+An independent acceptance check found differences between the product and the contract. The decisions S21-GF1 to S21-GF6 are in `reviews/S21-constraints.md`. Three of them change files:
+
+| Decision | Place | Change |
+|---|---|---|
+| GF3 | `reduceHistory` in `monitoring-history.mjs` | an event of an unknown type gives the same state object and no effect; before, it threw an error |
+| GF3 | `tests/client/monitoring-history-check.mjs` | one oracle: in each reached state, each type of `UNKNOWN` changes nothing |
+| GF6 | the evidence control in `monitoring-history-view.mjs` | `data-window-id` becomes `data-history-window-id` |
+| GF6 | AC10 bullet 7 | the exception `data-value` |
+| GF2 | the header of `monitoring-history.mjs` and the client `AGENTS.md` | the list of the reducer events; no change of behavior |
+
+The panel section itself keeps `data-monitoring-panel="stream"`. It is the S20 mark of each M1 panel, and `tests/client/monitoring.test.mjs` reads the list of panels from it.
+
+GF1, GF4 and GF5 confirm the installed behavior and need no change.
