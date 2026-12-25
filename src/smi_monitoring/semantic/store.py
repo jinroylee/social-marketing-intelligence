@@ -315,6 +315,12 @@ class SemanticAlerts:
                                'WHERE a.workspace_id=%(workspace)s AND (%(topic)s::uuid IS NULL OR w.topic_id=%(topic)s::uuid)', values).fetchone()['n']
         return [{**self._read(moment, row['id']), 'position': row['position']} for row in rows], count
 
+    def alert_assessment(self, connection, alert_id: str) -> str | None:
+        """Return the assessment ID of a retained alert of this workspace as text, or None; read no window, capture or policy (S22)."""
+        row = connection.execute('SELECT a.id::text AS id FROM monitoring_semantic_assessments a JOIN monitoring_semantic_alerts l ON l.assessment_id=a.id '
+                                 'WHERE l.id=%s AND a.workspace_id=%s', (alert_id, self.workspace_id)).fetchone()
+        return row and row['id']
+
     def read_alert(self, alert_id: str, actor: ActorContext, *, connection=None) -> dict:
         """Reopen all actual inputs; caller transactions retain policy locks through commit."""
         actor.require_workspace(self.workspace_id)

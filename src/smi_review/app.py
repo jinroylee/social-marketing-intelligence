@@ -45,6 +45,7 @@ from .api import ApiRouter, PresentationSettings, is_api_target
 from .decisions import DecisionWorkspace
 from .conversation_reads import ConversationReads
 from .history_reads import HistoryReads
+from .investigation_reads import InvestigationReads
 from .monitoring_reads import MonitoringReads
 from .spending_reads import SpendingReads
 from .learning_reads import LearningReads
@@ -126,6 +127,7 @@ class ReviewApp:
                     *MonitoringReads(self.recent, self.recent_polling, self.alerts, self.semantic_alerts, self.monitoring, lambda: self.actor,
                                      monitoring_operator=monitoring_operator, topic_defaults=topic_defaults).routes(),
                     *HistoryReads(self.history, lambda: self.actor).routes(),
+                    *InvestigationReads(self.recent, self.alert_investigations, self.promotions, lambda: self.actor, monitoring_operator=monitoring_operator).routes(),
                     *SpendingReads(self.costs, self.tasks, lambda: self.actor, cost_scopes=cost_scopes,
                                    spending_operator=spending_operator).routes(),
                     *LearningReads(self.planning, self.reviews, lambda: self.actor).routes()),
