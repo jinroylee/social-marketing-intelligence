@@ -7,20 +7,20 @@ export const RECORDED = {
  "overview": {
   "api_version": 1,
   "kind": "read",
-  "correlation_id": "536f7c78-11cd-456e-915c-c7a9da59696b",
+  "correlation_id": "28889479-008a-42bf-9678-f7469d7af0f2",
   "data": {
    "definitions": [
     {
      "definition": "MODEL",
-     "definition_digest": "52c604862593638b0ddd8e69638e90f2598d89fb43bf5b4a6824b40c6271e350",
+     "definition_digest": "576a7842a32be2ca6c81fb5c2a920f00a5795b3ee989eb39b298933435320b9f",
      "scope_id": "model-usd",
      "provider": "synthetic-local",
      "service": "model-meter",
      "classification": "metered",
      "measurement_basis": "synthetic",
      "currency": "USD",
-     "period_start": "2026-11-27T17:17:33.578311+00:00",
-     "period_end": "2027-12-24T17:17:33.578311+00:00",
+     "period_start": "2026-11-27T23:32:29.488446+00:00",
+     "period_end": "2027-12-24T23:32:29.488446+00:00",
      "unit": "request",
      "rate_version": "synthetic-v1",
      "unit_rate": "0.125",
@@ -30,15 +30,15 @@ export const RECORDED = {
     },
     {
      "definition": "fixture",
-     "definition_digest": "a21f57d2942f008bb2681425e40d12d7d496fd2508af1f33a2f806642e15febe",
+     "definition_digest": "98388211b72974f257bc322a329f3241b579bd80b56990415390c8eecf36e8d5",
      "scope_id": "fixture-oct",
      "provider": "synthetic-local",
      "service": "fixture-meter",
      "classification": "metered",
      "measurement_basis": "synthetic",
      "currency": "USD",
-     "period_start": "2026-11-27T17:17:33.578311+00:00",
-     "period_end": "2027-12-24T17:17:33.578311+00:00",
+     "period_start": "2026-11-27T23:32:29.488446+00:00",
+     "period_end": "2027-12-24T23:32:29.488446+00:00",
      "unit": "fixture-unit",
      "rate_version": "synthetic-v1",
      "unit_rate": "0.125",
@@ -47,13 +47,13 @@ export const RECORDED = {
      "allowance": {
       "scope_id": "fixture-oct",
       "currency": "USD",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "classification": "metered",
       "ceiling_amount": "1",
       "paused": false,
       "operator_id": "task-marketer",
-      "updated_at": "2026-12-24T17:17:34.306656+00:00",
+      "updated_at": "2026-12-24T23:32:30.112201+00:00",
       "actual_amount": "0.25",
       "outstanding_amount": "0.25",
       "declared_commitment_amount": "0.25",
@@ -61,9 +61,6 @@ export const RECORDED = {
       "over_ceiling_amount": "0",
       "enforced_monetary_control": true,
       "blocked_reason": "cost_coverage_unavailable",
-      "rate_version": "synthetic-v1",
-      "measurement_basis": "synthetic",
-      "enforcement_basis": "bounded_synthetic_service_contract_only",
       "operation_count": 3,
       "entry_count": 6,
       "reconciliation_count": 1,
@@ -72,7 +69,7 @@ export const RECORDED = {
       "unresolved_uncertainty_count": 1,
       "unrecovered_meter_failure_count": 0,
       "unknown_cost": true,
-      "checked_at": "2026-12-24T17:17:34.764164+00:00",
+      "checked_at": "2026-12-24T23:32:30.531037+00:00",
       "result_statement": {
        "decision": "cost_coverage_unavailable",
        "observed_population": {
@@ -81,8 +78,8 @@ export const RECORDED = {
        "market_coverage": "not_applicable",
        "source_coverage": "not_applicable",
        "time_window": {
-        "period_start": "2026-11-27T17:17:33.578311+00:00",
-        "period_end": "2027-12-24T17:17:33.578311+00:00"
+        "period_start": "2026-11-27T23:32:29.488446+00:00",
+        "period_end": "2027-12-24T23:32:29.488446+00:00"
        },
        "versions": {
         "rate_version": "synthetic-v1",
@@ -101,7 +98,7 @@ export const RECORDED = {
         "scope_unrecovered_meter_failure_count": 0
        },
        "freshness": {
-        "checked_at": "2026-12-24T17:17:34.764164+00:00"
+        "checked_at": "2026-12-24T23:32:30.531037+00:00"
        },
        "limits": {
         "zero_overshoot_guaranteed": false,
@@ -123,20 +120,20 @@ export const RECORDED = {
       "service": "planning",
       "classification": "forecast_only",
       "currency": "KRW",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "unit": null,
       "rate_version": null,
       "unit_rate": null,
       "synthetic": false,
       "operator_id": "task-marketer",
-      "configured_at": "2026-12-24T17:17:34.291199+00:00"
+      "configured_at": "2026-12-24T23:32:30.095714+00:00"
      },
      "allowance": {
       "scope_id": "forecast-krw",
       "currency": "KRW",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "classification": "forecast_only",
       "ceiling_amount": null,
       "paused": false,
@@ -149,9 +146,6 @@ export const RECORDED = {
       "over_ceiling_amount": null,
       "enforced_monetary_control": false,
       "blocked_reason": null,
-      "rate_version": null,
-      "measurement_basis": "synthetic",
-      "enforcement_basis": "no_enforced_monetary_ceiling",
       "operation_count": 1,
       "entry_count": 1,
       "reconciliation_count": 0,
@@ -160,7 +154,7 @@ export const RECORDED = {
       "unresolved_uncertainty_count": 0,
       "unrecovered_meter_failure_count": 0,
       "unknown_cost": false,
-      "checked_at": "2026-12-24T17:17:34.764164+00:00",
+      "checked_at": "2026-12-24T23:32:30.531037+00:00",
       "result_statement": {
        "decision": "not_enforced",
        "observed_population": {
@@ -169,8 +163,8 @@ export const RECORDED = {
        "market_coverage": "not_applicable",
        "source_coverage": "not_applicable",
        "time_window": {
-        "period_start": "2026-11-27T17:17:33.578311+00:00",
-        "period_end": "2027-12-24T17:17:33.578311+00:00"
+        "period_start": "2026-11-27T23:32:29.488446+00:00",
+        "period_end": "2027-12-24T23:32:29.488446+00:00"
        },
        "versions": {
         "rate_version": null,
@@ -189,7 +183,7 @@ export const RECORDED = {
         "scope_unrecovered_meter_failure_count": 0
        },
        "freshness": {
-        "checked_at": "2026-12-24T17:17:34.764164+00:00"
+        "checked_at": "2026-12-24T23:32:30.531037+00:00"
        },
        "limits": {
         "zero_overshoot_guaranteed": false,
@@ -207,20 +201,20 @@ export const RECORDED = {
       "service": "plain-meter",
       "classification": "metered",
       "currency": "USD",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "unit": "fixture-unit",
       "rate_version": "synthetic-v1",
       "unit_rate": "0.125",
       "synthetic": true,
       "operator_id": "task-marketer",
-      "configured_at": "2026-12-24T17:17:34.298720+00:00"
+      "configured_at": "2026-12-24T23:32:30.104450+00:00"
      },
      "allowance": {
       "scope_id": "plain-usd",
       "currency": "USD",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "classification": "metered",
       "ceiling_amount": null,
       "paused": false,
@@ -233,9 +227,6 @@ export const RECORDED = {
       "over_ceiling_amount": null,
       "enforced_monetary_control": false,
       "blocked_reason": "cost_control_missing",
-      "rate_version": "synthetic-v1",
-      "measurement_basis": "synthetic",
-      "enforcement_basis": "no_enforced_monetary_ceiling",
       "operation_count": 1,
       "entry_count": 0,
       "reconciliation_count": 0,
@@ -244,7 +235,7 @@ export const RECORDED = {
       "unresolved_uncertainty_count": 0,
       "unrecovered_meter_failure_count": 0,
       "unknown_cost": false,
-      "checked_at": "2026-12-24T17:17:34.764164+00:00",
+      "checked_at": "2026-12-24T23:32:30.531037+00:00",
       "result_statement": {
        "decision": "cost_control_missing",
        "observed_population": {
@@ -253,8 +244,8 @@ export const RECORDED = {
        "market_coverage": "not_applicable",
        "source_coverage": "not_applicable",
        "time_window": {
-        "period_start": "2026-11-27T17:17:33.578311+00:00",
-        "period_end": "2027-12-24T17:17:33.578311+00:00"
+        "period_start": "2026-11-27T23:32:29.488446+00:00",
+        "period_end": "2027-12-24T23:32:29.488446+00:00"
        },
        "versions": {
         "rate_version": "synthetic-v1",
@@ -273,7 +264,7 @@ export const RECORDED = {
         "scope_unrecovered_meter_failure_count": 0
        },
        "freshness": {
-        "checked_at": "2026-12-24T17:17:34.764164+00:00"
+        "checked_at": "2026-12-24T23:32:30.531037+00:00"
        },
        "limits": {
         "zero_overshoot_guaranteed": false,
@@ -291,26 +282,26 @@ export const RECORDED = {
       "service": "responses",
       "classification": "metered",
       "currency": "USD",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "unit": "request",
       "rate_version": "provider-v1",
       "unit_rate": "0.001",
       "measurement_basis": "provider_reported",
       "synthetic": false,
       "operator_id": "task-marketer",
-      "configured_at": "2026-12-24T17:17:34.281455+00:00"
+      "configured_at": "2026-12-24T23:32:30.089123+00:00"
      },
      "allowance": {
       "scope_id": "provider-usd",
       "currency": "USD",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "classification": "metered",
       "ceiling_amount": "5",
       "paused": false,
       "operator_id": "task-marketer",
-      "updated_at": "2026-12-24T17:17:34.318442+00:00",
+      "updated_at": "2026-12-24T23:32:30.125220+00:00",
       "actual_amount": "0.002",
       "outstanding_amount": "0",
       "declared_commitment_amount": "0",
@@ -318,9 +309,6 @@ export const RECORDED = {
       "over_ceiling_amount": "0",
       "enforced_monetary_control": true,
       "blocked_reason": null,
-      "rate_version": "provider-v1",
-      "measurement_basis": "provider_reported",
-      "enforcement_basis": "declared_bounded_provider_contract",
       "operation_count": 1,
       "entry_count": 1,
       "reconciliation_count": 0,
@@ -329,7 +317,7 @@ export const RECORDED = {
       "unresolved_uncertainty_count": 0,
       "unrecovered_meter_failure_count": 0,
       "unknown_cost": false,
-      "checked_at": "2026-12-24T17:17:34.764164+00:00",
+      "checked_at": "2026-12-24T23:32:30.531037+00:00",
       "result_statement": {
        "decision": "admission_open",
        "observed_population": {
@@ -338,8 +326,8 @@ export const RECORDED = {
        "market_coverage": "not_applicable",
        "source_coverage": "not_applicable",
        "time_window": {
-        "period_start": "2026-11-27T17:17:33.578311+00:00",
-        "period_end": "2027-12-24T17:17:33.578311+00:00"
+        "period_start": "2026-11-27T23:32:29.488446+00:00",
+        "period_end": "2027-12-24T23:32:29.488446+00:00"
        },
        "versions": {
         "rate_version": "provider-v1",
@@ -358,7 +346,7 @@ export const RECORDED = {
         "scope_unrecovered_meter_failure_count": 0
        },
        "freshness": {
-        "checked_at": "2026-12-24T17:17:34.764164+00:00"
+        "checked_at": "2026-12-24T23:32:30.531037+00:00"
        },
        "limits": {
         "zero_overshoot_guaranteed": false,
@@ -384,7 +372,7 @@ export const RECORDED = {
   "allowed_actions": [
    "configure_scope"
   ],
-  "checked_at": "2026-12-24T17:17:34.783387+00:00",
+  "checked_at": "2026-12-24T23:32:30.549283+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free"
@@ -392,20 +380,20 @@ export const RECORDED = {
  "overviewViewer": {
   "api_version": 1,
   "kind": "read",
-  "correlation_id": "f3e2d0ae-d0c0-4aa4-a958-20a56d47f263",
+  "correlation_id": "11c4d674-b6af-4c5e-86cf-73443e238825",
   "data": {
    "definitions": [
     {
      "definition": "MODEL",
-     "definition_digest": "52c604862593638b0ddd8e69638e90f2598d89fb43bf5b4a6824b40c6271e350",
+     "definition_digest": "576a7842a32be2ca6c81fb5c2a920f00a5795b3ee989eb39b298933435320b9f",
      "scope_id": "model-usd",
      "provider": "synthetic-local",
      "service": "model-meter",
      "classification": "metered",
      "measurement_basis": "synthetic",
      "currency": "USD",
-     "period_start": "2026-11-27T17:17:33.578311+00:00",
-     "period_end": "2027-12-24T17:17:33.578311+00:00",
+     "period_start": "2026-11-27T23:32:29.488446+00:00",
+     "period_end": "2027-12-24T23:32:29.488446+00:00",
      "unit": "request",
      "rate_version": "synthetic-v1",
      "unit_rate": "0.125",
@@ -415,15 +403,15 @@ export const RECORDED = {
     },
     {
      "definition": "fixture",
-     "definition_digest": "a21f57d2942f008bb2681425e40d12d7d496fd2508af1f33a2f806642e15febe",
+     "definition_digest": "98388211b72974f257bc322a329f3241b579bd80b56990415390c8eecf36e8d5",
      "scope_id": "fixture-oct",
      "provider": "synthetic-local",
      "service": "fixture-meter",
      "classification": "metered",
      "measurement_basis": "synthetic",
      "currency": "USD",
-     "period_start": "2026-11-27T17:17:33.578311+00:00",
-     "period_end": "2027-12-24T17:17:33.578311+00:00",
+     "period_start": "2026-11-27T23:32:29.488446+00:00",
+     "period_end": "2027-12-24T23:32:29.488446+00:00",
      "unit": "fixture-unit",
      "rate_version": "synthetic-v1",
      "unit_rate": "0.125",
@@ -432,13 +420,13 @@ export const RECORDED = {
      "allowance": {
       "scope_id": "fixture-oct",
       "currency": "USD",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "classification": "metered",
       "ceiling_amount": "1",
       "paused": false,
       "operator_id": "task-marketer",
-      "updated_at": "2026-12-24T17:17:34.306656+00:00",
+      "updated_at": "2026-12-24T23:32:30.112201+00:00",
       "actual_amount": "0.25",
       "outstanding_amount": "0.25",
       "declared_commitment_amount": "0.25",
@@ -446,9 +434,6 @@ export const RECORDED = {
       "over_ceiling_amount": "0",
       "enforced_monetary_control": true,
       "blocked_reason": "cost_coverage_unavailable",
-      "rate_version": "synthetic-v1",
-      "measurement_basis": "synthetic",
-      "enforcement_basis": "bounded_synthetic_service_contract_only",
       "operation_count": 3,
       "entry_count": 6,
       "reconciliation_count": 1,
@@ -457,7 +442,7 @@ export const RECORDED = {
       "unresolved_uncertainty_count": 1,
       "unrecovered_meter_failure_count": 0,
       "unknown_cost": true,
-      "checked_at": "2026-12-24T17:17:34.788298+00:00",
+      "checked_at": "2026-12-24T23:32:30.554117+00:00",
       "result_statement": {
        "decision": "cost_coverage_unavailable",
        "observed_population": {
@@ -466,8 +451,8 @@ export const RECORDED = {
        "market_coverage": "not_applicable",
        "source_coverage": "not_applicable",
        "time_window": {
-        "period_start": "2026-11-27T17:17:33.578311+00:00",
-        "period_end": "2027-12-24T17:17:33.578311+00:00"
+        "period_start": "2026-11-27T23:32:29.488446+00:00",
+        "period_end": "2027-12-24T23:32:29.488446+00:00"
        },
        "versions": {
         "rate_version": "synthetic-v1",
@@ -486,7 +471,7 @@ export const RECORDED = {
         "scope_unrecovered_meter_failure_count": 0
        },
        "freshness": {
-        "checked_at": "2026-12-24T17:17:34.788298+00:00"
+        "checked_at": "2026-12-24T23:32:30.554117+00:00"
        },
        "limits": {
         "zero_overshoot_guaranteed": false,
@@ -508,20 +493,20 @@ export const RECORDED = {
       "service": "planning",
       "classification": "forecast_only",
       "currency": "KRW",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "unit": null,
       "rate_version": null,
       "unit_rate": null,
       "synthetic": false,
       "operator_id": "task-marketer",
-      "configured_at": "2026-12-24T17:17:34.291199+00:00"
+      "configured_at": "2026-12-24T23:32:30.095714+00:00"
      },
      "allowance": {
       "scope_id": "forecast-krw",
       "currency": "KRW",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "classification": "forecast_only",
       "ceiling_amount": null,
       "paused": false,
@@ -534,9 +519,6 @@ export const RECORDED = {
       "over_ceiling_amount": null,
       "enforced_monetary_control": false,
       "blocked_reason": null,
-      "rate_version": null,
-      "measurement_basis": "synthetic",
-      "enforcement_basis": "no_enforced_monetary_ceiling",
       "operation_count": 1,
       "entry_count": 1,
       "reconciliation_count": 0,
@@ -545,7 +527,7 @@ export const RECORDED = {
       "unresolved_uncertainty_count": 0,
       "unrecovered_meter_failure_count": 0,
       "unknown_cost": false,
-      "checked_at": "2026-12-24T17:17:34.788298+00:00",
+      "checked_at": "2026-12-24T23:32:30.554117+00:00",
       "result_statement": {
        "decision": "not_enforced",
        "observed_population": {
@@ -554,8 +536,8 @@ export const RECORDED = {
        "market_coverage": "not_applicable",
        "source_coverage": "not_applicable",
        "time_window": {
-        "period_start": "2026-11-27T17:17:33.578311+00:00",
-        "period_end": "2027-12-24T17:17:33.578311+00:00"
+        "period_start": "2026-11-27T23:32:29.488446+00:00",
+        "period_end": "2027-12-24T23:32:29.488446+00:00"
        },
        "versions": {
         "rate_version": null,
@@ -574,7 +556,7 @@ export const RECORDED = {
         "scope_unrecovered_meter_failure_count": 0
        },
        "freshness": {
-        "checked_at": "2026-12-24T17:17:34.788298+00:00"
+        "checked_at": "2026-12-24T23:32:30.554117+00:00"
        },
        "limits": {
         "zero_overshoot_guaranteed": false,
@@ -592,20 +574,20 @@ export const RECORDED = {
       "service": "plain-meter",
       "classification": "metered",
       "currency": "USD",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "unit": "fixture-unit",
       "rate_version": "synthetic-v1",
       "unit_rate": "0.125",
       "synthetic": true,
       "operator_id": "task-marketer",
-      "configured_at": "2026-12-24T17:17:34.298720+00:00"
+      "configured_at": "2026-12-24T23:32:30.104450+00:00"
      },
      "allowance": {
       "scope_id": "plain-usd",
       "currency": "USD",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "classification": "metered",
       "ceiling_amount": null,
       "paused": false,
@@ -618,9 +600,6 @@ export const RECORDED = {
       "over_ceiling_amount": null,
       "enforced_monetary_control": false,
       "blocked_reason": "cost_control_missing",
-      "rate_version": "synthetic-v1",
-      "measurement_basis": "synthetic",
-      "enforcement_basis": "no_enforced_monetary_ceiling",
       "operation_count": 1,
       "entry_count": 0,
       "reconciliation_count": 0,
@@ -629,7 +608,7 @@ export const RECORDED = {
       "unresolved_uncertainty_count": 0,
       "unrecovered_meter_failure_count": 0,
       "unknown_cost": false,
-      "checked_at": "2026-12-24T17:17:34.788298+00:00",
+      "checked_at": "2026-12-24T23:32:30.554117+00:00",
       "result_statement": {
        "decision": "cost_control_missing",
        "observed_population": {
@@ -638,8 +617,8 @@ export const RECORDED = {
        "market_coverage": "not_applicable",
        "source_coverage": "not_applicable",
        "time_window": {
-        "period_start": "2026-11-27T17:17:33.578311+00:00",
-        "period_end": "2027-12-24T17:17:33.578311+00:00"
+        "period_start": "2026-11-27T23:32:29.488446+00:00",
+        "period_end": "2027-12-24T23:32:29.488446+00:00"
        },
        "versions": {
         "rate_version": "synthetic-v1",
@@ -658,7 +637,7 @@ export const RECORDED = {
         "scope_unrecovered_meter_failure_count": 0
        },
        "freshness": {
-        "checked_at": "2026-12-24T17:17:34.788298+00:00"
+        "checked_at": "2026-12-24T23:32:30.554117+00:00"
        },
        "limits": {
         "zero_overshoot_guaranteed": false,
@@ -676,26 +655,26 @@ export const RECORDED = {
       "service": "responses",
       "classification": "metered",
       "currency": "USD",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "unit": "request",
       "rate_version": "provider-v1",
       "unit_rate": "0.001",
       "measurement_basis": "provider_reported",
       "synthetic": false,
       "operator_id": "task-marketer",
-      "configured_at": "2026-12-24T17:17:34.281455+00:00"
+      "configured_at": "2026-12-24T23:32:30.089123+00:00"
      },
      "allowance": {
       "scope_id": "provider-usd",
       "currency": "USD",
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00",
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00",
       "classification": "metered",
       "ceiling_amount": "5",
       "paused": false,
       "operator_id": "task-marketer",
-      "updated_at": "2026-12-24T17:17:34.318442+00:00",
+      "updated_at": "2026-12-24T23:32:30.125220+00:00",
       "actual_amount": "0.002",
       "outstanding_amount": "0",
       "declared_commitment_amount": "0",
@@ -703,9 +682,6 @@ export const RECORDED = {
       "over_ceiling_amount": "0",
       "enforced_monetary_control": true,
       "blocked_reason": null,
-      "rate_version": "provider-v1",
-      "measurement_basis": "provider_reported",
-      "enforcement_basis": "declared_bounded_provider_contract",
       "operation_count": 1,
       "entry_count": 1,
       "reconciliation_count": 0,
@@ -714,7 +690,7 @@ export const RECORDED = {
       "unresolved_uncertainty_count": 0,
       "unrecovered_meter_failure_count": 0,
       "unknown_cost": false,
-      "checked_at": "2026-12-24T17:17:34.788298+00:00",
+      "checked_at": "2026-12-24T23:32:30.554117+00:00",
       "result_statement": {
        "decision": "admission_open",
        "observed_population": {
@@ -723,8 +699,8 @@ export const RECORDED = {
        "market_coverage": "not_applicable",
        "source_coverage": "not_applicable",
        "time_window": {
-        "period_start": "2026-11-27T17:17:33.578311+00:00",
-        "period_end": "2027-12-24T17:17:33.578311+00:00"
+        "period_start": "2026-11-27T23:32:29.488446+00:00",
+        "period_end": "2027-12-24T23:32:29.488446+00:00"
        },
        "versions": {
         "rate_version": "provider-v1",
@@ -743,7 +719,7 @@ export const RECORDED = {
         "scope_unrecovered_meter_failure_count": 0
        },
        "freshness": {
-        "checked_at": "2026-12-24T17:17:34.788298+00:00"
+        "checked_at": "2026-12-24T23:32:30.554117+00:00"
        },
        "limits": {
         "zero_overshoot_guaranteed": false,
@@ -767,7 +743,7 @@ export const RECORDED = {
    ]
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:34.809341+00:00",
+  "checked_at": "2026-12-24T23:32:30.569221+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free"
@@ -775,21 +751,21 @@ export const RECORDED = {
  "operationsFirst": {
   "api_version": 1,
   "kind": "read",
-  "correlation_id": "2dcfda95-5b73-47d3-9faf-b2bc896cb048",
+  "correlation_id": "4bfc3793-c1b5-47f9-9ff1-a34f9f2190ec",
   "data": {
    "scope": null,
    "operations": [
     {
-     "operation_id": "feb7ee2f-f00d-4b99-8265-01c32b49a302",
+     "operation_id": "a3a14bff-5098-4bf4-9b9b-6ca367ab548b",
      "scope_id": "plain-usd",
      "provider": "synthetic-local",
      "service": "plain-meter",
      "currency": "USD",
      "method": "fixture-read-v1",
      "actor_kind": "automation",
-     "task_id": "992e8a91-4a1b-4feb-b09d-836ff45b01d6",
-     "attempt_id": "14765d04-a8d8-4a31-bdb0-0ed280bfa424",
-     "created_at": "2026-12-24T17:17:34.725621+00:00",
+     "task_id": "df9f5918-a3b4-4399-8063-09aaf73f5fe6",
+     "attempt_id": "2446585a-3348-4d9b-91d5-dfec7cf3864e",
+     "created_at": "2026-12-24T23:32:30.501305+00:00",
      "coverage_status": "unmeasured",
      "unknown_cost": true,
      "billing_state": "no_final_report_recorded",
@@ -804,7 +780,7 @@ export const RECORDED = {
      "forecast_amount": null
     },
     {
-     "operation_id": "30c1f17c-f6ae-4894-bc1a-be061c990ca0",
+     "operation_id": "e43ffc4c-7a20-4c8e-9835-7bb8a968ccf5",
      "scope_id": "forecast-krw",
      "provider": "synthetic-local",
      "service": "planning",
@@ -813,7 +789,7 @@ export const RECORDED = {
      "actor_kind": "automation",
      "task_id": null,
      "attempt_id": null,
-     "created_at": "2026-12-24T17:17:34.663960+00:00",
+     "created_at": "2026-12-24T23:32:30.448903+00:00",
      "coverage_status": "forecast_only",
      "unknown_cost": true,
      "billing_state": "forecast_only",
@@ -829,10 +805,10 @@ export const RECORDED = {
     }
    ],
    "operation_count": 6,
-   "next_cursor": "WyIxNzk4MTMyNjU0NjYzOTYwIiwiMzBjMWYxN2MtZjZhZS00ODk0LWJjMWEtYmUwNjFjOTkwY2EwIl0"
+   "next_cursor": "WyIxNzk4MTU1MTUwNDQ4OTAzIiwiZTQzZmZjNGMtN2EyMC00YzhlLTk4MzUtN2JiOGE5NjhjY2Y1Il0"
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:34.835065+00:00",
+  "checked_at": "2026-12-24T23:32:30.591993+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free"
@@ -840,12 +816,12 @@ export const RECORDED = {
  "operationsNext": {
   "api_version": 1,
   "kind": "read",
-  "correlation_id": "468c4638-3f63-420f-a598-a754c0b5866e",
+  "correlation_id": "243bb4ea-d8d2-416d-b771-697ad608e884",
   "data": {
    "scope": null,
    "operations": [
     {
-     "operation_id": "227deaeb-3989-4986-a348-ba2941916fe0",
+     "operation_id": "9416d5f7-bb16-42b5-8c36-28738ac4f1c0",
      "scope_id": "provider-usd",
      "provider": "openai",
      "service": "responses",
@@ -854,7 +830,7 @@ export const RECORDED = {
      "actor_kind": "automation",
      "task_id": null,
      "attempt_id": null,
-     "created_at": "2026-12-24T17:17:34.617167+00:00",
+     "created_at": "2026-12-24T23:32:30.408248+00:00",
      "coverage_status": "provider_reported",
      "unknown_cost": false,
      "billing_state": "final_measurement_recorded",
@@ -869,7 +845,7 @@ export const RECORDED = {
      "forecast_amount": null
     },
     {
-     "operation_id": "af77356f-c4cf-4268-8eb8-b2c79c0b7fb3",
+     "operation_id": "c290b3de-4429-4cae-b1d5-f41385b7033d",
      "scope_id": "fixture-oct",
      "provider": "synthetic-local",
      "service": "fixture-meter",
@@ -878,7 +854,7 @@ export const RECORDED = {
      "actor_kind": "automation",
      "task_id": null,
      "attempt_id": null,
-     "created_at": "2026-12-24T17:17:34.532006+00:00",
+     "created_at": "2026-12-24T23:32:30.328211+00:00",
      "coverage_status": "unknown",
      "unknown_cost": true,
      "billing_state": "awaiting_final_measurement",
@@ -894,10 +870,10 @@ export const RECORDED = {
     }
    ],
    "operation_count": 6,
-   "next_cursor": "WyIxNzk4MTMyNjU0NTMyMDA2IiwiYWY3NzM1NmYtYzRjZi00MjY4LThlYjgtYjJjNzljMGI3ZmIzIl0"
+   "next_cursor": "WyIxNzk4MTU1MTUwMzI4MjExIiwiYzI5MGIzZGUtNDQyOS00Y2FlLWIxZDUtZjQxMzg1YjcwMzNkIl0"
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:34.871031+00:00",
+  "checked_at": "2026-12-24T23:32:30.612610+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free"
@@ -905,12 +881,12 @@ export const RECORDED = {
  "operationsScope": {
   "api_version": 1,
   "kind": "read",
-  "correlation_id": "95f3fec3-1010-4be3-860f-adca595e06cf",
+  "correlation_id": "acd91cc7-e250-4fd1-b7d8-7899f2a55b89",
   "data": {
    "scope": "fixture-oct",
    "operations": [
     {
-     "operation_id": "af77356f-c4cf-4268-8eb8-b2c79c0b7fb3",
+     "operation_id": "c290b3de-4429-4cae-b1d5-f41385b7033d",
      "scope_id": "fixture-oct",
      "provider": "synthetic-local",
      "service": "fixture-meter",
@@ -919,7 +895,7 @@ export const RECORDED = {
      "actor_kind": "automation",
      "task_id": null,
      "attempt_id": null,
-     "created_at": "2026-12-24T17:17:34.532006+00:00",
+     "created_at": "2026-12-24T23:32:30.328211+00:00",
      "coverage_status": "unknown",
      "unknown_cost": true,
      "billing_state": "awaiting_final_measurement",
@@ -934,7 +910,7 @@ export const RECORDED = {
      "forecast_amount": "0.5"
     },
     {
-     "operation_id": "b3f3441d-bfb6-4e53-9fe2-6ddc6cee958b",
+     "operation_id": "74b0b865-ad39-41de-8dcd-b8ea49820dfa",
      "scope_id": "fixture-oct",
      "provider": "synthetic-local",
      "service": "fixture-meter",
@@ -943,7 +919,7 @@ export const RECORDED = {
      "actor_kind": "automation",
      "task_id": null,
      "attempt_id": null,
-     "created_at": "2026-12-24T17:17:34.402338+00:00",
+     "created_at": "2026-12-24T23:32:30.195900+00:00",
      "coverage_status": "synthetic_measured",
      "unknown_cost": false,
      "billing_state": "final_measurement_recorded",
@@ -958,16 +934,16 @@ export const RECORDED = {
      "forecast_amount": null
     },
     {
-     "operation_id": "b85b007f-982c-420a-be6d-e03a81ab1901",
+     "operation_id": "152372df-561d-48fc-b8de-b014b6d81b6b",
      "scope_id": "fixture-oct",
      "provider": "synthetic-local",
      "service": "fixture-meter",
      "currency": "USD",
      "method": "fixture-read-v1",
      "actor_kind": "automation",
-     "task_id": "992e8a91-4a1b-4feb-b09d-836ff45b01d6",
-     "attempt_id": "14765d04-a8d8-4a31-bdb0-0ed280bfa424",
-     "created_at": "2026-12-24T17:17:34.347409+00:00",
+     "task_id": "df9f5918-a3b4-4399-8063-09aaf73f5fe6",
+     "attempt_id": "2446585a-3348-4d9b-91d5-dfec7cf3864e",
+     "created_at": "2026-12-24T23:32:30.152779+00:00",
      "coverage_status": "synthetic_measured",
      "unknown_cost": false,
      "billing_state": "final_measurement_recorded",
@@ -986,7 +962,7 @@ export const RECORDED = {
    "next_cursor": null
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:34.896538+00:00",
+  "checked_at": "2026-12-24T23:32:30.632565+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free"
@@ -994,9 +970,9 @@ export const RECORDED = {
  "operationSettled": {
   "api_version": 1,
   "kind": "read",
-  "correlation_id": "2a9324f5-abec-4173-8397-bce060f32a96",
+  "correlation_id": "2959924f-a994-4396-ba46-746247cb2d38",
   "data": {
-   "operation_id": "b85b007f-982c-420a-be6d-e03a81ab1901",
+   "operation_id": "152372df-561d-48fc-b8de-b014b6d81b6b",
    "workspace_id": "local",
    "request_id": "settled",
    "scope": {
@@ -1005,40 +981,40 @@ export const RECORDED = {
     "service": "fixture-meter",
     "classification": "metered",
     "currency": "USD",
-    "period_start": "2026-11-27T17:17:33.578311+00:00",
-    "period_end": "2027-12-24T17:17:33.578311+00:00",
+    "period_start": "2026-11-27T23:32:29.488446+00:00",
+    "period_end": "2027-12-24T23:32:29.488446+00:00",
     "unit": "fixture-unit",
     "rate_version": "synthetic-v1",
     "unit_rate": "0.125",
     "synthetic": true,
     "operator_id": "task-marketer",
-    "configured_at": "2026-12-24T17:17:34.273650+00:00"
+    "configured_at": "2026-12-24T23:32:30.081520+00:00"
    },
    "actor": {
     "actor_id": "offline-task-worker",
     "kind": "automation"
    },
    "method": "fixture-read-v1",
-   "task_id": "992e8a91-4a1b-4feb-b09d-836ff45b01d6",
-   "attempt_id": "14765d04-a8d8-4a31-bdb0-0ed280bfa424",
-   "created_at": "2026-12-24T17:17:34.347409+00:00",
+   "task_id": "df9f5918-a3b4-4399-8063-09aaf73f5fe6",
+   "attempt_id": "2446585a-3348-4d9b-91d5-dfec7cf3864e",
+   "created_at": "2026-12-24T23:32:30.152779+00:00",
    "entries": [
     {
-     "measurement_id": "admission:b85b007f-982c-420a-be6d-e03a81ab1901",
+     "measurement_id": "admission:152372df-561d-48fc-b8de-b014b6d81b6b",
      "kind": "usage",
      "units": "1",
      "unit": "fixture-unit",
      "unit_rate": "0.125",
      "rate_version": "synthetic-v1",
      "amount": "0.125",
-     "measured_at": "2026-12-24T17:17:33.578311+00:00",
+     "measured_at": "2026-12-24T23:32:29.488446+00:00",
      "provenance": "bounded-synthetic-adapter-v1",
      "synthetic": true,
      "recorder": {
       "actor_id": "offline-task-worker",
       "kind": "automation"
      },
-     "recorded_at": "2026-12-24T17:17:34.388373+00:00"
+     "recorded_at": "2026-12-24T23:32:30.185541+00:00"
     }
    ],
    "reconciliations": [],
@@ -1082,13 +1058,13 @@ export const RECORDED = {
    "allowance": {
     "scope_id": "fixture-oct",
     "currency": "USD",
-    "period_start": "2026-11-27T17:17:33.578311+00:00",
-    "period_end": "2027-12-24T17:17:33.578311+00:00",
+    "period_start": "2026-11-27T23:32:29.488446+00:00",
+    "period_end": "2027-12-24T23:32:29.488446+00:00",
     "classification": "metered",
     "ceiling_amount": "1",
     "paused": false,
     "operator_id": "task-marketer",
-    "updated_at": "2026-12-24T17:17:34.306656+00:00",
+    "updated_at": "2026-12-24T23:32:30.112201+00:00",
     "actual_amount": "0.25",
     "outstanding_amount": "0.25",
     "declared_commitment_amount": "0.25",
@@ -1096,9 +1072,6 @@ export const RECORDED = {
     "over_ceiling_amount": "0",
     "enforced_monetary_control": true,
     "blocked_reason": "cost_coverage_unavailable",
-    "rate_version": "synthetic-v1",
-    "measurement_basis": "synthetic",
-    "enforcement_basis": "bounded_synthetic_service_contract_only",
     "operation_count": 3,
     "entry_count": 6,
     "reconciliation_count": 1,
@@ -1107,7 +1080,7 @@ export const RECORDED = {
     "unresolved_uncertainty_count": 1,
     "unrecovered_meter_failure_count": 0,
     "unknown_cost": true,
-    "checked_at": "2026-12-24T17:17:34.901710+00:00",
+    "checked_at": "2026-12-24T23:32:30.637224+00:00",
     "result_statement": {
      "decision": "cost_coverage_unavailable",
      "observed_population": {
@@ -1116,8 +1089,8 @@ export const RECORDED = {
      "market_coverage": "not_applicable",
      "source_coverage": "not_applicable",
      "time_window": {
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00"
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00"
      },
      "versions": {
       "rate_version": "synthetic-v1",
@@ -1136,7 +1109,7 @@ export const RECORDED = {
       "scope_unrecovered_meter_failure_count": 0
      },
      "freshness": {
-      "checked_at": "2026-12-24T17:17:34.901710+00:00"
+      "checked_at": "2026-12-24T23:32:30.637224+00:00"
      },
      "limits": {
       "zero_overshoot_guaranteed": false,
@@ -1155,8 +1128,8 @@ export const RECORDED = {
     "market_coverage": "not_applicable",
     "source_coverage": "not_applicable",
     "time_window": {
-     "period_start": "2026-11-27T17:17:33.578311+00:00",
-     "period_end": "2027-12-24T17:17:33.578311+00:00"
+     "period_start": "2026-11-27T23:32:29.488446+00:00",
+     "period_end": "2027-12-24T23:32:29.488446+00:00"
     },
     "versions": {
      "rate_version": "synthetic-v1",
@@ -1182,7 +1155,7 @@ export const RECORDED = {
      "operation_unresolved_meter_failure_count": 0
     },
     "freshness": {
-     "checked_at": "2026-12-24T17:17:34.901710+00:00"
+     "checked_at": "2026-12-24T23:32:30.637224+00:00"
     },
     "limits": {
      "zero_overshoot_guaranteed": false,
@@ -1217,7 +1190,7 @@ export const RECORDED = {
    "task_wait": null
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:34.913310+00:00",
+  "checked_at": "2026-12-24T23:32:30.648099+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free"
@@ -1225,9 +1198,9 @@ export const RECORDED = {
  "operationReconciled": {
   "api_version": 1,
   "kind": "read",
-  "correlation_id": "0ce82e4f-b9a2-4dbc-94f3-fa4cabec5303",
+  "correlation_id": "cb317269-6578-4f69-a091-e6829ec7c5a5",
   "data": {
-   "operation_id": "b3f3441d-bfb6-4e53-9fe2-6ddc6cee958b",
+   "operation_id": "74b0b865-ad39-41de-8dcd-b8ea49820dfa",
    "workspace_id": "local",
    "request_id": "violated",
    "scope": {
@@ -1236,14 +1209,14 @@ export const RECORDED = {
     "service": "fixture-meter",
     "classification": "metered",
     "currency": "USD",
-    "period_start": "2026-11-27T17:17:33.578311+00:00",
-    "period_end": "2027-12-24T17:17:33.578311+00:00",
+    "period_start": "2026-11-27T23:32:29.488446+00:00",
+    "period_end": "2027-12-24T23:32:29.488446+00:00",
     "unit": "fixture-unit",
     "rate_version": "synthetic-v1",
     "unit_rate": "0.125",
     "synthetic": true,
     "operator_id": "task-marketer",
-    "configured_at": "2026-12-24T17:17:34.273650+00:00"
+    "configured_at": "2026-12-24T23:32:30.081520+00:00"
    },
    "actor": {
     "actor_id": "offline-task-worker",
@@ -1252,19 +1225,19 @@ export const RECORDED = {
    "method": "fixture-read-v1",
    "task_id": null,
    "attempt_id": null,
-   "created_at": "2026-12-24T17:17:34.402338+00:00",
+   "created_at": "2026-12-24T23:32:30.195900+00:00",
    "entries": [
     {
-     "measurement_id": "admission-meter:b3f3441d-bfb6-4e53-9fe2-6ddc6cee958b",
+     "measurement_id": "admission-meter:74b0b865-ad39-41de-8dcd-b8ea49820dfa",
      "kind": "meter_failure",
-     "measured_at": "2026-12-24T17:17:33.578311+00:00",
+     "measured_at": "2026-12-24T23:32:29.488446+00:00",
      "provenance": "bounded-synthetic-adapter-v1",
      "reason": "synthetic_service_bound_violated",
      "recorder": {
       "actor_id": "offline-task-worker",
       "kind": "automation"
      },
-     "recorded_at": "2026-12-24T17:17:34.438211+00:00"
+     "recorded_at": "2026-12-24T23:32:30.235863+00:00"
     },
     {
      "measurement_id": "bill-violated",
@@ -1274,14 +1247,14 @@ export const RECORDED = {
      "unit_rate": "0.125",
      "rate_version": "synthetic-v1",
      "amount": "0.125",
-     "measured_at": "2026-12-16T17:17:33.578311+00:00",
+     "measured_at": "2026-12-16T23:32:29.488446+00:00",
      "provenance": "simulated-final-meter-v1",
      "synthetic": true,
      "recorder": {
       "actor_id": "task-marketer",
       "kind": "human"
      },
-     "recorded_at": "2026-12-24T17:17:34.494789+00:00"
+     "recorded_at": "2026-12-24T23:32:30.291544+00:00"
     }
    ],
    "reconciliations": [
@@ -1291,17 +1264,17 @@ export const RECORDED = {
      "settle_admission": true,
      "commitment_ids": [],
      "uncertainty_ids": [
-      "admission-meter:b3f3441d-bfb6-4e53-9fe2-6ddc6cee958b"
+      "admission-meter:74b0b865-ad39-41de-8dcd-b8ea49820dfa"
      ],
      "evidence_id": "simulated-final-report-1",
      "outcome": "succeeded",
-     "reconciled_at": "2026-12-31T17:17:33.578311+00:00",
+     "reconciled_at": "2026-12-31T23:32:29.488446+00:00",
      "provenance": "simulated-final-meter-v1",
      "operator": {
       "actor_id": "task-marketer",
       "kind": "human"
      },
-     "recorded_at": "2026-12-24T17:17:34.494789+00:00"
+     "recorded_at": "2026-12-24T23:32:30.291544+00:00"
     }
    ],
    "unresolved": {
@@ -1313,16 +1286,16 @@ export const RECORDED = {
     {
      "recovery_id": "recovery-violated",
      "failure_ids": [
-      "admission-meter:b3f3441d-bfb6-4e53-9fe2-6ddc6cee958b"
+      "admission-meter:74b0b865-ad39-41de-8dcd-b8ea49820dfa"
      ],
-     "recovered_at": "2027-01-01T17:17:33.578311+00:00",
+     "recovered_at": "2027-01-01T23:32:29.488446+00:00",
      "provenance": "simulated-health-check-v1",
      "evidence_id": "simulated-health-report-1",
      "operator": {
       "actor_id": "task-marketer",
       "kind": "human"
      },
-     "recorded_at": "2026-12-24T17:17:34.521706+00:00"
+     "recorded_at": "2026-12-24T23:32:30.317166+00:00"
     }
    ],
    "limits": {
@@ -1359,13 +1332,13 @@ export const RECORDED = {
    "allowance": {
     "scope_id": "fixture-oct",
     "currency": "USD",
-    "period_start": "2026-11-27T17:17:33.578311+00:00",
-    "period_end": "2027-12-24T17:17:33.578311+00:00",
+    "period_start": "2026-11-27T23:32:29.488446+00:00",
+    "period_end": "2027-12-24T23:32:29.488446+00:00",
     "classification": "metered",
     "ceiling_amount": "1",
     "paused": false,
     "operator_id": "task-marketer",
-    "updated_at": "2026-12-24T17:17:34.306656+00:00",
+    "updated_at": "2026-12-24T23:32:30.112201+00:00",
     "actual_amount": "0.25",
     "outstanding_amount": "0.25",
     "declared_commitment_amount": "0.25",
@@ -1373,9 +1346,6 @@ export const RECORDED = {
     "over_ceiling_amount": "0",
     "enforced_monetary_control": true,
     "blocked_reason": "cost_coverage_unavailable",
-    "rate_version": "synthetic-v1",
-    "measurement_basis": "synthetic",
-    "enforcement_basis": "bounded_synthetic_service_contract_only",
     "operation_count": 3,
     "entry_count": 6,
     "reconciliation_count": 1,
@@ -1384,7 +1354,7 @@ export const RECORDED = {
     "unresolved_uncertainty_count": 1,
     "unrecovered_meter_failure_count": 0,
     "unknown_cost": true,
-    "checked_at": "2026-12-24T17:17:34.918426+00:00",
+    "checked_at": "2026-12-24T23:32:30.652822+00:00",
     "result_statement": {
      "decision": "cost_coverage_unavailable",
      "observed_population": {
@@ -1393,8 +1363,8 @@ export const RECORDED = {
      "market_coverage": "not_applicable",
      "source_coverage": "not_applicable",
      "time_window": {
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00"
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00"
      },
      "versions": {
       "rate_version": "synthetic-v1",
@@ -1413,7 +1383,7 @@ export const RECORDED = {
       "scope_unrecovered_meter_failure_count": 0
      },
      "freshness": {
-      "checked_at": "2026-12-24T17:17:34.918426+00:00"
+      "checked_at": "2026-12-24T23:32:30.652822+00:00"
      },
      "limits": {
       "zero_overshoot_guaranteed": false,
@@ -1432,8 +1402,8 @@ export const RECORDED = {
     "market_coverage": "not_applicable",
     "source_coverage": "not_applicable",
     "time_window": {
-     "period_start": "2026-11-27T17:17:33.578311+00:00",
-     "period_end": "2027-12-24T17:17:33.578311+00:00"
+     "period_start": "2026-11-27T23:32:29.488446+00:00",
+     "period_end": "2027-12-24T23:32:29.488446+00:00"
     },
     "versions": {
      "rate_version": "synthetic-v1",
@@ -1459,7 +1429,7 @@ export const RECORDED = {
      "operation_unresolved_meter_failure_count": 0
     },
     "freshness": {
-     "checked_at": "2026-12-24T17:17:34.918426+00:00"
+     "checked_at": "2026-12-24T23:32:30.652822+00:00"
     },
     "limits": {
      "zero_overshoot_guaranteed": false,
@@ -1494,7 +1464,7 @@ export const RECORDED = {
    "task_wait": null
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:34.928917+00:00",
+  "checked_at": "2026-12-24T23:32:30.661018+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free"
@@ -1502,9 +1472,9 @@ export const RECORDED = {
  "operationDeclared": {
   "api_version": 1,
   "kind": "read",
-  "correlation_id": "224e476b-c878-4615-97b2-f18f20adca57",
+  "correlation_id": "114c6cc5-6b27-4ab8-88d3-f77ac5f05c76",
   "data": {
-   "operation_id": "af77356f-c4cf-4268-8eb8-b2c79c0b7fb3",
+   "operation_id": "c290b3de-4429-4cae-b1d5-f41385b7033d",
    "workspace_id": "local",
    "request_id": "declared",
    "scope": {
@@ -1513,14 +1483,14 @@ export const RECORDED = {
     "service": "fixture-meter",
     "classification": "metered",
     "currency": "USD",
-    "period_start": "2026-11-27T17:17:33.578311+00:00",
-    "period_end": "2027-12-24T17:17:33.578311+00:00",
+    "period_start": "2026-11-27T23:32:29.488446+00:00",
+    "period_end": "2027-12-24T23:32:29.488446+00:00",
     "unit": "fixture-unit",
     "rate_version": "synthetic-v1",
     "unit_rate": "0.125",
     "synthetic": true,
     "operator_id": "task-marketer",
-    "configured_at": "2026-12-24T17:17:34.273650+00:00"
+    "configured_at": "2026-12-24T23:32:30.081520+00:00"
    },
    "actor": {
     "actor_id": "offline-task-worker",
@@ -1529,12 +1499,12 @@ export const RECORDED = {
    "method": "fixture-plan-v1",
    "task_id": null,
    "attempt_id": null,
-   "created_at": "2026-12-24T17:17:34.532006+00:00",
+   "created_at": "2026-12-24T23:32:30.328211+00:00",
    "entries": [
     {
      "measurement_id": "commitment-1",
      "kind": "commitment",
-     "measured_at": "2026-12-16T17:17:33.578311+00:00",
+     "measured_at": "2026-12-16T23:32:29.488446+00:00",
      "provenance": "simulated-order-v1",
      "amount": "0.25",
      "currency": "USD",
@@ -1542,12 +1512,12 @@ export const RECORDED = {
       "actor_id": "offline-task-worker",
       "kind": "automation"
      },
-     "recorded_at": "2026-12-24T17:17:34.566900+00:00"
+     "recorded_at": "2026-12-24T23:32:30.361429+00:00"
     },
     {
      "measurement_id": "forecast-1",
      "kind": "forecast",
-     "measured_at": "2026-12-16T17:17:33.578311+00:00",
+     "measured_at": "2026-12-16T23:32:29.488446+00:00",
      "provenance": "simulated-plan-v1",
      "amount": "0.5",
      "currency": "USD",
@@ -1556,19 +1526,19 @@ export const RECORDED = {
       "actor_id": "offline-task-worker",
       "kind": "automation"
      },
-     "recorded_at": "2026-12-24T17:17:34.587799+00:00"
+     "recorded_at": "2026-12-24T23:32:30.379710+00:00"
     },
     {
      "measurement_id": "unknown-1",
      "kind": "unknown",
-     "measured_at": "2026-12-16T17:17:33.578311+00:00",
+     "measured_at": "2026-12-16T23:32:29.488446+00:00",
      "provenance": "simulated-counter-v1",
      "reason": "counter_unavailable",
      "recorder": {
       "actor_id": "offline-task-worker",
       "kind": "automation"
      },
-     "recorded_at": "2026-12-24T17:17:34.608146+00:00"
+     "recorded_at": "2026-12-24T23:32:30.398917+00:00"
     }
    ],
    "reconciliations": [],
@@ -1611,13 +1581,13 @@ export const RECORDED = {
    "allowance": {
     "scope_id": "fixture-oct",
     "currency": "USD",
-    "period_start": "2026-11-27T17:17:33.578311+00:00",
-    "period_end": "2027-12-24T17:17:33.578311+00:00",
+    "period_start": "2026-11-27T23:32:29.488446+00:00",
+    "period_end": "2027-12-24T23:32:29.488446+00:00",
     "classification": "metered",
     "ceiling_amount": "1",
     "paused": false,
     "operator_id": "task-marketer",
-    "updated_at": "2026-12-24T17:17:34.306656+00:00",
+    "updated_at": "2026-12-24T23:32:30.112201+00:00",
     "actual_amount": "0.25",
     "outstanding_amount": "0.25",
     "declared_commitment_amount": "0.25",
@@ -1625,9 +1595,6 @@ export const RECORDED = {
     "over_ceiling_amount": "0",
     "enforced_monetary_control": true,
     "blocked_reason": "cost_coverage_unavailable",
-    "rate_version": "synthetic-v1",
-    "measurement_basis": "synthetic",
-    "enforcement_basis": "bounded_synthetic_service_contract_only",
     "operation_count": 3,
     "entry_count": 6,
     "reconciliation_count": 1,
@@ -1636,7 +1603,7 @@ export const RECORDED = {
     "unresolved_uncertainty_count": 1,
     "unrecovered_meter_failure_count": 0,
     "unknown_cost": true,
-    "checked_at": "2026-12-24T17:17:34.933823+00:00",
+    "checked_at": "2026-12-24T23:32:30.666309+00:00",
     "result_statement": {
      "decision": "cost_coverage_unavailable",
      "observed_population": {
@@ -1645,8 +1612,8 @@ export const RECORDED = {
      "market_coverage": "not_applicable",
      "source_coverage": "not_applicable",
      "time_window": {
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00"
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00"
      },
      "versions": {
       "rate_version": "synthetic-v1",
@@ -1665,7 +1632,7 @@ export const RECORDED = {
       "scope_unrecovered_meter_failure_count": 0
      },
      "freshness": {
-      "checked_at": "2026-12-24T17:17:34.933823+00:00"
+      "checked_at": "2026-12-24T23:32:30.666309+00:00"
      },
      "limits": {
       "zero_overshoot_guaranteed": false,
@@ -1684,8 +1651,8 @@ export const RECORDED = {
     "market_coverage": "not_applicable",
     "source_coverage": "not_applicable",
     "time_window": {
-     "period_start": "2026-11-27T17:17:33.578311+00:00",
-     "period_end": "2027-12-24T17:17:33.578311+00:00"
+     "period_start": "2026-11-27T23:32:29.488446+00:00",
+     "period_end": "2027-12-24T23:32:29.488446+00:00"
     },
     "versions": {
      "rate_version": "synthetic-v1",
@@ -1711,7 +1678,7 @@ export const RECORDED = {
      "operation_unresolved_meter_failure_count": 0
     },
     "freshness": {
-     "checked_at": "2026-12-24T17:17:34.933823+00:00"
+     "checked_at": "2026-12-24T23:32:30.666309+00:00"
     },
     "limits": {
      "zero_overshoot_guaranteed": false,
@@ -1746,7 +1713,7 @@ export const RECORDED = {
    "task_wait": null
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:34.944539+00:00",
+  "checked_at": "2026-12-24T23:32:30.677705+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free"
@@ -1754,9 +1721,9 @@ export const RECORDED = {
  "operationProvider": {
   "api_version": 1,
   "kind": "read",
-  "correlation_id": "bfa68219-1a5e-4ec1-940c-bd2a7b7886cc",
+  "correlation_id": "f72ccf8c-9427-49d5-9d60-18dd0d16755b",
   "data": {
-   "operation_id": "227deaeb-3989-4986-a348-ba2941916fe0",
+   "operation_id": "9416d5f7-bb16-42b5-8c36-28738ac4f1c0",
    "workspace_id": "local",
    "request_id": "provider",
    "scope": {
@@ -1765,15 +1732,15 @@ export const RECORDED = {
     "service": "responses",
     "classification": "metered",
     "currency": "USD",
-    "period_start": "2026-11-27T17:17:33.578311+00:00",
-    "period_end": "2027-12-24T17:17:33.578311+00:00",
+    "period_start": "2026-11-27T23:32:29.488446+00:00",
+    "period_end": "2027-12-24T23:32:29.488446+00:00",
     "unit": "request",
     "rate_version": "provider-v1",
     "unit_rate": "0.001",
     "measurement_basis": "provider_reported",
     "synthetic": false,
     "operator_id": "task-marketer",
-    "configured_at": "2026-12-24T17:17:34.281455+00:00"
+    "configured_at": "2026-12-24T23:32:30.089123+00:00"
    },
    "actor": {
     "actor_id": "offline-task-worker",
@@ -1782,17 +1749,17 @@ export const RECORDED = {
    "method": "responses-v1",
    "task_id": null,
    "attempt_id": null,
-   "created_at": "2026-12-24T17:17:34.617167+00:00",
+   "created_at": "2026-12-24T23:32:30.408248+00:00",
    "entries": [
     {
-     "measurement_id": "admission:227deaeb-3989-4986-a348-ba2941916fe0",
+     "measurement_id": "admission:9416d5f7-bb16-42b5-8c36-28738ac4f1c0",
      "kind": "usage",
      "units": "2",
      "unit": "request",
      "unit_rate": "0.001",
      "rate_version": "provider-v1",
      "amount": "0.002",
-     "measured_at": "2026-12-24T17:17:33.578311+00:00",
+     "measured_at": "2026-12-24T23:32:29.488446+00:00",
      "provenance": "openai-responses-reported-usage-v1",
      "synthetic": false,
      "recorder": {
@@ -1808,7 +1775,7 @@ export const RECORDED = {
       "cache_write_tokens": "50",
       "reasoning_tokens": "20"
      },
-     "recorded_at": "2026-12-24T17:17:34.651092+00:00"
+     "recorded_at": "2026-12-24T23:32:30.436859+00:00"
     }
    ],
    "reconciliations": [],
@@ -1852,13 +1819,13 @@ export const RECORDED = {
    "allowance": {
     "scope_id": "provider-usd",
     "currency": "USD",
-    "period_start": "2026-11-27T17:17:33.578311+00:00",
-    "period_end": "2027-12-24T17:17:33.578311+00:00",
+    "period_start": "2026-11-27T23:32:29.488446+00:00",
+    "period_end": "2027-12-24T23:32:29.488446+00:00",
     "classification": "metered",
     "ceiling_amount": "5",
     "paused": false,
     "operator_id": "task-marketer",
-    "updated_at": "2026-12-24T17:17:34.318442+00:00",
+    "updated_at": "2026-12-24T23:32:30.125220+00:00",
     "actual_amount": "0.002",
     "outstanding_amount": "0",
     "declared_commitment_amount": "0",
@@ -1866,9 +1833,6 @@ export const RECORDED = {
     "over_ceiling_amount": "0",
     "enforced_monetary_control": true,
     "blocked_reason": null,
-    "rate_version": "provider-v1",
-    "measurement_basis": "provider_reported",
-    "enforcement_basis": "declared_bounded_provider_contract",
     "operation_count": 1,
     "entry_count": 1,
     "reconciliation_count": 0,
@@ -1877,7 +1841,7 @@ export const RECORDED = {
     "unresolved_uncertainty_count": 0,
     "unrecovered_meter_failure_count": 0,
     "unknown_cost": false,
-    "checked_at": "2026-12-24T17:17:34.949596+00:00",
+    "checked_at": "2026-12-24T23:32:30.681932+00:00",
     "result_statement": {
      "decision": "admission_open",
      "observed_population": {
@@ -1886,8 +1850,8 @@ export const RECORDED = {
      "market_coverage": "not_applicable",
      "source_coverage": "not_applicable",
      "time_window": {
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00"
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00"
      },
      "versions": {
       "rate_version": "provider-v1",
@@ -1906,7 +1870,7 @@ export const RECORDED = {
       "scope_unrecovered_meter_failure_count": 0
      },
      "freshness": {
-      "checked_at": "2026-12-24T17:17:34.949596+00:00"
+      "checked_at": "2026-12-24T23:32:30.681932+00:00"
      },
      "limits": {
       "zero_overshoot_guaranteed": false,
@@ -1925,8 +1889,8 @@ export const RECORDED = {
     "market_coverage": "not_applicable",
     "source_coverage": "not_applicable",
     "time_window": {
-     "period_start": "2026-11-27T17:17:33.578311+00:00",
-     "period_end": "2027-12-24T17:17:33.578311+00:00"
+     "period_start": "2026-11-27T23:32:29.488446+00:00",
+     "period_end": "2027-12-24T23:32:29.488446+00:00"
     },
     "versions": {
      "rate_version": "provider-v1",
@@ -1952,7 +1916,7 @@ export const RECORDED = {
      "operation_unresolved_meter_failure_count": 0
     },
     "freshness": {
-     "checked_at": "2026-12-24T17:17:34.949596+00:00"
+     "checked_at": "2026-12-24T23:32:30.681932+00:00"
     },
     "limits": {
      "zero_overshoot_guaranteed": false,
@@ -1987,7 +1951,7 @@ export const RECORDED = {
    "task_wait": null
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:34.960144+00:00",
+  "checked_at": "2026-12-24T23:32:30.691518+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free"
@@ -1995,9 +1959,9 @@ export const RECORDED = {
  "operationForecast": {
   "api_version": 1,
   "kind": "read",
-  "correlation_id": "8c746df3-f7cd-496a-b4e7-cfca886bd81d",
+  "correlation_id": "63923626-840a-4be9-92f6-5d15585baf2e",
   "data": {
-   "operation_id": "30c1f17c-f6ae-4894-bc1a-be061c990ca0",
+   "operation_id": "e43ffc4c-7a20-4c8e-9835-7bb8a968ccf5",
    "workspace_id": "local",
    "request_id": "forecast",
    "scope": {
@@ -2006,14 +1970,14 @@ export const RECORDED = {
     "service": "planning",
     "classification": "forecast_only",
     "currency": "KRW",
-    "period_start": "2026-11-27T17:17:33.578311+00:00",
-    "period_end": "2027-12-24T17:17:33.578311+00:00",
+    "period_start": "2026-11-27T23:32:29.488446+00:00",
+    "period_end": "2027-12-24T23:32:29.488446+00:00",
     "unit": null,
     "rate_version": null,
     "unit_rate": null,
     "synthetic": false,
     "operator_id": "task-marketer",
-    "configured_at": "2026-12-24T17:17:34.291199+00:00"
+    "configured_at": "2026-12-24T23:32:30.095714+00:00"
    },
    "actor": {
     "actor_id": "offline-task-worker",
@@ -2022,12 +1986,12 @@ export const RECORDED = {
    "method": "planning-v1",
    "task_id": null,
    "attempt_id": null,
-   "created_at": "2026-12-24T17:17:34.663960+00:00",
+   "created_at": "2026-12-24T23:32:30.448903+00:00",
    "entries": [
     {
      "measurement_id": "forecast-krw-1",
      "kind": "forecast",
-     "measured_at": "2026-12-16T17:17:33.578311+00:00",
+     "measured_at": "2026-12-16T23:32:29.488446+00:00",
      "provenance": "simulated-plan-v1",
      "amount": "12000",
      "currency": "KRW",
@@ -2036,7 +2000,7 @@ export const RECORDED = {
       "actor_id": "offline-task-worker",
       "kind": "automation"
      },
-     "recorded_at": "2026-12-24T17:17:34.699539+00:00"
+     "recorded_at": "2026-12-24T23:32:30.479630+00:00"
     }
    ],
    "reconciliations": [],
@@ -2075,8 +2039,8 @@ export const RECORDED = {
    "allowance": {
     "scope_id": "forecast-krw",
     "currency": "KRW",
-    "period_start": "2026-11-27T17:17:33.578311+00:00",
-    "period_end": "2027-12-24T17:17:33.578311+00:00",
+    "period_start": "2026-11-27T23:32:29.488446+00:00",
+    "period_end": "2027-12-24T23:32:29.488446+00:00",
     "classification": "forecast_only",
     "ceiling_amount": null,
     "paused": false,
@@ -2089,9 +2053,6 @@ export const RECORDED = {
     "over_ceiling_amount": null,
     "enforced_monetary_control": false,
     "blocked_reason": null,
-    "rate_version": null,
-    "measurement_basis": "synthetic",
-    "enforcement_basis": "no_enforced_monetary_ceiling",
     "operation_count": 1,
     "entry_count": 1,
     "reconciliation_count": 0,
@@ -2100,7 +2061,7 @@ export const RECORDED = {
     "unresolved_uncertainty_count": 0,
     "unrecovered_meter_failure_count": 0,
     "unknown_cost": false,
-    "checked_at": "2026-12-24T17:17:34.965566+00:00",
+    "checked_at": "2026-12-24T23:32:30.696141+00:00",
     "result_statement": {
      "decision": "not_enforced",
      "observed_population": {
@@ -2109,8 +2070,8 @@ export const RECORDED = {
      "market_coverage": "not_applicable",
      "source_coverage": "not_applicable",
      "time_window": {
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00"
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00"
      },
      "versions": {
       "rate_version": null,
@@ -2129,7 +2090,7 @@ export const RECORDED = {
       "scope_unrecovered_meter_failure_count": 0
      },
      "freshness": {
-      "checked_at": "2026-12-24T17:17:34.965566+00:00"
+      "checked_at": "2026-12-24T23:32:30.696141+00:00"
      },
      "limits": {
       "zero_overshoot_guaranteed": false,
@@ -2148,8 +2109,8 @@ export const RECORDED = {
     "market_coverage": "not_applicable",
     "source_coverage": "not_applicable",
     "time_window": {
-     "period_start": "2026-11-27T17:17:33.578311+00:00",
-     "period_end": "2027-12-24T17:17:33.578311+00:00"
+     "period_start": "2026-11-27T23:32:29.488446+00:00",
+     "period_end": "2027-12-24T23:32:29.488446+00:00"
     },
     "versions": {
      "rate_version": null,
@@ -2175,7 +2136,7 @@ export const RECORDED = {
      "operation_unresolved_meter_failure_count": 0
     },
     "freshness": {
-     "checked_at": "2026-12-24T17:17:34.965566+00:00"
+     "checked_at": "2026-12-24T23:32:30.696141+00:00"
     },
     "limits": {
      "zero_overshoot_guaranteed": false,
@@ -2210,7 +2171,7 @@ export const RECORDED = {
    "task_wait": null
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:34.976180+00:00",
+  "checked_at": "2026-12-24T23:32:30.704802+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free"
@@ -2218,9 +2179,9 @@ export const RECORDED = {
  "operationRefused": {
   "api_version": 1,
   "kind": "read",
-  "correlation_id": "3abe196f-afbc-49d3-a194-0ccf1021cc5c",
+  "correlation_id": "9724c93e-5564-4191-8ec3-f4b74ed754f6",
   "data": {
-   "operation_id": "feb7ee2f-f00d-4b99-8265-01c32b49a302",
+   "operation_id": "a3a14bff-5098-4bf4-9b9b-6ca367ab548b",
    "workspace_id": "local",
    "request_id": "refused",
    "scope": {
@@ -2229,23 +2190,23 @@ export const RECORDED = {
     "service": "plain-meter",
     "classification": "metered",
     "currency": "USD",
-    "period_start": "2026-11-27T17:17:33.578311+00:00",
-    "period_end": "2027-12-24T17:17:33.578311+00:00",
+    "period_start": "2026-11-27T23:32:29.488446+00:00",
+    "period_end": "2027-12-24T23:32:29.488446+00:00",
     "unit": "fixture-unit",
     "rate_version": "synthetic-v1",
     "unit_rate": "0.125",
     "synthetic": true,
     "operator_id": "task-marketer",
-    "configured_at": "2026-12-24T17:17:34.298720+00:00"
+    "configured_at": "2026-12-24T23:32:30.104450+00:00"
    },
    "actor": {
     "actor_id": "offline-task-worker",
     "kind": "automation"
    },
    "method": "fixture-read-v1",
-   "task_id": "992e8a91-4a1b-4feb-b09d-836ff45b01d6",
-   "attempt_id": "14765d04-a8d8-4a31-bdb0-0ed280bfa424",
-   "created_at": "2026-12-24T17:17:34.725621+00:00",
+   "task_id": "df9f5918-a3b4-4399-8063-09aaf73f5fe6",
+   "attempt_id": "2446585a-3348-4d9b-91d5-dfec7cf3864e",
+   "created_at": "2026-12-24T23:32:30.501305+00:00",
    "entries": [],
    "reconciliations": [],
    "unresolved": {
@@ -2288,8 +2249,8 @@ export const RECORDED = {
    "allowance": {
     "scope_id": "plain-usd",
     "currency": "USD",
-    "period_start": "2026-11-27T17:17:33.578311+00:00",
-    "period_end": "2027-12-24T17:17:33.578311+00:00",
+    "period_start": "2026-11-27T23:32:29.488446+00:00",
+    "period_end": "2027-12-24T23:32:29.488446+00:00",
     "classification": "metered",
     "ceiling_amount": null,
     "paused": false,
@@ -2302,9 +2263,6 @@ export const RECORDED = {
     "over_ceiling_amount": null,
     "enforced_monetary_control": false,
     "blocked_reason": "cost_control_missing",
-    "rate_version": "synthetic-v1",
-    "measurement_basis": "synthetic",
-    "enforcement_basis": "no_enforced_monetary_ceiling",
     "operation_count": 1,
     "entry_count": 0,
     "reconciliation_count": 0,
@@ -2313,7 +2271,7 @@ export const RECORDED = {
     "unresolved_uncertainty_count": 0,
     "unrecovered_meter_failure_count": 0,
     "unknown_cost": false,
-    "checked_at": "2026-12-24T17:17:34.980912+00:00",
+    "checked_at": "2026-12-24T23:32:30.710048+00:00",
     "result_statement": {
      "decision": "cost_control_missing",
      "observed_population": {
@@ -2322,8 +2280,8 @@ export const RECORDED = {
      "market_coverage": "not_applicable",
      "source_coverage": "not_applicable",
      "time_window": {
-      "period_start": "2026-11-27T17:17:33.578311+00:00",
-      "period_end": "2027-12-24T17:17:33.578311+00:00"
+      "period_start": "2026-11-27T23:32:29.488446+00:00",
+      "period_end": "2027-12-24T23:32:29.488446+00:00"
      },
      "versions": {
       "rate_version": "synthetic-v1",
@@ -2342,7 +2300,7 @@ export const RECORDED = {
       "scope_unrecovered_meter_failure_count": 0
      },
      "freshness": {
-      "checked_at": "2026-12-24T17:17:34.980912+00:00"
+      "checked_at": "2026-12-24T23:32:30.710048+00:00"
      },
      "limits": {
       "zero_overshoot_guaranteed": false,
@@ -2361,8 +2319,8 @@ export const RECORDED = {
     "market_coverage": "not_applicable",
     "source_coverage": "not_applicable",
     "time_window": {
-     "period_start": "2026-11-27T17:17:33.578311+00:00",
-     "period_end": "2027-12-24T17:17:33.578311+00:00"
+     "period_start": "2026-11-27T23:32:29.488446+00:00",
+     "period_end": "2027-12-24T23:32:29.488446+00:00"
     },
     "versions": {
      "rate_version": "synthetic-v1",
@@ -2388,7 +2346,7 @@ export const RECORDED = {
      "operation_unresolved_meter_failure_count": 0
     },
     "freshness": {
-     "checked_at": "2026-12-24T17:17:34.980912+00:00"
+     "checked_at": "2026-12-24T23:32:30.710048+00:00"
     },
     "limits": {
      "zero_overshoot_guaranteed": false,
@@ -2421,11 +2379,11 @@ export const RECORDED = {
     "set-cost-ceiling"
    ],
    "task_wait": {
-    "task_id": "992e8a91-4a1b-4feb-b09d-836ff45b01d6"
+    "task_id": "df9f5918-a3b4-4399-8063-09aaf73f5fe6"
    }
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:34.990540+00:00",
+  "checked_at": "2026-12-24T23:32:30.719502+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free"
@@ -2433,21 +2391,21 @@ export const RECORDED = {
  "task": {
   "api_version": 1,
   "kind": "read",
-  "correlation_id": "625d96f6-cc73-4a8d-b90f-899587929139",
+  "correlation_id": "9747b9cc-e507-4e64-9c43-5b119feaec6a",
   "data": {
-   "task_id": "992e8a91-4a1b-4feb-b09d-836ff45b01d6",
+   "task_id": "df9f5918-a3b4-4399-8063-09aaf73f5fe6",
    "operations": [
     {
-     "operation_id": "feb7ee2f-f00d-4b99-8265-01c32b49a302",
+     "operation_id": "a3a14bff-5098-4bf4-9b9b-6ca367ab548b",
      "scope_id": "plain-usd",
      "provider": "synthetic-local",
      "service": "plain-meter",
      "currency": "USD",
      "method": "fixture-read-v1",
      "actor_kind": "automation",
-     "task_id": "992e8a91-4a1b-4feb-b09d-836ff45b01d6",
-     "attempt_id": "14765d04-a8d8-4a31-bdb0-0ed280bfa424",
-     "created_at": "2026-12-24T17:17:34.725621+00:00",
+     "task_id": "df9f5918-a3b4-4399-8063-09aaf73f5fe6",
+     "attempt_id": "2446585a-3348-4d9b-91d5-dfec7cf3864e",
+     "created_at": "2026-12-24T23:32:30.501305+00:00",
      "coverage_status": "unmeasured",
      "unknown_cost": true,
      "billing_state": "no_final_report_recorded",
@@ -2462,16 +2420,16 @@ export const RECORDED = {
      "forecast_amount": null
     },
     {
-     "operation_id": "b85b007f-982c-420a-be6d-e03a81ab1901",
+     "operation_id": "152372df-561d-48fc-b8de-b014b6d81b6b",
      "scope_id": "fixture-oct",
      "provider": "synthetic-local",
      "service": "fixture-meter",
      "currency": "USD",
      "method": "fixture-read-v1",
      "actor_kind": "automation",
-     "task_id": "992e8a91-4a1b-4feb-b09d-836ff45b01d6",
-     "attempt_id": "14765d04-a8d8-4a31-bdb0-0ed280bfa424",
-     "created_at": "2026-12-24T17:17:34.347409+00:00",
+     "task_id": "df9f5918-a3b4-4399-8063-09aaf73f5fe6",
+     "attempt_id": "2446585a-3348-4d9b-91d5-dfec7cf3864e",
+     "created_at": "2026-12-24T23:32:30.152779+00:00",
      "coverage_status": "synthetic_measured",
      "unknown_cost": false,
      "billing_state": "final_measurement_recorded",
@@ -2495,13 +2453,13 @@ export const RECORDED = {
     {
      "scope_id": "fixture-oct",
      "currency": "USD",
-     "period_start": "2026-11-27T17:17:33.578311+00:00",
-     "period_end": "2027-12-24T17:17:33.578311+00:00",
+     "period_start": "2026-11-27T23:32:29.488446+00:00",
+     "period_end": "2027-12-24T23:32:29.488446+00:00",
      "classification": "metered",
      "ceiling_amount": "1",
      "paused": false,
      "operator_id": "task-marketer",
-     "updated_at": "2026-12-24T17:17:34.306656+00:00",
+     "updated_at": "2026-12-24T23:32:30.112201+00:00",
      "actual_amount": "0.25",
      "outstanding_amount": "0.25",
      "declared_commitment_amount": "0.25",
@@ -2509,9 +2467,6 @@ export const RECORDED = {
      "over_ceiling_amount": "0",
      "enforced_monetary_control": true,
      "blocked_reason": "cost_coverage_unavailable",
-     "rate_version": "synthetic-v1",
-     "measurement_basis": "synthetic",
-     "enforcement_basis": "bounded_synthetic_service_contract_only",
      "operation_count": 3,
      "entry_count": 6,
      "reconciliation_count": 1,
@@ -2520,7 +2475,7 @@ export const RECORDED = {
      "unresolved_uncertainty_count": 1,
      "unrecovered_meter_failure_count": 0,
      "unknown_cost": true,
-     "checked_at": "2026-12-24T17:17:35.013026+00:00",
+     "checked_at": "2026-12-24T23:32:30.737366+00:00",
      "result_statement": {
       "decision": "cost_coverage_unavailable",
       "observed_population": {
@@ -2529,8 +2484,8 @@ export const RECORDED = {
       "market_coverage": "not_applicable",
       "source_coverage": "not_applicable",
       "time_window": {
-       "period_start": "2026-11-27T17:17:33.578311+00:00",
-       "period_end": "2027-12-24T17:17:33.578311+00:00"
+       "period_start": "2026-11-27T23:32:29.488446+00:00",
+       "period_end": "2027-12-24T23:32:29.488446+00:00"
       },
       "versions": {
        "rate_version": "synthetic-v1",
@@ -2549,7 +2504,7 @@ export const RECORDED = {
        "scope_unrecovered_meter_failure_count": 0
       },
       "freshness": {
-       "checked_at": "2026-12-24T17:17:35.013026+00:00"
+       "checked_at": "2026-12-24T23:32:30.737366+00:00"
       },
       "limits": {
        "zero_overshoot_guaranteed": false,
@@ -2561,8 +2516,8 @@ export const RECORDED = {
     {
      "scope_id": "plain-usd",
      "currency": "USD",
-     "period_start": "2026-11-27T17:17:33.578311+00:00",
-     "period_end": "2027-12-24T17:17:33.578311+00:00",
+     "period_start": "2026-11-27T23:32:29.488446+00:00",
+     "period_end": "2027-12-24T23:32:29.488446+00:00",
      "classification": "metered",
      "ceiling_amount": null,
      "paused": false,
@@ -2575,9 +2530,6 @@ export const RECORDED = {
      "over_ceiling_amount": null,
      "enforced_monetary_control": false,
      "blocked_reason": "cost_control_missing",
-     "rate_version": "synthetic-v1",
-     "measurement_basis": "synthetic",
-     "enforcement_basis": "no_enforced_monetary_ceiling",
      "operation_count": 1,
      "entry_count": 0,
      "reconciliation_count": 0,
@@ -2586,7 +2538,7 @@ export const RECORDED = {
      "unresolved_uncertainty_count": 0,
      "unrecovered_meter_failure_count": 0,
      "unknown_cost": false,
-     "checked_at": "2026-12-24T17:17:35.013026+00:00",
+     "checked_at": "2026-12-24T23:32:30.737366+00:00",
      "result_statement": {
       "decision": "cost_control_missing",
       "observed_population": {
@@ -2595,8 +2547,8 @@ export const RECORDED = {
       "market_coverage": "not_applicable",
       "source_coverage": "not_applicable",
       "time_window": {
-       "period_start": "2026-11-27T17:17:33.578311+00:00",
-       "period_end": "2027-12-24T17:17:33.578311+00:00"
+       "period_start": "2026-11-27T23:32:29.488446+00:00",
+       "period_end": "2027-12-24T23:32:29.488446+00:00"
       },
       "versions": {
        "rate_version": "synthetic-v1",
@@ -2615,7 +2567,7 @@ export const RECORDED = {
        "scope_unrecovered_meter_failure_count": 0
       },
       "freshness": {
-       "checked_at": "2026-12-24T17:17:35.013026+00:00"
+       "checked_at": "2026-12-24T23:32:30.737366+00:00"
       },
       "limits": {
        "zero_overshoot_guaranteed": false,
@@ -2629,7 +2581,7 @@ export const RECORDED = {
    "allowances_truncated": false
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.032739+00:00",
+  "checked_at": "2026-12-24T23:32:30.754263+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free"
@@ -2637,10 +2589,10 @@ export const RECORDED = {
  "operationNotFound": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "a6e718b5-d3a0-49c5-9b40-5ffe4ffa833a",
+  "correlation_id": "b1913602-33f6-40d6-ba43-c97c26a82e44",
   "data": {},
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.040895+00:00",
+  "checked_at": "2026-12-24T23:32:30.760222+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
@@ -2655,10 +2607,10 @@ export const RECORDED = {
  "taskNotFound": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "917f8d30-994f-431b-8fb1-7db8d868b4ab",
+  "correlation_id": "121b669f-2248-4b3a-9eb9-103fa5f8bd24",
   "data": {},
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.047875+00:00",
+  "checked_at": "2026-12-24T23:32:30.766915+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
@@ -2673,10 +2625,10 @@ export const RECORDED = {
  "scopeNotFound": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "f9503c34-f7e5-4364-9abd-59bdfb6853c4",
+  "correlation_id": "5c606ee8-8970-49d1-a1b3-321e946cc0f7",
   "data": {},
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.056140+00:00",
+  "checked_at": "2026-12-24T23:32:30.772540+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
@@ -2691,10 +2643,10 @@ export const RECORDED = {
  "invalidScope": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "cc886eb0-8bc4-4502-b234-9371c0742af9",
+  "correlation_id": "4d5763f0-056e-478a-9648-241e7699d248",
   "data": {},
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.056281+00:00",
+  "checked_at": "2026-12-24T23:32:30.772655+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
@@ -2709,10 +2661,10 @@ export const RECORDED = {
  "invalidCursor": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "f10bddaf-ac56-4d31-b3cd-00fc096e8012",
+  "correlation_id": "d1f7de8e-3753-44ec-8b38-338ed172adaa",
   "data": {},
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.056352+00:00",
+  "checked_at": "2026-12-24T23:32:30.772728+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
@@ -2727,17 +2679,17 @@ export const RECORDED = {
  "configured": {
   "api_version": 1,
   "kind": "command",
-  "correlation_id": "76e88f9e-6245-4bc1-a1a1-8cf5028e9470",
+  "correlation_id": "f1045daf-4c8a-438e-9c57-21e324109153",
   "data": {
    "status": "configured",
    "request_id": "a6c3e8f0-5c1b-4d2a-9e7f-000000000001",
    "definition": "MODEL",
    "scope_id": "model-usd",
-   "definition_digest": "52c604862593638b0ddd8e69638e90f2598d89fb43bf5b4a6824b40c6271e350",
-   "recorded_at": "2026-12-24T17:17:35.068411+00:00"
+   "definition_digest": "576a7842a32be2ca6c81fb5c2a920f00a5795b3ee989eb39b298933435320b9f",
+   "recorded_at": "2026-12-24T23:32:30.782387+00:00"
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.071586+00:00",
+  "checked_at": "2026-12-24T23:32:30.784608+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
@@ -2747,24 +2699,24 @@ export const RECORDED = {
    "request_id": "a6c3e8f0-5c1b-4d2a-9e7f-000000000001",
    "definition": "MODEL",
    "scope_id": "model-usd",
-   "definition_digest": "52c604862593638b0ddd8e69638e90f2598d89fb43bf5b4a6824b40c6271e350",
-   "recorded_at": "2026-12-24T17:17:35.068411+00:00"
+   "definition_digest": "576a7842a32be2ca6c81fb5c2a920f00a5795b3ee989eb39b298933435320b9f",
+   "recorded_at": "2026-12-24T23:32:30.782387+00:00"
   }
  },
  "duplicate": {
   "api_version": 1,
   "kind": "command",
-  "correlation_id": "b08481f2-0871-44ac-9bdb-a0a9198337d6",
+  "correlation_id": "5276dba3-530f-4205-befd-a56bafc7adbc",
   "data": {
    "status": "duplicate",
    "request_id": "a6c3e8f0-5c1b-4d2a-9e7f-000000000001",
    "definition": "MODEL",
    "scope_id": "model-usd",
-   "definition_digest": "52c604862593638b0ddd8e69638e90f2598d89fb43bf5b4a6824b40c6271e350",
-   "recorded_at": "2026-12-24T17:17:35.068411+00:00"
+   "definition_digest": "576a7842a32be2ca6c81fb5c2a920f00a5795b3ee989eb39b298933435320b9f",
+   "recorded_at": "2026-12-24T23:32:30.782387+00:00"
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.078221+00:00",
+  "checked_at": "2026-12-24T23:32:30.789812+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
@@ -2774,48 +2726,48 @@ export const RECORDED = {
    "request_id": "a6c3e8f0-5c1b-4d2a-9e7f-000000000001",
    "definition": "MODEL",
    "scope_id": "model-usd",
-   "definition_digest": "52c604862593638b0ddd8e69638e90f2598d89fb43bf5b4a6824b40c6271e350",
-   "recorded_at": "2026-12-24T17:17:35.068411+00:00"
+   "definition_digest": "576a7842a32be2ca6c81fb5c2a920f00a5795b3ee989eb39b298933435320b9f",
+   "recorded_at": "2026-12-24T23:32:30.782387+00:00"
   }
  },
  "unchanged": {
   "api_version": 1,
   "kind": "command",
-  "correlation_id": "abd7e981-908d-494c-bc62-0b2a5dbbf690",
+  "correlation_id": "73e340fa-47fe-4b7d-98a5-5dcc82a01c86",
   "data": {
    "status": "unchanged",
-   "request_id": "e0262ed4-0555-482c-b026-5196c854588d",
+   "request_id": "2eac8cb6-04ed-4770-b662-d9be572308ea",
    "definition": "MODEL",
    "scope_id": "model-usd",
-   "definition_digest": "52c604862593638b0ddd8e69638e90f2598d89fb43bf5b4a6824b40c6271e350",
-   "recorded_at": "2026-12-24T17:17:35.089261+00:00"
+   "definition_digest": "576a7842a32be2ca6c81fb5c2a920f00a5795b3ee989eb39b298933435320b9f",
+   "recorded_at": "2026-12-24T23:32:30.801077+00:00"
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.093114+00:00",
+  "checked_at": "2026-12-24T23:32:30.803710+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
-  "request_id": "e0262ed4-0555-482c-b026-5196c854588d",
+  "request_id": "2eac8cb6-04ed-4770-b662-d9be572308ea",
   "receipt": {
    "status": "unchanged",
-   "request_id": "e0262ed4-0555-482c-b026-5196c854588d",
+   "request_id": "2eac8cb6-04ed-4770-b662-d9be572308ea",
    "definition": "MODEL",
    "scope_id": "model-usd",
-   "definition_digest": "52c604862593638b0ddd8e69638e90f2598d89fb43bf5b4a6824b40c6271e350",
-   "recorded_at": "2026-12-24T17:17:35.089261+00:00"
+   "definition_digest": "576a7842a32be2ca6c81fb5c2a920f00a5795b3ee989eb39b298933435320b9f",
+   "recorded_at": "2026-12-24T23:32:30.801077+00:00"
   }
  },
  "operatorRequired": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "5be1c735-2421-4cdf-8bd2-14e615c87e47",
+  "correlation_id": "751c0681-8e75-4978-acef-10387a871e11",
   "data": {},
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.093294+00:00",
+  "checked_at": "2026-12-24T23:32:30.803873+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
-  "request_id": "638878e7-6da8-4b2e-9dfe-3e2fe7c8da6d",
+  "request_id": "1a68101e-6a40-436d-8298-b6356aed1039",
   "error": {
    "code": "configuration_required",
    "phase": "command",
@@ -2827,10 +2779,10 @@ export const RECORDED = {
  "invalidPayload": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "ca4c8af9-b3c7-41ae-acb3-a5893de92ac5",
+  "correlation_id": "7db5aab8-c4a5-425c-a86e-4bd93493138f",
   "data": {},
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.093366+00:00",
+  "checked_at": "2026-12-24T23:32:30.803945+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
@@ -2846,14 +2798,14 @@ export const RECORDED = {
  "definitionNotFound": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "d7777be3-8b79-49ef-8b9b-aa02b1524328",
+  "correlation_id": "f21f5abb-289f-445b-83ee-3eaf8ba3f8bd",
   "data": {},
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.101893+00:00",
+  "checked_at": "2026-12-24T23:32:30.809896+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
-  "request_id": "f528feaf-9f30-4dda-864f-99ca3a5f53ca",
+  "request_id": "ddee5cdd-8056-47f2-a110-fab5f984f16f",
   "error": {
    "code": "not_found",
    "phase": "command",
@@ -2865,16 +2817,16 @@ export const RECORDED = {
  "definitionChanged": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "0a0c4226-b7e6-4a64-a5f6-783531debc23",
+  "correlation_id": "4c15873e-5af5-4a83-b422-a25877d550ec",
   "data": {
-   "current_digest": "52c604862593638b0ddd8e69638e90f2598d89fb43bf5b4a6824b40c6271e350"
+   "current_digest": "576a7842a32be2ca6c81fb5c2a920f00a5795b3ee989eb39b298933435320b9f"
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.108725+00:00",
+  "checked_at": "2026-12-24T23:32:30.815848+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
-  "request_id": "1f76ad23-42ca-4b7d-b92b-5a10a9fbe287",
+  "request_id": "969ea8e2-e88d-4929-9a22-1b30821711cf",
   "error": {
    "code": "conflict",
    "phase": "command",
@@ -2886,10 +2838,10 @@ export const RECORDED = {
  "requestConflict": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "cf4ba821-8e22-48e4-a39e-d344b901fd68",
+  "correlation_id": "0e9d1158-f2d8-41af-b5ab-1d2097ae114c",
   "data": {},
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.116281+00:00",
+  "checked_at": "2026-12-24T23:32:30.822333+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
@@ -2905,7 +2857,7 @@ export const RECORDED = {
  "operationsEmpty": {
   "api_version": 1,
   "kind": "read",
-  "correlation_id": "3fb6a7d6-c767-43d2-a94f-919eb2334b2b",
+  "correlation_id": "3849d4c9-0d57-435e-b111-5ab61d261329",
   "data": {
    "scope": "model-usd",
    "operations": [],
@@ -2913,7 +2865,7 @@ export const RECORDED = {
    "next_cursor": null
   },
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.126460+00:00",
+  "checked_at": "2026-12-24T23:32:30.830323+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free"
@@ -2921,14 +2873,14 @@ export const RECORDED = {
  "scopeConflict": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "fdef7b3d-4045-4782-9860-a813cd277ae1",
+  "correlation_id": "07e3d406-e745-4ae8-a73d-f5cdd1416447",
   "data": {},
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.142712+00:00",
+  "checked_at": "2026-12-24T23:32:30.844814+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
-  "request_id": "3bf18775-c907-454c-bd90-363ec145d0da",
+  "request_id": "c9f666e3-39ce-4c80-9d51-755c106d2148",
   "error": {
    "code": "conflict",
    "phase": "command",
@@ -2940,10 +2892,10 @@ export const RECORDED = {
  "csrfRequired": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "9f5779f9-986c-4564-a246-1f3eb6ac781f",
+  "correlation_id": "821dbc21-2ef0-4329-b3d9-aa3db18ef7ab",
   "data": {},
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.142852+00:00",
+  "checked_at": "2026-12-24T23:32:30.844947+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
@@ -2958,10 +2910,10 @@ export const RECORDED = {
  "routerRefused": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "f3b581e9-ff28-41ba-90ed-f9ce6d3ce42a",
+  "correlation_id": "f00a7217-6fb0-4acd-a0ed-438473265c03",
   "data": {},
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.142904+00:00",
+  "checked_at": "2026-12-24T23:32:30.844998+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
@@ -2976,14 +2928,14 @@ export const RECORDED = {
  "unavailable": {
   "api_version": 1,
   "kind": "error",
-  "correlation_id": "58057eab-2f63-4b7c-b409-427df3847a14",
+  "correlation_id": "6dc514f4-ed06-45bb-9f7e-714f90dbf498",
   "data": {},
   "allowed_actions": [],
-  "checked_at": "2026-12-24T17:17:35.143023+00:00",
+  "checked_at": "2026-12-24T23:32:30.845122+00:00",
   "frontier": null,
   "display_valid_until": null,
   "content_state": "source_free",
-  "request_id": "9446e635-3db5-4e62-8633-f2c5ee7e720b",
+  "request_id": "12091b4a-c115-42d0-900a-004c70ea4435",
   "error": {
    "code": "unavailable",
    "phase": "command",

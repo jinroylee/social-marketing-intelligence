@@ -371,14 +371,15 @@ class UsageAccounting:
                 'declared_commitment_amount': ledger.shown(figures['declared']),
                 'available_amount': ledger.shown(figures['available']), 'over_ceiling_amount': ledger.shown(figures['over']),
                 'enforced_monetary_control': figures['enforced'], 'blocked_reason': figures['blocked_reason'],
-                'rate_version': scope['rate_version'], 'measurement_basis': scope['measurement_basis'],
-                'enforcement_basis': ledger.enforcement_basis(scope, figures['enforced']),
                 'operation_count': operations, 'entry_count': len(entries), 'reconciliation_count': len(reconciliations),
                 'meter_recovery_count': len(recoveries), 'unresolved_commitment_count': size(figures['open_commitments']),
                 'unresolved_uncertainty_count': size(figures['open_uncertainty']),
                 'unrecovered_meter_failure_count': size(figures['open_failures']), 'unknown_cost': unknown,
                 'checked_at': checked.isoformat()}
-        view['result_statement'] = ledger.scope_statement(view, ledger.decision(view, scope, checked))
+        # S26-GF7: `versions` names the scope configuration, not keys of the view.
+        versions = {'rate_version': scope['rate_version'], 'measurement_basis': scope['measurement_basis'],
+                    'enforcement_basis': ledger.enforcement_basis(scope, figures['enforced'])}
+        view['result_statement'] = ledger.scope_statement(view, ledger.decision(view, scope, checked), versions)
         views[scope_id] = view
         shown_scope = {name: ledger.shown(value) for name, value in scope.items() if name != 'measurement_basis' or fields['measurement_basis'] != ledger.MISSING}
         views[scope_id + '\x00scope'] = {**shown_scope, 'operator_id': ledger.text(_column(row['operator_id'])),

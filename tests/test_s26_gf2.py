@@ -76,3 +76,31 @@ def test_e163_each_unresolved_list_is_cut_on_its_own(ledger_fixture):  # noqa: F
         assert shown == sorted(shown) == full[name][:len(shown)], name
         assert data['unresolved_truncated'][name] is (len(shown) < data['unresolved_counts'][name]), name
     assert any(len(shown) < 200 for shown in data['unresolved'].values())
+
+
+# S26-GF7, AC12: the allowance view has exactly the keys of `UsageAccounting.allowance` and of AC12; `versions` names the scope
+# configuration.
+
+AC12_KEYS = {'operation_count', 'entry_count', 'reconciliation_count', 'meter_recovery_count', 'unresolved_commitment_count',
+             'unresolved_uncertainty_count', 'unrecovered_meter_failure_count', 'unknown_cost', 'checked_at', 'result_statement'}
+
+
+def test_ac12_allowance_view_keys_and_versions_from_the_configuration(ledger_fixture):  # noqa: F811
+    costs = ledger_fixture.costs
+    status, envelope = S1(costs.db).get('/spending')
+    assert status == 200
+    data = envelope['data']
+    # A definition row holds its configuration fields itself; another stored scope holds them in `configuration`.
+    rows = {row['scope_id']: (row['allowance'], row) for row in data['definitions'] if row['allowance'] is not None}
+    rows.update({row['scope_id']: (row['allowance'], row['configuration']) for row in data['other_scopes']})
+    assert {'fixture-oct', 'provider-usd', 'forecast-krw'} <= set(rows)
+    for scope_id, (view, configuration) in rows.items():
+        assert set(view) == set(costs.allowance(scope_id, HUMAN)) | AC12_KEYS, scope_id
+        basis = configuration.get('measurement_basis', 'synthetic')
+        enforced = ledger.enforcement_basis({**configuration, 'measurement_basis': basis}, view['enforced_monetary_control'])
+        assert view['result_statement']['versions'] == {'rate_version': configuration['rate_version'], 'measurement_basis': basis,
+                                                        'enforcement_basis': enforced}, scope_id
+    operation = S1(costs.db).get('/spending/operations/' + ledger_fixture.operations['provider'])[1]['data']
+    assert operation['result_statement']['versions'] == {'rate_version': operation['scope']['rate_version'],
+                                                         'measurement_basis': 'provider_reported',
+                                                         'enforcement_basis': operation['limits']['enforcement_basis']}
