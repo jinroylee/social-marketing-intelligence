@@ -376,7 +376,7 @@ def packet_data(packet: dict) -> dict:
     readable = isinstance(membership, list)
     records = sorted(packet['records'], key=lambda record: record['version'], reverse=True)
     review = packet['review']
-    items = None
+    items: list[dict[str, Any]] | object | None = None
     if isinstance(review, dict) and not _owner_marker(review):
         items = [{'item_id': item.get('item_id'), 'label': item.get('label'),
                   'translation': _cut(item.get('translation'), f'review_items[{index}].translation', cuts),

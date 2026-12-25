@@ -1323,7 +1323,7 @@ def learning_brief(raw: Any) -> tuple[dict[str, Any], bool]:
     objective = document.get('objective')
     products = document.get('product_ids')
     fields = {'objective': objective if isinstance(objective, str) else DAMAGED,
-              'product_ids': list(products) if _text_list(products) else DAMAGED}
+              'product_ids': list(products) if isinstance(products, list) and _text_list(products) else DAMAGED}
     readable = (DAMAGED not in fields.values() and isinstance(document.get('brand_id'), str)
                 and isinstance(document.get('catalog_id'), str))
     return fields, readable
