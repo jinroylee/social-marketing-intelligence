@@ -268,10 +268,12 @@ class KnowledgeStore:
         if not observation_ids:
             return 0
         # Disjoint public claim selections still share the same source copies.
-        # Lock all affected copies in one order before purging any of them.
+        # Lock all affected copies in one order before purging any of them. A copy that is already purged gets no lock:
+        # concurrent readers can share it.
         selected = connection.execute(
             'SELECT a.id FROM knowledge_assertions a JOIN knowledge_runs r ON r.id=a.run_id '
-            "WHERE r.workspace_id=%s AND a.observation_id=ANY(%s::uuid[]) ORDER BY a.id FOR UPDATE OF a",
+            "WHERE r.workspace_id=%s AND a.observation_id=ANY(%s::uuid[]) AND a.support_state<>'withdrawn' "
+            'ORDER BY a.id FOR UPDATE OF a',
             (self.workspace_id, sorted(observation_ids))).fetchall()
         if limit is None:
             result = connection.execute(
