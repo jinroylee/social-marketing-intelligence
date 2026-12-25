@@ -2,7 +2,11 @@
 
 Lane: full — public /api/v1 change, retired pages, protected files.
 
-Status: plan with the merged gap decisions. Checked against `d51020e7`; `src`, `tests`, `docs` and `tools` are the same as at `4a3df164` (S18, S19 and S20 installed; S21 planned, not installed). Source spec: `implementation-roadmap/specs/22-alert-investigation-promotion.md`, cited as "S22 §<section>" (§Scope is "Scope and non-goals", §Owners is "Owners, interfaces and data shapes", §Data is "Data migration and documentation", §UI is "UI reads, commands and agent integration", §Invariants is "Invariants and authorization", §Failure is "Failure and recovery", §Acceptance holds S22-A01 to S22-A03). Shared contract: `implementation-roadmap/architecture-target.md#shared-contract`, cited as "AT §Shared contract". The marks S22-Q1, S22-Q2 and S22-G<n> name the binding lines of `reviews/S22-constraints.md`. The marks G1 to G17 name the gaps of `reviews/S22-contract-gaps.md`.
+Status: plan with the merged gap decisions, refreshed against `53b63288` (S18, S19, S20, S21, S26 and S30 installed). Each count, line, file, function and route set below agrees with the code at `53b63288`. A statement "at `d51020e7`" that the refresh did not run again says so. The refresh changes are in `implementor/S22-refresh-notes.md`.
+
+base: set by the coordinator at implement time.
+
+Source spec: `implementation-roadmap/specs/22-alert-investigation-promotion.md`, cited as "S22 §<section>" (§Scope is "Scope and non-goals", §Owners is "Owners, interfaces and data shapes", §Data is "Data migration and documentation", §UI is "UI reads, commands and agent integration", §Invariants is "Invariants and authorization", §Failure is "Failure and recovery", §Acceptance holds S22-A01 to S22-A03). Shared contract: `implementation-roadmap/architecture-target.md#shared-contract`, cited as "AT §Shared contract". The marks S22-Q1, S22-Q2 and S22-G<n> name the binding lines of `reviews/S22-constraints.md`. The marks G1 to G17 name the gaps of `reviews/S22-contract-gaps.md`.
 
 ## Objective
 
@@ -18,7 +22,7 @@ A marketer investigates an alert using only existing KB context and selectively 
 - **Alert summary**: `{method, alert_id, notification_id, assessment_id, outcome, current_support, usable, recorded_at, topic_key, query, detection_window_id, baseline_window_id}`. `query` is the frozen topic wording of the detection window (volume) or of the window (controversy). `query` is null when `support_permitted` of that window is false for the purpose display. `usable` is true for volume. `baseline_window_id` is null for controversy.
 - **Original dependency** of an investigation: the retained alert with its windows, each member of the pinned KB result, and each pinned caption interpretation.
 - **Lost support**: a readable permission, retention, withdrawal, expiry, derivation or interpretation state that denies an original dependency. A stored value that cannot be decoded or that does not have the form that its owner writes is **damaged**. Damaged is not lost support.
-- **Readable capture**: each stored value of the capture row has the form that the recent owner writes. `native_id` has 1 to 24 digits. `source_reference` is `https://x.com/i/status/<native_id>`. `body` is null after a purge, or has a string `text` and an object `metrics`. `metrics` has only the four installed names, and each value is an integer from 0 to 10^15. `acquisition` is an object with a string `route` and a boolean `synthetic`. `missing_fields` is a list of strings. Each time is null or a time that Python can hold; `imported_at` and `retain_until` are not null.
+- **Readable capture**: each stored value of the capture row has the form that the recent owner writes. `native_id` has 1 to 24 digits. `source_reference` is `https://x.com/i/status/<native_id>`. `body` is null after a purge, or has a string `text` and an object `metrics`. `metrics` has only the four installed names, and each value is an integer from 0 to 10^15. `acquisition` is an object with a string `route` and a boolean `synthetic`. `missing_fields` is a list of strings. Each time is null or a time that Python can hold; `imported_at` and `retain_until` are not null. The installed `window_readable` (`recent/documents.py:46`) already refuses a damaged member `captured_at`, `published_at` or `imported_at` (S20 r1). The new predicate adds the other fields of this definition (refresh question Q1 holds the choice to compose `window_readable`).
 - **Damaged window**: a window with a damaged topic configuration, a damaged source policy document or one or more captures that are not readable. One predicate of the recent owner gives this value to IC1, IC2 and IR2. A damaged value in the `coverage` or the `acquisition` of the window row does not make the window damaged.
 - **Alert windows**: the detection window and the baseline window of a volume alert, or the one window of a controversy alert.
 - **Shown KB member**: a member with `availability` `available` and process, display, retain and current all true. Each other member is a **source-free member**.
@@ -38,6 +42,7 @@ A marketer investigates an alert using only existing KB context and selectively 
 - `allowed_actions` is `["investigate_alert"]` when `current_support` is `available` and `usable` is true. Else it is empty. The action needs no operator role.
 - An alert that lost support gives HTTP 200: `alert.current_support` is not `available`, `allowed_actions` is `[]`, and the rows and the count stay (S22-G13).
 - An alert with a damaged window gives HTTP 200 with the unreadable marker in each damaged field that IR1 shows. `allowed_actions` makes no statement about a damaged window; IC1 checks it (S22-G6).
+- Since S20 r1, a capture time of a controversy alert window that Python cannot hold gives `usable` false and `current_support` `unavailable` in MR8 and in `SemanticAlerts.read_alert`, with no purge (`tests/test_s20_monitoring_reads.py:388`). IR1 then has `allowed_actions` `[]`. AC4 says how IR2 reads this state.
 
 ### AC2 — Investigate with existing knowledge (IC1) (S22 §Scope, §Invariants, S22-A01)
 
@@ -77,6 +82,7 @@ A marketer investigates an alert using only existing KB context and selectively 
 - For lost support, `explanation` is null and the owner stores the withheld flag, also when another dependency is damaged or `knowledge` is the unreadable marker (S22-G8). The flag stays true after a permission returns.
 - A source-free member has only `observation_id, publication_id, derivation_id, availability, support_status, freshness, unknowns, unknown_count`. `freshness` is `{state: "unknown", reason: null}` and `unknowns` is `["context_support_unavailable"]`. It has no row in `assertions`, `metrics` or `claims`.
 - A withheld investigation keeps its ID, recorder, time, method version, alert summary, `recent_dependencies`, `result_id` and `support`.
+- IR2 tests the alert windows for damage before it takes the alert state as lost support. When an alert window is damaged, `current_support` other than `available` and `usable` false of that alert are not lost support of the alert, because the alert owner gives these values for a damaged capture time (AC1). Lost support of another dependency still gives `withheld` (S22-G8).
 - A damaged alert window, and a damaged value that the knowledge owner needs, are the cases of `unreadable`. `explanation` is null. IR2 writes no withheld flag for this state. When the damaged value is repaired, the state is `shown` again.
 - When the knowledge owner cannot decode a value that it needs to read the pinned result or to check a member, `knowledge` is the unreadable marker, and the state is `unreadable` when no lost support is found. The other keys stay. A damaged value that is only shown is the marker in its own field and does not change the state.
 - A read never searches again and never adds a newer publication.
@@ -171,7 +177,7 @@ The fields that use the lease of each owner:
 - **Promotion view**: IR4.
 - The inspector kind `monitoring_window` has a link "Select captures for promotion" to the window view. The kind `monitoring_alert` has a link "Investigate with existing knowledge" to the alert view. Both links open in the shell with no page load. The S20 parameters `?window=` and `?assessment=` work on the four addresses.
 - The investigation view reads `include_synthetic=yes` from its address and sends `synthetic=true`. Only one parameter with the exact value `yes` has this effect. Each other form is the same as no parameter. The other three views ignore the parameter. A link to a record with `include_synthetic` true has this parameter. On `synthetic_evidence_excluded` the view shows the reason and a link with the parameter.
-- An accepted or duplicate IC1 receipt opens the investigation view. An accepted or duplicate IC2 receipt opens the promotion view. Each adds one history entry.
+- An accepted or duplicate IC1 receipt opens the investigation view. An accepted or duplicate IC2 receipt opens the promotion view. Each adds one history entry. A receipt that opens a view makes no second read of the key of that view: the first read of the opened key is the read of the receipt. This is the same rule as R13 of M1, which `monitoring.mjs` keeps in `receiptRead` and `openedSeq`; each effect handler of `monitoring.mjs` gets `(effect, effects)`.
 - Each read uses the shared freshness utility with one key for each record and page. The window view and the inspector use the same MR5 key, and the alert view and the inspector use the same MR8 key.
 - While a command is uncertain, the view shows its pending body beside `resend`: the count and the list of the capture IDs, or the value of `include_synthetic`. This applies also after leave and return, when the selection and the synthetic choice are empty (S22-G15).
 - When a read is withheld, its values leave the document and the state text shows with the record ID. When a lease ends, the values that AC9 names leave the document.
@@ -277,7 +283,8 @@ The reducer ignores an event of a control that the table does not offer.
 `docs/local-review.md`, `docs/monitoring.md`, `docs/knowledge.md` (the sentence about promotion), `docs/implementation-spec.md` (row T27), `docs/architecture.md`, `docs/data-model.md`, `docs/user-guide.md`, `docs/roadmap.md`, `docs/client-review-checklist.md`, `implementation-roadmap/traceability.md` and the four `AGENTS.md` files of Interfaces touched describe M2. The table "Monitoring pages that stay in English" lists only `/investigations`, `/investigations/{id}` and `/insights/{id}`. ADR 0021 and ADR 0022 stay unchanged.
 
 - Each file of the list names M2 or one of its routes, or links to the section of `docs/monitoring.md` or `docs/local-review.md` that does so. The four `AGENTS.md` files name the new functions and the damaged-window rule of their module.
-- `docs/development.md` has no sentence about the five pages, investigation or promotion at `d51020e7`. It stays unchanged, unless a new code list needs an entry in its table of code lists.
+- These active lines describe a kept page and S22 rewrites them: `docs/local-review.md:771` ("On a kept window page and on each window that a kept alert page shows, **Assess volume** opens the topic view") and `docs/user-guide.md:880` ("The M1 screen and the kept window page label the publication, capture, measurement, import and deadline times separately"). The phrases that `tests/test_s20_docs.py::test_user_guide_states_m1_pages_not_retired_pages` pins stay.
+- `docs/development.md` has no sentence about the five pages, investigation or promotion at `53b63288`. It stays unchanged, unless a new code list needs an entry in its table of code lists.
 
 ### AC17 — Human checklist and installed behavior (S22 §UI)
 
@@ -323,8 +330,8 @@ The reducer ignores an event of a control that the table does not offer.
 | E33 | C3.11 | `recorded_at` `infinity` in one IR1 row and one IR3 row | HTTP 200; the time is the unreadable marker; the page and its cursor work | AC8 |
 | E34 | C3.12 | IC1 and IC2 with U+0000 and a lone surrogate in the request ID | 400 `invalid_request` from the router; no row | AC8 |
 | E35 | C4.1 | `docs/local-review.md`: route tables, retired routes, the sections of alert investigations and promotion | the tables have IR1–IR4, IC1, IC2 and the five addresses; the three form routes are in a retired table only | AC16 |
-| E36 | C4.2, C4.6 | `git grep` for the counts that S22 changes or quotes: 17 reasons, 20 members, 20 captures, 5,000 records, 97 tables | each document shows the same value as the code; 97 stays | AC16 |
-| E37 | C4.4 | `git grep` in `docs` and `implementation-roadmap` for "stay in English", "kept alert page", "kept window page", "until S22" | no active sentence says that these pages exist; planning text of S20 and S22 stays | AC16 |
+| E36 | C4.2, C4.6 | `git grep` for the counts that S22 changes or quotes: 17 reasons, 20 members, 20 captures, 5,000 records, 98 tables | each document shows the same value as the code; 98 stays | AC16 |
+| E37 | C4.4 | `git grep` in `docs` and `implementation-roadmap` for "stay in English", "kept alert page", "kept window page", "until S22" | no active sentence says that these pages exist (the lines of AC16 included); planning text of S20 and S22 stays | AC16 |
 | E38 | C4.5 | Each command and code step of `docs/user-guide.md` section 18, run one time as written | the stated outcome; `git status` stays clean | AC16 |
 | E39 | C4.5 | Each step of the checklist "S22 investigation and promotion (M2)" | one existing node test proves the expected outcome of the step | AC17 |
 | E40 | C4.8 | The changed sections: each sentence with "every", "all", "never" or "permanent" about a dependency, retry or copy | the sentence has its bound; "permanently withheld" names a read that found lost support | AC16 |
@@ -381,7 +388,7 @@ The reducer ignores an event of a control that the table does not offer.
 | E90 | C6.13 | The checker with its default profile, and each of the 55 mutations | no violation in the default profile; `exhausted` true; depth 8 or more; at most 3,000,000 transitions; each mutation gives one or more violations; the counts are 12 rules, 34 ends and 9 offer rows | AC12 |
 | E91 | C6.11 | Each P row of the parity map; each text node, link, field and control of each legacy fixture | the fact, link, control or text of the row shows in M2, or the row has a decision; no legacy item is without a P row | AC15 |
 | E92 | C8.1 | `tests/fixtures/s22/m2.json`: recorded real answers of IR1–IR4, IC1, IC2, MR5 and MR8 | the client stubs use these bodies; a test compares the key sets and list shapes with the live routes | AC10, AC12 |
-| E93 | C8.1 | Each legacy page of the parity map | made by the server at the base commit before the pages are removed; the file names the base commit | AC15 |
+| E93 | C8.1 | Each legacy page of the parity map | made by the server at the S22 base commit (the base line above) before the pages are removed; the file names that commit | AC15 |
 | E94 | C8.2, C8.3 | IR2 for one alert with 2 KB members, one with a caption and one metric | literal expected values in the test; the test first asserts 2 members, 1 or more assertions and 1 metric | AC3 |
 | E95 | C8.4 | Each expected value of this table | one assertion in a test, listed in the row map of the implementation report | AC1–AC17 |
 | E96 | C8.6 | Each key that the M2 adapter reads from the context, promotion, alert and query owners | a run of the real owner gives a value that is not null for one or more states | AC1–AC5 |
@@ -461,7 +468,7 @@ Pages at the base: W is the window page, A the volume alert page, C the controve
 
 Rows for each page: W P01–P27, P81–P83, P112–P114, P123–P125. A P28, P30–P38, P82–P102, P125. C P29–P38, P82–P85, P95–P111, P125. F P37, P112–P114. I P39–P71, P82, P84–P111, P118–P121, P125. R P72–P80, P82, P122, P125. X P112–P117.
 
-| Item | Legacy render at `4a3df164` | M2 place or decision | AC |
+| Item | Legacy render at the S22 base | M2 place or decision | AC |
 |---|---|---|---|
 | P01 | W: Page title "Recent X window" | view title `promotion.title.window` | AC15 |
 | P02 | W: Link "← Topic" | `monitoring.window.topicLink` to `/monitoring/topics/{key}` | AC15 |
@@ -591,13 +598,14 @@ Rows for each page: W P01–P27, P81–P83, P112–P114, P123–P125. A P28, P30
 
 ## Interfaces touched
 
-- **Recent owner**: one new pure predicate in `recent/documents.py` for a readable capture, and one for a damaged window. `window_readable` and `body_readable` do not change.
-- **Alert owners**: one new read in each of `QuantitativeAlerts` and `SemanticAlerts` that gives the existence of an alert ID and reads no window. `SemanticAlerts` handles a damaged capture time as an input that cannot be read, so its read does not raise.
-- **Context owner**: new `AlertInvestigations.save(...)`, which returns the ID and whether the row is new; `investigate` calls it. It checks the existence and the saved request before it reads the alert windows (G7), and it refuses a damaged alert window (S22-G6). `read`, `record` and `investigate` use one function for the order of AC4 (S22-G8). New `page(moment, kind, alert_id, before, limit)` and `record(moment, investigation_id, actor, include_synthetic)`. No SQL of this owner moves to another module.
-- **Promotion owner**: new `promote_with_disposition(...)`; `promote` calls it. New `page(moment, window_id, before, limit)`. `read` stays. A damaged window, or a damaged publication of a selected capture, raises `StateUnreadable` after the saved-request check (S22-G6, G5). The saved-request check reads no `items` value.
+- **Recent owner**: one new pure predicate in `recent/documents.py` for a readable capture, and one for a damaged window. `window_readable` and `body_readable` do not change. Since S20 r1, `window_readable` (`recent/documents.py:46`) also gives false for a damaged member `captured_at`, `published_at` or `imported_at`; the damaged-window predicate does not repeat that check (refresh question Q1).
+- **Reads that give text**: `RecentMonitoring.read_window_in_transaction` (`recent/store.py:392`) reads with `as_text=True` (`recent/store.py:407`). It gives digits for an integer that is too long and the stored text for a time that Python cannot hold, never the damaged marker. The alert owners' `read_alert`, `read_assessment`, `history` and `notifications` go through `_text` (`alerts/store.py:295`, `semantic/store.py:212`). No S22 decision about damage uses these reads. The damaged-window decision uses `RecentMonitoring.snapshot(connection).window(...)` with marked rows, and the alert damage comes from `assessment(moment, id)` (`alerts/store.py:354`, `semantic/store.py:270`). Publishing can keep the text document of `read_window_in_transaction`.
+- **Alert owners**: one new read in each of `QuantitativeAlerts` and `SemanticAlerts` that gives the existence of an alert ID and reads no window.
+- **Context owner**: new `AlertInvestigations.save(...)`, which returns the ID and whether the row is new; `investigate` calls it. It checks the existence and the saved request before it reads the alert windows (G7), and it refuses a damaged alert window (S22-G6). IC1, IR1 and IR2 find damage through `assessment(moment, id)` of the alert owner and the damaged-window predicate over `snapshot(connection)`, not through `read_alert`, which gives text (the current `_alert`, `context/store.py:47`, calls `read_alert`). `read`, `record` and `investigate` use one function for the order of AC4 (S22-G8). New `page(moment, kind, alert_id, before, limit)` and `record(moment, investigation_id, actor, include_synthetic)`. No SQL of this owner moves to another module.
+- **Promotion owner**: new `promote_with_disposition(...)`; `promote` calls it. New `page(moment, window_id, before, limit)`. `read` stays. A damaged window, or a damaged publication of a selected capture, raises `StateUnreadable` after the saved-request check (S22-G6, G5). The saved-request check reads no `items` value. The promotion owner stays the one caller of `recent.read_window_in_transaction(` (`tests/test_s20_docs.py:155`, `test_composition_interface_named_as_snapshot`). The context owner and `investigation_reads.py` add no call of it; they use `snapshot(connection)`.
 - **New modules**: `smi_review/investigation_reads.py`; client `investigation.mjs` (views), `investigation-form.mjs` (reducer), `investigation-display.mjs` (schema and maps).
 - **M1 client**: `monitoring.mjs` gets the four addresses, the two changed inspector links and the M2 views. `catalogs.mjs` gets `investigation.*` and `promotion.*`; the texts of `monitoring.window.promoteLink` and `monitoring.alert.investigateLink` change.
-- **Composition**: `smi_review/app.py` (shell addresses, removed form routes and error branches; `InvestigationReads` registers beside `MonitoringReads` in the route tuple of `ReviewApp`); `smi_review/http.py` (three client modules).
+- **Composition**: `smi_review/app.py` (shell addresses, removed form routes and error branches; `InvestigationReads` registers beside `MonitoringReads` and `HistoryReads` in the route tuple of `ReviewApp`); `smi_review/http.py` (three client modules in `BUNDLED_ASSETS`).
 - **Removed**: `context_views.py`, `recent_views.py`, `alert_views.py`, `semantic_views.py`.
 - **`/api/v1`**: IR1–IR4, IC1, IC2. No installed route changes.
 - **Tables, CLI**: none.
@@ -611,31 +619,30 @@ Rows for each page: W P01–P27, P81–P83, P112–P114, P123–P125. A P28, P30
 - The snapshot pages `/investigations`, `/investigations/{id}` and `/insights/{id}`, and the knowledge pages.
 - An edit or deletion of a saved investigation or promotion, and a copy that is restored after a purge.
 - A change of matching, ranking, promotion mapping, retention, permission or method version.
-- The history chart of S21, the methods of S23 and S24, and the human checklist run (S25 or S35).
+- A change of the S21 history chart (MR10, `history_reads.py`, the `monitoring-history*.mjs` modules), the methods of S23 and S24, and the human checklist run (S25 or S35).
 
 ## Risk flags
 
-- **Migration/DDL**: no. The installed-table count stays 97.
+- **Migration/DDL**: no. The installed-table count stays 98.
 - **Auth, secrets, credentials, live provider**: no. IC2 keeps the installed operator role.
 - **Public `/api/v1` change**: yes. Six new routes.
 - **`tools/check.py`, CI, agent configuration, protected file**: `tools/`, CI and agent configuration no. `tools/registry_literal_exceptions.toml` gets no entry; an entry is a new owner question. Protected: the four `AGENTS.md` files above and the existing tests below (S22-Q2). Entry 18 is named by the S22-gapmerge ticket and is not in the S22-Q2 line.
 - **Owner behavior for other callers**: E48 asserts that the installed methods do not change for stored values that are not damaged. The other tests of `test_alert_investigations.py`, `test_monitoring_promotion.py`, `test_quantitative_alerts.py` and `test_semantic_alerts.py` pass with no edit. Differences for damaged values only:
-  1. `promote` and `investigate` raise `StateUnreadable` for a damaged window. At `d51020e7` they save the row for a value with a wrong type and raise an unnamed exception for a value that cannot be decoded (E130–E135).
+  1. `promote` and `investigate` raise `StateUnreadable` for a damaged window. At `53b63288`, `promote` raises `EvidenceError` `invalid_recent_x_time` for a capture time that Python cannot hold, and publishes a capture with an integer of 5,000 digits in `acquisition` as its digits (`tests/test_s20_retirement.py:146`). At `d51020e7`, and not run again, they save the row for a value with a wrong type (E130–E135).
   2. `investigate` with a saved request does not need a readable alert window for the match of the request (E136). `promote` with a saved request already has this order (E137).
-  3. `read` and `investigate` do not store the withheld flag for damage alone. At `d51020e7` a damaged source policy stores it (E135, E136).
-- **Semantic owner**: at `d51020e7`, `SemanticAlerts.read_alert` raises `TypeError` for a capture with a time that Python cannot hold. MR8 uses the same read function. E135 has the correction.
+  3. `read` and `investigate` do not store the withheld flag for damage alone. At `d51020e7`, and not run again, a damaged source policy stores it (E135, E136). At `53b63288`, `_read` (`context/store.py:104`) stores the flag when the alert is not `usable`, and a damaged controversy capture time makes the alert not `usable` (AC1).
 - **Topic wording and the KB query (C1.8, G14)**: IC1 gives the frozen wording to `QueryScope(text=…)`. The function words and exclusion words of the compiler apply to a human brief only, which S22 does not give. E148 and E149 hold the installed result of each special wording.
 - **Test harness**: `tests/client/monitoring-harness.mjs` builds the `/monitoring/` stub routes in `routes()`. S22 does not edit it. The new file `tests/client/investigation-harness.mjs` calls its `setup` with the M2 answers in the option `server` and the M2 commands in the option `command`.
-- **Overlap**: S21 changes `monitoring.mjs`, `app.py`, `http.py`, the catalogs and three of the tests below. The ticket that merges second adds both changes.
+- **Shared files of S21, S26 and S30**: these tickets are installed. S22 adds to `monitoring.mjs`, `app.py`, `http.py`, `catalogs.mjs`, the four `AGENTS.md` files and the route sets of the tests below; it keeps each S21, S26 and S30 entry. The four M2 addresses are under the installed monitoring entry of `navigation.json`, so S22 does not change that file.
 - **Expected product diff size**: about 2,250 added and 420 removed lines in `src/`; about 4,200 lines of tests and fixtures; about 320 lines of docs. These numbers are estimates.
 
 ### Existing tests that S22 changes
 
 | Test | Exact change |
 |---|---|
-| `tests/test_decisions_commands.py::test_e64_s12_routes_are_r1_to_r19_and_no_tool_route` | add the six S22 routes to the union and the count |
-| `tests/test_graph_screen.py`, `STATIC_FILES` | add the three new client modules |
-| `tests/test_task_reads_http.py:485-488` | count 7 → 8; add `smi_review/investigation_reads.py` |
+| `tests/test_decisions_commands.py::test_e64_s12_routes_are_r1_to_r19_and_no_tool_route` | add an `S22_ROUTES` set of the six S22 routes to the union and the count, beside `S20_ROUTES`, `S21_ROUTES`, `S26_ROUTES` and `S30_ROUTES` (lines 431–432) |
+| `tests/test_graph_screen.py:468`, `STATIC_FILES` | add the three new client modules to the 39 files |
+| `tests/test_task_reads_http.py:485-489` | count 9 → 10; add `smi_review/investigation_reads.py` to the path set |
 | `tests/test_alert_investigations.py::test_http_alert_opens_bounded_investigation_and_preserves_restart_and_errors` | save through IC1; read through IR2; the same refusals, restart, source text and no-campaign assertions |
 | `tests/test_monitoring_promotion.py::test_http_explicit_selection_retry_protections_result_and_restart` | promote through IC2; read through IR3 and IR4; the same refusals, retry and restart assertions |
 | `tests/test_monitoring_promotion.py::test_promotion_cannot_collect_source_or_call_configured_model_transport` | promote through IC2; the same zero-call assertions |
@@ -653,22 +660,32 @@ Rows for each page: W P01–P27, P81–P83, P112–P114, P123–P125. A P28, P30
 
 These 17 entries are the list of S22-Q2. No assertion becomes weaker.
 
+Entries 19 to 21 are the S20 r1 tests of S22-Q2c. They read the retired pages or the old promotion result:
+
+| Entry | Test | Exact change |
+|---|---|---|
+| 19 | `tests/test_s20_recent_owner.py` (import at line 15; `test_kept_window_page_renders_an_over_limit_integer` :320, `test_the_older_reads_give_the_text_of_a_time_that_python_cannot_hold` :335, `test_the_kept_window_page_renders_each_damaged_capture_document` :353) | remove `from smi_review import recent_views`; each `recent_views.window(...)` assertion goes to the window view over MR5 or to the shell address; the owner assertions stay |
+| 20 | `tests/test_s20_retirement.py`, fixture `alerts` :104, `test_s20_r1_c3_the_assess_volume_link_of_each_kept_page_opens_the_topic_view` :114, `test_s20_r1_c4_the_kept_alert_pages_render_damaged_values` :125 | the five addresses serve the shell; the page assertions go to MR5, MR8, IR1 and IR2; the C3 link rule goes to the topic link of the window and alert views; the `/inbox` assertions stay |
+| 21 | `tests/test_s20_retirement.py::test_s20_r1_c4_a_promotion_keeps_the_digits_and_refuses_an_unreadable_time` :146 | promote the capture with the digits before the second capture gets `captured_at` `infinity` (after that the window is damaged, S22-G6); the time case raises `StateUnreadable` (IC2: 409 `monitoring_state_unreadable`) in place of `EvidenceError` `invalid_recent_x_time`; the `digest` assertion stays. No assertion is removed |
+
+The count line: S22 changes 21 existing test entries (17 of S22-Q2, entry 18, entries 19 to 21 of S22-Q2c).
+
 | Entry 18 | Exact change |
 |---|---|
-| `tests/test_s20_monitoring_limits.py:203`, `test_e64_the_application_starts_with_no_connection` | the number of routes that start with `/monitoring/`: 15 → 21 (IR1–IR4, IC1, IC2) |
+| `tests/test_s20_monitoring_limits.py:203`, `test_e64_the_application_starts_with_no_connection` | the number of routes that start with `/monitoring/`: 16 → 22 (IR1–IR4, IC1, IC2; the 16 include MR10 of S21) |
 
-Expected without change (read at `d51020e7`, not run for this plan):
+Expected without change (read at `53b63288`, not run for this plan; "stays" means unchanged from the S22 base):
 
 | Test | Reach of S22 |
 |---|---|
-| `tests/test_s20_monitoring_routes.py`, `tests/test_s20_client_display.py` | `MonitoringReads` keeps 15 routes and 54 reasons; the M2 routes and maps are in their own modules |
+| `tests/test_s20_monitoring_routes.py`, `tests/test_s20_client_display.py` | `MonitoringReads` keeps 15 routes and 53 reasons (`test_s20_monitoring_routes.py:100`, `test_s20_client_display.py:104`); the M2 routes and maps are in their own modules |
 | `tests/test_decisions_reply_budget.py` | S22 uses `reply.read` and `reply.command` and does not change them |
 | `tests/client/monitoring-harness.mjs` and the tests that use it | the stub routes and `setup` stay; the M2 stubs are in a new file |
-| `tests/test_s20_alert_owners.py`, `tests/test_s20_recent_owner.py`, `tests/test_s20_monitoring_reads.py` | the installed predicates and the results for their damaged values stay |
+| `tests/test_s20_alert_owners.py`, `tests/test_s20_monitoring_reads.py`, the tests of `tests/test_s20_recent_owner.py` other than entry 19 | the installed predicates and the results for their damaged values stay |
 | `tests/client/monitoring-parity.test.mjs` | the link addresses of P59 and P80 stay |
 | `tests/test_s20_enablement.py::test_e105…` | the context owner keeps its alert owners |
 | the other tests of `test_alert_investigations.py` and `test_monitoring_promotion.py` | the installed methods keep their results |
 | `tests/test_lock_coordination_isolation.py`, `tests/test_s19_r1_proofs.py`, `tests/test_source_capability_receipts.py`, `tests/test_verification_clock.py` | owner calls only |
-| `tests/test_conversation_docs.py`, `tests/test_graph_pages.py`, `tests/test_s20_docs.py::test_e52…` | the installed-table count stays 97 |
+| `tests/test_conversation_docs.py`, `tests/test_graph_pages.py`, `tests/test_s20_docs.py::test_e52…` | the installed-table count stays 98 (`test_conversation_docs.py:41`, `test_graph_pages.py:1836`, `test_s20_docs.py:140`) |
 | `tests/test_s19_regression_docs.py` | the headings of `docs/monitoring.md` and the two pinned ADRs stay |
 | `tests/test_graph_docs.py` | the sentence of the S22 spec stays |
