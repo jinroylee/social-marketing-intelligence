@@ -14,3 +14,8 @@ Tally: `python3 tools/tally.py reviews/S21-r1` (2 Claude-voter votes and 1 Valid
 | C8 | MINOR | fix (client AGENTS.md omits the GF6b `data-monitoring-panel` exception) |
 
 Round 1 corrects every accepted finding, MINOR included. Round 2 and 3 correct only MAJOR and BLOCKER. Follow the Validator correction instruction in validator-vote.md for each finding, and the Answerer rule for C2 and C3.
+
+## Answerer rules (quoted word for word from answers/S21-r1-ans-decisions.md)
+
+- S21-R1-C2: The history checker writes, for each class of state, one line for each distinct set of offered controls with the number of reached states that have it, keeps the check in each state and keeps the total per control.
+- S21-R1-C3: A window imported at a clock value equal to the cursor read time counts as covered by the frontier, a test fixes this behaviour, and `docs/monitoring.md` and the contract (History frontier definition and AC3) state it as a known limit of the clock resolution.
