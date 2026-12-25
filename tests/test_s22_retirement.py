@@ -194,12 +194,11 @@ def git(*arguments):
 
 def test_e154_the_parity_tests_are_in_the_history_before_the_removal_of_the_pages():
     assert not (ROOT / 'src' / 'smi_review' / 'context_views.py').exists(), 'the pages are not removed'
-    if shutil.which('git') is None or git('rev-parse', '--git-dir').returncode != 0:
-        pytest.skip('no git history')
+    # The checks and CI run in a full clone (checks.yml uses fetch-depth 0), so both commits are in the history.
+    assert git('rev-parse', '--git-dir').returncode == 0
     added = git('log', '--diff-filter=A', '--format=%H', '--', 'tests/client/investigation-parity.test.mjs').stdout.split()
     removed = git('log', '--diff-filter=D', '--format=%H', '--', 'src/smi_review/context_views.py').stdout.split()
-    if not added or not removed:
-        pytest.skip('the history does not hold the two commits (a shallow clone)')
+    assert added and removed, 'the history holds the commit that adds the parity tests and the commit that removes the pages'
     parity, removal = added[-1], removed[0]
     assert parity != removal
     assert git('merge-base', '--is-ancestor', parity, removal).returncode == 0

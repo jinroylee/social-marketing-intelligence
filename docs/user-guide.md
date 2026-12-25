@@ -877,7 +877,7 @@ Keep the generated dates and the file as provenance for this demonstration. Anot
 
 Missing or invalid eligibility, an unknown capture, a withdrawal or a truncation makes a nominally complete sample partial. An empty complete local selection does not establish that the content is absent from the market. Market coverage is always unknown.
 
-The M1 screen and the kept window page label the publication, capture, measurement, import and deadline times separately. They keep the original meanings of the source metrics. Counts that the fixture does not have are unknown, not zero. The window list and the capture list of a topic each show one page of 25 by default (`limit` 1–100). **Next** and **First page** replace the page. Each saved window and capture stays reachable through `next_cursor`.
+The M1 screen and the M2 window view label the publication, capture, measurement, import and deadline times separately. They keep the original meanings of the source metrics. Counts that the fixture does not have are unknown, not zero. The window list and the capture list of a topic each show one page of 25 by default (`limit` 1–100). **Next** and **First page** replace the page. Each saved window and capture stays reachable through `next_cursor`.
 
 **See the stream over time.** The panel **Stream over time** of the topic view shows the intervals of the topic as a chart and a table. Select a metric and the number of intervals on one page. **Older intervals** and **Newest intervals** change the page. Select a point to open its evidence. A missing interval shows its reason and is not a zero. An empty interval between two activations shows that no collection was scheduled. The chart shows only samples that are retained and permitted, so an old interval can lose its value. It does not measure the market. [Interval history](monitoring.md#interval-history).
 
@@ -945,7 +945,7 @@ There is **no baseline**, `change_status=not_assessed`, and no semantic claim of
 
 ### 18.1 Existing-KB alert context
 
-**Action/prerequisites.** Open an exact retained quantitative or semantic alert that has current usable recent support. Then select **Save existing KB investigation**. Explicit synthetic KB visibility is a development choice. No acquisition approval or model is necessary. The public operations are:
+**Action/prerequisites.** Open the [M2](local-review.md#alert-investigation-and-promotion-m2) alert view of an exact retained volume or controversy alert that has current usable recent support: `/monitoring/alerts/ALERT_ID`, `/monitoring/semantic-alerts/ALERT_ID` or the link **Investigate with existing knowledge** of the alert in the inspector. Then select **Save existing knowledge investigation**. Explicit synthetic KB visibility is a development choice: select **Include synthetic development knowledge inputs** first. No acquisition approval, operator role or model is necessary. The public operations are:
 
 ```python
 from smi_monitoring.context import AlertInvestigations
@@ -955,15 +955,15 @@ context = contexts.investigate("quantitative", "ALERT_ID", human,
 print(context)
 ```
 
-For the semantic method, use `"semantic"`. Record `investigation_id`, the original alert, window and capture IDs, and the exact knowledge-query `result_id`. To reopen, open `/monitoring/alert-investigations/ID` or call `contexts.read(id, human)`.
+For the semantic method, use `"semantic"`. Record `investigation_id`, the original alert, window and capture IDs, and the exact knowledge-query `result_id`. The receipt of the screen opens the investigation view. To reopen, open `/monitoring/alert-investigations/ID` (with `?include_synthetic=yes` for an investigation with synthetic inputs) or call `contexts.read(id, human)`.
 
-**Observe/path/boundary.** `AlertInvestigations` uses the original topic query of the detection as one literal existing-KB query. It uses at most 20 bundles from the bounded query window of the committed frontier. It pins that manifest and the recent membership. Then it renders a bounded deterministic explanation next to **Recent monitoring evidence** and **Existing KB context**. It does no semantic retrieval, topic expansion, model call, external search, task or campaign action.
+**Observe/path/boundary.** `AlertInvestigations` uses the original topic query of the detection as one literal existing-KB query. It uses at most 20 bundles from the bounded query window of the committed frontier. It pins that manifest and the recent membership. The investigation view shows **Original alert**, **Recent monitoring evidence**, **Existing knowledge** and the bounded deterministic **Derived explanation** as separate sections. It does no semantic retrieval, topic expansion, model call, external search, task or campaign action.
 
-An empty KB context is an explicit unresolved gap. Later publications affect only new investigations. Similarity or co-occurrence does not establish causation or identity. A loss of any necessary dependency permanently withholds the dependent explanation. The permitted IDs and attribution stay. [Contract](monitoring.md#existing-kb-alert-investigations).
+An empty KB context is an explicit unresolved gap. Later publications affect only new investigations. Similarity or co-occurrence does not establish causation or identity. When a read finds lost support of an original dependency (an alert window, a pinned KB member or a pinned interpretation), the explanation stays withheld, also after the permission returns. A damaged stored value shows the unreadable state, and the explanation shows again after a repair. The permitted IDs and attribution stay. [Contract](monitoring.md#existing-kb-alert-investigations).
 
 ### 18.2 Deliberately publish selected recent evidence
 
-**Action/prerequisites.** A configured monitoring operator opens `/monitoring/windows/WINDOW_ID`. The operator selects **1–20 exact capture IDs** and then promotes them. By default, nothing is selected. The source deadline of the selection must still be valid under the actual UTC checks of ingestion. For an end-to-end offline exercise, use [the current-time synthetic demonstration](#163-current-time-synthetic-demonstration-for-promotion). The frozen October window does not bypass an expired inherited source deadline.
+**Action/prerequisites.** A configured monitoring operator opens the [M2](local-review.md#alert-investigation-and-promotion-m2) window view, `/monitoring/windows/WINDOW_ID`, or the link **Select captures for promotion** of the window in the inspector. The operator selects **1–20 exact capture IDs** and then **Promote selected**. By default, nothing is selected. The source deadline of the selection must still be valid under the actual UTC checks of ingestion. For an end-to-end offline exercise, use [the current-time synthetic demonstration](#163-current-time-synthetic-demonstration-for-promotion). The frozen October window does not bypass an expired inherited source deadline.
 
 With the `current_recent` and `current_window` that the recipe returns, this code explicitly chooses its one synthetic capture:
 
@@ -977,11 +977,11 @@ saved_promotion = promotion.promote(current_window["window_id"], (selected_captu
 print(saved_promotion)
 ```
 
-Record `promotion_id` and the exact links of each item to the monitoring and source run, the observation and the publication. `/monitoring/promotions/ID` is a receipt without source content. For current support, open the normal publication and query pages. For the fixture, use explicit synthetic visibility.
+Record `promotion_id` and the exact links of each item to the monitoring and source run, the observation and the publication. The receipt of the screen opens the promotion view, `/monitoring/promotions/ID`. It is a receipt without source content. For current support, open the normal publication and query pages. For the fixture, use explicit synthetic visibility.
 
 **Technical path/boundary.** In one local transaction: recent permission/membership check → ingestion evidence save with zero new requests and no retained raw transfer payload → `monitoring-x:recent-x-content-v1` mapper/`CanonicalWriter` → `KnowledgePublications` → dependency/promotion receipt. The system maps the X native content, caption and publication, and the supported source metric values. The author account, Creator and Brand or Product associations stay unknown. The promotion makes no source or model call and creates no task or campaign.
 
-Valid selected items can publish next to items that are unavailable or not in the window. Retries keep the exact receipt. Another request can reuse a logical publication that exists. The parent policy, deadline and native withdrawal directly govern the promoted canonical and KB copies, even if nobody reopens the promotion page. A second promotion cannot extend retention or reconstruct purged bodies. Unselected captures stay recent-only. [Contract](monitoring.md#selected-recent-evidence-promotion).
+Valid selected items can publish next to items that are unavailable or not in the window. Retries keep the exact receipt. Another request can reuse a logical publication that exists. The parent policy, deadline and native withdrawal directly govern the promoted canonical and KB copies, even if nobody reopens the promotion view. A second promotion cannot extend retention or reconstruct purged bodies. Unselected captures stay recent-only. [Contract](monitoring.md#selected-recent-evidence-promotion).
 
 ## 19. Configure separate periodic live X authority
 
