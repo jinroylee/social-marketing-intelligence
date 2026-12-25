@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from psycopg import Rollback
 from psycopg.pq import TransactionStatus
 
 from smi_ingestion.evidence import EvidenceError
@@ -298,7 +299,7 @@ class MonitoringHistory:
         """Return the checked point of each window of the page; no key for a metric with no installed method."""
         if series.read_points is None:
             return {}
-        given = self._called(moment, topic, tuple(samples), series.read_points) if samples else {}
+        given = self._called(moment, topic, tuple(samples), series.read_points, series) if samples else {}
         result: dict[str, dict] = {}
         for window_id, sample in samples.items():
             method_version: str | None = None if series.stored_version else series.version
@@ -307,12 +308,8 @@ class MonitoringHistory:
             elif window_id not in given:
                 point = _null_point(series.unit, codes.NOT_ASSESSED)
             else:
-                point = given[window_id]
-                if series.stored_version:
-                    point = dict(point)
-                    method_version = point.pop('method_version')
-                if not valid_point(point, series.unit):
-                    point = _null_point(series.unit, codes.POINT_UNREADABLE)
+                checked, method_version = given[window_id]
+                point = _null_point(series.unit, codes.POINT_UNREADABLE) if checked is None else checked
             if sample.status in (codes.UNAVAILABLE, codes.MISSING):
                 comparison = point['comparison']
                 if comparison['outcome'] is not None or comparison['state'] in (codes.AVAILABLE, codes.COMPARISON_NOT_ASSESSABLE):
@@ -322,16 +319,29 @@ class MonitoringHistory:
         return result
 
     @staticmethod
-    def _called(moment: RecentSnapshot, topic: dict, window_ids: tuple[str, ...], read_points: ReadPoints) -> dict | None:
-        """Call one series in a savepoint. None marks a failure or a result of a bad shape, and nothing of it is written.
+    def _called(moment: RecentSnapshot, topic: dict, window_ids: tuple[str, ...], read_points: ReadPoints,
+                series: _Series) -> dict[str, tuple[dict | None, str | None]] | None:
+        """Call one series in a savepoint and check each point. Return `(point, method version)` of each window of the result.
 
-        A lost connection is not a failure of the series: the error goes on to the caller.
+        A point is None when `valid_point` refuses it; the other points stay. None in place of the
+        result marks an error or a result of a bad shape. In each of these cases the savepoint
+        rolls back, so nothing that the series wrote stays. A lost connection is not a failure of
+        the series: the error goes on to the caller.
         """
         try:
-            with moment.connection.transaction():
-                result = read_points(moment, topic, window_ids)
-                if not isinstance(result, dict) or not all(isinstance(key, str) and key in window_ids for key in result):
+            with moment.connection.transaction() as savepoint:
+                given = read_points(moment, topic, window_ids)
+                if not isinstance(given, dict) or not all(isinstance(key, str) and key in window_ids for key in given):
                     raise TypeError('a series returns points for the given window IDs')
+                result: dict[str, tuple[dict | None, str | None]] = {}
+                for window_id, point in given.items():
+                    version = series.version
+                    if series.stored_version:
+                        point = dict(point)
+                        version = point.pop('method_version')
+                    result[window_id] = (point if valid_point(point, series.unit) else None, version)
+                if any(point is None for point, _ in result.values()):
+                    raise Rollback(savepoint)
         except Exception:
             if moment.connection.info.transaction_status == TransactionStatus.UNKNOWN:
                 raise
