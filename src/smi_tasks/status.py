@@ -30,6 +30,7 @@ OUTCOMES = frozenset({'usable_update', 'partial_update', 'no_usable_update', 'fa
 ORIGINS = frozenset({'campaign', 'assistant', 'schedule'})
 LIST_LIMIT = 100
 HEADER_LIMIT = 20
+VERSION_LENGTH = 200
 MAX_COUNT = 2**53 - 1
 LIMIT_KEYS = ('max_requests', 'max_pages', 'max_records', 'max_bytes')
 HISTORY_KEYS = ('decision', 'reason', 'decided_at', 'prior_task_id', 'prior_publication_id', 'publication_id', 'processing_complete', 'outcome')
@@ -244,6 +245,11 @@ def _allowance(value: Any) -> dict[str, Any] | None:
     return allowance
 
 
+def _version(value: Any) -> Any:
+    """A stored version text of 1 to 200 characters, else the unreadable value of that one member."""
+    return value if isinstance(value, str) and 1 <= len(value) <= VERSION_LENGTH else unreadable()
+
+
 def _plan(plan: Any, stored: dict[str, Any], coverage: Any, terminal: bool) -> Any:
     """TR2 ``plan``: the source-free projection of ``AcquisitionPlan.read`` and, for a recorded plan of a terminal task, its statement."""
     if plan is None or plan == unreadable():
@@ -251,8 +257,7 @@ def _plan(plan: Any, stored: dict[str, Any], coverage: Any, terminal: bool) -> A
     steps = [{key: step[key] for key in PLAN_STEP_KEYS} for step in plan['steps']]
     policy = plan['value_policy'] if any(step['kind'] == plan_codes.DETAIL for step in steps) else None
     version = policy.get('version') if isinstance(policy, dict) and policy != unreadable() else policy
-    if version is not None and not isinstance(version, str):
-        version = unreadable()
+    version = None if version is None else _version(version)
     return {'state': plan['state'], 'method_version': plan['method_version'], 'revision': plan['revision'], 'value_policy_version': version,
             'steps': steps, 'result_statement': _statement(plan, steps, version, stored, coverage)
             if terminal and plan['state'] == 'recorded' else None}
@@ -269,8 +274,7 @@ def _statement(plan: dict[str, Any], steps: list[dict[str, Any]], policy_version
     def pinned(value: Any, key: str) -> Any:
         if value is None:
             return None
-        text = value.get(key)
-        return text if isinstance(text, str) and value != unreadable() else unreadable()
+        return _version(value.get(key))
 
     def total(key: str) -> Any:
         values = [step[key] for step in steps]
