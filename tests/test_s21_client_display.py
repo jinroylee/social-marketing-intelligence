@@ -7,6 +7,7 @@ from pathlib import Path
 
 import h3_registry_scan
 from s21_support import DATA_KEYS, NO_COMPARISON, POINT_KEYS, ROW_KEYS
+from smi_monitoring import engagement
 from smi_monitoring.alerts.codes import VOLUME_OUTCOMES
 from smi_monitoring.history import MonitoringHistory, codes
 from smi_monitoring.semantic.method import METHOD_VERSIONS
@@ -26,12 +27,12 @@ def client():
 
 def test_e65_each_map_equals_its_owner_set():
     metrics = MonitoringHistory(None, None, None, None).metrics()
-    keys, versions = {item['metric_key'] for item in metrics}, {item['version'] for item in metrics} - {None}
+    keys, versions = {item['metric_key'] for item in metrics}, ({item['version'] for item in metrics} - {None}) | {engagement.PRODUCT_METHOD_VERSION}
     expected = {'status': codes.HISTORY_STATUSES, 'reason': codes.HISTORY_REASONS, 'pointReason': codes.POINT_REASONS, 'comparison': codes.COMPARISON_STATES, 'metric': keys,
                 'metricState': codes.METRIC_STATES, 'metricReason': {codes.METHOD_NOT_INSTALLED}, 'unit': codes.UNITS, 'version': versions, 'bound': codes.BOUNDS,
                 'sampleKind': codes.SAMPLE_KINDS, 'definition': keys}
     maps = client()['maps']
-    assert len(keys) == 4 and len(versions) == 2 and all(expected.values())
+    assert len(keys) == 4 and len(versions) == 3 and all(expected.values())
     assert {name: set(maps[name]) for name in expected} == {name: set(value) for name, value in expected.items()}
     # These two maps of M1 also hold the codes of its other views.
     assert VOLUME_OUTCOMES and set(maps['outcome']) >= VOLUME_OUTCOMES
