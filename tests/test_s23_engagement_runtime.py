@@ -5,6 +5,7 @@ simulated reply; nothing calls a provider. Each SQL change names the producer of
 """
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import psycopg
@@ -383,7 +384,7 @@ def test_e49_two_runtime_instances_give_one_assessment_and_one_alert(stack, tmp_
     h = Harness(stack, tmp_path)
     live = Live(stack, tmp_path, monkeypatch)
     collect_with_polling_only(h, live)
-    barrier, results, errors = threading.Barrier(2), [], []
+    barrier = threading.Barrier(2)
     owners = [live.owner(), live.owner()]
     for owner in owners:
         original = owner.assess
@@ -396,17 +397,12 @@ def test_e49_two_runtime_instances_give_one_assessment_and_one_alert(stack, tmp_
                 for n, owner in enumerate(owners)]
 
     def tick(rt):
-        try:
-            with rt:
-                results.append(rt.tick(RUNTIME)['components']['engagement'])
-        except Exception as error:  # noqa: BLE001 - the test reports each thread error
-            errors.append(error)
-    threads = [threading.Thread(target=tick, args=(rt,)) for rt in runtimes]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(90)
-    assert errors == []
+        with rt:
+            return rt.tick(RUNTIME)['components']['engagement']
+    # The pool re-raises the error of a thread in this thread.
+    with ThreadPoolExecutor(max_workers=len(runtimes)) as pool:
+        futures = [pool.submit(tick, rt) for rt in runtimes]
+        results = [future.result(timeout=90) for future in futures]
     assert [(c['attempted'], c['failed'], c['state']) for c in results] == [(1, 0, 'healthy'), (1, 0, 'healthy')]
     assert live.engagement_rows() == (1, 1)
     assert len(live.rows('monitoring_engagement_requests')) == 1
