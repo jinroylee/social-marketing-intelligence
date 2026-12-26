@@ -1,0 +1,91 @@
+comparison base=4e1fd3027f19a5752535dc59ecb6999ec661068b head=working-tree-and-index
+All checks passed!
+mypy 2.4.1: 15 changed Python files
+Success: no issues found in 15 source files
+import-linter 2.17
+
+╔══╗─────────▶╔╗ ╔╗      ╔╗◀───┐
+╚╣╠╝◀─────┐  ╔╝╚╗║║────▶╔╝╚╗   │
+ ║║   ╔══╦══╦╩╗╔╝║║  ╔╦═╩╗╔╝╔═╦══╗
+ ║║╔══╣╔╗║╔╗║╔╣║ ║║ ╔╬╣╔╗║║ ║│║╔═╝
+╔╣╠╣║║║╚╝║╚╝║║║╚╗║╚═╝║║║║║╚╗║═╣║
+╚══╩╩╩╣╔═╩══╩╝╚═╝╚═══╩╩╝╚╩═╩╩═╩╝
+  └──▶║║                    ▲ 
+      ╚╝────────────────────┘
+
+
+---------
+Contracts
+---------
+
+Analyzed 202 files, 963 dependencies.
+-------------------------------------
+
+I1 accounting imports no task code KEPT
+I2 campaign core imports no tasks KEPT
+I3 the answer owner imports no tasks KEPT
+I4 knowledge imports no tasks KEPT
+I5 monitoring has no campaign dependency except the shared Responses transport KEPT (2 ignored imports)
+I6 the runtime imports no review code except its CLI entry point's configurationKEPT (1 ignored import)
+I7 domain owners import no review code except the entry points' configuration KEPT (5 ignored imports)
+I8 configuration imports no entry point KEPT
+I9 lower-level ingestion imports no monitoring (direct imports) KEPT
+I10 ReviewApp imports no configuration parser or CLI adapters KEPT
+I11 schedules import no other task module at run time KEPT
+
+Contracts: 11 kept, 0 broken.
+Documentation links, physical ERD coverage and instruction symlinks passed.
+Documentation freshness passed.
+Client catalogs passed: 4230 keys in EN/KO; 1565 references checked.
+✔ read/governed/withheld envelopes and all retry kinds parse without displaying server text (22.309334ms)
+✔ malformed envelope rejected: {"api_version":2} (0.163708ms)
+✔ malformed envelope rejected: {"kind":"unknown"} (0.056584ms)
+✔ malformed envelope rejected: {"content_state":"source_free","frontier":{"x":1}} (0.052375ms)
+✔ malformed envelope rejected: {"content_state":"governed"} (0.053041ms)
+✔ malformed envelope rejected: {"checked_at":"yesterday"} (0.037042ms)
+✔ malformed envelope rejected: {"correlation_id":"secret-handle"} (0.035ms)
+✔ malformed envelope rejected: {"data":[]} (0.033083ms)
+✔ malformed envelope rejected: {"message":"server-secret"} (0.049833ms)
+✔ malformed envelope rejected: {"allowed_actions":["secret <script>"]} (0.118542ms)
+✔ malformed envelope rejected: {"request_id":"12345678-1234-1234-1234-123456789abc"} (0.061333ms)
+✔ malformed envelope rejected: {"receipt":{}} (0.042083ms)
+✔ new commands get independent IDs, exact retries retain frozen target/head/payload/ID (16.935833ms)
+✔ pre-dispatch command error can omit an unvalidated request ID (0.235166ms)
+✔ foreign destinations and redirects fail without raw text or an automatic retry (0.256541ms)
+✔ untrusted body becomes a fixed error (0.21575ms)
+✔ untrusted body becomes a fixed error (0.147625ms)
+✔ untrusted body becomes a fixed error (0.149083ms)
+✔ untrusted body becomes a fixed error (0.172667ms)
+✔ bounded response consumption cancels an oversized stream (0.423458ms)
+✔ timeout/lost command never reissues the operation (8.469834ms)
+✔ BLANK_CODE_POINTS: the frozen contract list; isBlank and utf8Bytes (1.574542ms)
+✔ initialComposer: the loaded draft is the saved text; an expired draft shows its message; no draft is empty (0.155209ms)
+✔ E70 IME: Enter with isComposing, keyCode 229 or an open composition never sends; compositionend then Enter sends (0.40825ms)
+✔ E70: Shift+Enter is a newline and sends nothing; a multi-line text sends exactly (0.115625ms)
+✔ E97 and E96: blank text (E97) and text over 4,000 bytes (E96) do not send; too long shows tooLong and saves nothing (0.268375ms)
+✔ E91: a send locks the box until the receipt; a second Enter does nothing; input while locked is refused (0.103917ms)
+✔ E89: an unknown outcome keeps the request ID and body for the same text; a changed text gets a new request ID (0.135833ms)
+✔ E92: a head conflict unlocks, keeps the text, reads the log and the next send uses the new head (0.093959ms)
+✔ E90: a send cancels the scheduled save; a send during a save waits and uses the new draft version (0.203125ms)
+✔ E71 and E94: one save after the last input, one save in flight, the newest text wins; no save of an unchanged text (E94) (0.168625ms)
+✔ E95: threadLeave and pageLeave save at once; pageLeave uses keepalive; none runs during a save or a conflict (0.094292ms)
+✔ E93: a draft conflict stops saves; keep mine reads the log and saves the local text with the server version (0.12275ms)
+✔ E93: load saved reads the log and replaces the local text with the server text (0.076833ms)
+✔ the reducer is pure: no request ID of its own, frozen state, unknown events change nothing (0.069834ms)
+✔ AC14: a leave during a draft save saves the newest text after draftSaved (0.142542ms)
+✔ E89 and E90: an exact resend waits for the draft save in flight and keeps its body (0.107917ms)
+✔ AC13, AC14, E89 and E90: each pair of a save in flight, a leave, a send, a retry, a conflict and a failed save (0.970042ms)
+✔ AC14: after sendAccepted a different stored draft gives the conflict state (0.108666ms)
+✔ AC14: a send before the stored draft is known carries no draft version (0.050375ms)
+✔ AC14 and S15-G18: no order of the events writes over the text of another tab or names a version that this tab did not observe (408.36175ms)
+✔ E89: with one lost request or response, a receipt ends a conflict of the same send, and the sent text is not the draft (476.544375ms)
+✔ AC14: a conflict choice uses only the CR2 read that it started (0.2135ms)
+✔ E93: load the stored draft together with a send starts no save of its own (0.228417ms)
+✔ E93: a draft loaded during a send stays when it equals the sent text (0.1645ms)
+✔ AC14: no order of the events with a conflict choice loses a text or lets the composer wait for nothing (2410.679792ms)
+✔ AC14: a late CR2 read does not move the head back (0.117125ms)
+✔ AC14: one receipt causes at most one extra CR2 read, also when each CR2 value is older than the receipt (0.154125ms)
+✔ mount contract: views, IDs and thread paths (1.132458ms)
+✔ not found: a malformed ID or view sends no request (42.544ms)
+✔ E38: every code of every leaf renders through the catalog in EN and KO; visited leaves equal the CONVERSATION_DISPLAY leaves (9484.833208ms)
+ℹ CONVERSATION_DISPLAY walk: 35 code leaves, 1154 renders in EN and KO
