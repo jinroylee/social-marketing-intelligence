@@ -135,7 +135,7 @@ def _knowledge_spy(purgeable):
         purgeable[dataset] -= taken
         return taken
     sets = Spy(list_sets=lambda actor, include_synthetic: [{'dataset_id': d} for d in sorted(purgeable, reverse=True)])
-    return Spy(reconcile=reconcile), sets, calls
+    return Spy(reconcile=reconcile, reconcile_support_runs=0), sets, calls
 
 
 def test_r64_a_partially_purged_dataset_resumes_at_its_cursor(stack, tmp_path):

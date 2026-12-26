@@ -515,6 +515,7 @@ CALL_SITES = {
     'evidence.reconcile_orphans': ('maintenance', COUNTS, 'AC5 stage (R1-C4)'),
     'evidence_sets.list_sets': ('maintenance', COUNTS, 'AC5 stage, inside the knowledge stage (R1-C4)'),
     'knowledge.reconcile': ('maintenance', COUNTS, 'AC5 stage (R1-C4)'),
+    'knowledge.reconcile_support_runs': ('maintenance', COUNTS, 'AC5 stage (S27)'),
     'store.record_maintenance': ('maintenance', NONE, 'no contract count rule (record write)'),
     'db.connect': ('maintenance', NONE, 'no contract count rule (lock and record connections)'),
     'alerts.method_version': (None, LIFECYCLE, 'an attribute read, not a call'),
@@ -595,7 +596,7 @@ def test_r2_c1_class_every_component_call_site_follows_its_declared_failure_rule
         'alerts': _Owner('alerts', inject, requested=frozenset(), detect={}),
         'evidence': _Owner('evidence', inject, expire=0, reconcile_orphans=0),
         'evidence_sets': _Owner('evidence_sets', inject, list_sets=[{'dataset_id': 'd1'}]),
-        'knowledge': _Owner('knowledge', inject, reconcile=0),
+        'knowledge': _Owner('knowledge', inject, reconcile=0, reconcile_support_runs=0),
     }
     rt = LocalRuntime(h.db, 'local', settings(components=('schedule', 'tasks', 'polling', 'volume', 'maintenance'),
                                               max_concurrency=1, maintenance=MaintenanceBounds(3600, 10)),

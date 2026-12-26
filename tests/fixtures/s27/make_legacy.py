@@ -39,7 +39,7 @@ from test_tasks import HUMAN, WORKER
 HERE = Path(__file__).parent
 ROOT = HERE.parents[2]
 BASE = '2f598bf80b807cba5cd3233719a988787ff4701a'
-TOKEN = '@ROOT@'
+TOKEN = '@ROOT@'  # noqa: S105 - a path placeholder, not a secret
 LIVE = replace(enabled(), profile_supplementation_authorized=True)
 
 

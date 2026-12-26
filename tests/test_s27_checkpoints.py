@@ -128,7 +128,7 @@ def pending(stack, tmp_path, monkeypatch, replies=(), *, policy=POLICY):
 
 
 def set_checkpoint(tasks, task_id, statement, *parameters):
-    execute(tasks, f'UPDATE ingestion_runs SET checkpoint={statement} WHERE id=%s', (*parameters, run_id(tasks, task_id)))
+    execute(tasks, f'UPDATE ingestion_runs SET checkpoint={statement} WHERE id=%s', (*parameters, run_id(tasks, task_id)))  # noqa: S608 - a literal of this file
 
 
 VALID = json.dumps({'policy_digest': '0' * 64, 'ranked': [1], 'omitted': []})
