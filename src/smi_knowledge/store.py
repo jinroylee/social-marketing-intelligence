@@ -20,6 +20,8 @@ from smi_ingestion.support import IngestedEvidence, SupportReference
 from .catalog import Catalog
 from .extraction import METHOD_VERSION, extract, validate_support
 
+SUPPORT_PAGE = 500  # The observations of one maintenance transaction.
+
 
 class InterpretationFailure(EvidenceError):
     """A deterministic claim failure; source/ownership/database failures stay separate."""
@@ -263,6 +265,41 @@ class KnowledgeStore:
             statuses = self.evidence.statuses(dataset_id, actor, include_synthetic=include_synthetic, connection=connection)
             withdrawn = [obs for obs, state in statuses.items() if not state["can_retain"]]
             return self._purge_withdrawn(connection, withdrawn, limit=limit)
+
+    def reconcile_support_runs(self, actor: ActorContext, *, include_synthetic: bool = False, limit: int | None = None) -> int:
+        """Purge the interpretation copies of task-built runs whose source no longer permits retention; return their number.
+
+        A task-built run has no dataset. The call reads the copies in pages of at most ``SUPPORT_PAGE`` observations in ID
+        order, each page in its own transaction, until ``limit`` copies are purged or no page is left. A synthetic source
+        without ``include_synthetic``, a source that the workspace does not have and a policy that is not readable purge
+        nothing. The run, its support and each publication membership stay. A purged copy never returns.
+        """
+        actor.require_workspace(self.workspace_id)
+        if limit is not None and (type(limit) is not int or limit < 1):
+            raise EvidenceError('invalid_maintenance_limit')
+        if type(include_synthetic) is not bool:
+            raise EvidenceError('invalid_synthetic_visibility')
+        evidence = IngestedEvidence(self.db, self.workspace_id)
+        purged, after = 0, uuid.UUID(int=0)
+        while limit is None or purged < limit:
+            with self.db.connect() as connection:
+                rows = connection.execute(
+                    "SELECT a.observation_id,array_agg(DISTINCT s.item->>'derivation_id') AS derivation_ids FROM knowledge_assertions a "
+                    'JOIN knowledge_runs r ON r.id=a.run_id LEFT JOIN LATERAL jsonb_array_elements(r.support) AS s(item) '
+                    "ON s.item->>'observation_id'=a.observation_id::text WHERE r.workspace_id=%s AND r.dataset_id IS NULL "
+                    "AND a.support_state<>'withdrawn' AND a.observation_id>%s GROUP BY a.observation_id ORDER BY a.observation_id LIMIT %s",
+                    (self.workspace_id, after, SUPPORT_PAGE)).fetchall()
+                known = evidence.known_pairs([(str(row['observation_id']), derivation) for row in rows for derivation in row['derivation_ids']],
+                                             actor, include_synthetic=include_synthetic, connection=connection)
+                if known:
+                    members = evidence.validity(tuple(dict(known).items()), actor, include_synthetic=include_synthetic,
+                                                connection=connection)['members']
+                    lost = [identity for identity, member in members.items() if member['readable'] and not member['can_retain']]
+                    purged += self._purge_withdrawn(connection, lost, limit=None if limit is None else limit - purged)
+            if len(rows) < SUPPORT_PAGE:
+                break
+            after = rows[-1]['observation_id']
+        return purged
 
     def _purge_withdrawn(self, connection, observation_ids, *, limit=None):
         if not observation_ids:

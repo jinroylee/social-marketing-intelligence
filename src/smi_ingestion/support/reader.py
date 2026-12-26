@@ -268,6 +268,30 @@ class IngestedEvidence:
                 if fields != len(reference.assertion_ids) or metrics != len(reference.metric_ids):
                     raise EvidenceError('invalid_support_reference')
 
+    def known_pairs(self, references, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> tuple[tuple[str, str], ...]:
+        """Return the ``(observation_id, derivation_id)`` pairs that the workspace has, in the given order.
+
+        A maintenance caller drops the other pairs, and without ``include_synthetic`` the synthetic pairs, before
+        ``validity``, which refuses its whole selection for one such pair. No source value or policy is read. A text that
+        is not a canonical UUID is not a known pair.
+        """
+        actor.require_workspace(self.workspace_id)
+        pairs = []
+        for observation_id, derivation_id in references:
+            try:
+                if str(uuid.UUID(observation_id)) == observation_id and str(uuid.UUID(derivation_id)) == derivation_id:
+                    pairs.append((observation_id, derivation_id))
+            except (ValueError, TypeError, AttributeError):
+                continue
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            rows = connection.execute(
+                'SELECT o.id,d.id AS derivation_id FROM jsonb_to_recordset(%s) AS x(observation_id uuid,derivation_id uuid) '
+                'JOIN source_observations o ON o.id=x.observation_id JOIN derivations d ON d.id=x.derivation_id AND d.observation_id=o.id '
+                'JOIN ingestion_runs r ON r.id=o.run_id WHERE r.workspace_id=%s AND (NOT o.synthetic OR %s)',
+                (Jsonb([{'observation_id': o, 'derivation_id': d} for o, d in pairs]), self.workspace_id, include_synthetic)).fetchall()
+        known = {(str(row['id']), str(row['derivation_id'])) for row in rows}
+        return tuple(pair for pair in pairs if pair in known)
+
     def validity(self, references, actor: ActorContext, *, include_synthetic: bool = False, connection=None,
                  display_ids=None) -> dict[str, Any]:
         """Return content-free current state of exact ``(observation_id, derivation_id)`` pairs.
