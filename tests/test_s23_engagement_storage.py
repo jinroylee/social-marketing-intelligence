@@ -5,6 +5,7 @@ Each SQL change names the producer of the row it changes. Bulk rows copy a row t
 """
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
 
@@ -144,21 +145,16 @@ def test_e135_g17_an_unknown_or_foreign_window(env, stack, tmp_path):
 
 def test_e48_two_threads_at_the_workspace_lock(env):
     owner = env.owner()
-    barrier, results, errors = threading.Barrier(2), {}, []
+    barrier = threading.Barrier(2)
 
     def call(request_id):
-        try:
-            barrier.wait(timeout=30)
-            results[request_id] = assess(owner, env.w, env.b, request_id)
-        except Exception as error:  # noqa: BLE001 - the test reports each thread error
-            errors.append(error)
+        barrier.wait(timeout=30)
+        return assess(owner, env.w, env.b, request_id)
 
-    threads = [threading.Thread(target=call, args=(name,)) for name in ('R1', 'R2')]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(60)
-    assert errors == []
+    # The pool re-raises the error of a thread in this thread.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = {name: pool.submit(call, name) for name in ('R1', 'R2')}
+        results = {name: future.result(timeout=60) for name, future in futures.items()}
     assert sorted(result['status'] for result in results.values()) == ['assessed', 'duplicate']
     assert len({result['assessment']['assessment_id'] for result in results.values()}) == 1
     assert env.table_rows() == {'monitoring_engagement_assessments': 1, 'monitoring_engagement_requests': 2, 'monitoring_engagement_alerts': 1}

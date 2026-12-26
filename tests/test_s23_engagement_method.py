@@ -39,8 +39,9 @@ def test_the_definition_has_exactly_eleven_fields_and_no_default():
     assert asdict(D) == D_FIELDS
     with pytest.raises(TypeError):
         EngagementDefinition(**{key: value for key, value in D_FIELDS.items() if key != 'minimum_ratio'})
+    frozen_field = 'minimum_ratio'
     with pytest.raises(AttributeError):
-        D.minimum_ratio = 3  # type: ignore[misc]
+        setattr(D, frozen_field, 3)
 
 
 @pytest.mark.parametrize(('field', 'inner', 'outer'), [

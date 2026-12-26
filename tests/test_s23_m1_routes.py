@@ -7,6 +7,7 @@ live-shaped builder. Each SQL change names the producer of the row that it chang
 
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import uuid
 from dataclasses import replace
 from datetime import timedelta
@@ -153,22 +154,16 @@ def test_e147_one_request_uuid_names_one_row_of_each_command(env):
 
 
 def _threads(*calls):
-    barrier, results, errors = threading.Barrier(len(calls)), [None] * len(calls), []
+    barrier = threading.Barrier(len(calls))
 
-    def run(index, call):
-        try:
-            barrier.wait(timeout=30)
-            results[index] = call()
-        except Exception as error:  # noqa: BLE001 - the test reports each thread error
-            errors.append(error)
+    def run(call):
+        barrier.wait(timeout=30)
+        return call()
 
-    threads = [threading.Thread(target=run, args=(index, call)) for index, call in enumerate(calls)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=60)
-    assert errors == []
-    return results
+    # The pool re-raises the error of a thread in this thread.
+    with ThreadPoolExecutor(max_workers=len(calls)) as pool:
+        futures = [pool.submit(run, call) for call in calls]
+        return [future.result(timeout=60) for future in futures]
 
 
 def test_e148_mc7_and_the_runtime_at_once_give_one_assessment(env):
