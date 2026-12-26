@@ -586,3 +586,96 @@ A script checked the 621 backticked names of the contract against `src`, `tools`
 - `docs/adr/0026` keeps "The installed table count is 98" (a dated S26 record; S23-D9).
 - `implementation-roadmap/source/verify_plan.py` fails at the base too (a missing `src/smi_review/static/review.js`); not changed.
 - One `# noqa: S608` (fixed table names) stays in `tests/test_s23_engagement_storage.py:544`; the guard does not report it.
+
+## Gate fix 1 (S23-gf1; decision S23-D10)
+
+The holdout tests ran against `ad94f8d5`. Decision S23-D10 lists three facts. Start head `9b53cf03`; no merge of coord. Gate-fix head `beada6f7`.
+
+Commits:
+
+| Commit | Subject |
+|---|---|
+| 7366928e | test(S23): each engagement exclusion sentence names its method and the S23 traceability state cells name S23 (S23-D10) |
+| 46a1b675 | docs(S23): the combined-metric sentence names the engagement method and PROP-33 and R2-STREAM state S23 installed (S23-D10) |
+| f02aba07 | test(S23): an incomplete live window with no recorded retrieval time gives both limitations (S23-D10, E24) |
+| beada6f7 | chore(scratch): S23 contract AC3 line for an incomplete live window with no retrieval time (S23-D10) |
+
+Items:
+1. E110 (S23-D10 (2)): `docs/monitoring.md:145` now has "The recent module and the [engagement method](#matched-age-native-engagement) synthesize no combined engagement metric, and the engagement method reads only `like_count`." A search of every sentence that excludes a combined, synthetic or composite engagement metric (all of `docs/`, `implementation-roadmap/traceability.md`, the AGENTS.md files) found no other instance. `docs/monitoring.md:200` and `docs/user-guide.md:915` name the volume method in the same sentence; `docs/knowledge.md` does not mention engagement. The test `test_e110_…` (my own S23 file) now requires `volume method` or `engagement method` in each sentence. It failed at `7366928e` and passes at `46a1b675`.
+2. Traceability (S23-D10 (3)): the "Installed foundation" cell of PROP-33 and R2-STREAM names S23 as installed, in `implementation-roadmap/traceability.md`, `traceability.json` (`foundation`) and `source/plan_source.json` (`built_foundations`, two new keys after FR-C02). The new test `test_ac14_the_state_cell_of_each_s23_traceability_row_names_s23_installed` checks the column header, the three rows FR-C02, PROP-33 and R2-STREAM, and that the three files agree. It failed at `7366928e` (PROP-33) and passes at `46a1b675`.
+3. Contract (S23-D10 (1)): one line in the AC3 window-limitation list of `.scratch/pilot-roadmap/contracts/S23-contract.md`. No code change. The new test `test_e24_d10_an_incomplete_live_window_with_no_recorded_retrieval_time` (E24's window with `acquisition.retrieved_at` removed) gives `['collection_incomplete', 'measurement_time_unknown']`. It passed at once: it records the installed behaviour.
+
+No existing test changed in this gate fix. The two changed test files are new S23 files.
+
+Exact lines (`git diff -U0 9b53cf03 beada6f7`):
+
+```diff
+--- a/.scratch/pilot-roadmap/contracts/S23-contract.md
++++ b/.scratch/pilot-roadmap/contracts/S23-contract.md
+@@ -70,0 +71 @@ Window limitations (each window alone; these are the window-level codes of AC10)
++- Both together (S23-D10, AC3, E24): LIVE_PAGE and an `incomplete` live window with no recorded `metrics_retrieved_at` give `collection_incomplete` and `measurement_time_unknown` together. E24 gives only `collection_incomplete` because its window has a recorded `metrics_retrieved_at`.
+--- a/docs/monitoring.md
++++ b/docs/monitoring.md
+@@ -145 +145 @@ Metrics have X-specific meanings:
+-They are nonnegative integers up to 10^15. They are not unique audience (the number of distinct people who saw a post), sentiment, sales or engagement that is comparable across sources. Engagement is the set of user interactions with a post, for example likes, reposts and replies. The recent module synthesizes no combined engagement metric. The [engagement method](#matched-age-native-engagement) reads only `like_count`.
++They are nonnegative integers up to 10^15. They are not unique audience (the number of distinct people who saw a post), sentiment, sales or engagement that is comparable across sources. Engagement is the set of user interactions with a post, for example likes, reposts and replies. The recent module and the [engagement method](#matched-age-native-engagement) synthesize no combined engagement metric, and the engagement method reads only `like_count`.
+--- a/implementation-roadmap/source/plan_source.json
++++ b/implementation-roadmap/source/plan_source.json
+@@ -2696,0 +2697,2 @@
++    "PROP-33": "Versioned bounded methods installed; broader analytics stack future options. S23 installs the matched-age native engagement method (matched-age-engagement-live-page-v1 in the product).",
++    "R2-STREAM": "Recent timeline and volume/controversy reads; no metric history projection. S23 installs the matched-age native engagement method and its matched_age_likes history series (matched-age-engagement-live-page-v1 in the product).",
+--- a/implementation-roadmap/traceability.json
++++ b/implementation-roadmap/traceability.json
+@@ -1783 +1783 @@
+-    "foundation": "Versioned bounded methods installed; broader analytics stack future options",
++    "foundation": "Versioned bounded methods installed; broader analytics stack future options. S23 installs the matched-age native engagement method (matched-age-engagement-live-page-v1 in the product).",
+@@ -2078 +2078 @@
+-    "foundation": "Recent timeline and volume/controversy reads; no metric history projection",
++    "foundation": "Recent timeline and volume/controversy reads; no metric history projection. S23 installs the matched-age native engagement method and its matched_age_likes history series (matched-age-engagement-live-page-v1 in the product).",
+--- a/implementation-roadmap/traceability.md
++++ b/implementation-roadmap/traceability.md
+@@ -108 +108 @@ S18 note (planning snapshot, not a row update): S18 installs the graph screen at
+-| PROP-33 | Parquet/DuckDB/versioned Python/SQL/inference; warehouse or serving after measured workload need | Versioned bounded methods installed; broader analytics stack future options | A marketer can inspect an engagement spike based on comparable native metric observations rather than a volume proxy. | Proposed measurement and future analytics | Actual live/provider or named human acceptance remains independent of build. | [src/smi_monitoring/alerts/store.py](../src/smi_monitoring/alerts/store.py), [src/smi_monitoring/recent/store.py](../src/smi_monitoring/recent/store.py), [tests/test_recent_monitoring.py](../tests/test_recent_monitoring.py) | Versioned analysis methods; future analytics technology after workload need | smi_monitoring quantitative methods own calculations; ingestion/recent own metric evidence and acquisition capability | [S23: Detect supported engagement changes with comparable measurement ages](specs/23-engagement-anomalies.md), [S24: Detect provisional semantic shifts with a comparable baseline](specs/24-semantic-shift.md), [S44: Measure actual outcomes and rule-based attribution](specs/44-outcomes-attribution.md), [S45: Estimate incremental effect only under an accepted causal design](specs/45-causal-measurement.md) | [S23-A01](specs/23-engagement-anomalies.md#s23-a01), [S24-A01](specs/24-semantic-shift.md#s24-a01), [S44-A01](specs/44-outcomes-attribution.md#s44-a01), [S45-A01](specs/45-causal-measurement.md#s45-a01). Required observable states: No commerce outcome, causal lift or serving-stack claim |
++| PROP-33 | Parquet/DuckDB/versioned Python/SQL/inference; warehouse or serving after measured workload need | Versioned bounded methods installed; broader analytics stack future options. S23 installs the matched-age native engagement method (matched-age-engagement-live-page-v1 in the product). | A marketer can inspect an engagement spike based on comparable native metric observations rather than a volume proxy. | Proposed measurement and future analytics | Actual live/provider or named human acceptance remains independent of build. | [src/smi_monitoring/alerts/store.py](../src/smi_monitoring/alerts/store.py), [src/smi_monitoring/recent/store.py](../src/smi_monitoring/recent/store.py), [tests/test_recent_monitoring.py](../tests/test_recent_monitoring.py) | Versioned analysis methods; future analytics technology after workload need | smi_monitoring quantitative methods own calculations; ingestion/recent own metric evidence and acquisition capability | [S23: Detect supported engagement changes with comparable measurement ages](specs/23-engagement-anomalies.md), [S24: Detect provisional semantic shifts with a comparable baseline](specs/24-semantic-shift.md), [S44: Measure actual outcomes and rule-based attribution](specs/44-outcomes-attribution.md), [S45: Estimate incremental effect only under an accepted causal design](specs/45-causal-measurement.md) | [S23-A01](specs/23-engagement-anomalies.md#s23-a01), [S24-A01](specs/24-semantic-shift.md#s24-a01), [S44-A01](specs/44-outcomes-attribution.md#s44-a01), [S45-A01](specs/45-causal-measurement.md#s45-a01). Required observable states: No commerce outcome, causal lift or serving-stack claim |
+@@ -121 +121 @@ S18 note (planning snapshot, not a row update): S18 installs the graph screen at
+-| R2-STREAM | Current-highlighted metric stream with exact selected-window support | Recent timeline and volume/controversy reads; no metric history projection | Live X windows state their saturation and receipt-time bounds truthfully and, under an accepted W02, produce honest live volume and controversy outcomes inside ADR 0023's one-page rule. | Monitoring time-series/chart/table/latest and selected-window evidence | Actual live/provider or named human acceptance remains independent of build. | [src/smi_monitoring/polling/route.py](../src/smi_monitoring/polling/route.py), [src/smi_monitoring/recent/store.py](../src/smi_monitoring/recent/store.py), [src/smi_monitoring/alerts/store.py](../src/smi_monitoring/alerts/store.py) | M1 bounded windows/status/native metrics/denominators/method/baseline/current policy | smi_monitoring.recent owns window projections; smi_monitoring.alerts and smi_monitoring.semantic own the new live-page method versions | [S19: Make live X windows comparable: saturation, receipt-time bounds and live-page method eligibility](specs/19-monitoring-depth-and-timing.md), [S21: Plot current and selected monitoring windows without fabricated data](specs/21-monitoring-history.md), [S23: Detect supported engagement changes with comparable measurement ages](specs/23-engagement-anomalies.md), [S24: Detect provisional semantic shifts with a comparable baseline](specs/24-semantic-shift.md), [S25: Check graph, chart, campaign and chat interaction in a real browser](specs/25-interaction-checkpoint.md) | [S19-A01](specs/19-monitoring-depth-and-timing.md#s19-a01), [S21-A01](specs/21-monitoring-history.md#s21-a01), [S23-A01](specs/23-engagement-anomalies.md#s23-a01), [S24-A01](specs/24-semantic-shift.md#s24-a01), [S25-A01](specs/25-interaction-checkpoint.md#s25-a01). Required observable states: Normal, partial, empty, unavailable and stale-response behavior in the production contract |
++| R2-STREAM | Current-highlighted metric stream with exact selected-window support | Recent timeline and volume/controversy reads; no metric history projection. S23 installs the matched-age native engagement method and its matched_age_likes history series (matched-age-engagement-live-page-v1 in the product). | Live X windows state their saturation and receipt-time bounds truthfully and, under an accepted W02, produce honest live volume and controversy outcomes inside ADR 0023's one-page rule. | Monitoring time-series/chart/table/latest and selected-window evidence | Actual live/provider or named human acceptance remains independent of build. | [src/smi_monitoring/polling/route.py](../src/smi_monitoring/polling/route.py), [src/smi_monitoring/recent/store.py](../src/smi_monitoring/recent/store.py), [src/smi_monitoring/alerts/store.py](../src/smi_monitoring/alerts/store.py) | M1 bounded windows/status/native metrics/denominators/method/baseline/current policy | smi_monitoring.recent owns window projections; smi_monitoring.alerts and smi_monitoring.semantic own the new live-page method versions | [S19: Make live X windows comparable: saturation, receipt-time bounds and live-page method eligibility](specs/19-monitoring-depth-and-timing.md), [S21: Plot current and selected monitoring windows without fabricated data](specs/21-monitoring-history.md), [S23: Detect supported engagement changes with comparable measurement ages](specs/23-engagement-anomalies.md), [S24: Detect provisional semantic shifts with a comparable baseline](specs/24-semantic-shift.md), [S25: Check graph, chart, campaign and chat interaction in a real browser](specs/25-interaction-checkpoint.md) | [S19-A01](specs/19-monitoring-depth-and-timing.md#s19-a01), [S21-A01](specs/21-monitoring-history.md#s21-a01), [S23-A01](specs/23-engagement-anomalies.md#s23-a01), [S24-A01](specs/24-semantic-shift.md#s24-a01), [S25-A01](specs/25-interaction-checkpoint.md#s25-a01). Required observable states: Normal, partial, empty, unavailable and stale-response behavior in the production contract |
+--- a/tests/test_s23_engagement_docs.py
++++ b/tests/test_s23_engagement_docs.py
+@@ -5,0 +6 @@ The expected names and numbers are literals of the contract, not values that the
++import json
+@@ -84 +85,2 @@ def test_e110_each_engagement_exception_sentence_names_its_method():
+-        assert 'The volume method' in sentence or 'The recent module' in sentence, sentence
++        # S23-D10 (2): the method is named in the same sentence, not in the next one.
++        assert 'The volume method' in sentence or 'engagement method' in sentence, sentence
+@@ -99,0 +102,12 @@ def test_e111_each_old_sentence_names_the_installed_method_or_the_coded_negative
++def test_ac14_the_state_cell_of_each_s23_traceability_row_names_s23_installed():
++    """S23-D10 (3): FR-C02, PROP-33 and R2-STREAM name S23 as installed in the "Installed foundation" cell; the JSON mirrors agree."""
++    rows = {line.split(' | ')[0].removeprefix('| '): line.split(' | ') for line in read('implementation-roadmap/traceability.md').splitlines()
++            if line.startswith('| ')}
++    assert rows['ID'][2] == 'Installed foundation'
++    trace = {row['id']: row for row in json.loads(read('implementation-roadmap/traceability.json')) if isinstance(row, dict) and 'id' in row}
++    built = json.loads(read('implementation-roadmap/source/plan_source.json'))['built_foundations']
++    for key in ('FR-C02', 'PROP-33', 'R2-STREAM'):
++        state = rows[key][2]
++        assert re.search(r'S23 installs the matched-age (native )?engagement method', state), (key, state)
++        assert trace[key]['foundation'] == state == built[key], key
++
+--- a/tests/test_s23_engagement_limits.py
++++ b/tests/test_s23_engagement_limits.py
+@@ -117,0 +118,8 @@ def test_e24_an_incomplete_live_window(stack, tmp_path):
++def test_e24_d10_an_incomplete_live_window_with_no_recorded_retrieval_time(stack, tmp_path):
++    # S23-D10 (1): with no recorded `retrieved_at`, each live member has an unknown time as well.
++    env = Engagement(stack, tmp_path)
++    b, w = env.live_pair()
++    env.sql("UPDATE monitoring_windows SET acquisition=jsonb_set(acquisition,'{returned_records}','4') - 'retrieved_at' WHERE id=%s", w)
++    assert assess(env.owner(version=LIVE_PAGE), w, b)['limitations'] == ['collection_incomplete', 'measurement_time_unknown']
++
++
+```
+
+Checks (all database commands through `dbtest_lock.sh --env-db H2_IMPLEMENTOR2_DB`; no full pytest run, as the ticket says):
+- Focused: all 15 `tests/test_*docs*.py` files, `tests/test_s20_enablement.py`, `tests/test_graph_docs.py` and `tests/test_s23_engagement_limits.py`: 559 passed.
+- `tools/check_docs.py`: "Documentation links, physical ERD coverage and instruction symlinks passed." and "Documentation freshness passed."
+- `check.py --static --base HEAD` at `beada6f7`: exit 0. ruff "All checks passed!"; mypy stage 0 changed files (no Python file under `src/` or `tools/` changed); "Contracts: 11 kept, 0 broken."; docs pass; "Client catalogs passed: 4447 keys in EN/KO"; Node 993 tests, 993 pass, 0 fail, 0 cancelled.
+- Recorder `--base 4daf748fb05e375a93d1c20d00dddacedb2e85ce --label S23-gf1` at `beada6f7`: `.scratch/pilot-roadmap/harness/check-records/beada6f7085a-1798310642557591000-775ed35925c645c0ba9e398a34876818.json`. `CHECK_FAILED`, exit 1, at the guard. `valid` true, `source_unchanged` true. Diagnostics: 49 TEST_CHANGE, 25 ASSERTION_CHANGE, 8 PROTECTED_CHANGE (the same as at `ad94f8d5`).

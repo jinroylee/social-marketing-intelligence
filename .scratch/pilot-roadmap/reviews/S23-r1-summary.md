@@ -32,3 +32,12 @@ Tests:
 - **History.** The series `matched_age_likes` gives one point for each window when the owner is configured.
 - **Screen.** The M1 screen has the engagement form, list and detail in EN and KO. The form reducer has `assessEngagement`. The model checker covers it, with five new mutations.
 - **Inbox.** Engagement alerts show in the inbox.
+
+## Gate fix 1
+
+Gate-fix head `beada6f7`.
+
+- `docs/monitoring.md`: the sentence that excludes a combined engagement metric names the engagement method.
+- `implementation-roadmap/traceability.md`, `traceability.json`, `source/plan_source.json`: the Installed foundation cell of PROP-33 and R2-STREAM names S23 as installed.
+- `.scratch/pilot-roadmap/contracts/S23-contract.md`: one AC3 line. An incomplete live window with no recorded `metrics_retrieved_at` gives `collection_incomplete` and `measurement_time_unknown` together.
+- Tests: `tests/test_s23_engagement_docs.py` (E110 requires the method in the same sentence; a new traceability state test) and `tests/test_s23_engagement_limits.py` (a new E24 variant with no recorded retrieval time).
