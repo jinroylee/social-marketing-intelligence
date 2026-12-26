@@ -24,7 +24,7 @@ These modules own the physical schemas:
 
 A campaign is a marketing effort in which a brand asks creators to promote a product. In this system, a campaign is an internal planning record that a marketer (the end user) creates. A creator is a person, group or organization that publishes content on social platforms. Monitoring (market monitoring) is the continuous observation of public social media evidence about a market. Monitoring is independent of campaigns. The [glossary](../GLOSSARY.md) gives the full definitions of these terms.
 
-The diagrams cover all 98 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
+The diagrams cover all 101 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
 
 ```mermaid
 erDiagram
@@ -601,6 +601,10 @@ erDiagram
     monitoring_windows |o--o{ monitoring_volume_assessments : baseline
     monitoring_volume_assessments ||--|{ monitoring_detection_requests : reopens
     monitoring_volume_assessments ||--o| monitoring_alerts : alerts
+    monitoring_windows ||--o{ monitoring_engagement_assessments : engagement_detection
+    monitoring_windows |o--o{ monitoring_engagement_assessments : engagement_baseline
+    monitoring_engagement_assessments ||--|{ monitoring_engagement_requests : reopens
+    monitoring_engagement_assessments ||--o| monitoring_engagement_alerts : alerts
     monitoring_windows ||--o{ monitoring_semantic_assessments : semantic_input
     cost_operations |o--o| monitoring_semantic_assessments : meters
     monitoring_semantic_assessments ||--|{ monitoring_semantic_requests : reopens
@@ -741,6 +745,32 @@ erDiagram
         uuid notification_id
         timestamptz created_at
     }
+    monitoring_engagement_assessments {
+        uuid id PK
+        text workspace_id
+        uuid detection_window_id FK
+        uuid baseline_window_id FK
+        text pair_digest
+        jsonb method
+        text input_digest
+        text outcome
+        jsonb limitations
+        text recorded_by
+        text actor_kind
+        timestamptz recorded_at
+    }
+    monitoring_engagement_requests {
+        text workspace_id PK
+        text request_id PK
+        text request_digest
+        uuid assessment_id FK
+    }
+    monitoring_engagement_alerts {
+        uuid id PK
+        uuid assessment_id FK,UK
+        uuid notification_id UK
+        timestamptz created_at
+    }
     monitoring_x_withdrawals {
         text workspace_id PK
         text native_id PK
@@ -758,6 +788,8 @@ The [quantitative alert schema](../src/smi_monitoring/alerts/schema.sql) pins ex
 This schema stores no copied caption, metric or numerical comparison. Current claims reopen the original windows through a public read of the recent owner. This read uses the transaction of the caller and occurs under the policy lock of the owner. Thus, a source denial, expiry or withdrawal hides the whole comparison but keeps the history.
 
 The alert owner does not read task tables or recent tables privately. Notifications go into the browser inbox through public composition. See [the quantitative contract](monitoring.md#configured-quantitative-volume-assessments) for the finite caps on history and requests.
+
+S23 note: the [engagement schema](../src/smi_monitoring/engagement/schema.sql) adds three tables and changes no installed table. `monitoring_engagement_assessments` pins the detection window, the nullable baseline window, the pair digest, the method document (the version and the eleven fields of the definition), the input digest, the outcome (`significant_change`, `no_change` or `not_assessable`), the limitations and the attribution. Uniqueness on workspace and pair digest gives one assessment for one pair and method document. `monitoring_engagement_requests` keeps one receipt for each workspace and request ID. `monitoring_engagement_alerts` has one alert and one unique notification ID for each `significant_change` assessment, in the same transaction. The tables store no metric value, text, author or native ID: a read calculates the median likes again from the current windows. See [the engagement contract](monitoring.md#matched-age-native-engagement).
 
 The [semantic schema](../src/smi_monitoring/semantic/schema.sql) pins these items:
 
@@ -894,7 +926,7 @@ erDiagram
 
 `runtime_instances` has one row for each started process. The row keeps the configured automation, the configuration digest, the enabled components, the interval, the PostgreSQL backend that holds the instance session lock, the heartbeat, the last tick and the last tick with zero failed items. A clean stop sets `stopped_at`. A process death leaves `stopped_at` empty and releases the session lock, so health reports the instance as `stale`.
 
-`runtime_component_states` has one row for each component name of each instance: `schedule`, `tasks`, `polling`, `volume` and `maintenance`. The state and the reason come from the closed runtime registry. A disabled component has the state `disabled`.
+`runtime_component_states` has one row for each component name of each instance: `schedule`, `tasks`, `polling`, `volume`, `engagement` and `maintenance`. The state and the reason come from the closed runtime registry. A disabled component has the state `disabled`.
 
 `runtime_maintenance_runs` records each maintenance run with its counts of changed items, `remaining` and the dataset cursor of the knowledge stage. The newest successful run sets the next maintenance time. None of these tables has a JSON column, a source value, a payload path, a DSN or a credential.
 
@@ -2032,7 +2064,7 @@ Owner: [`smi_assistant.conversations`](../src/smi_assistant/conversations/schema
 | `turn_context_members` | One prior turn that the context window of a turn examined: its position, turn and ordinal, the disposition and reason, the item bytes and the answer ID that was fixed at preparation. It holds no copy of the prior question. | Turn 1 is `included` in the context of turn 2. A long older turn is `omitted` with `context_byte_limit`. |
 | `conversation_drafts` | The one unsent composer text of a thread, with its own version, the save and expiry times and the request identity of the last save. | The marketer types a note and leaves. The note is there after a server restart until the draft retention ends. |
 
-### Recent X evidence, alerts and context — 14 tables
+### Recent X evidence, alerts and context — 17 tables
 
 | Table | Purpose | Example |
 | --- | --- | --- |
@@ -2046,6 +2078,9 @@ Owner: [`smi_assistant.conversations`](../src/smi_assistant/conversations/schema
 | `monitoring_volume_assessments` | The source-free configured method, the exact pair, and the outcome and limitations | The assessment keeps a missing baseline and makes no spike claim. A spike is a sudden increase in post volume. |
 | `monitoring_detection_requests` | An exact retry receipt for actor, input and configuration | A repeated browser request reopens its assessment. |
 | `monitoring_alerts` | Atomic identities of the volume alert and the durable local notification | A supported threshold crossing in the sample shows one time in the inbox. |
+| `monitoring_engagement_assessments` | The source-free engagement method document and definition, the exact pair, the input digest, and the outcome and limitations | A median of 3 likes that becomes 15 likes at one post age is a sample signal, not population growth. |
+| `monitoring_engagement_requests` | An exact retry receipt for actor and input | A repeated MC7 request reopens its assessment. |
+| `monitoring_engagement_alerts` | Atomic identities of the engagement alert and the durable local notification | The inbox shows one "X engagement alert" for a crossing. |
 | `monitoring_semantic_assessments` | The exact original window, all prepared input IDs and the digest, the method, model and bounds, a no-reissue claim, fixed positions and spans, and usage | A provisional signal of a possible quality controversy has no baseline and no verified controversy claim. |
 | `monitoring_semantic_requests` | An exact retry identity for actor, window and configuration | A retry cannot call the model again. |
 | `monitoring_semantic_alerts` | Atomic identities of the semantic alert and a unique local notification | A distinct semantic inbox message survives as unavailable history after the loss of any input. |
@@ -2121,7 +2156,7 @@ Owner: [`smi_runtime`](../src/smi_runtime/schema.sql).
 | Table | What one row stores | Example |
 | --- | --- | --- |
 | `runtime_instances` | One started runtime process: the automation, the configuration digest, the enabled components, the interval, the PostgreSQL backend that holds the session lock, the heartbeat, the tick times and the stop time. | A process that starts with a 60-second interval writes one row; a clean stop sets `stopped_at`. |
-| `runtime_component_states` | The state of one component (`schedule`, `tasks`, `polling`, `volume` or `maintenance`) of one instance, with the reason and the attempt, success and due times. | A disabled `polling` component has the state `disabled`. |
+| `runtime_component_states` | The state of one component (`schedule`, `tasks`, `polling`, `volume`, `engagement` or `maintenance`) of one instance, with the reason and the attempt, success and due times. | A disabled `polling` component has the state `disabled`. |
 | `runtime_maintenance_runs` | One maintenance run of one instance, with its counts of changed items, `remaining` and the dataset cursor of the knowledge stage. | A run that purges two interpretations records `purged_interpretations = 2`. |
 
 ### Literal retrieval storage

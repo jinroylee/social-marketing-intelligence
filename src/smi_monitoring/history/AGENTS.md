@@ -12,6 +12,8 @@ Modules:
 
 `register(method_key, version, read_points, unit=...)` adds one series at composition time. `read_points(moment, topic, window_ids)` gets only the window IDs of the page and returns one point, without `method_version`, for each window that it can assess; this owner adds the registered version (S21-R1-C7). It does no external I/O. It runs in a savepoint: an error or a result of another shape gives `point_unreadable` for its windows, and nothing that it wrote stays. A point that `valid_point` refuses gives `point_unreadable` for its window only: the other points stay, and nothing that the series wrote stays (S21-R1-C4). A lost database connection goes on to the caller.
 
+The installed registered series is `matched_age_likes` (S23): `ReviewApp` registers it with the version `PRODUCT_METHOD_VERSION` of `smi_monitoring.engagement`, the unit `likes` and `read_points = EngagementAlerts.points`, only when the engagement owner is configured. Otherwise it stays `unavailable` with `method_not_installed`. `coded_negative_share` has no method. This owner does not import the engagement owner, and `POINT_REASONS` does not change.
+
 Invariants:
 
 - Lost support has priority over a document that cannot be read. A window in one of these two states has no value, no count and no support ID.

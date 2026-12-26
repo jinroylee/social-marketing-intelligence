@@ -1,6 +1,6 @@
 # Matched-age native engagement history
 
-Own `EngagementAlerts`, `EngagementDefinition`, the engagement assessments, their request receipts and the retained alert and local notification of each assessment (S23). This owner compares the median native likes of distinct X posts in one age band between a baseline window and a detection window. Read [the S23 contract](../../../.scratch/pilot-roadmap/contracts/S23-contract.md) and [the volume guidance](../alerts/AGENTS.md) before you change the sample, the decision, a request rule or a read.
+Own `EngagementAlerts`, `EngagementDefinition`, the engagement assessments, their request receipts and the retained alert and local notification of each assessment (S23). This owner compares the median native likes of distinct X posts in one age band between a baseline window and a detection window. Read [the engagement contract](../../../docs/monitoring.md#matched-age-native-engagement), [the S23 contract](../../../.scratch/pilot-roadmap/contracts/S23-contract.md) and [the volume guidance](../alerts/AGENTS.md) before you change the sample, the decision, a request rule or a read.
 
 Modules:
 
@@ -21,7 +21,7 @@ Invariants:
 
 - Native post identity is the exact `native_id` string. `0000123` and `123` are two posts. Do not remove leading zeros. Do not compare numbers.
 - One native post gives at most one sample member: its chosen capture. The chosen capture is the in-band capture with a body and the newest measurement time, then the smallest `capture_id`, then the smallest observation UUID, in code-point order. `support_ids` are observation UUIDs, sorted in code-point order. A `capture_id` is never a support ID.
-- The measurement time is `metric_measured_at`. Under `LIVE_PAGE`, a live window uses its `metrics_retrieved_at`, which is an upper bound. The age is an integer count of microseconds. The offset of a stored time and the time zone of the session do not change it.
+- The measurement time is `metric_measured_at`. Under `LIVE_PAGE`, a `complete_sample` live window uses its `metrics_retrieved_at`, which is an upper bound, and the comparison gets the label `young_age`. The age is an integer count of microseconds. The offset of a stored time and the time zone of the session do not change it.
 - Only the key `like_count` in `body.metrics` gives a value. Do not read `missing_fields`.
 - The comparability rule of a pair is `smi_monitoring.alerts.store.comparability`. Call it through the module. Do not copy it.
 - The damage rule is `engagement_damaged`: `window_damaged` of the recent owner, a cadence that is not an integer from 1 to 1,440, a `route` that is not a string or a `synthetic` value that is not a boolean. Damage is not a limitation. `assess` raises `StateUnreadable` and writes no row. A read gives a null comparison and does not fail.

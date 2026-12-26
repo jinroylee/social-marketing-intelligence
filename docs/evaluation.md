@@ -93,6 +93,8 @@ The usefulness of follow-up questions, the composer behavior with Korean and Jap
 
 The S1 spending screen shows recorded accounting metadata, not commercial charges. A configured scope is the selection of a trusted definition by the spending operator; it is not evidence that a rate is correct or that a bill is complete. The EN/KO screen text, the layout and the focus behaviour of S1 need actual human review in the [S26 checklist](client-review-checklist.md#s26-spending). The technical tests of S26 do not establish them.
 
+An engagement assessment (S23) compares the median likes of two bounded samples at one post age. A `significant_change` is a sample comparison with configured thresholds (`sample_not_population`). It is not population growth, market growth or a statistical significance test. A live result is young-age engagement: the post age is an upper bound from the receipt time. Record engagement alerts as sample signals in the actual review record.
+
 The P1 measurement and learning screen shows proposed plans, human notes and packet previews. A packet export in P1 is not a review, and a packet preview is not a review receipt. The EN/KO screen text, the layout and the focus behaviour of P1 need actual human review in the [S30 checklist](client-review-checklist.md#s30-measurement-and-learning-p1). The technical tests of S30 do not establish them.
 
 The [shared acceptance scenarios](implementation-spec.md#acceptance-scenarios) cover authority, eligibility, publication, recovery, costs and policy independently. The technical verification and the four quality dimensions below stay separate.
