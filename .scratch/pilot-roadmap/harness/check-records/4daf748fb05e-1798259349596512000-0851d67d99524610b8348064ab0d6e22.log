@@ -1187,4 +1187,28 @@ a load current read resolves the conflict while a result is not known: R3: a rec
 ........................................................................ [ 97%]
 ........................................................................ [ 98%]
 ........................................................................ [ 99%]
-.....................................
+.........................................................                [100%]
+==================================== ERRORS ====================================
+_ ERROR at teardown of test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts _
+tests/conftest.py:71: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+=================================== FAILURES ===================================
+___ test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts ____
+tests/test_decisions_regeneration.py:271: in test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts
+    assert status == 200 and accepted['receipt']['status'] == 'generated', accepted
+E   AssertionError: {'api_version': 1, 'kind': 'error', 'correlation_id': '0093b0aa-3f7e-4c94-b0ee-6e1843bf2bc1', 'data': {}, ...}
+E   assert (503 == 200)
+================================ tests coverage ================================
+_______________ coverage: platform darwin, python 3.13.9-final-0 _______________
+
+Coverage XML written to file /var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/smi-check-0yngpyy_/coverage.xml
+=========================== short test summary info ============================
+FAILED tests/test_decisions_regeneration.py::test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts
+ERROR tests/test_decisions_regeneration.py::test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts
+1 failed, 8839 passed, 1 error in 8551.85s (2:22:31)
