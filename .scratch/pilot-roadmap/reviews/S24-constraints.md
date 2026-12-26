@@ -1,0 +1,18 @@
+# S24 constraints (binding decisions; every line binds)
+- W02 does not apply to S24.
+- S24-Q0 (coordinator under the owner's delegation): S24 may edit the 13 existing-test entries T1 to T13 and the seven AGENTS.md pairs exactly as the contract lists them (the Implementor lists each edit in the sign-off prep; no assertion becomes weaker; the product owner approves at sign-off).
+- S24-Q1 (Answerer, decision a): The coding vocabulary has five codes for the attitude to the topic: `negative`, `positive`, `neutral`, `ambiguous` and `unresolved`.
+- S24-Q2 (Answerer, decision a): The share uses resolved posts only as its denominator, with a configured maximum of unresolved posts, and the screen shows both counts.
+- S24-Q3 (Answerer, decision a): A shift in either direction that reaches one configured minimum in percentage points gives an alert, and the alert states the direction.
+- S24-Q4 (Answerer, decision a): One model call codes the posts of both windows without telling the model which post belongs to which window.
+- S24-Q5 (Answerer, decision a): Each judgment gives the offsets and the exact quote, the validator compares them and refuses a mismatch, and the quote is not stored.
+- S24-Q6 (Answerer, decision a): The model gives a language from a closed set for each capture, and a difference of the language mix of the two windows above a configured maximum makes the pair not assessable, with the label shown as provisional.
+- S24-Q7 (Answerer, decision a): The validator is a separate deterministic function with its own version that always runs, and an exception in it gives a refused output.
+- S24-Q8 (Answerer, decision a): A saturated detection window is not assessable, as a saturated baseline is.
+- S24-Q9 (Answerer, decision a): With no baseline the call runs and the result is a snapshot (codes and counts, no change), the form says that a snapshot costs one call, and an incomparable baseline makes no call.
+- S24-Q10 (Answerer, decision a): The runtime has no semantic component, and a test proves that the runtime makes no semantic call.
+- S24-Q11 (Answerer, decision a): The kind `semantic_shift` is added to the context owner, IR1, IR2, IC1 and the M2 alert view.
+- S24-Q12 (Answerer, decision a): The method reuses the installed semantic codes with general texts and adds only `semantic_shift_definition_unconfigured`.
+- S24-Q13 (Answerer, decision a for this ticket): A budget-blocked claim stays saved, a new request returns it, and the same pair runs again only after a change of the definition or the model configuration.
+- S24-Q14 (Answerer, decision a): Only assessments that have the window as detection window make its history point.
+- S24-Q15 (Answerer, decision a): S24 adds one new additive ADR and the evaluation case design as a section of `docs/evaluation.md`, and the named evaluation runs later (S32, S35).
