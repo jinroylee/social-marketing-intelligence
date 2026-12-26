@@ -13,7 +13,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from smi_ingestion.evidence import EvidenceError
-from smi_ingestion.stored_json import DAMAGED, marked_cursor
+from smi_ingestion.stored_json import DAMAGED, as_text, marked_cursor
 from smi_monitoring.alerts import codes as volume_codes
 from smi_monitoring.contracts import require
 from smi_monitoring.recent import RecentMonitoring
@@ -388,12 +388,15 @@ class EngagementAlerts:
         with self.db.connect() as connection:
             if not self._installed(connection):
                 return []
-            rows = connection.execute('SELECT a.id,l.created_at FROM monitoring_engagement_assessments a JOIN monitoring_engagement_alerts l ON l.assessment_id=a.id '
-                                      'WHERE a.workspace_id=%s ORDER BY l.created_at DESC,l.id DESC LIMIT %s', (self.workspace_id, MAX_NOTIFICATIONS)).fetchall()
+            # A stored time that Python cannot hold is unreadable text in its own entry (C3.7).
+            rows = marked_cursor(connection).execute('SELECT a.id,l.created_at FROM monitoring_engagement_assessments a '
+                                                     'JOIN monitoring_engagement_alerts l ON l.assessment_id=a.id '
+                                                     'WHERE a.workspace_id=%s ORDER BY l.created_at DESC,l.id DESC LIMIT %s',
+                                                     (self.workspace_id, MAX_NOTIFICATIONS)).fetchall()
             moment, result = self.recent.snapshot(connection), []
             for row in rows:
                 assessment = self._read(moment, row['id'])
-                result.append({'notification_id': assessment['notification_id'], 'alert_id': assessment['alert_id'], 'created_at': iso(row['created_at']),
+                result.append({'notification_id': assessment['notification_id'], 'alert_id': assessment['alert_id'], 'created_at': as_text(iso(row['created_at'])),
                                'href': '/monitoring/engagement-assessments/' + assessment['assessment_id'], 'message': message(assessment),
                                'current_support': assessment['current_support'], 'kind': 'engagement'})
             return result
