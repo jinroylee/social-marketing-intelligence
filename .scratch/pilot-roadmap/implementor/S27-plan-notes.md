@@ -272,3 +272,5 @@ Sources: `reviews/S27-constraints.md` and `reviews/S27-contract-gaps.md`. The co
 - (a) Import `completed` only when the broad input is complete. Else import `selected`.
 - (b) Import `completed` for each document.
 - Recommendation: (a). With (b), a waiting scheduled task with this document has no open step, so its broad collection never runs.
+
+Gate fix 1 (S27-D5, S27-D6): AC5, E54 and AC8 have one clarifying line each; AC10 and AC11 say that a legacy step takes its `decision` from its state; the documents task of the contract names `reconcile-knowledge --task-runs [--limit N]`.

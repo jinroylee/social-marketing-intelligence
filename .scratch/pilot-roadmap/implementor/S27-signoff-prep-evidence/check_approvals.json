@@ -1,0 +1,313 @@
+{
+  "schema_version": 1,
+  "approvals": [
+    {
+      "ticket": "S27",
+      "base_sha": "4e1fd3027f19a5752535dc59ecb6999ec661068b",
+      "paths": [
+        {
+          "path": "src/smi_ingestion/AGENTS.md",
+          "before_sha256": "15dd8ea0b9b86a853c8658c4eddc1695aff93115fabef9828e8ea13ce1f10f80",
+          "after_sha256": "3bbcd21fc8f5ab7ea80b0eb76cc6b7a992ed2d37ce736e088bcd90f694001426",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "src/smi_ingestion/adapters/tiktok_keyword/AGENTS.md",
+          "before_sha256": "0144cf7b7cbd192831d9005210570dee4d0b041d8faf4c4a67bca14c02cb6695",
+          "after_sha256": "ac4ca34eb6da25d30f9b125e67e98212b8ba282ca3b1a66b8f23ae6fa4366e36",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "src/smi_knowledge/AGENTS.md",
+          "before_sha256": "16b99f399572579e5f10da249d93891f1f7b55ecd9cb0e0aa5df3c45ee394255",
+          "after_sha256": "d34de2e42cae5a3c1e1831bb65e7cf445729539316beecad62afed41863226f1",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "src/smi_review/AGENTS.md",
+          "before_sha256": "3dbd49bf9dba78d7cb9d4d2cc19f885ba83a72960d39b3dee500354783117f95",
+          "after_sha256": "c90de1477912bd1eec378ffbf814a0b3f9f0acd85a1d522cf9d6751d6d87ede9",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "src/smi_review/static/client/AGENTS.md",
+          "before_sha256": "3f01cf0ed4329468b04ecf4e946787c01942d626b036a8caf8fd9868dfa32bfc",
+          "after_sha256": "7bb62a6a5a77a7bd6d1fd7da70e9454f9fa2e620187ccf72f1a6822238010578",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "src/smi_runtime/AGENTS.md",
+          "before_sha256": "c70570fa42ed262d5f79e980bbf14c7e10a493f129c5ed0ac66566e91267bc4e",
+          "after_sha256": "ced76948c29b72540c0f0313d90d16eedc39218f061ebb719cb70013bbddc451",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "src/smi_tasks/AGENTS.md",
+          "before_sha256": "ff7b8d03e37664c07d8cc9ec0cfab1a2afcb6c32724dfad9b8a7e17d089d83ac",
+          "after_sha256": "065dd6a5e91a302e72c2bdd50e60780c120a2cdc0e5b8993e10111dd4114388a",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "src/smi_tasks/discovery/AGENTS.md",
+          "before_sha256": "3a348bdffa8630bcd06c10349c77a944a6c0d7f3df0ae006d0ff092a90cc5bcc",
+          "after_sha256": "3d9be8b5fbc57d1695212f6184ba61e569583c5f69b0409effa1e3289f1b1e58",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "src/smi_tasks/plans/AGENTS.md",
+          "before_sha256": null,
+          "after_sha256": "b6fc04259b94d9716779cdeab3823b50f71ebf83a4e5f88c1cedd6215ff6f01b",
+          "before_mode": null,
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "src/smi_tasks/plans/CLAUDE.md",
+          "before_sha256": null,
+          "after_sha256": "a54ff182c7e8acf56acfd6e4b9c3ff41e2c41a31c9b211b2deb9df75d9a478f9",
+          "before_mode": null,
+          "after_mode": "120000",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "src/smi_tasks/supplementation/AGENTS.md",
+          "before_sha256": "77edebe5f47f5baa565dc5df2b046c31f62d7030e63f17e65b81e51d57f69b73",
+          "after_sha256": "fcdfb4e4a41223c1705bd30bab8c458671ab67eca3fa741d1d048ae6d6c20111",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/client/tasks.test.mjs",
+          "before_sha256": "dceba48582a6ae32b722642dd33fad6d020fbdb2fb8dd2d960057982cbca8dc8",
+          "after_sha256": "9ba178504e2085d33d944606310c587209bc1fd35f43e3aebce185838734eaa4",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "ASSERTION_CHANGE",
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/h3_registry_scan.py",
+          "before_sha256": "91eda6a084c6549c3f7f62926a0d94c03980f46372bb735dfdd461e953947fa7",
+          "after_sha256": "8e8efd207b5524815d19b0e78311d482958545a37196fe4ba3de2f740ced73f8",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_conversation_docs.py",
+          "before_sha256": "d23083defd17c2b6bde051a1e6a7489dc239913d8f098d564030c45251e0fe9e",
+          "after_sha256": "871b813532f0c50bba6e14bdbe3fa191a200abbef001deb7e79b90bf7aedeb52",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "ASSERTION_CHANGE",
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_graph_pages.py",
+          "before_sha256": "f9c86cf6884125b9c2036e916c204d00a8635cd0798d83ffeaa8672e15add569",
+          "after_sha256": "0478f8ff1902b642aa5999fe4dddc054e26fb9506283188b6a870eaa18fb0897",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "ASSERTION_CHANGE",
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_pilot_configuration.py",
+          "before_sha256": "2c354199d68ced07b95d04f6bb8c6f51e0c781c81c703d59b95764ef5e35ebbf",
+          "after_sha256": "4440ddf2a578308ec6c7adc51ae5406663375d558c43fa5c2bba32f6358bbbf2",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "ASSERTION_CHANGE",
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_runtime_docs.py",
+          "before_sha256": "a53174681671c66fd0e6bb352f8488a2def27acefca29bb5969b1db186798189",
+          "after_sha256": "0bf3370d409f31df8855d0e64014bc4d547c07525c072863f023b0ca5893193b",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "ASSERTION_CHANGE",
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_runtime_health.py",
+          "before_sha256": "ba74ceebc2e85bf6b71b3e947760950c2ea2294d9dcd33c9d1a122b9801610de",
+          "after_sha256": "88865553c77255539da16408f31a5f5aa11719de9f80959dde86cb54b41cf529",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_runtime_maintenance.py",
+          "before_sha256": "167138680c01390da3f90b83df9d6e9822f82cd7a6bd478bb31739e591b6af46",
+          "after_sha256": "91429d0968aa6afe706beea062f619445c82075a239d026797f53f0e6c0d5ced",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_runtime_tick.py",
+          "before_sha256": "cc75cb694285f2fe074a59af1fcd0ee33a7290206c80c2eae0e9ceba55c75572",
+          "after_sha256": "e8b7418b85e7569487fd846ff4680616913006a3b032a2e17492810eaccf8ad3",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_s20_docs.py",
+          "before_sha256": "4f6ea88c6dcddf58f157e0e24cc4f67e968c36a486b6ccbcaba366b96572f31f",
+          "after_sha256": "c98627b8f30461029250556bde3d6319a17d03c55e565c92e83ff91716cc2579",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "ASSERTION_CHANGE",
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_s21_docs.py",
+          "before_sha256": "2a4972f1de6a898fd71be778e9048e4e49452723f74e34d746c481de69482d2d",
+          "after_sha256": "945aa9cd1ef1a1b20c6d851ac6302a009446f3b46822d340b674ea163a1e77b7",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "ASSERTION_CHANGE",
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_s26_client_display.py",
+          "before_sha256": "c52e49589fe19c6ef46f9df764eb2b738e64386420d0ee2fc3ea3eb1b378591d",
+          "after_sha256": "9a287f4fa6c46cd4cc31f77ca076b074be82fcc5c8836dbfc8a24247f0261300",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_source_selection_live.py",
+          "before_sha256": "48a30146db7f4954fbcd2656bd4e731f3696f1d2090568c0c99078cb5d80a8b6",
+          "after_sha256": "edc40950404892d37fbc4ee20f14f625238d3007060353727ff8b3d8c6e0ebee",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "ASSERTION_CHANGE",
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_supplementation.py",
+          "before_sha256": "5d89682b3092caa8fb9af3c034c2d8768488028271f17fed99ad5ad1ceb36fee",
+          "after_sha256": "135c9821edff7b58185cde8e2958036fac24412b649b638515623734392deb5e",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "ASSERTION_CHANGE",
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_task_callers.py",
+          "before_sha256": "2c196ca5a8670c6bf220916182eeb5d0bef654e9bbdb20b5fe6cb52dd3948e16",
+          "after_sha256": "e02f34b1b464c498d0aae1b304332ff4cd6b70fc3f8f82e4e2eb6e583d852c49",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_task_parity.py",
+          "before_sha256": "16f2aa4b65bb9fa78fa4e9e9eb52f0793f4463f7ac86480b98796a92438fa51f",
+          "after_sha256": "47da3f33e48257d2f199b12e3fe646d7460b1b578003576001ccfc45528480f9",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "ASSERTION_CHANGE",
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_task_reads_http.py",
+          "before_sha256": "b726c88e12825b3ce76ee536666606094607f67d7d689853e3dea8f417787dd5",
+          "after_sha256": "747117f72644273ed5b778c5f9cd1f0c6a8cb8df72fc9a95a8b6d1775eb125f7",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_task_status.py",
+          "before_sha256": "8612a60f6e649761eb0c1e124eb5eaf93c14c98b137250cf65c13f8de063c859",
+          "after_sha256": "6e1ad04b6dcf17dddfc20fdef03d5b18b8bd25716fbde405b4f891b23bdb71e4",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "ASSERTION_CHANGE",
+            "PARAMETER_CHANGE",
+            "TEST_CHANGE"
+          ]
+        }
+      ]
+    }
+  ]
+}
