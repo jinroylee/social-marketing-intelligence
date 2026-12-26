@@ -263,12 +263,12 @@ def window_limitations(window: dict, sample: Sample, definition: EngagementDefin
         pass  # `unknown_source_route`: a route outside the S11 registry gives no limitation.
     if definition.age_tolerance_seconds > window['configuration']['cadence_minutes'] * 60 + definition.indexing_delay_seconds:
         limitations.add(codes.AGE_TOLERANCE_EXCEEDS_CADENCE)
-    # The sample rules need every member with a body and an age; a lost body or an unknown time already withholds the window.
-    if not limitations & {codes.SOURCE_SUPPORT_UNAVAILABLE, codes.MEASUREMENT_TIME_UNKNOWN}:
-        if definition.missing_value_policy == 'withhold' and sample.missing:
-            limitations.add(codes.METRIC_VALUE_MISSING)
-        if len(sample.members) < definition.minimum_sample_posts:
-            limitations.add(codes.ENGAGEMENT_SAMPLE_BELOW_MINIMUM)
+    # A known missing value applies whatever other limitation the window has (Q6).
+    if definition.missing_value_policy == 'withhold' and sample.missing:
+        limitations.add(codes.METRIC_VALUE_MISSING)
+    # The sample size needs every member with a body and an age; a lost body or an unknown time already withholds the window.
+    if not limitations & {codes.SOURCE_SUPPORT_UNAVAILABLE, codes.MEASUREMENT_TIME_UNKNOWN} and len(sample.members) < definition.minimum_sample_posts:
+        limitations.add(codes.ENGAGEMENT_SAMPLE_BELOW_MINIMUM)
     return limitations
 
 
