@@ -397,6 +397,38 @@ def test_e99_a_time_that_python_cannot_hold_is_unreadable(live, value, zone, mon
     assert (damaged['step_number'], damaged['state']) == (1, 'completed')
 
 
+VERSIONS = {'value_policy': ('version', 'value_policy'), 'capability': ('registry_version', 'capability_registry'),
+            'selection_policy': ('version', 'selection_policy')}
+
+
+@pytest.mark.parametrize('text', ['\x01' * 200_000, 'v' * 201, 'v' * 200, ''], ids=['200000 controls', '201', '200', 'empty'])
+@pytest.mark.parametrize('column', VERSIONS)
+def test_ac11_a_version_text_outside_its_bound_hides_only_that_version(live, column, text):
+    """S27-R1-C4: a version has 1 to 200 characters. The steps and the other items of the statement stay."""
+    owner = live()
+    done = owner.run()
+    [before] = [plan_of(owner, done['task_id'])[1]]
+    key, item = VERSIONS[column]
+    execute(owner, f"UPDATE acquisition_plans SET {column}=coalesce({column},'{{}}'::jsonb)||%s::jsonb", (json.dumps({key: text}),))  # noqa: S608 - a literal of this test
+    shown = text if len(text) == 200 else UNREADABLE
+    versions = {**before['result_statement']['method_versions']['data'], item: shown}
+    status = plan_of(owner, done['task_id'])[1]
+    assert status == {**before, 'value_policy_version': versions['value_policy'], 'result_statement': {
+        **before['result_statement'], 'method_versions': {'code': 'registered', 'data': versions}}}
+
+
+def test_ac11_a_version_text_of_a_legacy_document_has_the_same_bound(live):
+    owner = live()
+    done = owner.run()
+    for table in reversed(PLAN_TABLES):
+        execute(owner, f'DELETE FROM {table}')  # noqa: S608 - the closed table list
+    document = {'state': 'completed', 'reason': 'field_observed', 'policy': {'version': '\x01' * 200_000, 'route': 'brightdata-tiktok-profile'}}
+    execute(owner, 'UPDATE acquisition_tasks SET supplementation=%s::jsonb', (json.dumps(document),))
+    status = plan_of(owner, done['task_id'])[1]
+    assert (status['state'], status['value_policy_version']) == ('legacy', UNREADABLE)
+    assert (status['steps'][0]['state'], status['steps'][0]['route']) == ('completed', 'brightdata-tiktok-profile')
+
+
 @pytest.mark.parametrize(('expected', 'shown'), [(31_536_000, 31_536_000), (31_536_001, UNREADABLE), (-1, UNREADABLE)])
 def test_e102_the_points_have_a_bound(live, expected, shown):
     owner = live()
