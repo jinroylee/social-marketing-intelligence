@@ -6,8 +6,8 @@
 set -eu
 WT=$1; SD=$2; HEAD_SHA=$3; APPROVAL=${4:-}; MSHA=${5:-}
 BASE=abd984c62c624a011584f69b9d28534042027945
-BRANCH=approval/S30-signoff-2026-12-25
-DID=S30-signoff-2026-12-25
+BRANCH=approval/S30-signoff-2026-12-26
+DID=S30-signoff-2026-12-26
 REAL=$(git -C "$WT" rev-parse --path-format=absolute --git-common-dir)
 SYN=$SD/synth
 rm -rf "$SYN"
@@ -18,7 +18,7 @@ git -C "$SYN" checkout -q --detach "$HEAD_SHA"
 CD=$(git -C "$SYN" rev-parse --path-format=absolute --git-common-dir)
 [ "$CD" != "$REAL" ] || { echo "refusing: synthetic common dir is the real one"; exit 3; }
 case "$CD" in "$SD"/*) ;; *) echo "refusing: $CD is outside $SD"; exit 3;; esac
-echo "synthetic git-common-dir: <scratchpad>/s30so/synth/.git"
+echo "synthetic git-common-dir: <scratchpad>/s30f/synth/.git"
 summary() { grep -oE '^"[^"]+":[0-9]+: [A-Z_]+' | awk '{print $2}' | sort | uniq -c; }
 guard() {
   (cd "$WT" && uv run --locked python tools/check_test_integrity.py --repo "$SYN" --base "$BASE" --head "$HEAD_SHA") > "$SD/guard.out" 2>&1 && code=0 || code=$?
@@ -27,7 +27,7 @@ guard() {
   echo "exit=$code"
 }
 echo "== case 1: synthetic context absent (no S30 approval)"
-ls "$CD/h1-trust" 2>&1 | sed "s#$SD#<scratchpad>/s30so#" || true
+ls "$CD/h1-trust" 2>&1 | sed "s#$SD#<scratchpad>/s30f#" || true
 guard
 cp "$SD/guard.out" "$SD/guard-head.log"
 if [ -n "$APPROVAL" ]; then

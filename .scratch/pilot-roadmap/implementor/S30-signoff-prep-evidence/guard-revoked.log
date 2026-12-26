@@ -1,4 +1,4 @@
-comparison base=abd984c62c624a011584f69b9d28534042027945 head=381394f1011d1fc16a0512c394aa46707c350cfb
+comparison base=abd984c62c624a011584f69b9d28534042027945 head=4e1fd3027f19a5752535dc59ecb6999ec661068b
 "src/smi_campaigns/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
 "src/smi_campaigns/planning/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
 "src/smi_review/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
