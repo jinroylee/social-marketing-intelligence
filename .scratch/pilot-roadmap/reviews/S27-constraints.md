@@ -1,0 +1,19 @@
+# S27 constraints (binding decisions; every line binds)
+- S27-Q0 (coordinator under the owner's delegation): S27 may edit the 13 existing-test entries T1 to T13 and the AGENTS.md files exactly as the contract lists them (nine files and one new pair); the Implementor lists each edit in the sign-off prep; no assertion becomes weaker; the product owner approves at sign-off. The recommended option (a) of Q0 holds.
+- D6 (owner decision, carried): the S11 known issues R2-C1 and R2-C3 are folded into S27 (contract AC15 and AC16).
+- S27-Q1 (Answerer, decision a): The plan is stored in three task-owned tables (plans, steps, decisions), and a decision row keyed by (plan, step, state) makes a replay write nothing.
+- S27-Q2 (Answerer, decision a): `plan` replaces the member `supplementation` of `AcquisitionTasks.read` and TR2, and an old document reads through the plan with the state `legacy`.
+- S27-Q3 (Answerer, decision a): The stop rule keeps the operator points and the minimum of the pinned policy (installed defaults 1 and 1), the marginal value is the points when the field is missing and the broad evidence is new, else 0, and the human-approved broad step has no number.
+- S27-Q4 (Answerer, decision a): An eighth stop class `source_failed` holds known source failures, the AC4 table puts missing credentials and disabled live discovery in `capability_unavailable` and missing human authorizations in `policy_denied`, and the contract records the eighth class as an addition to the spec's seven.
+- S27-Q5 (Answerer, decision a): A supported field with a stale or unknown capture time stops the step with `reusable` false and class `low_marginal_value`, and only a fresh capture gives `sufficient_fresh`.
+- S27-Q6 (Answerer, decision a): Avoidance matches exact platform, namespace, kind, native ID and field over the bounded knowledge search, the 100 newest earlier tasks with the same target and the current run, and an equal number in another namespace is counted and shown but never reused.
+- S27-Q7 (Answerer, decision a): S27 adds no expansion rule, and each other query, subject, target or limit needs a new proposal and a human approval.
+- S27-Q8 (Answerer, decision a): An agent checks steps only through the Python method `check_steps`, and a successor goes through the installed `save_proposal` or the tool `enrichment.propose`.
+- S27-Q9 (Answerer, decision a): A failed payload save of the detail response stops the detail step with `evidence_not_saved`, the broad evidence publishes as `partial_update`, and the D6 rule stays for each broad save.
+- S27-Q10 (Answerer, decision a): There is no backfill, a terminal old task reads as `legacy` or `not_recorded`, and a task in progress gets its plan at its next run and imports its saved decision.
+- S27-Q11 (Answerer, decision a): Task-built knowledge maintenance is a fourth stage with its own bound, its count goes into `purged_interpretations`, and one run changes at most 4 × `max_items`.
+- S27-Q12 (Answerer, decision a): The operator command is `smi-ingest reconcile-knowledge --task-runs [--limit N]`, exclusive with the dataset ID, and the known-gap text names it.
+- S27-Q13 (Answerer, decision a): The pipeline view is a section of the task screen T1 from the member `plan` of TR2, with a link to the approved proposal and no new route or screen.
+- S27-Q14 (Answerer, decision a): Each task has one plan with revision 1, a new scope makes a new task with its own plan, and the column `revision` stays for S28 and later.
+- S27-Q15 (Answerer, decision a): S27 starts after S23 and S24 are installed, with a table count of 107.
+- S27-Q16 (Answerer, decision a): The first implementation step runs both cases at the base and records the result, and S27 corrects each confirmed case (`approved_profile_not_discovered` with `no_usable_update`; `primary_source_failure`).
