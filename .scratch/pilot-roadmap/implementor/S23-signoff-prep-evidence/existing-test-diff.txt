@@ -1,0 +1,1391 @@
+diff --git a/tests/client/discovery-display.test.mjs b/tests/client/discovery-display.test.mjs
+index d589ff69..8726b4b3 100644
+--- a/tests/client/discovery-display.test.mjs
++++ b/tests/client/discovery-display.test.mjs
+@@ -34 +34 @@ const CODE_LEAVES = [
+-  'health.instances.*.components.maintenance.state', 'health.instances.*.components.maintenance.reason', 'capability.operations.*',
++  'health.instances.*.components.engagement.state', 'health.instances.*.components.engagement.reason', 'health.instances.*.components.maintenance.state', 'health.instances.*.components.maintenance.reason', 'capability.operations.*',
+diff --git a/tests/client/discovery.test.mjs b/tests/client/discovery.test.mjs
+index ce734b14..e74c09bb 100644
+--- a/tests/client/discovery.test.mjs
++++ b/tests/client/discovery.test.mjs
+@@ -299 +299 @@ test('E100, AC9: a stopped instance shows its values as last recorded with no ne
+-  assert.equal(first.querySelectorAll('[data-discovery-last-recorded]').length, 6);
++  assert.equal(first.querySelectorAll('[data-discovery-last-recorded]').length, 7);
+diff --git a/tests/client/monitoring-form-check.mjs b/tests/client/monitoring-form-check.mjs
+index 4640fa1c..d0a115d4 100644
+--- a/tests/client/monitoring-form-check.mjs
++++ b/tests/client/monitoring-form-check.mjs
+@@ -22,0 +23,4 @@
++ * S23: `assessEngagement` is a command of topic `a` as `assessVolume` is, with its own selected detection window. Only topic `a` has the
++ * action `assess_engagement`, so the control table of topic `b` shows that the reducer offers the control only with its action. Each
++ * command effect must name a kind of `KINDS`.
++ *
+@@ -35 +39,2 @@ const VERSION_CONFLICT = 'monitoring_topic_version_conflict';
+-const REQUESTING = {save: 'save', confirmActivation: 'activate', pause: 'pause', collect: 'collect', assessVolume: 'assessVolume', assessControversy: 'assessControversy'};
++const REQUESTING = {save: 'save', confirmActivation: 'activate', pause: 'pause', collect: 'collect', assessVolume: 'assessVolume', assessEngagement: 'assessEngagement',
++  assessControversy: 'assessControversy'};
+@@ -38 +43 @@ const ALL_CONTROLS = ['edit', 'save', 'loadCurrent', 'keepMine', 'reload', 'open
+-  'pause', 'collect', 'assessVolume', 'assessControversy', 'resend', 'checkSaved', 'discardUncertain'];
++  'pause', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy', 'resend', 'checkSaved', 'discardUncertain'];
+@@ -55 +60 @@ export const DEEP = Object.freeze({openTopic: 1, leaveTopic: 1, timerRead: 1, ed
+-  collect: 0, assessVolume: 0, assessControversy: 0, refused: 1, readFailed: 1, lostRequest: 1, lostResponse: 1, writerRevision: 1, writerActivation: 1,
++  collect: 0, assessVolume: 0, assessEngagement: 0, assessControversy: 0, refused: 1, readFailed: 1, lostRequest: 1, lostResponse: 1, writerRevision: 1, writerActivation: 1,
+@@ -65,0 +71 @@ function ownerRead(server, topic) {
++  // S23: only topic `a` offers the engagement assessment, so the control table also checks a topic without that offer.
+@@ -67 +73 @@ function ownerRead(server, topic) {
+-    'assess_controversy'];
++    ...(topic === 'a' ? ['assess_engagement'] : []), 'assess_controversy'];
+@@ -131 +137 @@ function table(o, topic) {
+-  return [...list, 'collect', 'assessVolume', 'assessControversy'];
++  return [...list, 'collect', 'assessVolume', ...(can('assess_engagement') ? ['assessEngagement'] : []), 'assessControversy'];
+@@ -275,0 +282 @@ const ORACLE = {
++  assessEngagement(o, {topic, requestId: id}) { if (topic === 'a') o.start(topic, 'assessEngagement', id, {request_id: id, payload: {detection_window_id: 'd', baseline_window_id: null}}); },
+@@ -360 +367 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
+-  const {initialMonitoring, reduceMonitoring, offers} = form;
++  const {initialMonitoring, reduceMonitoring, offers, KINDS} = form;
+@@ -394,0 +402 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
++        if (!KINDS.includes(effect.command)) fail(`R11: the command ${effect.command} is not one of KINDS`);
+@@ -443 +451 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
+-        if (name === 'edit' || !offer[name] || open === 'b' && ['openActivation', 'collect', 'assessVolume', 'assessControversy'].includes(name)) continue;
++        if (name === 'edit' || !offer[name] || open === 'b' && ['openActivation', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy'].includes(name)) continue;
+@@ -497 +505 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
+-    for (const [field, value] of [['detection_window_id', 'd'], ['window_id', 'w']]) w.st = freeze(reduceMonitoring(w.st, {type: 'edit', topic: 'a', field, value}).state);
++    for (const [field, value] of [['detection_window_id', 'd'], ['engagement_detection_window_id', 'd'], ['window_id', 'w']]) w.st = freeze(reduceMonitoring(w.st, {type: 'edit', topic: 'a', field, value}).state);
+diff --git a/tests/client/monitoring-form.test.mjs b/tests/client/monitoring-form.test.mjs
+index 45b1af5d..eb2688bb 100644
+--- a/tests/client/monitoring-form.test.mjs
++++ b/tests/client/monitoring-form.test.mjs
+@@ -44 +44,8 @@ const MUTATIONS = [
+-  ['F7', 'step.set(topic, {confirming: null, check: IDLE});\n  }};', 'step.set(topic, {confirming: null});\n  }};']];
++  ['F7', 'step.set(topic, {confirming: null, check: IDLE});\n  }};', 'step.set(topic, {confirming: null});\n  }};'],
++  // S23 AC12: one mutation for each new reducer site of `assessEngagement`.
++  ['E-M1', "'assessVolume', 'assessEngagement', 'assessControversy']);\n/** AC14", "'assessVolume', 'assessControversy']);\n/** AC14"],
++  ['E-M2', "assessEngagement: 'assess_engagement',", "assessEngagement: 'assess_volume',"],
++  ['E-M3', "'assessEngagement', 'assessControversy'].filter(allowed);", "'assessEngagement', 'assessControversy'].filter(name => name === 'assessEngagement' || allowed(name));"],
++  ['E-M4', '  assessEngagement: pair(\'engagement_detection_window_id\', \'engagement_baseline_window_id\'),',
++    "  assessEngagement: inputs => (inputs.engagement_detection_window_id === '' ? null : {detection_window_id: inputs.engagement_detection_window_id}),"],
++  ['E-M5', "for (const kind of ['collect', 'assessVolume', 'assessEngagement', 'assessControversy'])", "for (const kind of ['collect', 'assessVolume', 'assessControversy'])"]];
+@@ -48 +55 @@ test('AC15: each mutation of a rule or of an end event fails the checker', async
+-    'R1 loadCurrent', 'R1 keepMine', 'R1 checkSaved', 'R1 openExisting', 'R14', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7']);
++    'R1 loadCurrent', 'R1 keepMine', 'R1 checkSaved', 'R1 openExisting', 'R14', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'E-M1', 'E-M2', 'E-M3', 'E-M4', 'E-M5']);
+diff --git a/tests/client/monitoring-values.mjs b/tests/client/monitoring-values.mjs
+index 08ac8f31..e6e4a2e7 100644
+--- a/tests/client/monitoring-values.mjs
++++ b/tests/client/monitoring-values.mjs
+@@ -59,0 +60,6 @@ export const RECORDED = {
++    },
++    "engagement": {
++     "version": "matched-age-engagement-live-page-v1",
++     "definition": null,
++     "state": "unconfigured",
++     "reason": "engagement_definition_unconfigured"
+@@ -137,0 +144,6 @@ export const RECORDED = {
++    },
++    "engagement": {
++     "version": "matched-age-engagement-live-page-v1",
++     "definition": null,
++     "state": "unconfigured",
++     "reason": "engagement_definition_unconfigured"
+@@ -312,0 +325,6 @@ export const RECORDED = {
++    },
++    "engagement": {
++     "version": "matched-age-engagement-live-page-v1",
++     "definition": null,
++     "state": "unconfigured",
++     "reason": "engagement_definition_unconfigured"
+@@ -692,0 +711,6 @@ export const RECORDED = {
++    },
++    "engagement": {
++     "version": "matched-age-engagement-live-page-v1",
++     "definition": null,
++     "state": "unconfigured",
++     "reason": "engagement_definition_unconfigured"
+@@ -770,0 +795,6 @@ export const RECORDED = {
++    },
++    "engagement": {
++     "version": "matched-age-engagement-live-page-v1",
++     "definition": null,
++     "state": "unconfigured",
++     "reason": "engagement_definition_unconfigured"
+@@ -4568 +4598 @@ export const RECORDED = {
+- "notFound": {
++ "topicsEngagement": {
+@@ -4570,3 +4600,111 @@ export const RECORDED = {
+-  "kind": "error",
+-  "correlation_id": "3d9a74cd-1885-42e0-9c4b-64c52075e5b9",
+-  "data": {},
++  "kind": "read",
++  "correlation_id": "d6ee2cf2-ded6-4755-91ee-11b00505de46",
++  "data": {
++   "topics": [
++    {
++     "topic_key": "cushion",
++     "version": 1,
++     "query": "cushion",
++     "polling_state": "paused",
++     "last_collection": {
++      "window_id": "f4b1c683-0e75-43e9-981d-8f44cc981f58",
++      "window_end": "2026-10-28T09:00:00+00:00",
++      "imported_at": "2026-10-28T13:01:00+00:00",
++      "metrics_retrieved_at": null,
++      "collection_saturated": null,
++      "sample_kind": "synthetic_sample"
++     }
++    },
++    {
++     "topic_key": "serum",
++     "version": 1,
++     "query": "serum",
++     "polling_state": "not_activated",
++     "last_collection": null
++    }
++   ],
++   "topic_count": 2,
++   "topics_truncated": false,
++   "defaults": {
++    "query": "cushion",
++    "cadence_minutes": 60,
++    "window_minutes": 120,
++    "max_records": 50,
++    "retention_hours": 24,
++    "source_policy_id": "offline-x"
++   },
++   "policies": [
++    {
++     "context_id": "offline-x",
++     "version": 1,
++     "can_process": true,
++     "can_display": true,
++     "can_retain": true,
++     "revoked": false,
++     "expires_at": null
++    }
++   ],
++   "policy_count": 1,
++   "policies_truncated": false,
++   "methods": {
++    "volume": {
++     "version": "distinct-post-volume-live-page-v1",
++     "threshold": {
++      "minimum_baseline_posts": 1,
++      "minimum_increase_posts": 3,
++      "minimum_ratio": 3
++     }
++    },
++    "controversy": {
++     "version": "bounded-quality-controversy-live-page-v1",
++     "threshold": {
++      "minimum_concern_posts": 2,
++      "minimum_counterposition_posts": 2
++     },
++     "model_ready": true
++    },
++    "engagement": {
++     "version": "matched-age-engagement-live-page-v1",
++     "definition": {
++      "platform": "x",
++      "metric": "like_count",
++      "unit": "likes",
++      "statistic": "median",
++      "reference_age_seconds": 9000,
++      "age_tolerance_seconds": 5400,
++      "indexing_delay_seconds": 3600,
++      "minimum_sample_posts": 3,
++      "minimum_increase": 5,
++      "minimum_ratio": 2,
++      "missing_value_policy": "exclude"
++     },
++     "state": "ready",
++     "reason": null
++    }
++   },
++   "monitoring_operator": true,
++   "offline_route": true,
++   "campaign_required": false
++  },
++  "allowed_actions": [
++   "configure_topic"
++  ],
++  "checked_at": "2026-12-26T08:47:12.431994+00:00",
++  "frontier": null,
++  "display_valid_until": null,
++  "content_state": "source_free"
++ },
++ "assessedEngagement": {
++  "api_version": 1,
++  "kind": "command",
++  "correlation_id": "8ddbfe05-2502-4f92-9a4d-1a31183762ae",
++  "data": {
++   "status": "assessed",
++   "topic_key": null,
++   "version": null,
++   "activation_id": null,
++   "window_id": "86659f2a-ca84-4ae8-abb1-3317f432ad98",
++   "assessment_id": "1b9aed22-8691-4ea1-a971-b402816b632c",
++   "alert_id": "d1873755-3b69-425e-9949-dfa250268bce",
++   "outcome": "significant_change"
++  },
+@@ -4574 +4712 @@ export const RECORDED = {
+-  "checked_at": "2026-12-23T19:55:56.888779+00:00",
++  "checked_at": "2026-12-26T08:47:12.454135+00:00",
+@@ -4578,6 +4716,10 @@ export const RECORDED = {
+-  "error": {
+-   "code": "not_found",
+-   "phase": "request",
+-   "retry_kind": "same-read",
+-   "next_action": "retry-read",
+-   "reason": "monitoring_topic_not_found"
++  "request_id": "0cb8f9d1-e96d-40eb-b3b0-f51dc35c08f4",
++  "receipt": {
++   "status": "assessed",
++   "topic_key": null,
++   "version": null,
++   "activation_id": null,
++   "window_id": "86659f2a-ca84-4ae8-abb1-3317f432ad98",
++   "assessment_id": "1b9aed22-8691-4ea1-a971-b402816b632c",
++   "alert_id": "d1873755-3b69-425e-9949-dfa250268bce",
++   "outcome": "significant_change"
+@@ -4586 +4728 @@ export const RECORDED = {
+- "volumeLost": {
++ "historyEngagement": {
+@@ -4589 +4731 @@ export const RECORDED = {
+-  "correlation_id": "8296f216-6c27-4109-a766-a092d5b306e5",
++  "correlation_id": "ffd11505-b79c-47b8-b623-70658fe8a4e9",
+@@ -4591,9 +4733,18 @@ export const RECORDED = {
+-   "assessment_id": "1cb7870e-61fb-4da1-823e-0c4db80411d3",
+-   "method": "volume",
+-   "alert_id": "7f6b417c-d3a2-47ce-88ed-4c153ac81628",
+-   "notification_id": "7d50829d-14a6-4c7d-80f3-33a8534d6ace",
+-   "outcome": "significant_change",
+-   "current_support": "unavailable",
+-   "limitations": [
+-    "collection_saturated",
+-    "source_support_unavailable"
++   "method": "engagement",
++   "topic_key": null,
++   "assessments": [
++    {
++     "assessment_id": "1b9aed22-8691-4ea1-a971-b402816b632c",
++     "alert_id": "d1873755-3b69-425e-9949-dfa250268bce",
++     "outcome": "significant_change",
++     "status": null,
++     "reason": null,
++     "current_support": "available",
++     "method_version": "matched-age-engagement-live-page-v1",
++     "limitations": [],
++     "window_id": "86659f2a-ca84-4ae8-abb1-3317f432ad98",
++     "baseline_window_id": "14fa4817-21f6-4ba3-b2aa-5929afbde3e6",
++     "recorded_by": "monitoring-operator",
++     "actor_kind": "human",
++     "recorded_at": "2026-10-28T13:01:00+00:00"
++    }
+@@ -4600,0 +4752,21 @@ export const RECORDED = {
++   "assessment_count": 1,
++   "next_cursor": null
++  },
++  "allowed_actions": [],
++  "checked_at": "2026-12-26T08:47:12.474114+00:00",
++  "frontier": null,
++  "display_valid_until": null,
++  "content_state": "source_free"
++ },
++ "engagement": {
++  "api_version": 1,
++  "kind": "read",
++  "correlation_id": "6fac689a-990a-4f7b-8b0e-09f4a495ff42",
++  "data": {
++   "assessment_id": "1b9aed22-8691-4ea1-a971-b402816b632c",
++   "method": "engagement",
++   "alert_id": "d1873755-3b69-425e-9949-dfa250268bce",
++   "notification_id": "db5a5957-a5fb-4182-b5b6-c44baa4dbb52",
++   "outcome": "significant_change",
++   "current_support": "available",
++   "limitations": [],
+@@ -4602,7 +4774,14 @@ export const RECORDED = {
+-    "name": "distinct_native_post_volume",
+-    "version": "distinct-post-volume-live-page-v1",
+-    "significance": "configured_threshold_signal",
+-    "configuration": {
+-     "minimum_baseline_posts": 1,
+-     "minimum_increase_posts": 3,
+-     "minimum_ratio": 3
++    "name": "matched_age_native_engagement",
++    "version": "matched-age-engagement-live-page-v1",
++    "definition": {
++     "platform": "x",
++     "metric": "like_count",
++     "unit": "likes",
++     "statistic": "median",
++     "reference_age_seconds": 9000,
++     "age_tolerance_seconds": 5400,
++     "indexing_delay_seconds": 3600,
++     "minimum_sample_posts": 3,
++     "minimum_increase": 5,
++     "minimum_ratio": 2,
++     "missing_value_policy": "exclude"
+@@ -4610,2 +4789,2 @@ export const RECORDED = {
+-    "metric": "metric_distinct_posts",
+-    "uncertainty": "uncertainty_volume_live_page"
++    "significance": "configured_threshold_signal",
++    "uncertainty": "sample_not_population"
+@@ -4615 +4794 @@ export const RECORDED = {
+-     "window_id": "20fa8963-4bfc-4892-8a4d-37c55084ae21",
++     "window_id": "14fa4817-21f6-4ba3-b2aa-5929afbde3e6",
+@@ -4626,2 +4805,2 @@ export const RECORDED = {
+-     "window_start": "2026-10-28T06:00:00+00:00",
+-     "window_end": "2026-10-28T08:00:00+00:00",
++     "window_start": "2026-10-28T02:00:00+00:00",
++     "window_end": "2026-10-28T04:00:00+00:00",
+@@ -4631 +4810 @@ export const RECORDED = {
+-      "scanned_records": 2,
++      "scanned_records": 3,
+@@ -4636 +4815 @@ export const RECORDED = {
+-      "selected_records": 2,
++      "selected_records": 3,
+@@ -4639,2 +4818,2 @@ export const RECORDED = {
+-      "publication_from": "2026-10-28T06:00:00+00:00",
+-      "publication_before": "2026-10-28T08:00:00+00:00",
++      "publication_from": "2026-10-28T02:00:00+00:00",
++      "publication_before": "2026-10-28T04:00:00+00:00",
+@@ -4649,2 +4828,2 @@ export const RECORDED = {
+-      "response_id": "c85bd403-2db4-43da-bde8-1380f5f156ba",
+-      "response_sha256": "229c34f206df47f5b3b81b55e8d8e9c05223190ea67ca552ce1bd9672a4ab9e5",
++      "response_id": "5d39f357-22bd-4f1f-81cd-b9512d3b0e68",
++      "response_sha256": "3d1c259b41afc8106a732c82deaa85383324c48d75b92bf3155c8c0d30cdab8d",
+@@ -4652 +4831 @@ export const RECORDED = {
+-      "bytes_read": 345,
++      "bytes_read": 504,
+@@ -4657 +4836 @@ export const RECORDED = {
+-      "returned_records": 2,
++      "returned_records": 3,
+@@ -4659 +4838 @@ export const RECORDED = {
+-      "retrieved_at": "2026-10-28T10:01:00+00:00",
++      "retrieved_at": "2026-10-28T07:00:00+00:00",
+@@ -4682 +4861 @@ export const RECORDED = {
+-     "imported_at": "2026-10-28T10:01:00+00:00",
++     "imported_at": "2026-10-28T13:01:00+00:00",
+@@ -4684 +4863 @@ export const RECORDED = {
+-     "metrics_retrieved_at": "2026-10-28T10:01:00+00:00",
++     "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
+@@ -4693 +4872 @@ export const RECORDED = {
+-     "member_count": 2
++     "member_count": 3
+@@ -4696 +4875 @@ export const RECORDED = {
+-     "window_id": "e8816f05-3b88-4e56-aa61-a600ca6fbb1c",
++     "window_id": "86659f2a-ca84-4ae8-abb1-3317f432ad98",
+@@ -4707,2 +4886,2 @@ export const RECORDED = {
+-     "window_start": "2026-10-28T08:00:00+00:00",
+-     "window_end": "2026-10-28T10:00:00+00:00",
++     "window_start": "2026-10-28T04:00:00+00:00",
++     "window_end": "2026-10-28T06:00:00+00:00",
+@@ -4712 +4891 @@ export const RECORDED = {
+-      "scanned_records": 10,
++      "scanned_records": 3,
+@@ -4717 +4896 @@ export const RECORDED = {
+-      "selected_records": 10,
++      "selected_records": 3,
+@@ -4720,2 +4899,2 @@ export const RECORDED = {
+-      "publication_from": "2026-10-28T08:00:00+00:00",
+-      "publication_before": "2026-10-28T10:00:00+00:00",
++      "publication_from": "2026-10-28T04:00:00+00:00",
++      "publication_before": "2026-10-28T06:00:00+00:00",
+@@ -4730,2 +4909,2 @@ export const RECORDED = {
+-      "response_id": "468ee6b4-cb62-4029-b9bf-7daf201f54de",
+-      "response_sha256": "b061df87d887b3b53818df11b6d2ad15a069199fa13aa10914585f96146b1ce9",
++      "response_id": "bdaad435-0fc9-448a-a82f-5f144a6a0683",
++      "response_sha256": "8d3222f741b1f8a17951868587c5353cdeef72698214868e4f4252f8a90d4adc",
+@@ -4733 +4912 @@ export const RECORDED = {
+-      "bytes_read": 1651,
++      "bytes_read": 507,
+@@ -4738,3 +4917,3 @@ export const RECORDED = {
+-      "returned_records": 10,
+-      "pagination_remaining": true,
+-      "retrieved_at": "2026-10-28T10:01:00+00:00",
++      "returned_records": 3,
++      "pagination_remaining": false,
++      "retrieved_at": "2026-10-28T07:00:00+00:00",
+@@ -4763,3 +4942,3 @@ export const RECORDED = {
+-     "imported_at": "2026-10-28T10:01:00+00:00",
+-     "collection_saturated": true,
+-     "metrics_retrieved_at": "2026-10-28T10:01:00+00:00",
++     "imported_at": "2026-10-28T13:01:00+00:00",
++     "collection_saturated": false,
++     "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
+@@ -4767 +4946 @@ export const RECORDED = {
+-     "sample_class": "saturated_sample",
++     "sample_class": "complete_sample",
+@@ -4774 +4953 @@ export const RECORDED = {
+-     "member_count": 10
++     "member_count": 3
+@@ -4780 +4959,33 @@ export const RECORDED = {
+-   "comparison": null,
++   "comparison": {
++    "statistic": "median",
++    "metric": "like_count",
++    "unit": "likes",
++    "age_basis": "receipt_upper_bound",
++    "label": "young_age",
++    "baseline": {
++     "value": 3,
++     "sample": 3,
++     "missing": 0,
++     "out_of_band": 0,
++     "support_ids": [
++      "1054940e-526a-4ad6-9810-853343859434",
++      "1943c126-b69c-462d-aa45-690e5f618d1e",
++      "acf563d4-f2a1-4b56-8758-a210b411209e"
++     ],
++     "median_age_seconds": 12600
++    },
++    "detection": {
++     "value": 30,
++     "sample": 3,
++     "missing": 0,
++     "out_of_band": 0,
++     "support_ids": [
++      "0533df84-18a3-4203-bf17-1edf37b08a68",
++      "b17c7a4a-70e4-4854-8878-49a967ad8fe3",
++      "eaa4b695-d2c8-4e00-a18c-52ea1028f6c6"
++     ],
++     "median_age_seconds": 5400
++    },
++    "increase": 27,
++    "ratio": 10
++   },
+@@ -4783 +4994 @@ export const RECORDED = {
+-     "code": "support_unavailable",
++     "code": "significant_change",
+@@ -4789 +5000 @@ export const RECORDED = {
+-     "code": "distinct_x_posts",
++     "code": "distinct_x_posts_in_age_band",
+@@ -4791 +5002,3 @@ export const RECORDED = {
+-      "topic_key": "cushion"
++      "topic_key": "cushion",
++      "reference_age_seconds": 9000,
++      "age_tolerance_seconds": 5400
+@@ -4799 +5012 @@ export const RECORDED = {
+-     "code": "saturated_sample",
++     "code": "complete_sample",
+@@ -4809,4 +5022,4 @@ export const RECORDED = {
+-      "baseline_start": "2026-10-28T06:00:00+00:00",
+-      "baseline_end": "2026-10-28T08:00:00+00:00",
+-      "start": "2026-10-28T08:00:00+00:00",
+-      "end": "2026-10-28T10:00:00+00:00"
++      "baseline_start": "2026-10-28T02:00:00+00:00",
++      "baseline_end": "2026-10-28T04:00:00+00:00",
++      "start": "2026-10-28T04:00:00+00:00",
++      "end": "2026-10-28T06:00:00+00:00"
+@@ -4818 +5031 @@ export const RECORDED = {
+-      "version": "distinct-post-volume-live-page-v1"
++      "version": "matched-age-engagement-live-page-v1"
+@@ -4822 +5035 @@ export const RECORDED = {
+-     "code": "counts_unavailable",
++     "code": "counts_exact",
+@@ -4824,4 +5037,6 @@ export const RECORDED = {
+-      "baseline_posts": null,
+-      "detection_posts": null,
+-      "increase_posts": null,
+-      "ratio": null
++      "baseline_sample": 3,
++      "baseline_missing": 0,
++      "baseline_out_of_band": 0,
++      "detection_sample": 3,
++      "detection_missing": 0,
++      "detection_out_of_band": 0
+@@ -4831 +5046 @@ export const RECORDED = {
+-     "code": "uncertainty_volume_live_page",
++     "code": "sample_not_population",
+@@ -4837 +5052,2 @@ export const RECORDED = {
+-      "metrics_retrieved_at": "2026-10-28T10:01:00+00:00",
++      "age_basis": "receipt_upper_bound",
++      "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
+@@ -4843 +5059 @@ export const RECORDED = {
+-     "code": "listed",
++     "code": "none",
+@@ -4845,4 +5061 @@ export const RECORDED = {
+-      "limitations": [
+-       "collection_saturated",
+-       "source_support_unavailable"
+-      ]
++      "limitations": []
+@@ -4856 +5069 @@ export const RECORDED = {
+-   "recent_x": "285f67b315b388ae7c889da7624e62107c9ef2d8e90370ec895a839d977bc709"
++   "recent_x": "457aa7dbadf14165169cfd3fd1d4cd63c4c8819f1be890612152c4aab9388f5e"
+@@ -4861 +5074,19 @@ export const RECORDED = {
+- "controversyLost": {
++ "notFound": {
++  "api_version": 1,
++  "kind": "error",
++  "correlation_id": "3d9a74cd-1885-42e0-9c4b-64c52075e5b9",
++  "data": {},
++  "allowed_actions": [],
++  "checked_at": "2026-12-23T19:55:56.888779+00:00",
++  "frontier": null,
++  "display_valid_until": null,
++  "content_state": "source_free",
++  "error": {
++   "code": "not_found",
++   "phase": "request",
++   "retry_kind": "same-read",
++   "next_action": "retry-read",
++   "reason": "monitoring_topic_not_found"
++  }
++ },
++ "volumeLost": {
+@@ -4864 +5095 @@ export const RECORDED = {
+-  "correlation_id": "362f7bcf-942b-49fd-bab7-2ea69bdb4e94",
++  "correlation_id": "8296f216-6c27-4109-a766-a092d5b306e5",
+@@ -4866,8 +5097,283 @@ export const RECORDED = {
+-   "assessment_id": "8a0be210-a69a-4833-b981-6771d3af8a97",
+-   "method": "controversy",
+-   "alert_id": "847a33c2-7319-4a88-a046-404f1409d8bc",
+-   "notification_id": "3d8bc5b4-a50b-4ceb-bc60-2364fd2191f8",
+-   "outcome": "possible_controversy",
+-   "current_support": "unavailable",
+-   "limitations": [
+-    "collection_saturated",
++   "assessment_id": "1cb7870e-61fb-4da1-823e-0c4db80411d3",
++   "method": "volume",
++   "alert_id": "7f6b417c-d3a2-47ce-88ed-4c153ac81628",
++   "notification_id": "7d50829d-14a6-4c7d-80f3-33a8534d6ace",
++   "outcome": "significant_change",
++   "current_support": "unavailable",
++   "limitations": [
++    "collection_saturated",
++    "source_support_unavailable"
++   ],
++   "method_document": {
++    "name": "distinct_native_post_volume",
++    "version": "distinct-post-volume-live-page-v1",
++    "significance": "configured_threshold_signal",
++    "configuration": {
++     "minimum_baseline_posts": 1,
++     "minimum_increase_posts": 3,
++     "minimum_ratio": 3
++    },
++    "metric": "metric_distinct_posts",
++    "uncertainty": "uncertainty_volume_live_page"
++   },
++   "windows": {
++    "baseline": {
++     "window_id": "20fa8963-4bfc-4892-8a4d-37c55084ae21",
++     "topic_key": "cushion",
++     "topic_version": 1,
++     "configuration": {
++      "query": "cushion",
++      "cadence_minutes": 60,
++      "window_minutes": 120,
++      "max_records": 10,
++      "retention_hours": 24,
++      "source_policy_id": "offline-x"
++     },
++     "window_start": "2026-10-28T06:00:00+00:00",
++     "window_end": "2026-10-28T08:00:00+00:00",
++     "coverage": {
++      "collection_status": "partial",
++      "market_coverage": "unknown",
++      "scanned_records": 2,
++      "unassessable_records": 0,
++      "duplicate_records": 0,
++      "withdrawn_records": 0,
++      "record_limit_reached": false,
++      "selected_records": 2,
++      "query": "cushion",
++      "field_coverage": "partial",
++      "publication_from": "2026-10-28T06:00:00+00:00",
++      "publication_before": "2026-10-28T08:00:00+00:00",
++      "baseline": null,
++      "limits": "limits_live_page"
++     },
++     "acquisition": {
++      "route": "x-recent-search",
++      "version": "x-recent-search-v1",
++      "synthetic": false,
++      "declared_coverage": "partial",
++      "response_id": "c85bd403-2db4-43da-bde8-1380f5f156ba",
++      "response_sha256": "229c34f206df47f5b3b81b55e8d8e9c05223190ea67ca552ce1bd9672a4ab9e5",
++      "requests": 1,
++      "bytes_read": 345,
++      "request_bytes": 222,
++      "response_status": 200,
++      "cooldown_seconds": 0,
++      "elapsed_seconds": 0.25,
++      "returned_records": 2,
++      "pagination_remaining": false,
++      "retrieved_at": "2026-10-28T10:01:00+00:00",
++      "policy_context_id": "offline-x",
++      "policy_version": 1,
++      "max_records": 10,
++      "sampling": {
++       "method": "literal-query-recent-page-v1",
++       "record_schema": "x-api-v2-recent-v1",
++       "file_record_limit": 10,
++       "file_byte_limit": 65536,
++       "max_seconds": 20
++      },
++      "bounds": {
++       "max_requests": 1,
++       "max_records": 10,
++       "max_response_bytes": 65536,
++       "max_request_bytes": 2048,
++       "minimum_interval_seconds": 2,
++       "max_elapsed_seconds": 20,
++       "socket_timeout_seconds": 15
++      }
++     },
++     "sample_kind": "live_page_sample",
++     "collected_by": "monitoring-operator",
++     "imported_at": "2026-10-28T10:01:00+00:00",
++     "collection_saturated": false,
++     "metrics_retrieved_at": "2026-10-28T10:01:00+00:00",
++     "retrieval_bound_seconds": 0.25,
++     "sample_class": "complete_sample",
++     "current_permissions": {
++      "process": true,
++      "display": true,
++      "retain": true
++     },
++     "support_permitted": true,
++     "member_count": 2
++    },
++    "detection": {
++     "window_id": "e8816f05-3b88-4e56-aa61-a600ca6fbb1c",
++     "topic_key": "cushion",
++     "topic_version": 1,
++     "configuration": {
++      "query": "cushion",
++      "cadence_minutes": 60,
++      "window_minutes": 120,
++      "max_records": 10,
++      "retention_hours": 24,
++      "source_policy_id": "offline-x"
++     },
++     "window_start": "2026-10-28T08:00:00+00:00",
++     "window_end": "2026-10-28T10:00:00+00:00",
++     "coverage": {
++      "collection_status": "partial",
++      "market_coverage": "unknown",
++      "scanned_records": 10,
++      "unassessable_records": 0,
++      "duplicate_records": 0,
++      "withdrawn_records": 0,
++      "record_limit_reached": false,
++      "selected_records": 10,
++      "query": "cushion",
++      "field_coverage": "partial",
++      "publication_from": "2026-10-28T08:00:00+00:00",
++      "publication_before": "2026-10-28T10:00:00+00:00",
++      "baseline": null,
++      "limits": "limits_live_page"
++     },
++     "acquisition": {
++      "route": "x-recent-search",
++      "version": "x-recent-search-v1",
++      "synthetic": false,
++      "declared_coverage": "partial",
++      "response_id": "468ee6b4-cb62-4029-b9bf-7daf201f54de",
++      "response_sha256": "b061df87d887b3b53818df11b6d2ad15a069199fa13aa10914585f96146b1ce9",
++      "requests": 1,
++      "bytes_read": 1651,
++      "request_bytes": 222,
++      "response_status": 200,
++      "cooldown_seconds": 0,
++      "elapsed_seconds": 0.25,
++      "returned_records": 10,
++      "pagination_remaining": true,
++      "retrieved_at": "2026-10-28T10:01:00+00:00",
++      "policy_context_id": "offline-x",
++      "policy_version": 1,
++      "max_records": 10,
++      "sampling": {
++       "method": "literal-query-recent-page-v1",
++       "record_schema": "x-api-v2-recent-v1",
++       "file_record_limit": 10,
++       "file_byte_limit": 65536,
++       "max_seconds": 20
++      },
++      "bounds": {
++       "max_requests": 1,
++       "max_records": 10,
++       "max_response_bytes": 65536,
++       "max_request_bytes": 2048,
++       "minimum_interval_seconds": 2,
++       "max_elapsed_seconds": 20,
++       "socket_timeout_seconds": 15
++      }
++     },
++     "sample_kind": "live_page_sample",
++     "collected_by": "monitoring-operator",
++     "imported_at": "2026-10-28T10:01:00+00:00",
++     "collection_saturated": true,
++     "metrics_retrieved_at": "2026-10-28T10:01:00+00:00",
++     "retrieval_bound_seconds": 0.25,
++     "sample_class": "saturated_sample",
++     "current_permissions": {
++      "process": true,
++      "display": true,
++      "retain": true
++     },
++     "support_permitted": true,
++     "member_count": 10
++    }
++   },
++   "recorded_by": "monitoring-operator",
++   "actor_kind": "human",
++   "recorded_at": "2026-10-28T13:01:00+00:00",
++   "comparison": null,
++   "result_statement": {
++    "decision": {
++     "code": "support_unavailable",
++     "data": {
++      "outcome": "significant_change"
++     }
++    },
++    "population": {
++     "code": "distinct_x_posts",
++     "data": {
++      "topic_key": "cushion"
++     }
++    },
++    "market_coverage": {
++     "code": "unknown",
++     "data": {}
++    },
++    "source_coverage": {
++     "code": "saturated_sample",
++     "data": {
++      "sample_kind": "live_page_sample",
++      "collection_status": "partial",
++      "baseline_sample_class": "complete_sample"
++     }
++    },
++    "time_window": {
++     "code": "baseline_and_detection",
++     "data": {
++      "baseline_start": "2026-10-28T06:00:00+00:00",
++      "baseline_end": "2026-10-28T08:00:00+00:00",
++      "start": "2026-10-28T08:00:00+00:00",
++      "end": "2026-10-28T10:00:00+00:00"
++     }
++    },
++    "method_versions": {
++     "code": "registered",
++     "data": {
++      "version": "distinct-post-volume-live-page-v1"
++     }
++    },
++    "evidence": {
++     "code": "counts_unavailable",
++     "data": {
++      "baseline_posts": null,
++      "detection_posts": null,
++      "increase_posts": null,
++      "ratio": null
++     }
++    },
++    "uncertainty": {
++     "code": "uncertainty_volume_live_page",
++     "data": {}
++    },
++    "freshness": {
++     "code": "receipt_upper_bound",
++     "data": {
++      "metrics_retrieved_at": "2026-10-28T10:01:00+00:00",
++      "retrieval_bound_seconds": 0.25,
++      "recorded_at": "2026-10-28T13:01:00+00:00"
++     }
++    },
++    "limits": {
++     "code": "listed",
++     "data": {
++      "limitations": [
++       "collection_saturated",
++       "source_support_unavailable"
++      ]
++     }
++    }
++   }
++  },
++  "allowed_actions": [],
++  "checked_at": "2026-10-28T13:01:00+00:00",
++  "frontier": {
++   "recent_x": "285f67b315b388ae7c889da7624e62107c9ef2d8e90370ec895a839d977bc709"
++  },
++  "display_valid_until": "2026-10-28T13:01:30+00:00",
++  "content_state": "governed"
++ },
++ "controversyLost": {
++  "api_version": 1,
++  "kind": "read",
++  "correlation_id": "362f7bcf-942b-49fd-bab7-2ea69bdb4e94",
++  "data": {
++   "assessment_id": "8a0be210-a69a-4833-b981-6771d3af8a97",
++   "method": "controversy",
++   "alert_id": "847a33c2-7319-4a88-a046-404f1409d8bc",
++   "notification_id": "3d8bc5b4-a50b-4ceb-bc60-2364fd2191f8",
++   "outcome": "possible_controversy",
++   "current_support": "unavailable",
++   "limitations": [
++    "collection_saturated",
+@@ -5970,0 +6477,285 @@ export const RECORDED = {
++ "engagementLost": {
++  "api_version": 1,
++  "kind": "read",
++  "correlation_id": "f4f5d7f2-e796-48fe-bd28-e9883d6f0af8",
++  "data": {
++   "assessment_id": "1b9aed22-8691-4ea1-a971-b402816b632c",
++   "method": "engagement",
++   "alert_id": "d1873755-3b69-425e-9949-dfa250268bce",
++   "notification_id": "db5a5957-a5fb-4182-b5b6-c44baa4dbb52",
++   "outcome": "significant_change",
++   "current_support": "unavailable",
++   "limitations": [
++    "source_support_unavailable"
++   ],
++   "method_document": {
++    "name": "matched_age_native_engagement",
++    "version": "matched-age-engagement-live-page-v1",
++    "definition": {
++     "platform": "x",
++     "metric": "like_count",
++     "unit": "likes",
++     "statistic": "median",
++     "reference_age_seconds": 9000,
++     "age_tolerance_seconds": 5400,
++     "indexing_delay_seconds": 3600,
++     "minimum_sample_posts": 3,
++     "minimum_increase": 5,
++     "minimum_ratio": 2,
++     "missing_value_policy": "exclude"
++    },
++    "significance": "configured_threshold_signal",
++    "uncertainty": "sample_not_population"
++   },
++   "windows": {
++    "baseline": {
++     "window_id": "14fa4817-21f6-4ba3-b2aa-5929afbde3e6",
++     "topic_key": "cushion",
++     "topic_version": 1,
++     "configuration": {
++      "query": "cushion",
++      "cadence_minutes": 60,
++      "window_minutes": 120,
++      "max_records": 10,
++      "retention_hours": 24,
++      "source_policy_id": "offline-x"
++     },
++     "window_start": "2026-10-28T02:00:00+00:00",
++     "window_end": "2026-10-28T04:00:00+00:00",
++     "coverage": {
++      "collection_status": "partial",
++      "market_coverage": "unknown",
++      "scanned_records": 3,
++      "unassessable_records": 0,
++      "duplicate_records": 0,
++      "withdrawn_records": 0,
++      "record_limit_reached": false,
++      "selected_records": 3,
++      "query": "cushion",
++      "field_coverage": "partial",
++      "publication_from": "2026-10-28T02:00:00+00:00",
++      "publication_before": "2026-10-28T04:00:00+00:00",
++      "baseline": null,
++      "limits": "limits_live_page"
++     },
++     "acquisition": {
++      "route": "x-recent-search",
++      "version": "x-recent-search-v1",
++      "synthetic": false,
++      "declared_coverage": "partial",
++      "response_id": "5d39f357-22bd-4f1f-81cd-b9512d3b0e68",
++      "response_sha256": "3d1c259b41afc8106a732c82deaa85383324c48d75b92bf3155c8c0d30cdab8d",
++      "requests": 1,
++      "bytes_read": 504,
++      "request_bytes": 222,
++      "response_status": 200,
++      "cooldown_seconds": 0,
++      "elapsed_seconds": 0.25,
++      "returned_records": 3,
++      "pagination_remaining": false,
++      "retrieved_at": "2026-10-28T07:00:00+00:00",
++      "policy_context_id": "offline-x",
++      "policy_version": 1,
++      "max_records": 10,
++      "sampling": {
++       "method": "literal-query-recent-page-v1",
++       "record_schema": "x-api-v2-recent-v1",
++       "file_record_limit": 10,
++       "file_byte_limit": 65536,
++       "max_seconds": 20
++      },
++      "bounds": {
++       "max_requests": 1,
++       "max_records": 10,
++       "max_response_bytes": 65536,
++       "max_request_bytes": 2048,
++       "minimum_interval_seconds": 2,
++       "max_elapsed_seconds": 20,
++       "socket_timeout_seconds": 15
++      }
++     },
++     "sample_kind": "live_page_sample",
++     "collected_by": "monitoring-operator",
++     "imported_at": "2026-10-28T13:01:00+00:00",
++     "collection_saturated": false,
++     "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
++     "retrieval_bound_seconds": 0.25,
++     "sample_class": "complete_sample",
++     "current_permissions": {
++      "process": true,
++      "display": true,
++      "retain": true
++     },
++     "support_permitted": true,
++     "member_count": 3
++    },
++    "detection": {
++     "window_id": "86659f2a-ca84-4ae8-abb1-3317f432ad98",
++     "topic_key": "cushion",
++     "topic_version": 1,
++     "configuration": {
++      "query": "cushion",
++      "cadence_minutes": 60,
++      "window_minutes": 120,
++      "max_records": 10,
++      "retention_hours": 24,
++      "source_policy_id": "offline-x"
++     },
++     "window_start": "2026-10-28T04:00:00+00:00",
++     "window_end": "2026-10-28T06:00:00+00:00",
++     "coverage": {
++      "collection_status": "partial",
++      "market_coverage": "unknown",
++      "scanned_records": 3,
++      "unassessable_records": 0,
++      "duplicate_records": 0,
++      "withdrawn_records": 0,
++      "record_limit_reached": false,
++      "selected_records": 3,
++      "query": "cushion",
++      "field_coverage": "partial",
++      "publication_from": "2026-10-28T04:00:00+00:00",
++      "publication_before": "2026-10-28T06:00:00+00:00",
++      "baseline": null,
++      "limits": "limits_live_page"
++     },
++     "acquisition": {
++      "route": "x-recent-search",
++      "version": "x-recent-search-v1",
++      "synthetic": false,
++      "declared_coverage": "partial",
++      "response_id": "bdaad435-0fc9-448a-a82f-5f144a6a0683",
++      "response_sha256": "8d3222f741b1f8a17951868587c5353cdeef72698214868e4f4252f8a90d4adc",
++      "requests": 1,
++      "bytes_read": 507,
++      "request_bytes": 222,
++      "response_status": 200,
++      "cooldown_seconds": 0,
++      "elapsed_seconds": 0.25,
++      "returned_records": 3,
++      "pagination_remaining": false,
++      "retrieved_at": "2026-10-28T07:00:00+00:00",
++      "policy_context_id": "offline-x",
++      "policy_version": 1,
++      "max_records": 10,
++      "sampling": {
++       "method": "literal-query-recent-page-v1",
++       "record_schema": "x-api-v2-recent-v1",
++       "file_record_limit": 10,
++       "file_byte_limit": 65536,
++       "max_seconds": 20
++      },
++      "bounds": {
++       "max_requests": 1,
++       "max_records": 10,
++       "max_response_bytes": 65536,
++       "max_request_bytes": 2048,
++       "minimum_interval_seconds": 2,
++       "max_elapsed_seconds": 20,
++       "socket_timeout_seconds": 15
++      }
++     },
++     "sample_kind": "live_page_sample",
++     "collected_by": "monitoring-operator",
++     "imported_at": "2026-10-28T13:01:00+00:00",
++     "collection_saturated": false,
++     "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
++     "retrieval_bound_seconds": 0.25,
++     "sample_class": "complete_sample",
++     "current_permissions": {
++      "process": true,
++      "display": true,
++      "retain": true
++     },
++     "support_permitted": true,
++     "member_count": 3
++    }
++   },
++   "recorded_by": "monitoring-operator",
++   "actor_kind": "human",
++   "recorded_at": "2026-10-28T13:01:00+00:00",
++   "comparison": null,
++   "result_statement": {
++    "decision": {
++     "code": "support_unavailable",
++     "data": {
++      "outcome": "significant_change"
++     }
++    },
++    "population": {
++     "code": "distinct_x_posts_in_age_band",
++     "data": {
++      "topic_key": "cushion",
++      "reference_age_seconds": 9000,
++      "age_tolerance_seconds": 5400
++     }
++    },
++    "market_coverage": {
++     "code": "unknown",
++     "data": {}
++    },
++    "source_coverage": {
++     "code": "complete_sample",
++     "data": {
++      "sample_kind": "live_page_sample",
++      "collection_status": "partial",
++      "baseline_sample_class": "complete_sample"
++     }
++    },
++    "time_window": {
++     "code": "baseline_and_detection",
++     "data": {
++      "baseline_start": "2026-10-28T02:00:00+00:00",
++      "baseline_end": "2026-10-28T04:00:00+00:00",
++      "start": "2026-10-28T04:00:00+00:00",
++      "end": "2026-10-28T06:00:00+00:00"
++     }
++    },
++    "method_versions": {
++     "code": "registered",
++     "data": {
++      "version": "matched-age-engagement-live-page-v1"
++     }
++    },
++    "evidence": {
++     "code": "counts_unavailable",
++     "data": {
++      "baseline_sample": null,
++      "baseline_missing": null,
++      "baseline_out_of_band": null,
++      "detection_sample": null,
++      "detection_missing": null,
++      "detection_out_of_band": null
++     }
++    },
++    "uncertainty": {
++     "code": "sample_not_population",
++     "data": {}
++    },
++    "freshness": {
++     "code": "receipt_upper_bound",
++     "data": {
++      "age_basis": "receipt_upper_bound",
++      "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
++      "retrieval_bound_seconds": 0.25,
++      "recorded_at": "2026-10-28T13:01:00+00:00"
++     }
++    },
++    "limits": {
++     "code": "listed",
++     "data": {
++      "limitations": [
++       "source_support_unavailable"
++      ]
++     }
++    }
++   }
++  },
++  "allowed_actions": [],
++  "checked_at": "2026-10-28T13:01:00+00:00",
++  "frontier": {
++   "recent_x": "353c67c52a65911ad689459a0aa2931400cb3133cba10e03fbb15d3795ce2b18"
++  },
++  "display_valid_until": "2026-10-28T13:01:30+00:00",
++  "content_state": "governed"
++ },
+diff --git a/tests/s20_support.py b/tests/s20_support.py
+index f75c3887..fcc74baa 100644
+--- a/tests/s20_support.py
++++ b/tests/s20_support.py
+@@ -135,0 +136 @@ class M1:
++        self.engagement = None
+@@ -141 +142 @@ class M1:
+-                               monitoring_operator=self.operator, topic_defaults=self.defaults)
++                               monitoring_operator=self.operator, topic_defaults=self.defaults, engagement=self.engagement)
+diff --git a/tests/test_conversation_docs.py b/tests/test_conversation_docs.py
+index bf16539a..5947534e 100644
+--- a/tests/test_conversation_docs.py
++++ b/tests/test_conversation_docs.py
+@@ -41 +41 @@ def test_e30_the_s15_numbers_are_stated_with_the_installed_values():
+-    assert len(installed) == 98 and f'all {len(installed)} installed tables' in model
++    assert len(installed) == 101 and f'all {len(installed)} installed tables' in model
+diff --git a/tests/test_decisions_commands.py b/tests/test_decisions_commands.py
+index f261b4e5..8437339d 100644
+--- a/tests/test_decisions_commands.py
++++ b/tests/test_decisions_commands.py
+@@ -414 +414 @@ S20_ROUTES = {('GET', '/monitoring/topics'), ('GET', '/monitoring/topics/(?P<top
+-              ('POST', '/monitoring/assessments/volume'), ('POST', '/monitoring/assessments/controversy')}
++              ('POST', '/monitoring/assessments/volume'), ('POST', '/monitoring/assessments/controversy'), ('POST', '/monitoring/assessments/engagement')}
+diff --git a/tests/test_graph_pages.py b/tests/test_graph_pages.py
+index 30fca258..e0d5541d 100644
+--- a/tests/test_graph_pages.py
++++ b/tests/test_graph_pages.py
+@@ -1268 +1268 @@ def test_e21_absence_phrases_are_replaced():
+-    assert 'all 86 installed tables' not in model and 'all 98 installed tables' in model
++    assert 'all 86 installed tables' not in model and 'all 101 installed tables' in model
+@@ -1836 +1836 @@ def test_c6_data_model_count_and_dictionary_match_installed_tables():
+-    assert len(installed) == 98 and {'knowledge_query_pages', 'runtime_instances', 'runtime_component_states',
++    assert len(installed) == 101 and {'knowledge_query_pages', 'runtime_instances', 'runtime_component_states',
+diff --git a/tests/test_runtime_acceptance.py b/tests/test_runtime_acceptance.py
+index 5009751c..f5eed9ee 100644
+--- a/tests/test_runtime_acceptance.py
++++ b/tests/test_runtime_acceptance.py
+@@ -76 +76 @@ def test_r47_a01_only_the_runtime_completes_due_discovery_and_collects_a_window(
+-        'schedule': 'healthy', 'tasks': 'healthy', 'polling': 'healthy', 'volume': 'healthy', 'maintenance': 'disabled'}
++        'schedule': 'healthy', 'tasks': 'healthy', 'polling': 'healthy', 'volume': 'healthy', 'engagement': 'disabled', 'maintenance': 'disabled'}
+diff --git a/tests/test_runtime_health.py b/tests/test_runtime_health.py
+index 5a8cebb8..f9d9a39f 100644
+--- a/tests/test_runtime_health.py
++++ b/tests/test_runtime_health.py
+@@ -197 +197 @@ def test_r33_registry_constants_cover_every_emitted_runtime_string():
+-    assert codes.COMPONENTS == ('schedule', 'tasks', 'polling', 'volume', 'maintenance')
++    assert codes.COMPONENTS == ('schedule', 'tasks', 'polling', 'volume', 'engagement', 'maintenance')
+diff --git a/tests/test_runtime_tick.py b/tests/test_runtime_tick.py
+index 99ef7fac..4ab98dd3 100644
+--- a/tests/test_runtime_tick.py
++++ b/tests/test_runtime_tick.py
+@@ -512,0 +513,2 @@ CALL_SITES = {
++    'engagement.requested': ('engagement', NONE, 'S23 AC8: no contract count rule (candidate read)'),
++    'engagement.assess': ('engagement', ITEM, 'S23 AC8 item (G24)'),
+@@ -520,0 +523 @@ CALL_SITES = {
++    'engagement.method_version': (None, LIFECYCLE, 'an attribute read, not a call'),
+@@ -528 +531 @@ CALL_SITES = {
+-OWNERS = ('schedule', 'tasks', 'polling', 'recent', 'alerts', 'evidence', 'evidence_sets', 'knowledge', 'store', 'db')
++OWNERS = ('schedule', 'tasks', 'polling', 'recent', 'alerts', 'engagement', 'evidence', 'evidence_sets', 'knowledge', 'store', 'db')
+@@ -595,0 +599 @@ def test_r2_c1_class_every_component_call_site_follows_its_declared_failure_rule
++        'engagement': _Owner('engagement', inject, requested=frozenset(), assess={}),
+@@ -600 +604 @@ def test_r2_c1_class_every_component_call_site_follows_its_declared_failure_rule
+-    rt = LocalRuntime(h.db, 'local', settings(components=('schedule', 'tasks', 'polling', 'volume', 'maintenance'),
++    rt = LocalRuntime(h.db, 'local', settings(components=('schedule', 'tasks', 'polling', 'volume', 'engagement', 'maintenance'),
+diff --git a/tests/test_s19_live_volume.py b/tests/test_s19_live_volume.py
+index 9a8b97a3..002c7437 100644
+--- a/tests/test_s19_live_volume.py
++++ b/tests/test_s19_live_volume.py
+@@ -449 +449 @@ def test_r69_no_source_construction_passes_method_version():
+-        assert 'live-page-v1' not in text or path.parts[-3:-1] in {('smi_monitoring', 'alerts'), ('smi_monitoring', 'semantic')}, path
++        assert 'live-page-v1' not in text or path.parts[-3:-1] in {('smi_monitoring', 'alerts'), ('smi_monitoring', 'semantic'), ('smi_monitoring', 'engagement')}, path
+diff --git a/tests/test_s19_regression_docs.py b/tests/test_s19_regression_docs.py
+index dadfce96..a3dd561d 100644
+--- a/tests/test_s19_regression_docs.py
++++ b/tests/test_s19_regression_docs.py
+@@ -23 +23 @@ DECISION = ROOT / 'implementation-roadmap' / 'decisions' / '002-x-metric-measure
+-ADRS = {'docs/adr/0019-source-free-quantitative-alert-history.md': 'dfc3a767b9e7fff2ee53df4b8ab92486abb13aa49ae9899a31e38c9709b686b7',
++ADRS = {'docs/adr/0019-source-free-quantitative-alert-history.md': 'c51f03f11235cf6f7a1f33cd76389cf04034d25f1e0d0070b9cdccf9fda180fd',
+@@ -28 +28 @@ MONITORING_HEADINGS = ['# Independent monitoring', '## Scope and preparation', '
+-    '## Existing-KB alert investigations', '## Selected recent evidence promotion', '## Accepted future X anomaly path',
++    '## Matched-age native engagement', '## Existing-KB alert investigations', '## Selected recent evidence promotion', '## Accepted future X anomaly path',
+@@ -85,2 +85,2 @@ def test_r15_r19_no_cli_flag_or_path_input_selects_a_method_version():
+-            assert text.count('method_version') == 2
+-            for owner in ('alerts', 'semantic'):
++            assert text.count('method_version') == 3
++            for owner in ('alerts', 'semantic', 'engagement'):
+diff --git a/tests/test_s20_client_display.py b/tests/test_s20_client_display.py
+index ec127a90..d9fec2b3 100644
+--- a/tests/test_s20_client_display.py
++++ b/tests/test_s20_client_display.py
+@@ -18,0 +19 @@ from smi_monitoring.alerts import store as volume_method
++from smi_monitoring.engagement import codes as engagement_codes, method as engagement
+@@ -33 +34 @@ OWNER_SETS = {
+-    'limitation': set(volume_codes.VOLUME_LIMITATIONS | controversy_codes.CONTROVERSY_LIMITATIONS),
++    'limitation': set(volume_codes.VOLUME_LIMITATIONS | controversy_codes.CONTROVERSY_LIMITATIONS | engagement_codes.ENGAGEMENT_LIMITATIONS),
+@@ -62,2 +63,2 @@ OWNER_SETS = {
+-    'methodName': {'distinct_native_post_volume', 'possible_quality_controversy'},
+-    'methodVersion': {*volume_method.METHOD_VERSIONS, *controversy_method.METHOD_VERSIONS},
++    'methodName': {'distinct_native_post_volume', 'possible_quality_controversy', 'matched_age_native_engagement'},
++    'methodVersion': {*volume_method.METHOD_VERSIONS, *controversy_method.METHOD_VERSIONS, *engagement.METHOD_VERSIONS},
+@@ -72 +73,4 @@ OWNER_SETS = {
+-    'component': {'polling', 'volume'},
++    'component': {'polling', 'volume', 'engagement'},
++    'ageBasis': {'measured', 'receipt_upper_bound'},
++    'engagementLabel': {'matched_age', 'young_age'},
++    'definitionValue': {'x', 'like_count', 'likes', 'median', 'exclude', 'withhold'},
+@@ -76 +80 @@ STATEMENT_CODES = {
+-    'population': {'distinct_x_posts'},
++    'population': {'distinct_x_posts', 'distinct_x_posts_in_age_band'},
+@@ -82,2 +86,2 @@ STATEMENT_CODES = {
+-    'uncertainty': {'uncertainty_volume_fixture', 'uncertainty_volume_live_page', 'uncertainty_controversy'},
+-    'freshness': {'receipt_upper_bound', 'receipt_not_recorded'},
++    'uncertainty': {'uncertainty_volume_fixture', 'uncertainty_volume_live_page', 'uncertainty_controversy', 'sample_not_population'},
++    'freshness': {'receipt_upper_bound', 'receipt_not_recorded', 'measured'},
+@@ -104 +108 @@ def test_e55_e57_e124_each_client_map_equals_its_owner_set(client_maps):
+-    assert len(M1_REASONS) == len(set(M1_REASONS)) == 53 and 'invalid_monitoring_head' in M1_REASONS
++    assert len(M1_REASONS) == len(set(M1_REASONS)) == 54 and 'invalid_monitoring_head' in M1_REASONS
+diff --git a/tests/test_s20_client_values.py b/tests/test_s20_client_values.py
+index 13c5c9cd..f85d7d85 100644
+--- a/tests/test_s20_client_values.py
++++ b/tests/test_s20_client_values.py
+@@ -16 +16 @@ import pytest
+-from live_x_support import BASELINE_END, DETECTION_END, live_reply, posts_in, save_live_window
++from live_x_support import BASELINE_END, DETECTION_END, live_reply, posts_in, save_live_window, x_post
+@@ -17,0 +18,2 @@ from s20_support import M1, NEUTRAL, live_topic
++from smi_monitoring.engagement import LIVE_PAGE, EngagementAlerts, EngagementDefinition
++from smi_monitoring.recent.route import instant
+@@ -27,0 +30,4 @@ ROOT = Path(__file__).parents[1]
++# The age band 1 h to 4 h holds both windows of the recorded engagement pair (ages 1.5 h and 3.5 h at the receipt time).
++ENGAGEMENT = EngagementDefinition(platform='x', metric='like_count', unit='likes', statistic='median', reference_age_seconds=9000,
++                                  age_tolerance_seconds=5400, indexing_delay_seconds=3600, minimum_sample_posts=3, minimum_increase=5,
++                                  minimum_ratio=2, missing_value_policy='exclude')
+@@ -96,0 +103,13 @@ def record(m1, tmp_path, monkeypatch):
++    # S23 E107 (T12): MR1, MC7, MR7 and MR8 with a configured engagement owner over live pair L shaped windows.
++    m1.engagement = EngagementAlerts(recent, definition=ENGAGEMENT, clock=recent.clock, method_version=LIVE_PAGE)
++    m1.engagement.migrate()
++    receipt_time = instant('2026-10-28T07:00:00Z')
++    pair = [save_live_window(recent, OPERATOR, end, [x_post(first + i, published, f'cushion live {first + i}',
++                                                            public_metrics={'like_count': likes, 'repost_count': 0, 'reply_count': 0})
++                                                     for i, likes in enumerate(values)], now=receipt_time)
++            for end, published, first, values in (('2026-10-28T04:00:00+00:00', '2026-10-28T03:30:00Z', 700, (2, 3, 4)),
++                                                  ('2026-10-28T06:00:00+00:00', '2026-10-28T05:30:00Z', 800, (20, 30, 40)))]
++    get('topicsEngagement', '/topics')
++    engaged = post('assessedEngagement', '/assessments/engagement', {'detection_window_id': pair[1], 'baseline_window_id': pair[0]})
++    get('historyEngagement', '/assessments?method=engagement')
++    get('engagement', '/assessments/engagement/' + engaged['assessment_id'])
+@@ -102,0 +122,2 @@ def record(m1, tmp_path, monkeypatch):
++    recent.withdraw('800', OPERATOR)
++    get('engagementLost', '/assessments/engagement/' + engaged['assessment_id'])
+diff --git a/tests/test_s20_docs.py b/tests/test_s20_docs.py
+index 79a65825..9e8d296f 100644
+--- a/tests/test_s20_docs.py
++++ b/tests/test_s20_docs.py
+@@ -40 +40,2 @@ COMMANDS = {'MC1': 'POST /api/v1/monitoring/topics/{topic_key}/revisions', 'MC2'
+-            'MC5': 'POST /api/v1/monitoring/assessments/volume', 'MC6': 'POST /api/v1/monitoring/assessments/controversy'}
++            'MC5': 'POST /api/v1/monitoring/assessments/volume', 'MC6': 'POST /api/v1/monitoring/assessments/controversy',
++            'MC7': 'POST /api/v1/monitoring/assessments/engagement'}
+@@ -74 +75,2 @@ def test_e46_the_route_tables_list_the_reads_the_commands_the_shells_and_the_kep
+-        'GET /monitoring/semantic-assessments', 'GET /monitoring/assessments/{id}', 'GET /monitoring/semantic-assessments/{id}']
++        'GET /monitoring/semantic-assessments', 'GET /monitoring/assessments/{id}', 'GET /monitoring/semantic-assessments/{id}',
++        'GET /monitoring/engagement-assessments', 'GET /monitoring/engagement-assessments/{id}']
+@@ -127,2 +129,2 @@ def test_e52_each_number_in_the_changed_docs_equals_the_code():
+-    assert f'serves the {len(routes)} routes below' in text and len(routes) == 15
+-    assert f'`M1_REASONS` ({len(M1_REASONS)} codes)' in text and len(M1_REASONS) == 53
++    assert f'serves the {len(routes)} routes below' in text and len(routes) == 16
++    assert f'`M1_REASONS` ({len(M1_REASONS)} codes)' in text and len(M1_REASONS) == 54
+@@ -138 +140 @@ def test_e52_each_number_in_the_changed_docs_equals_the_code():
+-    assert len(installed) == 98 and f'all {len(installed)} installed tables' in read('docs/data-model.md')
++    assert len(installed) == 101 and f'all {len(installed)} installed tables' in read('docs/data-model.md')
+diff --git a/tests/test_s20_monitoring_limits.py b/tests/test_s20_monitoring_limits.py
+index 0b8875da..62242de5 100644
+--- a/tests/test_s20_monitoring_limits.py
++++ b/tests/test_s20_monitoring_limits.py
+@@ -190 +190 @@ def test_e158_each_owner_exception_and_code_gives_its_fault():
+-    assert [statuses.count(status) for status in (404, 409, 400, 503)] == [6, 19, 19, 8]
++    assert [statuses.count(status) for status in (404, 409, 400, 503)] == [6, 19, 19, 9]
+@@ -203 +203 @@ def test_e64_the_application_starts_with_no_connection():
+-    assert sum(route.pattern.startswith('/monitoring/') for route in app.api.routes) == 22
++    assert sum(route.pattern.startswith('/monitoring/') for route in app.api.routes) == 23
+diff --git a/tests/test_s20_monitoring_reads.py b/tests/test_s20_monitoring_reads.py
+index fb7cb255..29d87dc4 100644
+--- a/tests/test_s20_monitoring_reads.py
++++ b/tests/test_s20_monitoring_reads.py
+@@ -49 +49,2 @@ def test_ac1_the_topic_list(m1, pair):
+-                                    'threshold': {'minimum_concern_posts': 2, 'minimum_counterposition_posts': 2}}},
++                                    'threshold': {'minimum_concern_posts': 2, 'minimum_counterposition_posts': 2}},
++                    'engagement': {'version': 'matched-age-engagement-live-page-v1', 'definition': None, 'state': 'unconfigured', 'reason': 'engagement_definition_unconfigured'}},
+diff --git a/tests/test_s20_monitoring_routes.py b/tests/test_s20_monitoring_routes.py
+index b43c08b1..24d9a289 100644
+--- a/tests/test_s20_monitoring_routes.py
++++ b/tests/test_s20_monitoring_routes.py
+@@ -81 +81 @@ def test_each_route_registers_through_the_reply_path_with_its_shape():
+-        ('POST', '/monitoring/assessments/volume'), ('POST', '/monitoring/assessments/controversy')]
++        ('POST', '/monitoring/assessments/volume'), ('POST', '/monitoring/assessments/controversy'), ('POST', '/monitoring/assessments/engagement')]
+@@ -100 +100 @@ def test_e55_the_closed_reason_list_has_53_codes():
+-    assert len(M1_REASONS) == len(set(M1_REASONS)) == 53
++    assert len(M1_REASONS) == len(set(M1_REASONS)) == 54
+diff --git a/tests/test_s21_client_display.py b/tests/test_s21_client_display.py
+index 8429db16..8b55c948 100644
+--- a/tests/test_s21_client_display.py
++++ b/tests/test_s21_client_display.py
+@@ -9,0 +10 @@ from s21_support import DATA_KEYS, NO_COMPARISON, POINT_KEYS, ROW_KEYS
++from smi_monitoring import engagement
+@@ -29 +30 @@ def test_e65_each_map_equals_its_owner_set():
+-    keys, versions = {item['metric_key'] for item in metrics}, {item['version'] for item in metrics} - {None}
++    keys, versions = {item['metric_key'] for item in metrics}, ({item['version'] for item in metrics} - {None}) | {engagement.PRODUCT_METHOD_VERSION}
+@@ -34 +35 @@ def test_e65_each_map_equals_its_owner_set():
+-    assert len(keys) == 4 and len(versions) == 2 and all(expected.values())
++    assert len(keys) == 4 and len(versions) == 3 and all(expected.values())
+diff --git a/tests/test_s21_docs.py b/tests/test_s21_docs.py
+index 5c3d9194..aaf432d0 100644
+--- a/tests/test_s21_docs.py
++++ b/tests/test_s21_docs.py
+@@ -96 +96 @@ def test_e105_the_data_model_shows_the_stop_time():
+-    assert '`disabled_at`' in row and '`disabled_at`' in changes and 'all 98 installed tables' in text
++    assert '`disabled_at`' in row and '`disabled_at`' in changes and 'all 101 installed tables' in text
+@@ -101 +101 @@ def test_e106_each_number_equals_its_constant():
+-    assert (MAX_LIMIT, DEFAULT_LIMIT, MAX_SUPPORT_IDS, len(M1_REASONS)) == (50, 12, 200, 53)
++    assert (MAX_LIMIT, DEFAULT_LIMIT, MAX_SUPPORT_IDS, len(M1_REASONS)) == (50, 12, 200, 54)
+diff --git a/tests/test_s21_history_read.py b/tests/test_s21_history_read.py
+index 8dc5b423..4c881277 100644
+--- a/tests/test_s21_history_read.py
++++ b/tests/test_s21_history_read.py
+@@ -117 +117 @@ def test_mr10_adds_no_reason_code():
+-    assert len(M1_REASONS) == 53 and codes.INVALID_MONITORING_CURSOR in M1_REASONS
++    assert len(M1_REASONS) == 54 and codes.INVALID_MONITORING_CURSOR in M1_REASONS
+diff --git a/tests/test_s21_history_routes.py b/tests/test_s21_history_routes.py
+index dcbe8bb3..a337715a 100644
+--- a/tests/test_s21_history_routes.py
++++ b/tests/test_s21_history_routes.py
+@@ -19 +19 @@ def test_e01_e76_the_application_serves_mr10_and_keeps_the_installed_pages(stack
+-    assert len([pattern for _, pattern in routes if pattern.startswith('/monitoring')]) == 22
++    assert len([pattern for _, pattern in routes if pattern.startswith('/monitoring')]) == 23
+diff --git a/tests/test_s22_docs.py b/tests/test_s22_docs.py
+index 5a8abdb8..c1628297 100644
+--- a/tests/test_s22_docs.py
++++ b/tests/test_s22_docs.py
+@@ -100 +100 @@ def test_e36_each_count_in_the_documents_equals_the_code():
+-    # 98 installed tables: S22 adds no table.
++    # 101 installed tables (S23 adds three): S22 adds no table.
+@@ -103 +103 @@ def test_e36_each_count_in_the_documents_equals_the_code():
+-    assert len(installed) == 98 and 'all 98 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
++    assert len(installed) == 101 and 'all 101 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
+@@ -226,0 +227,9 @@ def test_e40_each_permanent_withhold_names_a_read_that_found_lost_support():
++# The two insertions of S23 in docs/development.md (S23-D9): each pair is (current text, S22 base text).
++S23_DEVELOPMENT_INSERTIONS = (
++    ('`minimum_counterposition_posts`. Optional `engagement` with exactly the ten keys of the [engagement definition](monitoring.md#matched-age-native-engagement), '
++     'each necessary; a bad key gives `invalid_engagement_definition`. Without `engagement`, the configuration digest does not change. The existing',
++     '`minimum_counterposition_posts`. The existing'),
++    ('`volume`, `engagement`, `maintenance`; `engagement` needs the table `monitoring.engagement`, else `engagement_definition_unconfigured`)',
++     '`volume`, `maintenance`)'))
++
++
+@@ -249 +258 @@ def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
+-    pinned = ('docs/adr/0021-pinned-local-alert-context.md', 'docs/adr/0022-promoted-source-lifecycle-inheritance.md', 'docs/development.md',
++    pinned = ('docs/adr/0021-pinned-local-alert-context.md', 'docs/adr/0022-promoted-source-lifecycle-inheritance.md',
+@@ -251,0 +261,6 @@ def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
++    # S23-D9: docs/development.md stays pinned. Only the two S23 insertions of the engagement component may differ.
++    development = read('docs/development.md')
++    for inserted, base_text in S23_DEVELOPMENT_INSERTIONS:
++        assert development.count(inserted) == 1, inserted
++        development = development.replace(inserted, base_text)
++    assert development == git('show', f'{BASE}:docs/development.md')
+diff --git a/tests/test_s26_client_display.py b/tests/test_s26_client_display.py
+index 689ef61b..7e7b15f0 100644
+--- a/tests/test_s26_client_display.py
++++ b/tests/test_s26_client_display.py
+@@ -195 +195 @@ BASE_DIGESTS = {
+-    'STORED_REASONS': ('e97aef67fc9629369aa804e300ba1f44c53f670faae1ebb2adb91a82e8af66d9', 208),
++    'STORED_REASONS': ('3e47ca3b0e635b61cd5ed5a3e3423f38a13bae26b176364731722d5da695c294', 210),
+@@ -197,2 +197,2 @@ BASE_DIGESTS = {
+-    'discovery.runtimeReason.': ('29d3da401a9871471581d769229a7d7572e65b29de0858ab0ac19dddfd477a21', 416),
+-    'monitoring.storedReason.': ('a9ad722fff8476e09bf8f2c74b0b4cbd077572c81e7856df77fa69f3b7e2be1f', 466),
++    'discovery.runtimeReason.': ('084e3c1deda8f655eeac3ad07f881d6716aaabdcc058ff62175e21d106772221', 420),
++    'monitoring.storedReason.': ('6597d288fca7e251e8f214c5ec88d84440272144ff5ee9b7f065a0e05808319a', 470),
