@@ -168,3 +168,47 @@ The ticket lists this test as flaky. It passed one time and failed one time alon
 ## Lessons applied
 
 IMPLEM-007 and IMPLEM-014 (the documented commands run as written, E148). IMPLEM-008 (the retired-text, writer and import scans read the real tree). IMPLEM-010 (`--task-runs` and `check_steps` refuse before a database use or a write). IMPLEM-015 and IMPLEM-017 (each row maps to a named test). IMPLEM-016 (tasks from before S27 have their own rows and recorded fixtures). IMPLEM-019 (E56 and E82 were found in a last sweep of rows with no name). IMPLEM-020 (pages of 500 observations and the cap of 100 references have rows above the cap). IMPLEM-021 and IMPLEM-023 (one function gives each stop class, and the read and TR2 use the same step projection). IMPLEM-022 (the expected digests and counts are literals).
+
+## Gate fix 1
+
+Decisions S27-D5 and S27-D6. Code head `f8e53694`. The sections above describe `eaca29d0` and are not changed.
+
+| Commit | Subject |
+| --- | --- |
+| f8e53694 | fix(S27): a legacy step takes its decision from its state; the task guide names the full purge command (S27-D6) |
+| 9080c911 | chore(scratch): S27 gate fix 1 contract lines, constraints copy and plan note |
+
+The commit `9a0db91c` (S29 gap merge, scratch files only) is between `f1de998f` and `f8e53694`.
+
+**Files.**
+
+- `src/smi_tasks/plans/store.py:372`: `legacy_step` uses `decision_of(state)`. It does not copy the saved decision.
+- `src/smi_tasks/plans/__init__.py:197-199`: the import of a legacy document still refuses a saved `decision` that is not `retrieve`, `stop` or null. Before the fix, the copied value did this check. Without the line, a task with such a document would make a profile request.
+- `docs/tasks.md:974`: the sentence names `smi-ingest reconcile-knowledge --task-runs [--limit N]`. A second sentence says that the command without a limit purges all copies. `tests/test_runtime_docs.py:117` (T12) needs the short form, and that test did not change.
+- `contracts/S27-contract.md`: one line in AC5 and in AC8 (S27-D5), the row E54, AC10 and AC11 (S27-D6), and the command in the documents list. `implementor/S27-plan-notes.md`: one line. `reviews/S27-constraints.md`: copy of the control checkout.
+
+**Test lines.** Only files that S27 added:
+
+- `tests/test_s27_legacy.py:191-201`, `test_ac11_the_decision_of_a_legacy_step_comes_from_its_state`: 30 cases, six states with five saved decisions, through the owner read and TR2. 22 cases failed before the fix. A state that no old document can have (`planned`, an unknown state) gives the unreadable marker.
+- `tests/test_s27_legacy.py:161-165`, `test_e101_a_document_with_a_damaged_decision_makes_no_profile_request`: 2 cases. They passed before the fix and keep the refusal.
+- `tests/test_s27_docs.py:37`: the phrase of the row E144 is the full command. It failed before the fix.
+
+**S27-D5 against the code.** A temporary test, now removed, gave these results. The code agrees.
+
+| Case | Outcome and failure code |
+| --- | --- |
+| request limit 1 | `partial_update`, `request_limit_reached` |
+| record limit 1, page limit 1 | `partial_update`, `record_limit_reached` |
+| detail reply HTTP 500 | `partial_update`, `supplementary_source_failure` |
+| empty detail reply | `partial_update`, `normalization_failed` |
+| matching task is number 101 and the knowledge search returns the match | `field_already_supported` |
+
+The case "match is number 101" in `tests/test_s27_avoidance.py:177` stays. It removes the match from the knowledge search first, so the scan limit applies.
+
+**Checks.**
+
+- Focused tests, on the code of `f8e53694`: the eight S27 suites, `test_supplementation.py`, `test_task_status.py`, `test_tasks.py`, `test_runtime_docs.py`, `test_discovery_docs.py`, `test_h3_docs_freshness.py` and `test_h3_registries.py`: 1372 passed, 4 failed. The four failures are the known Python 3.14.9 cases `depth-10000` of `test_task_status.py`.
+- Some of these files needed a second run. In four runs the database port closed connections ("server closed the connection unexpectedly"), and 44 to 426 tests of a run had an error. Each affected file passed when it ran in a smaller group. Between 1,400 and 5,100 local connections were in the state TIME_WAIT at that time. The cause is not proved.
+- `tools/check.py --static --base 4e1fd302…` and the recorder (label S27-gf1): exit code 1 at the approval guard, as expected. 115 diagnostics as before: 56 `ASSERTION_CHANGE`, 47 `TEST_CHANGE`, 1 `PARAMETER_CHANGE`, 11 `PROTECTED_CHANGE`. The guard stops the run, so the later static stages did not start there. Ruff, mypy on the two changed files, import-linter (11 contracts), `tools/check_docs.py` and `tools/check_client.mjs` passed alone.
+- Record: `.scratch/pilot-roadmap/harness/check-records/9080c911c745-1798303991130482000-b261e4ffe3ca46e69d01eb7e40a09e91.json`, valid, source unchanged.
+- No client file changed, so no Node test ran. No full pytest run, as the ticket says.
