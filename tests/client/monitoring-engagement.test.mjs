@@ -198,6 +198,7 @@ test('AC11: the engagement list view shows the MR7 engagement rows, each with it
   const m = await mounted({path: '/monitoring/engagement-assessments'});
   assert.ok(m.calls.includes('GET /monitoring/assessments?method=engagement'));
   assert.equal(m.text('[data-view-heading]'), EN.t('monitoring.assessments.engagementTitle'));
+  assert.ok(m.document.title.startsWith(EN.t('monitoring.title.engagement')), m.document.title);
   const rows = m.all(`[data-assessment-row="${ID}"]`);
   assert.equal(rows.length, 1);
   assert.equal(m.one(`[data-assessment-row="${ID}"] [data-monitoring-link="assessment"]`).getAttribute('href'), DETAIL);
