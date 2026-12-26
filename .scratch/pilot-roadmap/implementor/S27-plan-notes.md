@@ -1,6 +1,6 @@
 # S27 plan notes
 
-The contract is `contracts/S27-contract.md`: 18 ACs, 154 edge rows, 7 parity rows, 13 entries of existing tests. It holds the recommended option of each question below. No question has a decision. Facts marked "read" come from the code at `b2e9d5a8`. No test and no database command ran for this plan.
+Sections 1 to 11 are the plan before the decisions. Section 12 holds the merge of the decisions, and it wins where the two differ. The first contract had 18 ACs, 154 edge rows, 7 parity rows and 13 entries of existing tests, with the recommended option of each question below. Facts marked "read" come from the code at `b2e9d5a8`. No test and no database command ran for this plan.
 
 ## 1. Design in short
 
@@ -195,3 +195,80 @@ S22 is unreviewed code on the coordinator branch. S27 changes no module of S22 e
 - The test list comes from `git grep` and reading. The first full run can show another pin.
 - The spec text on "unknown captures" and the installed fill-only rule differ. Q5 names the choice. It is not a SPEC CONFLICT, because option (a) meets both: the capture is not reused as fresh, and no second request runs.
 - One read of a file outside the inputs was attempted during this task: the S11 round 2 Validator vote, for more detail on D6. The permission check refused it, and no content was seen. The D6 facts come from `reviews/S11-known-issues.md` and the code.
+
+## 12. Gap merge
+
+Sources: `reviews/S27-constraints.md` and `reviews/S27-contract-gaps.md`. The contract now has 18 ACs, 223 edge rows, 7 parity rows and 16 entries of existing tests. Facts marked "read" come from the code at `ec91f302`; coordinator lines come from `git show`. No test and no database command ran.
+
+### 12.1 Where each gap is settled
+
+| Gap | Rule | Rows |
+| --- | --- | --- |
+| G1, G28 | AC16 | E138, and the rows named (G28) |
+| G2 | AC8, AC15 | E81, E82, and the row named (G2) |
+| G3 | AC3, AC12 | the rows named (G3) |
+| G4, G5, G6, G7, G14, G39 | AC3 | the rows of each name |
+| G8, G12 | AC4 | the rows of each name |
+| G9, G10, G13, G31, G40, G41, G42 | AC1 | the rows of each name; G9 has 13 rows for the illegal moves; G10 is E3, E6, E7, E11, E12 |
+| G11 | AC2 | the row named (G11) |
+| G18, G19, G20 | AC5 | the rows of each name |
+| G21 | AC9 | the row named (G21) |
+| G15, G16, G17 | AC10, AC11 | the rows of each name |
+| G22 to G26, G38 | AC11 | the rows of each name |
+| G27 | AC16, T8, T14, T15 | the row named (G27) |
+| G29, G30 | AC6 | E61, E64, and the rows of each name |
+| G32 | AC13 | E120 |
+| G33, G34 | AC14 | E128, and the rows of each name |
+| G35 | definitions | the row named (G35); E70, E72, E77, E78, E80 |
+| G36, G37 | AC12 | E108, and the row named (G37) |
+
+### 12.2 The 13 ACs that could not be tested
+
+- AC1: the sentence on rows that do not change is now a source scan (E155).
+- AC3: `plan_selection` writes the broad result before the detail state.
+- AC7: the phase names are in the definitions.
+- AC8: the worker rule is stated, and `readonly_after(saves)` is a new helper.
+- AC9: the row of the daily post uses a scheduled task that stops in `prepare`.
+- AC10: recorded fixtures in `tests/fixtures/s27/`, written with the base code before the first edit.
+- AC11: the purge exception is stated.
+- AC12: the attributes and the order are stated.
+- AC13: the filter before `validity` is stated.
+- AC14: no abbreviated flag, and the test uses a database address that refuses connections.
+- AC15 and AC16: the refusal comes before the cost admission.
+- AC17: the heading stays, so the six links stay.
+
+### 12.3 Code check
+
+- Read: `_ControlledCollector.collect` calls `require_available`, reads the cap, then starts the cost operation. `require_available` also holds the `not_before` check, so S27-G1 needs that check in a separate method. No test calls `require_available`. Section 6 put the refusal inside `require_available`; that is replaced.
+- Read: `TASK_FAILURE_CODES` is a part of `STORED_REASONS` and of `EVENT_CODES`. The new code thus also needs a text in `discovery.runtimeReason.*` and `monitoring.storedReason.*`. Section 6 kept the code out of the registry; that is replaced.
+- Read: S23 changes the pinned counts to 210, 420 and 470. S24 changes none of the three.
+- Read: `ActorContext` accepts `human` and `automation` only. "Any workspace actor" in S27-G29 is these two. The kind `agent` gets `workspace_access_denied` from the installed owner.
+- Read: after a purge, a nickname assertion has the state `removed`. The database thus cannot tell `field_observed` from `field_still_unknown` after a withdrawal. The step saves `field_state` at `returned` for this reason (G14). The column holds no source value.
+- Read: `KnowledgePublications.unpublished` raises `publication_support_unavailable` when a selected member is withdrawn. The task of the G14 row thus ends `failed`, as at the base. S27 does not change this rule.
+- Read: `select_run` gives at most 100 references, so each list of `support` has at most 100.
+- Read: no test drops, deletes or truncates `acquisition_tasks`, so the new foreign keys break no fixture.
+- Read: I11 of `pyproject.toml` does not list `smi_tasks.plans`. The contract keeps the file as it is and adds a test of the imports.
+
+### 12.4 Choices with no question
+
+- `--limit` takes 1 to 10,000, the range of `max_items`. Another value gives exit code 2.
+- The policy of an offline scope stays in the plan row and does not show, because no step uses it (G38).
+- A damaged broad row uses the installed code `incomplete_input` (G39).
+- The detail bounds from `selected` use the installed text `original_run_remaining` as `basis`.
+
+### 12.5 Open questions
+
+**GM1. Test edits outside T1 to T13.** S27-G27 puts the code in the registry. Three pinned tests and one comment then change: T14 (`tests/test_runtime_health.py`), T15 (`tests/test_s26_client_display.py`), one word in the `CODES` list of T8 (`tests/client/tasks.test.mjs`), and T16 (a comment in `tests/test_discovery_display.py`). S27-Q0 approves only T1 to T13 as listed.
+- (a) Approve the four edits. Each equality stays.
+- (b) Do not register the code. This reverses S27-G27.
+- Recommendation: (a).
+
+**GM2. Does support of an unfinished earlier task stop the detail step?** S27-G18 counts it in `avoidance.unavailable`. The installed rule stops the step with `source_support_unavailable` for each unavailable earlier member.
+- (a) It is counted and not reused, and the step continues. Only a member that the support owner denies stops the step.
+- (b) It stops the step.
+- Recommendation: (a). With (b), one failed earlier task blocks each later fill of the same profile, with no end. (a) also agrees with S27-G21, which accepts two payments for tasks that run at the same time. The cost of (a) is one more paid request in this case.
+
+**GM3. The broad step of an imported legacy document.** S27-G15 imports the broad step as `completed` for each document. The installed worker writes the document `stopped` with `profile_target_not_approved` before the broad collection.
+- (a) Import `completed` only when the broad input is complete. Else import `selected`.
+- (b) Import `completed` for each document.
+- Recommendation: (a). With (b), a waiting scheduled task with this document has no open step, so its broad collection never runs.
