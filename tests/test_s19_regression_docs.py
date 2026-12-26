@@ -20,12 +20,12 @@ no_external_io = recent_no_external_io
 ROOT = Path(__file__).parents[1]
 MONITORING = ROOT / 'docs' / 'monitoring.md'
 DECISION = ROOT / 'implementation-roadmap' / 'decisions' / '002-x-metric-measurement-time.md'
-ADRS = {'docs/adr/0019-source-free-quantitative-alert-history.md': 'dfc3a767b9e7fff2ee53df4b8ab92486abb13aa49ae9899a31e38c9709b686b7',
+ADRS = {'docs/adr/0019-source-free-quantitative-alert-history.md': 'c51f03f11235cf6f7a1f33cd76389cf04034d25f1e0d0070b9cdccf9fda180fd',
         'docs/adr/0023-bounded-recent-x-poll-authority.md': 'f006cc1eeeb7eafa52ff1962dba0c44623205e231dfde9fb7127a558be9764e0'}
 MONITORING_HEADINGS = ['# Independent monitoring', '## Scope and preparation', '## Revisions and policy', '## Browser workflow',
     '## Bounded offline recent X evidence', '### Topic and policy operations', '### Poll identity, source times and coverage',
     '### Reopen and lifecycle', '## Configured quantitative volume assessments', '## Bounded provisional quality-controversy assessments',
-    '## Existing-KB alert investigations', '## Selected recent evidence promotion', '## Accepted future X anomaly path',
+    '## Matched-age native engagement', '## Existing-KB alert investigations', '## Selected recent evidence promotion', '## Accepted future X anomaly path',
     '## Interval history', '### Interval rows', '### Metrics and points', '### Registration of a series', '### Page position',
     '## Gated periodic live recent X']
 DECISION_HEADINGS = ['# Decide live X window comparability and receipt-time semantics', '## Question', '## Evidence and assets', '## Comments']
@@ -82,8 +82,8 @@ def test_r15_r19_no_cli_flag_or_path_input_selects_a_method_version():
         text = (ROOT / path).read_text()
         # The review application passes the owner constant; no input of it selects a version.
         if path == 'src/smi_review/app.py':
-            assert text.count('method_version') == 2
-            for owner in ('alerts', 'semantic'):
+            assert text.count('method_version') == 3
+            for owner in ('alerts', 'semantic', 'engagement'):
                 assert text.count(f'method_version={owner}.PRODUCT_METHOD_VERSION') == 1
             text = text.replace('method_version', '')
         for token in ('method_version', 'method-version', 'live-page', 'live_page'):
