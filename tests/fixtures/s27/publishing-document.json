@@ -1,0 +1,1558 @@
+{
+ "base": "2f598bf80b807cba5cd3233719a988787ff4701a",
+ "clock": "2026-12-26T08:25:09.951603+00:00",
+ "files": {
+  "account.json": "eyJhY2NvdW50IjogeyJpZCI6ICJvZmZsaW5lLWFjY291bnQiLCAiaGFuZGxlIjogInRlc3QtYWNjb3VudCJ9fQ==",
+  "evidence/3f9ce752-9117-4b9a-9b5b-7f0ee0248b52.bin": "W3siaWQiOiAiOTg3NiIsICJhY2NvdW50X2lkIjogImV4YW1wbGUiLCAidXJsIjogImh0dHBzOi8vd3d3LnRpa3Rvay5jb20vQGV4YW1wbGUiLCAibmlja25hbWUiOiAiRXhhbXBsZSBjcmVhdG9yIiwgImZvbGxvd2VycyI6IDEwMH1d",
+  "evidence/406a5af7-664b-416b-9182-ad14ad06de3c.bin": "W3sidXJsIjogImh0dHBzOi8vd3d3LnRpa3Rvay5jb20vQGV4YW1wbGUvdmlkZW8vMTIzNCIsICJwb3N0X2lkIjogIjEyMzQiLCAicHJvZmlsZV9pZCI6ICI5ODc2IiwgInByb2ZpbGVfdXNlcm5hbWUiOiAiZXhhbXBsZSIsICJkZXNjcmlwdGlvbiI6ICJEYWlseSBzdW5zY3JlZW4gcmV2aWV3IiwgImNyZWF0ZV90aW1lIjogIjIwMjYtMTAtMDNUMDA6MDA6MDBaIiwgInBsYXlfY291bnQiOiA0Mn1d",
+  "manifest.json": "eyJhZGFwdGVyIjogImJyaWdodGRhdGEtdGlrdG9rLWtleXdvcmQiLCAicHJvdmlkZXJfaWQiOiAiYnJpZ2h0ZGF0YSIsICJmb3JtYXRfdmVyc2lvbiI6ICJ0aWt0b2stcG9zdHMtMjAyNi0xMC0yMyIsICJzeW50aGV0aWMiOiBmYWxzZSwgInBvbGljeSI6IHsiY29udGV4dF9pZCI6ICJ0ZXN0LWF1dGhvcml6ZWQtc291cmNlIiwgImNhbl9wcm9jZXNzIjogdHJ1ZSwgImNhbl9yZXRhaW4iOiB0cnVlLCAiY2FuX2Rpc3BsYXkiOiB0cnVlfX0="
+ },
+ "scenario": "publishing-document",
+ "tables": {
+  "acquisition_attempts": [
+   {
+    "finished_at": null,
+    "id": "aa678846-00ea-46d4-bc41-abf0f893b728",
+    "number": 1,
+    "phases": [
+     "collecting",
+     "evidence_committed",
+     "canonical_committed",
+     "evidence_committed",
+     "canonical_committed",
+     "publication_prepared",
+     "interpretation_prepared"
+    ],
+    "producer_id": "offline-task-worker",
+    "producer_kind": "automation",
+    "publication_support": [
+     {
+      "assertion_ids": [
+       "50b84735-44f1-4c0d-afc4-6cbb9bba1dd5",
+       "560116e3-a29b-4c5a-83fb-d02f24f32166",
+       "573e05b1-c821-4002-9586-1bf698696d63",
+       "6b85cc76-4cf1-4534-89fb-1a111b43e1e1",
+       "7527593f-e79b-4818-8245-5e972d67fe1d",
+       "d00df10c-6398-42c7-bdfd-f57081579e59",
+       "d5b28922-affd-41ab-b400-dd8e3530ab27"
+      ],
+      "derivation_id": "a13a30aa-93a8-4592-80aa-8f899d9f4b97",
+      "metric_ids": [
+       "6fd60865-c57f-48f7-8e70-d3ea06798d2e"
+      ],
+      "observation_id": "406a5af7-664b-416b-9182-ad14ad06de3c"
+     },
+     {
+      "assertion_ids": [
+       "6296ca81-c4d2-4e1d-8d3a-c216a6e34596"
+      ],
+      "derivation_id": "d97e31c9-0fa1-4280-80f5-26387b7c05ee",
+      "metric_ids": [],
+      "observation_id": "3f9ce752-9117-4b9a-9b5b-7f0ee0248b52"
+     }
+    ],
+    "recovery_count": 0,
+    "resumed_by": [],
+    "run_id": "fa00e6a2-a0e4-4b50-a010-7690acbc7ff7",
+    "started_at": "2026-12-26T08:25:14.364196+00:00",
+    "task_id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6"
+   }
+  ],
+  "acquisition_tasks": [
+   {
+    "approval_id": "f4347353-1c37-4107-b054-b554190f5245",
+    "attempt_limit": 1,
+    "brief_id": null,
+    "campaign_id": null,
+    "coverage": {
+     "admitted_records": 2,
+     "bytes_used": 357,
+     "collected_observations": 2,
+     "eligible_members": 2,
+     "eligible_records": 2,
+     "failed_records": 0,
+     "ineligible_observations": 0,
+     "ingested_observations": 2,
+     "input_coverage": "complete_for_requested_input",
+     "interpretation": {
+      "catalogs": [
+       {
+        "catalog_id": "beauty-caption-lexicon-v1",
+        "digest": "c5d96c60a2bc5788df1e19d7db87f31a629ff77b7d68bae6c6f51978329e708d"
+       }
+      ],
+      "coverage": {
+       "catalogs": [
+        {
+         "catalog_id": "beauty-caption-lexicon-v1",
+         "coverage": {
+          "include_synthetic": true,
+          "interpretations": 0,
+          "members": 2,
+          "missing_caption": 1,
+          "not_retained": 0,
+          "processed": 1,
+          "producer": {
+           "actor_id": "offline-task-worker",
+           "kind": "automation"
+          },
+          "support_digest": "66c3f29017e7af8e33c21120185a15e58a4b6687cd4a009aa143a3b0a1c8db41",
+          "zero_matches": 1
+         },
+         "digest": "c5d96c60a2bc5788df1e19d7db87f31a629ff77b7d68bae6c6f51978329e708d",
+         "run_id": "7c033f19-2a60-42a4-bc48-d2860a7d9fd9"
+        }
+       ],
+       "interpretations": 0,
+       "members": 2,
+       "missing_caption": 1,
+       "not_retained": 0,
+       "processed": 1,
+       "zero_matches": 1
+      },
+      "interpretation_ids": [],
+      "method_version": "caption-literal-rules-v1",
+      "producer": {
+       "actor_id": "offline-task-worker",
+       "kind": "automation"
+      },
+      "request_id": "task:9e2d8017-4c24-4a81-afc1-e564c0295fa6",
+      "run_ids": [
+       "7c033f19-2a60-42a4-bc48-d2860a7d9fd9"
+      ],
+      "status": "prepared"
+     },
+     "issues": [],
+     "latest_captured_at": null,
+     "market_coverage": "unknown",
+     "missing_fields": [
+      {
+       "count": 1,
+       "field": "metric:collect_count",
+       "state": "not_returned"
+      },
+      {
+       "count": 1,
+       "field": "metric:comment_count",
+       "state": "not_returned"
+      },
+      {
+       "count": 1,
+       "field": "metric:digg_count",
+       "state": "not_returned"
+      }
+     ],
+     "published_members": 0,
+     "published_records": 0,
+     "quarantined_observations": 0,
+     "remaining_inputs": 0,
+     "requested_inputs": 1,
+     "requests_used": 2,
+     "returned_records": 2,
+     "scope": "bounded_query_discovery",
+     "selection_eligible_records": 2,
+     "source_missing_fields": [
+      "account_equivalence_unestablished",
+      "biography",
+      "collect_count",
+      "comment_count",
+      "digg_count",
+      "profile_metrics"
+     ],
+     "unassessable_records": 0,
+     "unchanged_members": 0,
+     "unchanged_records": 0,
+     "unpublished_members": 2,
+     "unresolved": 0
+    },
+    "execution_actor": {
+     "actor_id": "offline-task-worker",
+     "kind": "automation"
+    },
+    "execution_backend_pid": 34773,
+    "execution_id": "33dc067b-9f37-4439-8185-43dc8c4f04a5",
+    "failure_code": null,
+    "failure_phase": null,
+    "finished_at": null,
+    "id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6",
+    "initiator_id": "offline-task-worker",
+    "initiator_kind": "automation",
+    "limits": {
+     "max_bytes": 1048576,
+     "max_pages": 10,
+     "max_records": 10,
+     "max_requests": 10
+    },
+    "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+    "manifest_path": "@ROOT@/manifest.json",
+    "origin": "assistant",
+    "outcome": null,
+    "progress": {
+     "phase": "interpretation_prepared"
+    },
+    "request_digest": "fd8de4be5d71a0bb679ad1e5f1fedb1f02c69dc9429d0844761bf042359d532c",
+    "request_id": "discovery",
+    "schedule_occurrence_id": null,
+    "scope": {
+     "capability": {
+      "entry_digest": "b616c9b39f800d53097f3510cfe7fc1b5e93544d87962c7f886b0606d7f6e982",
+      "registry_version": "source-capabilities-v1",
+      "route": "brightdata-tiktok-keyword"
+     },
+     "discovery": {
+      "published_before": "2026-10-10T00:00:00Z",
+      "published_from": "2026-10-01T00:00:00Z",
+      "query": "sunscreen review",
+      "subject_ids": [
+       "product:sunscreen"
+      ]
+     },
+     "discovery_context": {
+      "format_version": "tiktok-posts-2026-10-23",
+      "provider_id": "brightdata",
+      "response_sha256": null
+     },
+     "execution_digest": "5bc86b5d5e282e339f68b2adbd6a278dc2fab325e1fcca00757fcf8fdc555833",
+     "intent": "expansion",
+     "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+     "profile_supplement": {
+      "native_id": "9876",
+      "profile_url": "https://www.tiktok.com/@example"
+     },
+     "published_before": "2026-10-10T00:00:00Z",
+     "published_from": "2026-10-01T00:00:00Z",
+     "purpose": "Find sunscreen evidence",
+     "references": [],
+     "route": "brightdata-tiktok-keyword",
+     "route_version": "offline-fixture-v1",
+     "search_queries": [
+      "sunscreen review"
+     ],
+     "subject_ids": [
+      "product:sunscreen"
+     ],
+     "supplementation_policy": {
+      "expected_information_value": 1,
+      "field": "nickname",
+      "max_capture_age_seconds": 86400,
+      "minimum_information_value": 1,
+      "route": "brightdata-tiktok-profile",
+      "version": "missing-nickname-v1"
+     }
+    },
+    "scope_version": "assistant-offline-v1",
+    "status": "publishing",
+    "submitted_at": "2026-12-26T08:25:14.339957+00:00",
+    "supplementation": {
+     "basis": [
+      {
+       "assertion_ids": [
+        "50b84735-44f1-4c0d-afc4-6cbb9bba1dd5",
+        "560116e3-a29b-4c5a-83fb-d02f24f32166",
+        "573e05b1-c821-4002-9586-1bf698696d63",
+        "6b85cc76-4cf1-4534-89fb-1a111b43e1e1",
+        "7527593f-e79b-4818-8245-5e972d67fe1d",
+        "d00df10c-6398-42c7-bdfd-f57081579e59",
+        "d5b28922-affd-41ab-b400-dd8e3530ab27"
+       ],
+       "derivation_id": "a13a30aa-93a8-4592-80aa-8f899d9f4b97",
+       "metric_ids": [
+        "6fd60865-c57f-48f7-8e70-d3ea06798d2e"
+       ],
+       "observation_id": "406a5af7-664b-416b-9182-ad14ad06de3c"
+      }
+     ],
+     "checks": {
+      "capability": "brightdata-tiktok-profile",
+      "cost": {
+       "basis": "operator_declared_commitment_final_charge_unknown",
+       "declared_max_units": "1",
+       "scope_id": "live-oct"
+      },
+      "expected_information_value": 1,
+      "freshness": "unknown",
+      "limits": {
+       "basis": "original_run_remaining",
+       "max_bytes": 1048351,
+       "max_pages": 1,
+       "max_records": 1,
+       "max_requests": 9
+      },
+      "minimum_information_value": 1,
+      "missingness": "missing",
+      "permission": "permitted"
+     },
+     "decided_at": "2026-12-26T08:25:09.951603+00:00",
+     "decision": "retrieve",
+     "http_attempts": 1,
+     "operation_id": "66195b42-a826-479f-9523-d1b936c0db3e",
+     "policy": {
+      "expected_information_value": 1,
+      "field": "nickname",
+      "max_capture_age_seconds": 86400,
+      "minimum_information_value": 1,
+      "route": "brightdata-tiktok-profile",
+      "version": "missing-nickname-v1"
+     },
+     "reason": "field_observed",
+     "state": "completed",
+     "support": [
+      {
+       "assertion_ids": [
+        "6296ca81-c4d2-4e1d-8d3a-c216a6e34596"
+       ],
+       "derivation_id": "d97e31c9-0fa1-4280-80f5-26387b7c05ee",
+       "metric_ids": [],
+       "observation_id": "3f9ce752-9117-4b9a-9b5b-7f0ee0248b52"
+      }
+     ]
+    },
+    "workspace_id": "local"
+   }
+  ],
+  "campaign_briefs": [
+   {
+    "campaign_id": "eabaab3a-dceb-4b2f-8155-a116315b19c9",
+    "document": {
+     "brand_id": "aprilskin",
+     "catalog_id": "beauty-caption-lexicon-v1",
+     "context": {
+      "audience_detail": null,
+      "budget": null,
+      "campaign_dates": null,
+      "currency": null
+     },
+     "criteria": [
+      {
+       "id": "product-fit",
+       "kind": "product_mention",
+       "label": "Hero Cushion family mentioned in supplied captions",
+       "operator": "include",
+       "required": true,
+       "unknown_handling": "acknowledge",
+       "value": "aprilskin-hero-cushion"
+      },
+      {
+       "id": "script-fit",
+       "kind": "script_evidence",
+       "label": "Japanese-script evidence in supplied captions",
+       "operator": "include",
+       "required": true,
+       "unknown_handling": "acknowledge",
+       "value": "kana"
+      },
+      {
+       "id": "audience-fit",
+       "kind": "audience_geography",
+       "label": "Japan audience geography",
+       "operator": "include",
+       "required": true,
+       "unknown_handling": "acknowledge",
+       "value": "JP"
+      }
+     ],
+     "known_accounts": [
+      {
+       "kind": "account",
+       "namespace": "web:public",
+       "native_id": "6819904612390634498",
+       "platform": "tiktok"
+      }
+     ],
+     "objective": "Investigate candidate accounts for Hero Cushion sales in Japan",
+     "platforms": [
+      "tiktok"
+     ],
+     "product_ids": [
+      "aprilskin-hero-cushion"
+     ],
+     "publication_from": null,
+     "publication_to": null,
+     "target_market": "JP"
+    },
+    "executable_profile": {
+     "baseline_unknowns": [
+      "audience_geography",
+      "fees",
+      "availability",
+      "sales_effectiveness",
+      "recent_post_history"
+     ],
+     "basis": "human_structured_input",
+     "brief_id": "4166dd49-fafa-49b1-9a24-b7354b45779e",
+     "brief_version": 1,
+     "comparison_method_version": "campaign-caption-comparison-v1",
+     "coverage_profile": {
+      "scope": "fixed_selected_observations",
+      "status": "descriptive_only",
+      "sufficiency_assessment": "not_implemented",
+      "version": "fixed-selected-observations-v1"
+     },
+     "criteria": [
+      {
+       "id": "product-fit",
+       "importance": "requirement",
+       "kind": "product_mention",
+       "label": "Hero Cushion family mentioned in supplied captions",
+       "operator": "include",
+       "required": true,
+       "unknown_handling": "acknowledge",
+       "value": "aprilskin-hero-cushion"
+      },
+      {
+       "id": "script-fit",
+       "importance": "requirement",
+       "kind": "script_evidence",
+       "label": "Japanese-script evidence in supplied captions",
+       "operator": "include",
+       "required": true,
+       "unknown_handling": "acknowledge",
+       "value": "kana"
+      },
+      {
+       "id": "audience-fit",
+       "importance": "requirement",
+       "kind": "audience_geography",
+       "label": "Japan audience geography",
+       "operator": "include",
+       "required": true,
+       "unknown_handling": "acknowledge",
+       "value": "JP"
+      }
+     ],
+     "criteria_profile_version": "structured-caption-criteria-v1",
+     "ranking_profile": {
+      "ordering": "marketer_known_then_dataset_encounter_order",
+      "status": "unranked",
+      "version": "unranked-caption-comparison-v1"
+     }
+    },
+    "id": "4166dd49-fafa-49b1-9a24-b7354b45779e",
+    "recorded_at": "2026-12-26T08:25:14.213998+00:00",
+    "recorded_by": "task-marketer",
+    "request_digest": "0e66f0500c8756b3637e4758fd98acd05f189ab5b163cee94e43fe95e1876cba",
+    "request_id": "campaign",
+    "version": 1
+   }
+  ],
+  "campaigns": [
+   {
+    "brief_version": 1,
+    "created_at": "2026-12-26T08:25:14.213998+00:00",
+    "id": "eabaab3a-dceb-4b2f-8155-a116315b19c9",
+    "owner_id": "task-marketer",
+    "request_digest": "0e66f0500c8756b3637e4758fd98acd05f189ab5b163cee94e43fe95e1876cba",
+    "request_id": "campaign",
+    "shortlist_version": 0,
+    "workspace_id": "local"
+   }
+  ],
+  "canonical_entities": [
+   {
+    "id": "3e7790ff-6d99-4949-8f21-c9e706ddd314",
+    "kind": "account",
+    "synthetic": false
+   },
+   {
+    "id": "c93cde12-4bf5-409c-81e3-0a857009d897",
+    "kind": "content",
+    "synthetic": false
+   },
+   {
+    "id": "f83903ef-f010-4218-9559-3756e819fb68",
+    "kind": "account",
+    "synthetic": false
+   }
+  ],
+  "cost_admissions": [
+   {
+    "dispatched_by": {
+     "actor_id": "offline-task-worker",
+     "kind": "automation"
+    },
+    "max_units": 1,
+    "operation_id": "a0518be3-40f3-420c-b750-73ae39249abf",
+    "reason": null,
+    "reserved_amount": 1,
+    "state": "dispatched",
+    "updated_at": "2026-12-26T08:25:14.455464+00:00",
+    "workspace_id": "local"
+   },
+   {
+    "dispatched_by": {
+     "actor_id": "offline-task-worker",
+     "kind": "automation"
+    },
+    "max_units": 1,
+    "operation_id": "66195b42-a826-479f-9523-d1b936c0db3e",
+    "reason": null,
+    "reserved_amount": 1,
+    "state": "dispatched",
+    "updated_at": "2026-12-26T08:25:14.646654+00:00",
+    "workspace_id": "local"
+   }
+  ],
+  "cost_ceilings": [
+   {
+    "amount": 10,
+    "operator_id": "task-marketer",
+    "paused": false,
+    "scope_id": "live-oct",
+    "updated_at": "2026-12-26T08:25:14.288047+00:00",
+    "workspace_id": "local"
+   }
+  ],
+  "cost_operations": [
+   {
+    "actor_id": "offline-task-worker",
+    "actor_kind": "automation",
+    "attempt_id": "aa678846-00ea-46d4-bc41-abf0f893b728",
+    "created_at": "2026-12-26T08:25:14.632058+00:00",
+    "id": "66195b42-a826-479f-9523-d1b936c0db3e",
+    "method": "brightdata-profile-nickname-http-v1",
+    "request_id": "task:9e2d8017-4c24-4a81-afc1-e564c0295fa6:profile:8d67a381baebbe9a1e2742b13f5636b1018b5da267a06c83770cb9f7215e87ac",
+    "scope_id": "live-oct",
+    "task_id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6",
+    "workspace_id": "local"
+   },
+   {
+    "actor_id": "offline-task-worker",
+    "actor_kind": "automation",
+    "attempt_id": "aa678846-00ea-46d4-bc41-abf0f893b728",
+    "created_at": "2026-12-26T08:25:14.435644+00:00",
+    "id": "a0518be3-40f3-420c-b750-73ae39249abf",
+    "method": "brightdata-keyword-http-v1",
+    "request_id": "task:9e2d8017-4c24-4a81-afc1-e564c0295fa6:ffbf81d654b1b5c8d67a4459f25003c9434e10d05ffea0708e825ece8f9976c6",
+    "scope_id": "live-oct",
+    "task_id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6",
+    "workspace_id": "local"
+   }
+  ],
+  "cost_route_controls": [
+   {
+    "adapter_id": "brightdata-tiktok-keyword",
+    "created_at": "2026-12-26T08:25:14.281958+00:00",
+    "max_units": 1,
+    "operator_id": "task-marketer",
+    "scope_id": "live-oct",
+    "workspace_id": "local"
+   },
+   {
+    "adapter_id": "brightdata-tiktok-profile",
+    "created_at": "2026-12-26T08:25:14.29728+00:00",
+    "max_units": 1,
+    "operator_id": "task-marketer",
+    "scope_id": "live-oct",
+    "workspace_id": "local"
+   }
+  ],
+  "cost_scopes": [
+   {
+    "configuration": {
+     "classification": "metered",
+     "currency": "USD",
+     "measurement_basis": "provider_reported",
+     "period_end": "2027-12-26T08:25:09.951603+00:00",
+     "period_start": "2026-11-29T08:25:09.951603+00:00",
+     "provider": "brightdata",
+     "rate_version": "operator-test-only",
+     "scope_id": "live-oct",
+     "service": "tiktok-keyword",
+     "synthetic": false,
+     "unit": "declared-record-bound",
+     "unit_rate": "1"
+    },
+    "created_at": "2026-12-26T08:25:14.275436+00:00",
+    "operator_id": "task-marketer",
+    "scope_id": "live-oct",
+    "workspace_id": "local"
+   }
+  ],
+  "derivations": [
+   {
+    "active": true,
+    "created_at": "2026-12-26T08:25:14.518556+00:00",
+    "id": "a13a30aa-93a8-4592-80aa-8f899d9f4b97",
+    "mapper_key": "brightdata-tiktok-keyword:v1",
+    "observation_id": "406a5af7-664b-416b-9182-ad14ad06de3c",
+    "policy_version": "canonical-v1"
+   },
+   {
+    "active": true,
+    "created_at": "2026-12-26T08:25:14.6997+00:00",
+    "id": "d97e31c9-0fa1-4280-80f5-26387b7c05ee",
+    "mapper_key": "brightdata-tiktok-profile:nickname-v1",
+    "observation_id": "3f9ce752-9117-4b9a-9b5b-7f0ee0248b52",
+    "policy_version": "canonical-v1"
+   }
+  ],
+  "discovery_history": [
+   {
+    "completed_at": null,
+    "decided_at": "2026-12-26T08:25:09.951603+00:00",
+    "decision": "retrieve",
+    "failure": null,
+    "freshness": "unknown",
+    "outcome": null,
+    "policy": null,
+    "prior_publication_id": null,
+    "prior_task_id": null,
+    "processing_complete": false,
+    "publication_id": null,
+    "query_key": "08ec5d7da51d1de0829ca0932a7545e7808520f86b2900b5a5eab9a193d5d7f2",
+    "query_scope": {
+     "published_before": "2026-10-10T00:00:00Z",
+     "published_from": "2026-10-01T00:00:00Z",
+     "query": "sunscreen review",
+     "subject_ids": [
+      "product:sunscreen"
+     ]
+    },
+    "reason": "freshness_policy_unconfigured",
+    "retrieval_context": {
+     "capability": {
+      "entry_digest": "b616c9b39f800d53097f3510cfe7fc1b5e93544d87962c7f886b0606d7f6e982",
+      "registry_version": "source-capabilities-v1",
+      "route": "brightdata-tiktok-keyword"
+     },
+     "input": {
+      "format_version": "tiktok-posts-2026-10-23",
+      "provider_id": "brightdata",
+      "response_sha256": null
+     },
+     "limits": {
+      "max_bytes": 1048576,
+      "max_pages": 10,
+      "max_records": 10,
+      "max_requests": 10
+     },
+     "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+     "mapper_key": "brightdata-tiktok-keyword:v1",
+     "processing_revision": "canonical-v1",
+     "route_version": "offline-fixture-v1",
+     "selection_policy": null
+    },
+    "sequence": 1,
+    "support": [
+     {
+      "assertion_ids": [
+       "50b84735-44f1-4c0d-afc4-6cbb9bba1dd5",
+       "560116e3-a29b-4c5a-83fb-d02f24f32166",
+       "573e05b1-c821-4002-9586-1bf698696d63",
+       "6b85cc76-4cf1-4534-89fb-1a111b43e1e1",
+       "7527593f-e79b-4818-8245-5e972d67fe1d",
+       "d00df10c-6398-42c7-bdfd-f57081579e59",
+       "d5b28922-affd-41ab-b400-dd8e3530ab27"
+      ],
+      "derivation_id": "a13a30aa-93a8-4592-80aa-8f899d9f4b97",
+      "metric_ids": [
+       "6fd60865-c57f-48f7-8e70-d3ea06798d2e"
+      ],
+      "observation_id": "406a5af7-664b-416b-9182-ad14ad06de3c"
+     },
+     {
+      "assertion_ids": [
+       "6296ca81-c4d2-4e1d-8d3a-c216a6e34596"
+      ],
+      "derivation_id": "d97e31c9-0fa1-4280-80f5-26387b7c05ee",
+      "metric_ids": [],
+      "observation_id": "3f9ce752-9117-4b9a-9b5b-7f0ee0248b52"
+     }
+    ],
+    "task_id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6",
+    "usable_publication_ids": [],
+    "workspace_id": "local"
+   }
+  ],
+  "enrichment_approvals": [
+   {
+    "approved_at": "2026-12-26T08:25:14.319812+00:00",
+    "approver_id": "task-marketer",
+    "approver_kind": "human",
+    "id": "f4347353-1c37-4107-b054-b554190f5245",
+    "proposal_id": "b7f914d1-6ec1-4e31-977d-685155ec33a2",
+    "request_id": "discovery",
+    "scope_digest": "cb60dff5fd98db7a33813cfd5c84ecdbaad94f8d96b016623f55649d2ea3df41",
+    "workspace_id": "local"
+   }
+  ],
+  "enrichment_proposals": [
+   {
+    "created_at": "2026-12-26T08:25:14.305259+00:00",
+    "id": "b7f914d1-6ec1-4e31-977d-685155ec33a2",
+    "limits": {
+     "max_bytes": 1048576,
+     "max_pages": 10,
+     "max_records": 10,
+     "max_requests": 10
+    },
+    "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+    "manifest_path": "@ROOT@/manifest.json",
+    "proposer_id": "offline-task-worker",
+    "proposer_kind": "automation",
+    "request_id": "discovery",
+    "scope": {
+     "capability": {
+      "entry_digest": "b616c9b39f800d53097f3510cfe7fc1b5e93544d87962c7f886b0606d7f6e982",
+      "registry_version": "source-capabilities-v1",
+      "route": "brightdata-tiktok-keyword"
+     },
+     "discovery": {
+      "published_before": "2026-10-10T00:00:00Z",
+      "published_from": "2026-10-01T00:00:00Z",
+      "query": "sunscreen review",
+      "subject_ids": [
+       "product:sunscreen"
+      ]
+     },
+     "discovery_context": {
+      "format_version": "tiktok-posts-2026-10-23",
+      "provider_id": "brightdata",
+      "response_sha256": null
+     },
+     "execution_digest": "5bc86b5d5e282e339f68b2adbd6a278dc2fab325e1fcca00757fcf8fdc555833",
+     "intent": "expansion",
+     "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+     "profile_supplement": {
+      "native_id": "9876",
+      "profile_url": "https://www.tiktok.com/@example"
+     },
+     "published_before": "2026-10-10T00:00:00Z",
+     "published_from": "2026-10-01T00:00:00Z",
+     "purpose": "Find sunscreen evidence",
+     "references": [],
+     "route": "brightdata-tiktok-keyword",
+     "route_version": "offline-fixture-v1",
+     "search_queries": [
+      "sunscreen review"
+     ],
+     "subject_ids": [
+      "product:sunscreen"
+     ],
+     "supplementation_policy": {
+      "expected_information_value": 1,
+      "field": "nickname",
+      "max_capture_age_seconds": 86400,
+      "minimum_information_value": 1,
+      "route": "brightdata-tiktok-profile",
+      "version": "missing-nickname-v1"
+     }
+    },
+    "scope_digest": "cb60dff5fd98db7a33813cfd5c84ecdbaad94f8d96b016623f55649d2ea3df41",
+    "scope_version": "assistant-offline-v1",
+    "workspace_id": "local"
+   }
+  ],
+  "external_identities": [
+   {
+    "entity_id": "3e7790ff-6d99-4949-8f21-c9e706ddd314",
+    "kind": "account",
+    "namespace": "brightdata:tiktok-posts",
+    "native_id": "9876",
+    "platform": "tiktok",
+    "synthetic": false
+   },
+   {
+    "entity_id": "f83903ef-f010-4218-9559-3756e819fb68",
+    "kind": "account",
+    "namespace": "tiktok:public",
+    "native_id": "9876",
+    "platform": "tiktok",
+    "synthetic": false
+   },
+   {
+    "entity_id": "c93cde12-4bf5-409c-81e3-0a857009d897",
+    "kind": "content",
+    "namespace": "brightdata:tiktok-posts",
+    "native_id": "1234",
+    "platform": "tiktok",
+    "synthetic": false
+   }
+  ],
+  "field_assertions": [
+   {
+    "derivation_id": "a13a30aa-93a8-4592-80aa-8f899d9f4b97",
+    "entity_id": "c93cde12-4bf5-409c-81e3-0a857009d897",
+    "field": "published_at",
+    "id": "50b84735-44f1-4c0d-afc4-6cbb9bba1dd5",
+    "reason": null,
+    "retrieval_limited": false,
+    "retrieval_terms": [
+     "w:00",
+     "w:00z",
+     "w:03t00",
+     "w:10",
+     "w:1234",
+     "w:2026"
+    ],
+    "retrieval_version": "literal-terms-v1:nfkc-casefold-unicode-16.0.0-v1",
+    "source_locator": "$[0].create_time",
+    "state": "observed",
+    "value": "2026-10-03T00:00:00Z"
+   },
+   {
+    "derivation_id": "a13a30aa-93a8-4592-80aa-8f899d9f4b97",
+    "entity_id": "3e7790ff-6d99-4949-8f21-c9e706ddd314",
+    "field": "handle",
+    "id": "560116e3-a29b-4c5a-83fb-d02f24f32166",
+    "reason": null,
+    "retrieval_limited": false,
+    "retrieval_terms": [
+     "w:9876",
+     "w:example"
+    ],
+    "retrieval_version": "literal-terms-v1:nfkc-casefold-unicode-16.0.0-v1",
+    "source_locator": "$[0].profile_username",
+    "state": "observed",
+    "value": "example"
+   },
+   {
+    "derivation_id": "a13a30aa-93a8-4592-80aa-8f899d9f4b97",
+    "entity_id": "c93cde12-4bf5-409c-81e3-0a857009d897",
+    "field": "metric:digg_count",
+    "id": "573e05b1-c821-4002-9586-1bf698696d63",
+    "reason": null,
+    "retrieval_limited": false,
+    "retrieval_terms": [
+     "w:1234"
+    ],
+    "retrieval_version": "literal-terms-v1:nfkc-casefold-unicode-16.0.0-v1",
+    "source_locator": "$[0].digg_count",
+    "state": "not_returned",
+    "value": null
+   },
+   {
+    "derivation_id": "d97e31c9-0fa1-4280-80f5-26387b7c05ee",
+    "entity_id": "f83903ef-f010-4218-9559-3756e819fb68",
+    "field": "nickname",
+    "id": "6296ca81-c4d2-4e1d-8d3a-c216a6e34596",
+    "reason": null,
+    "retrieval_limited": false,
+    "retrieval_terms": [
+     "w:9876",
+     "w:creator",
+     "w:example"
+    ],
+    "retrieval_version": "literal-terms-v1:nfkc-casefold-unicode-16.0.0-v1",
+    "source_locator": "$[0].nickname",
+    "state": "observed",
+    "value": "Example creator"
+   },
+   {
+    "derivation_id": "a13a30aa-93a8-4592-80aa-8f899d9f4b97",
+    "entity_id": "c93cde12-4bf5-409c-81e3-0a857009d897",
+    "field": "caption",
+    "id": "6b85cc76-4cf1-4534-89fb-1a111b43e1e1",
+    "reason": null,
+    "retrieval_limited": false,
+    "retrieval_terms": [
+     "w:1234",
+     "w:daily",
+     "w:review",
+     "w:sunscreen"
+    ],
+    "retrieval_version": "literal-terms-v1:nfkc-casefold-unicode-16.0.0-v1",
+    "source_locator": "$[0].description",
+    "state": "observed",
+    "value": "Daily sunscreen review"
+   },
+   {
+    "derivation_id": "a13a30aa-93a8-4592-80aa-8f899d9f4b97",
+    "entity_id": "c93cde12-4bf5-409c-81e3-0a857009d897",
+    "field": "metric:collect_count",
+    "id": "7527593f-e79b-4818-8245-5e972d67fe1d",
+    "reason": null,
+    "retrieval_limited": false,
+    "retrieval_terms": [
+     "w:1234"
+    ],
+    "retrieval_version": "literal-terms-v1:nfkc-casefold-unicode-16.0.0-v1",
+    "source_locator": "$[0].collect_count",
+    "state": "not_returned",
+    "value": null
+   },
+   {
+    "derivation_id": "a13a30aa-93a8-4592-80aa-8f899d9f4b97",
+    "entity_id": "c93cde12-4bf5-409c-81e3-0a857009d897",
+    "field": "author_account",
+    "id": "d00df10c-6398-42c7-bdfd-f57081579e59",
+    "reason": null,
+    "retrieval_limited": false,
+    "retrieval_terms": [
+     "w:1234",
+     "w:9876",
+     "w:account",
+     "w:brightdata",
+     "w:posts",
+     "w:tiktok"
+    ],
+    "retrieval_version": "literal-terms-v1:nfkc-casefold-unicode-16.0.0-v1",
+    "source_locator": "$[0].profile_id",
+    "state": "observed",
+    "value": {
+     "kind": "account",
+     "namespace": "brightdata:tiktok-posts",
+     "native_id": "9876",
+     "platform": "tiktok"
+    }
+   },
+   {
+    "derivation_id": "a13a30aa-93a8-4592-80aa-8f899d9f4b97",
+    "entity_id": "c93cde12-4bf5-409c-81e3-0a857009d897",
+    "field": "metric:comment_count",
+    "id": "d5b28922-affd-41ab-b400-dd8e3530ab27",
+    "reason": null,
+    "retrieval_limited": false,
+    "retrieval_terms": [
+     "w:1234"
+    ],
+    "retrieval_version": "literal-terms-v1:nfkc-casefold-unicode-16.0.0-v1",
+    "source_locator": "$[0].comment_count",
+    "state": "not_returned",
+    "value": null
+   }
+  ],
+  "ingestion_runs": [
+   {
+    "adapter_id": "brightdata-tiktok-keyword",
+    "bytes_used": 357,
+    "checkpoint": {
+     "profile_result": "returned"
+    },
+    "created_at": "2026-12-26T08:25:14.364196+00:00",
+    "id": "fa00e6a2-a0e4-4b50-a010-7690acbc7ff7",
+    "input_complete": true,
+    "limits": {
+     "max_bytes": 1048576,
+     "max_pages": 10,
+     "max_records": 10,
+     "max_requests": 10
+    },
+    "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+    "manifest_path": "@ROOT@/manifest.json",
+    "records_used": 2,
+    "requests_used": 2,
+    "status": "completed",
+    "waiting": null,
+    "workspace_id": "local"
+   }
+  ],
+  "knowledge_brands": [
+   {
+    "brand_id": "aprilskin",
+    "preferred_name": "APRILSKIN",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "clio",
+    "preferred_name": "CLIO",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "fwee",
+    "preferred_name": "fwee",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "hera",
+    "preferred_name": "HERA",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "tirtir",
+    "preferred_name": "TIRTIR",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "wakemake",
+    "preferred_name": "WAKEMAKE",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   }
+  ],
+  "knowledge_catalogs": [
+   {
+    "catalog_id": "beauty-caption-lexicon-v1",
+    "digest": "c5d96c60a2bc5788df1e19d7db87f31a629ff77b7d68bae6c6f51978329e708d",
+    "document": {
+     "brands": [
+      {
+       "aliases": [
+        "APRILSKIN",
+        "エイプリルスキン"
+       ],
+       "id": "aprilskin",
+       "name": "APRILSKIN"
+      },
+      {
+       "aliases": [
+        "TIRTIR",
+        "ティルティル"
+       ],
+       "id": "tirtir",
+       "name": "TIRTIR"
+      },
+      {
+       "aliases": [
+        "HERA",
+        "ヘラ"
+       ],
+       "id": "hera",
+       "name": "HERA"
+      },
+      {
+       "aliases": [
+        "CLIO",
+        "クリオ"
+       ],
+       "id": "clio",
+       "name": "CLIO"
+      },
+      {
+       "aliases": [
+        "WAKEMAKE",
+        "ウェイクメイク"
+       ],
+       "id": "wakemake",
+       "name": "WAKEMAKE"
+      },
+      {
+       "aliases": [
+        "fwee"
+       ],
+       "id": "fwee",
+       "name": "fwee"
+      }
+     ],
+     "catalog_id": "beauty-caption-lexicon-v1",
+     "products": [
+      {
+       "aliases": [
+        "ヒーロークッション",
+        "Hero Cushion"
+       ],
+       "brand_id": "aprilskin",
+       "id": "aprilskin-hero-cushion",
+       "name": "Hero Cushion",
+       "specificity": "family"
+      },
+      {
+       "aliases": [
+        "マジックスノークッション"
+       ],
+       "brand_id": "aprilskin",
+       "id": "aprilskin-magic-snow-cushion",
+       "name": "Magic Snow Cushion",
+       "specificity": "family"
+      },
+      {
+       "aliases": [
+        "Mask Fit Red Cushion",
+        "maskfitredcushion",
+        "tirtirmaskfitredcushion",
+        "redcushion"
+       ],
+       "brand_id": "tirtir",
+       "id": "tirtir-mask-fit-red-cushion",
+       "name": "Mask Fit Red Cushion",
+       "specificity": "family"
+      },
+      {
+       "aliases": [
+        "ブラッククッション",
+        "herablackcushion"
+       ],
+       "brand_id": "hera",
+       "id": "hera-black-cushion",
+       "name": "Black Cushion",
+       "specificity": "family"
+      },
+      {
+       "aliases": [
+        "キルカバーメッシュグロウエッセンシャルクッション"
+       ],
+       "brand_id": "clio",
+       "id": "clio-mesh-glow-essential",
+       "name": "キルカバーメッシュグロウエッセンシャルクッション",
+       "specificity": "family"
+      },
+      {
+       "aliases": [
+        "キルカバーファンウェアクッション"
+       ],
+       "brand_id": "clio",
+       "id": "clio-founwear",
+       "name": "キルカバーファンウェアクッション",
+       "specificity": "family"
+      },
+      {
+       "aliases": [
+        "オールデイカバークッション"
+       ],
+       "brand_id": "clio",
+       "id": "clio-all-day-cover",
+       "name": "オールデイカバークッション",
+       "specificity": "family"
+      }
+     ],
+     "topics": [
+      {
+       "aliases": [
+        "クッション",
+        "cushion",
+        "cushionfoundation",
+        "koreancushion"
+       ],
+       "id": "cushion-foundation",
+       "name": "Cushion foundation mention"
+      },
+      {
+       "aliases": [
+        "ヨレ",
+        "崩れ"
+       ],
+       "id": "durability",
+       "name": "Durability-related wording"
+      },
+      {
+       "aliases": [
+        "カバー",
+        "毛穴"
+       ],
+       "id": "coverage",
+       "name": "Coverage-related wording"
+      }
+     ],
+     "version": "v1"
+    },
+    "recorded_at": "2026-12-26T08:25:14.163151+00:00",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   }
+  ],
+  "knowledge_products": [
+   {
+    "brand_id": "aprilskin",
+    "preferred_name": "Hero Cushion",
+    "product_id": "aprilskin-hero-cushion",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "aprilskin",
+    "preferred_name": "Magic Snow Cushion",
+    "product_id": "aprilskin-magic-snow-cushion",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "clio",
+    "preferred_name": "オールデイカバークッション",
+    "product_id": "clio-all-day-cover",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "clio",
+    "preferred_name": "キルカバーファンウェアクッション",
+    "product_id": "clio-founwear",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "clio",
+    "preferred_name": "キルカバーメッシュグロウエッセンシャルクッション",
+    "product_id": "clio-mesh-glow-essential",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "hera",
+    "preferred_name": "Black Cushion",
+    "product_id": "hera-black-cushion",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "tirtir",
+    "preferred_name": "Mask Fit Red Cushion",
+    "product_id": "tirtir-mask-fit-red-cushion",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   }
+  ],
+  "knowledge_query_results": [
+   {
+    "coverage": {
+     "candidate_inspections": 0,
+     "continuation": null,
+     "diagnostics": [],
+     "duplicate_members": 0,
+     "fresh_members": 0,
+     "freshness_unknown_members": 0,
+     "index_limited_members": 0,
+     "matched_members": 0,
+     "materialized_members": 0,
+     "member_limit": 100,
+     "metadata_inspections": 0,
+     "nonmatching_members": 0,
+     "process_denied_members": 0,
+     "publication_frontier": 0,
+     "publication_limit": 5000,
+     "publication_limit_reached": false,
+     "publications_scanned": 0,
+     "ranking_scope": "inspected_window",
+     "result_limit_reached": false,
+     "scan_bound": 5000,
+     "scope": "bounded_committed_publication_window",
+     "scope_digest": "3543b4a622c861fe88abeaac989a4a0718dfe4ffac0f51f9a4485762a8dc6639",
+     "stale_members": 0,
+     "superseded_members": 0,
+     "unavailable_members": 0,
+     "window_after": [
+      1,
+      -1
+     ]
+    },
+    "id": "1d72c91c-5c70-46d0-b1b4-713ea375ef02",
+    "method_version": "published-ranked-window-v2",
+    "producer_id": "offline-task-worker",
+    "producer_kind": "automation",
+    "purpose": "process",
+    "queried_at": "2026-12-26T08:25:09.951603+00:00",
+    "query_scope": {
+     "captured_from": null,
+     "captured_to": null,
+     "catalog_contexts": [],
+     "compiler_version": null,
+     "continuation": null,
+     "derived_targets": [],
+     "diagnostics": [],
+     "function_word_version": null,
+     "index_version": "literal-terms-v1:nfkc-casefold-unicode-16.0.0-v1",
+     "limit": 100,
+     "logical_terms": [],
+     "max_age_seconds": null,
+     "normalization_version": "nfkc-casefold-unicode-16.0.0-v1",
+     "platforms": [],
+     "ranking_version": "target-logical-capture-stable-v1",
+     "scan_bound": 5000,
+     "selection_mode": "literal",
+     "subject_ids": [],
+     "text": "9876"
+    },
+    "request_digest": "23e145795d39b6fee239d2ea2b429bce51bf0cb8f7d479eec9f586a7e761d98b",
+    "request_id": "profile-field:9e2d8017-4c24-4a81-afc1-e564c0295fa6:33dc067b-9f37-4439-8185-43dc8c4f04a5",
+    "synthetic": false,
+    "unknowns": [
+     "not_complete_market_coverage",
+     "ranking_within_inspected_window",
+     "no_matching_permitted_published_support"
+    ],
+    "workspace_id": "local"
+   }
+  ],
+  "knowledge_runs": [
+   {
+    "catalog_id": "beauty-caption-lexicon-v1",
+    "coverage": {
+     "include_synthetic": true,
+     "interpretations": 0,
+     "members": 2,
+     "missing_caption": 1,
+     "not_retained": 0,
+     "processed": 1,
+     "producer": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     },
+     "support_digest": "66c3f29017e7af8e33c21120185a15e58a4b6687cd4a009aa143a3b0a1c8db41",
+     "zero_matches": 1
+    },
+    "dataset_id": null,
+    "id": "7c033f19-2a60-42a4-bc48-d2860a7d9fd9",
+    "method_version": "caption-literal-rules-v1",
+    "recorded_at": "2026-12-26T08:25:14.817404+00:00",
+    "recorded_by": "offline-task-worker",
+    "request_id": "task:9e2d8017-4c24-4a81-afc1-e564c0295fa6",
+    "support": [
+     {
+      "assertion_ids": [
+       "50b84735-44f1-4c0d-afc4-6cbb9bba1dd5",
+       "560116e3-a29b-4c5a-83fb-d02f24f32166",
+       "573e05b1-c821-4002-9586-1bf698696d63",
+       "6b85cc76-4cf1-4534-89fb-1a111b43e1e1",
+       "7527593f-e79b-4818-8245-5e972d67fe1d",
+       "d00df10c-6398-42c7-bdfd-f57081579e59",
+       "d5b28922-affd-41ab-b400-dd8e3530ab27"
+      ],
+      "derivation_id": "a13a30aa-93a8-4592-80aa-8f899d9f4b97",
+      "metric_ids": [
+       "6fd60865-c57f-48f7-8e70-d3ea06798d2e"
+      ],
+      "observation_id": "406a5af7-664b-416b-9182-ad14ad06de3c"
+     },
+     {
+      "assertion_ids": [
+       "6296ca81-c4d2-4e1d-8d3a-c216a6e34596"
+      ],
+      "derivation_id": "d97e31c9-0fa1-4280-80f5-26387b7c05ee",
+      "metric_ids": [],
+      "observation_id": "3f9ce752-9117-4b9a-9b5b-7f0ee0248b52"
+     }
+    ],
+    "workspace_id": "local"
+   }
+  ],
+  "metric_observations": [
+   {
+    "definition": "brightdata.tiktok.play_count.v1",
+    "derivation_id": "a13a30aa-93a8-4592-80aa-8f899d9f4b97",
+    "entity_id": "c93cde12-4bf5-409c-81e3-0a857009d897",
+    "id": "6fd60865-c57f-48f7-8e70-d3ea06798d2e",
+    "measured_at": null,
+    "native_name": "play_count",
+    "precision": "exact",
+    "raw_display": "42",
+    "retrieval_limited": false,
+    "retrieval_terms": [
+     "w:1234"
+    ],
+    "retrieval_version": "literal-terms-v1:nfkc-casefold-unicode-16.0.0-v1",
+    "source_locator": "$[0].play_count",
+    "unit": "count",
+    "value": 42
+   }
+  ],
+  "source_observations": [
+   {
+    "adapter_id": "brightdata-tiktok-profile",
+    "captured_at": null,
+    "coverage": {
+     "capture_time": "unknown",
+     "dataset_kind": "profile",
+     "eligible_records": 1,
+     "expected_native_id": "9876",
+     "http_attempts": 1,
+     "http_status": 200,
+     "outcome": "resolved",
+     "retrieved_at": "2026-12-26T08:25:09.951603+00:00",
+     "returned_records": 1,
+     "returned_records_known": true,
+     "supplementary_field": "nickname",
+     "unavailable_fields": [
+      "biography",
+      "profile_metrics",
+      "account_equivalence_unestablished"
+     ]
+    },
+    "format_version": "brightdata-profile-nickname-v1",
+    "handle_hint": "example",
+    "id": "3f9ce752-9117-4b9a-9b5b-7f0ee0248b52",
+    "ingested_at": "2026-12-26T08:25:14.664567+00:00",
+    "item_index": 1,
+    "media_type": "application/json",
+    "native_id_hint": null,
+    "payload_hash": "3c256179e9c72433055128ca6dc9cbdee44c5ee8395236588e8840772131d091",
+    "payload_path": "@ROOT@/evidence/3f9ce752-9117-4b9a-9b5b-7f0ee0248b52.bin",
+    "platform_hint": "tiktok",
+    "policy": {
+     "can_display": true,
+     "can_process": true,
+     "can_retain": true,
+     "context_id": "test-authorized-source",
+     "expires_at": null,
+     "revoked": false
+    },
+    "provider_id": "brightdata",
+    "reference": "https://www.tiktok.com/@example",
+    "resource_kind_hint": "profile",
+    "retrieval_purged": false,
+    "run_id": "fa00e6a2-a0e4-4b50-a010-7690acbc7ff7",
+    "source_as_of": null,
+    "source_item_key": "https://www.tiktok.com/@example#nickname",
+    "status": "applied",
+    "synthetic": false
+   },
+   {
+    "adapter_id": "brightdata-tiktok-keyword",
+    "captured_at": null,
+    "coverage": {
+     "capture_time": "not_returned",
+     "discovery": {
+      "method": "brightdata-keyword-caption-time-v1",
+      "published_before": "2026-10-10T00:00:00Z",
+      "published_from": "2026-10-01T00:00:00Z",
+      "query": "sunscreen review",
+      "selection_status": "matched",
+      "subject_basis": "approved_context_only",
+      "subject_ids": [
+       "product:sunscreen"
+      ]
+     },
+     "eligible_records": 1,
+     "failed_records": 0,
+     "http_attempts": 1,
+     "http_status": 200,
+     "market_coverage": "unknown",
+     "outcome": "ok",
+     "retrieved_at": "2026-12-26T08:25:09.951603+00:00",
+     "returned_records": 1,
+     "row_count": 1,
+     "unavailable_fields": [
+      "digg_count",
+      "comment_count",
+      "collect_count"
+     ]
+    },
+    "format_version": "tiktok-posts-2026-10-23",
+    "handle_hint": null,
+    "id": "406a5af7-664b-416b-9182-ad14ad06de3c",
+    "ingested_at": "2026-12-26T08:25:14.480502+00:00",
+    "item_index": 0,
+    "media_type": "application/json",
+    "native_id_hint": null,
+    "payload_hash": "f8ad7897586232155ac922a93f030a51fc813403dc859939f7006033059110aa",
+    "payload_path": "@ROOT@/evidence/406a5af7-664b-416b-9182-ad14ad06de3c.bin",
+    "platform_hint": null,
+    "policy": {
+     "can_display": true,
+     "can_process": true,
+     "can_retain": true,
+     "context_id": "test-authorized-source",
+     "expires_at": null,
+     "revoked": false
+    },
+    "provider_id": "brightdata",
+    "reference": "brightdata://tiktok/keyword",
+    "resource_kind_hint": null,
+    "retrieval_purged": false,
+    "run_id": "fa00e6a2-a0e4-4b50-a010-7690acbc7ff7",
+    "source_as_of": null,
+    "source_item_key": "keyword-result",
+    "status": "applied",
+    "synthetic": false
+   }
+  ],
+  "task_progress_events": [
+   {
+    "attempt_id": null,
+    "attempt_number": null,
+    "code": null,
+    "effect": "accepted",
+    "execution_id": null,
+    "outcome": null,
+    "phase": "accepted",
+    "publication_id": null,
+    "recorded_at": "2026-12-26T08:25:14.339957+00:00",
+    "sequence": 1,
+    "status": "queued",
+    "task_id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6"
+   },
+   {
+    "attempt_id": "aa678846-00ea-46d4-bc41-abf0f893b728",
+    "attempt_number": 1,
+    "code": null,
+    "effect": "canonical_committed:aa678846-00ea-46d4-bc41-abf0f893b728:3f9ce752-9117-4b9a-9b5b-7f0ee0248b52",
+    "execution_id": "33dc067b-9f37-4439-8185-43dc8c4f04a5",
+    "outcome": null,
+    "phase": "canonical_committed",
+    "publication_id": null,
+    "recorded_at": "2026-12-26T08:25:14.728209+00:00",
+    "sequence": 6,
+    "status": "ingesting",
+    "task_id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6"
+   },
+   {
+    "attempt_id": "aa678846-00ea-46d4-bc41-abf0f893b728",
+    "attempt_number": 1,
+    "code": null,
+    "effect": "canonical_committed:aa678846-00ea-46d4-bc41-abf0f893b728:406a5af7-664b-416b-9182-ad14ad06de3c",
+    "execution_id": "33dc067b-9f37-4439-8185-43dc8c4f04a5",
+    "outcome": null,
+    "phase": "canonical_committed",
+    "publication_id": null,
+    "recorded_at": "2026-12-26T08:25:14.550434+00:00",
+    "sequence": 4,
+    "status": "ingesting",
+    "task_id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6"
+   },
+   {
+    "attempt_id": "aa678846-00ea-46d4-bc41-abf0f893b728",
+    "attempt_number": 1,
+    "code": null,
+    "effect": "collecting:aa678846-00ea-46d4-bc41-abf0f893b728",
+    "execution_id": "33dc067b-9f37-4439-8185-43dc8c4f04a5",
+    "outcome": null,
+    "phase": "collecting",
+    "publication_id": null,
+    "recorded_at": "2026-12-26T08:25:14.364196+00:00",
+    "sequence": 2,
+    "status": "collecting",
+    "task_id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6"
+   },
+   {
+    "attempt_id": "aa678846-00ea-46d4-bc41-abf0f893b728",
+    "attempt_number": 1,
+    "code": null,
+    "effect": "evidence_committed:aa678846-00ea-46d4-bc41-abf0f893b728:3f9ce752-9117-4b9a-9b5b-7f0ee0248b52",
+    "execution_id": "33dc067b-9f37-4439-8185-43dc8c4f04a5",
+    "outcome": null,
+    "phase": "evidence_committed",
+    "publication_id": null,
+    "recorded_at": "2026-12-26T08:25:14.689473+00:00",
+    "sequence": 5,
+    "status": "ingesting",
+    "task_id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6"
+   },
+   {
+    "attempt_id": "aa678846-00ea-46d4-bc41-abf0f893b728",
+    "attempt_number": 1,
+    "code": null,
+    "effect": "evidence_committed:aa678846-00ea-46d4-bc41-abf0f893b728:406a5af7-664b-416b-9182-ad14ad06de3c",
+    "execution_id": "33dc067b-9f37-4439-8185-43dc8c4f04a5",
+    "outcome": null,
+    "phase": "evidence_committed",
+    "publication_id": null,
+    "recorded_at": "2026-12-26T08:25:14.508581+00:00",
+    "sequence": 3,
+    "status": "ingesting",
+    "task_id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6"
+   },
+   {
+    "attempt_id": "aa678846-00ea-46d4-bc41-abf0f893b728",
+    "attempt_number": 1,
+    "code": null,
+    "effect": "interpretation_prepared:aa678846-00ea-46d4-bc41-abf0f893b728:0",
+    "execution_id": "33dc067b-9f37-4439-8185-43dc8c4f04a5",
+    "outcome": null,
+    "phase": "interpretation_prepared",
+    "publication_id": null,
+    "recorded_at": "2026-12-26T08:25:14.817404+00:00",
+    "sequence": 8,
+    "status": "publishing",
+    "task_id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6"
+   },
+   {
+    "attempt_id": "aa678846-00ea-46d4-bc41-abf0f893b728",
+    "attempt_number": 1,
+    "code": null,
+    "effect": "publication_prepared:aa678846-00ea-46d4-bc41-abf0f893b728:0",
+    "execution_id": "33dc067b-9f37-4439-8185-43dc8c4f04a5",
+    "outcome": null,
+    "phase": "publication_prepared",
+    "publication_id": null,
+    "recorded_at": "2026-12-26T08:25:14.807443+00:00",
+    "sequence": 7,
+    "status": "publishing",
+    "task_id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6"
+   }
+  ]
+ },
+ "task_id": "9e2d8017-4c24-4a81-afc1-e564c0295fa6"
+}

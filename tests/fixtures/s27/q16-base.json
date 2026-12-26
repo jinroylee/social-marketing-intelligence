@@ -1,0 +1,43 @@
+{
+ "base": "2f598bf80b807cba5cd3233719a988787ff4701a",
+ "failed_record": {
+  "failure": {
+   "code": "provider_snapshot_failed",
+   "phase": "collection"
+  },
+  "http_requests": 2,
+  "input_coverage": "complete_for_requested_input",
+  "issues": [
+   "provider_snapshot_failed"
+  ],
+  "outcome": "failure",
+  "outstanding_amount": "2",
+  "publications": 0,
+  "requests_used": 2,
+  "returned_records": 0,
+  "supplementation": {
+   "decision": "stop",
+   "reason": "source_support_unavailable",
+   "state": "stopped"
+  }
+ },
+ "no_record": {
+  "failure": {
+   "code": "incomplete_input",
+   "phase": "collection"
+  },
+  "http_requests": 1,
+  "input_coverage": "partial",
+  "issues": [],
+  "outcome": "failure",
+  "outstanding_amount": "1",
+  "publications": 0,
+  "requests_used": 1,
+  "returned_records": null,
+  "supplementation": {
+   "decision": "stop",
+   "reason": "primary_source_failure",
+   "state": "stopped"
+  }
+ }
+}

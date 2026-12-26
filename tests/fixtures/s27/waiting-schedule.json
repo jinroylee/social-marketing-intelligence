@@ -1,0 +1,892 @@
+{
+ "base": "2f598bf80b807cba5cd3233719a988787ff4701a",
+ "clock": "2026-12-26T08:25:09.951603+00:00",
+ "files": {
+  "account.json": "eyJhY2NvdW50IjogeyJpZCI6ICJvZmZsaW5lLWFjY291bnQiLCAiaGFuZGxlIjogInRlc3QtYWNjb3VudCJ9fQ==",
+  "manifest.json": "eyJhZGFwdGVyIjogImJyaWdodGRhdGEtdGlrdG9rLWtleXdvcmQiLCAicHJvdmlkZXJfaWQiOiAiYnJpZ2h0ZGF0YSIsICJmb3JtYXRfdmVyc2lvbiI6ICJ0aWt0b2stcG9zdHMtMjAyNi0xMC0yMyIsICJzeW50aGV0aWMiOiBmYWxzZSwgInBvbGljeSI6IHsiY29udGV4dF9pZCI6ICJ0ZXN0LWF1dGhvcml6ZWQtc291cmNlIiwgImNhbl9wcm9jZXNzIjogdHJ1ZSwgImNhbl9yZXRhaW4iOiB0cnVlLCAiY2FuX2Rpc3BsYXkiOiB0cnVlfX0="
+ },
+ "scenario": "waiting-schedule",
+ "tables": {
+  "acquisition_attempts": [
+   {
+    "finished_at": null,
+    "id": "02c3cf44-ace8-40b2-a8cc-d932abf5a21a",
+    "number": 1,
+    "phases": [
+     "collecting",
+     "waiting"
+    ],
+    "producer_id": "offline-task-worker",
+    "producer_kind": "automation",
+    "publication_support": null,
+    "recovery_count": 0,
+    "resumed_by": [],
+    "run_id": "b8c95fa7-3472-455f-a458-331720d1808e",
+    "started_at": "2026-12-26T08:25:16.600605+00:00",
+    "task_id": "4ffd88cc-7e0b-4db1-b685-9d232e4195f3"
+   }
+  ],
+  "acquisition_tasks": [
+   {
+    "approval_id": null,
+    "attempt_limit": 1,
+    "brief_id": null,
+    "campaign_id": null,
+    "coverage": {
+     "collected_observations": 0,
+     "ingested_observations": 0,
+     "market_coverage": "unknown",
+     "published_members": 0,
+     "remaining_inputs": 1,
+     "requested_inputs": 1,
+     "scope": "bounded_query_discovery"
+    },
+    "execution_actor": {
+     "actor_id": "offline-task-worker",
+     "kind": "automation"
+    },
+    "execution_backend_pid": 35049,
+    "execution_id": "61751d23-720b-4c5d-a4c2-624fe2d5311b",
+    "failure_code": null,
+    "failure_phase": null,
+    "finished_at": null,
+    "id": "4ffd88cc-7e0b-4db1-b685-9d232e4195f3",
+    "initiator_id": "offline-task-worker",
+    "initiator_kind": "automation",
+    "limits": {
+     "max_bytes": 1048576,
+     "max_pages": 10,
+     "max_records": 10,
+     "max_requests": 10
+    },
+    "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+    "manifest_path": "@ROOT@/manifest.json",
+    "origin": "schedule",
+    "outcome": null,
+    "progress": {
+     "phase": "waiting",
+     "reason": "live_discovery_disabled",
+     "resumable": true
+    },
+    "request_digest": "2c2649f83ef4596e0ca58b013f14673634cc6da67f45186aa0a411c64f1e5fda",
+    "request_id": "scheduled:92195edd-62e8-4dff-8356-fcd27d3371d4",
+    "schedule_occurrence_id": "92195edd-62e8-4dff-8356-fcd27d3371d4",
+    "scope": {
+     "capability": {
+      "entry_digest": "b616c9b39f800d53097f3510cfe7fc1b5e93544d87962c7f886b0606d7f6e982",
+      "registry_version": "source-capabilities-v1",
+      "route": "brightdata-tiktok-keyword"
+     },
+     "discovery": {
+      "published_before": "2026-10-04T00:00:00+00:00",
+      "published_from": "2026-09-27T00:00:00+00:00",
+      "query": "sunscreen review",
+      "subject_ids": [
+       "product:sunscreen"
+      ]
+     },
+     "discovery_context": {
+      "format_version": "tiktok-posts-2026-10-23",
+      "provider_id": "brightdata",
+      "response_sha256": null
+     },
+     "execution_digest": "25a0290672e7cb0b8016a372bde096a5dee070680954680f352c8413390b30bb",
+     "intent": "expansion",
+     "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+     "published_before": "2026-10-04T00:00:00+00:00",
+     "published_from": "2026-09-27T00:00:00+00:00",
+     "purpose": "Registered scheduled keyword discovery",
+     "references": [],
+     "route": "brightdata-tiktok-keyword",
+     "route_version": "brightdata-keyword-v1",
+     "schedule": {
+      "accounting_day": "2026-10-04",
+      "accounting_timezone": "Asia/Seoul",
+      "allowance_enforcement": "atomic_unique_new_posts",
+      "allowance_version": 1,
+      "cadence": "daily-local-v1",
+      "configuration_digest": "21d4085d8473ac92af62f917fe95319338524489ab4ba9398bf8b1aa91ab7e1e",
+      "configuration_version": 1,
+      "daily_allowance": 50,
+      "daily_at": "09:00",
+      "day_boundary": "local-midnight-v1",
+      "day_end": "2026-10-04T15:00:00+00:00",
+      "day_start": "2026-10-03T15:00:00+00:00",
+      "due_at": "2026-10-04T00:00:00+00:00",
+      "keyword": {
+       "key": "sunscreen",
+       "query": "sunscreen review",
+       "subject_ids": [
+        "product:sunscreen"
+       ]
+      },
+      "keyword_key": "sunscreen",
+      "occurrence_id": "92195edd-62e8-4dff-8356-fcd27d3371d4",
+      "published_before": "2026-10-04T00:00:00+00:00",
+      "published_from": "2026-09-27T00:00:00+00:00",
+      "route_authority": {
+       "capability": {
+        "entry_digest": "b616c9b39f800d53097f3510cfe7fc1b5e93544d87962c7f886b0606d7f6e982",
+        "registry_version": "source-capabilities-v1",
+        "route": "brightdata-tiktok-keyword"
+       },
+       "discovery_context": {
+        "format_version": "tiktok-posts-2026-10-23",
+        "provider_id": "brightdata",
+        "response_sha256": null
+       },
+       "limits": {
+        "max_bytes": 1048576,
+        "max_pages": 10,
+        "max_records": 10,
+        "max_requests": 10
+       },
+       "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+       "manifest_path": "@ROOT@/manifest.json",
+       "route": "brightdata-tiktok-keyword",
+       "route_version": "brightdata-keyword-v1",
+       "supplementation_policy": {
+        "expected_information_value": 1,
+        "field": "nickname",
+        "max_capture_age_seconds": 86400,
+        "minimum_information_value": 1,
+        "route": "brightdata-tiktok-profile",
+        "version": "missing-nickname-v1"
+       }
+      }
+     },
+     "search_queries": [
+      "sunscreen review"
+     ],
+     "subject_ids": [
+      "product:sunscreen"
+     ],
+     "supplementation_policy": {
+      "expected_information_value": 1,
+      "field": "nickname",
+      "max_capture_age_seconds": 86400,
+      "minimum_information_value": 1,
+      "route": "brightdata-tiktok-profile",
+      "version": "missing-nickname-v1"
+     }
+    },
+    "scope_version": "schedule-live-v1",
+    "status": "waiting",
+    "submitted_at": "2026-12-26T08:25:16.536697+00:00",
+    "supplementation": {
+     "checks": {},
+     "decided_at": "2026-12-26T08:25:09.951603+00:00",
+     "decision": "stop",
+     "policy": {
+      "expected_information_value": 1,
+      "field": "nickname",
+      "max_capture_age_seconds": 86400,
+      "minimum_information_value": 1,
+      "route": "brightdata-tiktok-profile",
+      "version": "missing-nickname-v1"
+     },
+     "reason": "profile_target_not_approved",
+     "state": "stopped"
+    },
+    "workspace_id": "local"
+   }
+  ],
+  "campaign_briefs": [
+   {
+    "campaign_id": "22a1f805-4a83-42d7-8a02-907b50b388de",
+    "document": {
+     "brand_id": "aprilskin",
+     "catalog_id": "beauty-caption-lexicon-v1",
+     "context": {
+      "audience_detail": null,
+      "budget": null,
+      "campaign_dates": null,
+      "currency": null
+     },
+     "criteria": [
+      {
+       "id": "product-fit",
+       "kind": "product_mention",
+       "label": "Hero Cushion family mentioned in supplied captions",
+       "operator": "include",
+       "required": true,
+       "unknown_handling": "acknowledge",
+       "value": "aprilskin-hero-cushion"
+      },
+      {
+       "id": "script-fit",
+       "kind": "script_evidence",
+       "label": "Japanese-script evidence in supplied captions",
+       "operator": "include",
+       "required": true,
+       "unknown_handling": "acknowledge",
+       "value": "kana"
+      },
+      {
+       "id": "audience-fit",
+       "kind": "audience_geography",
+       "label": "Japan audience geography",
+       "operator": "include",
+       "required": true,
+       "unknown_handling": "acknowledge",
+       "value": "JP"
+      }
+     ],
+     "known_accounts": [
+      {
+       "kind": "account",
+       "namespace": "web:public",
+       "native_id": "6819904612390634498",
+       "platform": "tiktok"
+      }
+     ],
+     "objective": "Investigate candidate accounts for Hero Cushion sales in Japan",
+     "platforms": [
+      "tiktok"
+     ],
+     "product_ids": [
+      "aprilskin-hero-cushion"
+     ],
+     "publication_from": null,
+     "publication_to": null,
+     "target_market": "JP"
+    },
+    "executable_profile": {
+     "baseline_unknowns": [
+      "audience_geography",
+      "fees",
+      "availability",
+      "sales_effectiveness",
+      "recent_post_history"
+     ],
+     "basis": "human_structured_input",
+     "brief_id": "a333219b-94dd-45dd-a4ae-d71649f68f02",
+     "brief_version": 1,
+     "comparison_method_version": "campaign-caption-comparison-v1",
+     "coverage_profile": {
+      "scope": "fixed_selected_observations",
+      "status": "descriptive_only",
+      "sufficiency_assessment": "not_implemented",
+      "version": "fixed-selected-observations-v1"
+     },
+     "criteria": [
+      {
+       "id": "product-fit",
+       "importance": "requirement",
+       "kind": "product_mention",
+       "label": "Hero Cushion family mentioned in supplied captions",
+       "operator": "include",
+       "required": true,
+       "unknown_handling": "acknowledge",
+       "value": "aprilskin-hero-cushion"
+      },
+      {
+       "id": "script-fit",
+       "importance": "requirement",
+       "kind": "script_evidence",
+       "label": "Japanese-script evidence in supplied captions",
+       "operator": "include",
+       "required": true,
+       "unknown_handling": "acknowledge",
+       "value": "kana"
+      },
+      {
+       "id": "audience-fit",
+       "importance": "requirement",
+       "kind": "audience_geography",
+       "label": "Japan audience geography",
+       "operator": "include",
+       "required": true,
+       "unknown_handling": "acknowledge",
+       "value": "JP"
+      }
+     ],
+     "criteria_profile_version": "structured-caption-criteria-v1",
+     "ranking_profile": {
+      "ordering": "marketer_known_then_dataset_encounter_order",
+      "status": "unranked",
+      "version": "unranked-caption-comparison-v1"
+     }
+    },
+    "id": "a333219b-94dd-45dd-a4ae-d71649f68f02",
+    "recorded_at": "2026-12-26T08:25:16.442422+00:00",
+    "recorded_by": "task-marketer",
+    "request_digest": "0e66f0500c8756b3637e4758fd98acd05f189ab5b163cee94e43fe95e1876cba",
+    "request_id": "campaign",
+    "version": 1
+   }
+  ],
+  "campaigns": [
+   {
+    "brief_version": 1,
+    "created_at": "2026-12-26T08:25:16.442422+00:00",
+    "id": "22a1f805-4a83-42d7-8a02-907b50b388de",
+    "owner_id": "task-marketer",
+    "request_digest": "0e66f0500c8756b3637e4758fd98acd05f189ab5b163cee94e43fe95e1876cba",
+    "request_id": "campaign",
+    "shortlist_version": 0,
+    "workspace_id": "local"
+   }
+  ],
+  "cost_ceilings": [
+   {
+    "amount": 10,
+    "operator_id": "task-marketer",
+    "paused": false,
+    "scope_id": "live-oct",
+    "updated_at": "2026-12-26T08:25:16.5122+00:00",
+    "workspace_id": "local"
+   }
+  ],
+  "cost_route_controls": [
+   {
+    "adapter_id": "brightdata-tiktok-keyword",
+    "created_at": "2026-12-26T08:25:16.505756+00:00",
+    "max_units": 1,
+    "operator_id": "task-marketer",
+    "scope_id": "live-oct",
+    "workspace_id": "local"
+   }
+  ],
+  "cost_scopes": [
+   {
+    "configuration": {
+     "classification": "metered",
+     "currency": "USD",
+     "measurement_basis": "provider_reported",
+     "period_end": "2027-12-26T08:25:09.951603+00:00",
+     "period_start": "2026-11-29T08:25:09.951603+00:00",
+     "provider": "brightdata",
+     "rate_version": "operator-test-only",
+     "scope_id": "live-oct",
+     "service": "tiktok-keyword",
+     "synthetic": false,
+     "unit": "declared-record-bound",
+     "unit_rate": "1"
+    },
+    "created_at": "2026-12-26T08:25:16.50006+00:00",
+    "operator_id": "task-marketer",
+    "scope_id": "live-oct",
+    "workspace_id": "local"
+   }
+  ],
+  "discovery_history": [
+   {
+    "completed_at": null,
+    "decided_at": "2026-12-26T08:25:09.951603+00:00",
+    "decision": "retrieve",
+    "failure": null,
+    "freshness": "unknown",
+    "outcome": null,
+    "policy": null,
+    "prior_publication_id": null,
+    "prior_task_id": null,
+    "processing_complete": false,
+    "publication_id": null,
+    "query_key": "f8d16d497383fd4a515e790871c410ca661315f38da5b0717a0d50d3d3d619be",
+    "query_scope": {
+     "published_before": "2026-10-04T00:00:00+00:00",
+     "published_from": "2026-09-27T00:00:00+00:00",
+     "query": "sunscreen review",
+     "subject_ids": [
+      "product:sunscreen"
+     ]
+    },
+    "reason": "freshness_policy_unconfigured",
+    "retrieval_context": {
+     "capability": {
+      "entry_digest": "b616c9b39f800d53097f3510cfe7fc1b5e93544d87962c7f886b0606d7f6e982",
+      "registry_version": "source-capabilities-v1",
+      "route": "brightdata-tiktok-keyword"
+     },
+     "input": {
+      "format_version": "tiktok-posts-2026-10-23",
+      "provider_id": "brightdata",
+      "response_sha256": null
+     },
+     "limits": {
+      "max_bytes": 1048576,
+      "max_pages": 10,
+      "max_records": 10,
+      "max_requests": 10
+     },
+     "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+     "mapper_key": "brightdata-tiktok-keyword:v1",
+     "processing_revision": "canonical-v1",
+     "route_version": "brightdata-keyword-v1",
+     "selection_policy": null
+    },
+    "sequence": 1,
+    "support": [],
+    "task_id": "4ffd88cc-7e0b-4db1-b685-9d232e4195f3",
+    "usable_publication_ids": [],
+    "workspace_id": "local"
+   }
+  ],
+  "ingestion_runs": [
+   {
+    "adapter_id": "brightdata-tiktok-keyword",
+    "bytes_used": 0,
+    "checkpoint": {
+     "index": 0
+    },
+    "created_at": "2026-12-26T08:25:16.600605+00:00",
+    "id": "b8c95fa7-3472-455f-a458-331720d1808e",
+    "input_complete": false,
+    "limits": {
+     "max_bytes": 1048576,
+     "max_pages": 10,
+     "max_records": 10,
+     "max_requests": 10
+    },
+    "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+    "manifest_path": "@ROOT@/manifest.json",
+    "records_used": 0,
+    "requests_used": 0,
+    "status": "running",
+    "waiting": null,
+    "workspace_id": "local"
+   }
+  ],
+  "keyword_schedule_configurations": [
+   {
+    "digest": "21d4085d8473ac92af62f917fe95319338524489ab4ba9398bf8b1aa91ab7e1e",
+    "document": {
+     "daily_allowance": 50,
+     "daily_at": "09:00",
+     "keywords": [
+      {
+       "key": "sunscreen",
+       "query": "sunscreen review",
+       "subject_ids": [
+        "product:sunscreen"
+       ]
+      }
+     ],
+     "lookback_days": 7,
+     "timezone": "Asia/Seoul"
+    },
+    "operator_id": "task-marketer",
+    "recorded_at": "2026-10-04T00:00:00+00:00",
+    "request_digest": null,
+    "request_id": null,
+    "route_authority": {
+     "capability": {
+      "entry_digest": "b616c9b39f800d53097f3510cfe7fc1b5e93544d87962c7f886b0606d7f6e982",
+      "registry_version": "source-capabilities-v1",
+      "route": "brightdata-tiktok-keyword"
+     },
+     "discovery_context": {
+      "format_version": "tiktok-posts-2026-10-23",
+      "provider_id": "brightdata",
+      "response_sha256": null
+     },
+     "limits": {
+      "max_bytes": 1048576,
+      "max_pages": 10,
+      "max_records": 10,
+      "max_requests": 10
+     },
+     "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+     "manifest_path": "@ROOT@/manifest.json",
+     "route": "brightdata-tiktok-keyword",
+     "route_version": "brightdata-keyword-v1",
+     "supplementation_policy": {
+      "expected_information_value": 1,
+      "field": "nickname",
+      "max_capture_age_seconds": 86400,
+      "minimum_information_value": 1,
+      "route": "brightdata-tiktok-profile",
+      "version": "missing-nickname-v1"
+     }
+    },
+    "version": 1,
+    "workspace_id": "local"
+   }
+  ],
+  "keyword_schedule_occurrences": [
+   {
+    "accounting_day": "2026-10-04",
+    "configuration_version": 1,
+    "context": {
+     "accounting_day": "2026-10-04",
+     "accounting_timezone": "Asia/Seoul",
+     "allowance_enforcement": "atomic_unique_new_posts",
+     "allowance_version": 1,
+     "cadence": "daily-local-v1",
+     "configuration_digest": "21d4085d8473ac92af62f917fe95319338524489ab4ba9398bf8b1aa91ab7e1e",
+     "configuration_version": 1,
+     "daily_allowance": 50,
+     "daily_at": "09:00",
+     "day_boundary": "local-midnight-v1",
+     "day_end": "2026-10-04T15:00:00+00:00",
+     "day_start": "2026-10-03T15:00:00+00:00",
+     "due_at": "2026-10-04T00:00:00+00:00",
+     "keyword": {
+      "key": "sunscreen",
+      "query": "sunscreen review",
+      "subject_ids": [
+       "product:sunscreen"
+      ]
+     },
+     "keyword_key": "sunscreen",
+     "occurrence_id": "92195edd-62e8-4dff-8356-fcd27d3371d4",
+     "published_before": "2026-10-04T00:00:00+00:00",
+     "published_from": "2026-09-27T00:00:00+00:00",
+     "route_authority": {
+      "capability": {
+       "entry_digest": "b616c9b39f800d53097f3510cfe7fc1b5e93544d87962c7f886b0606d7f6e982",
+       "registry_version": "source-capabilities-v1",
+       "route": "brightdata-tiktok-keyword"
+      },
+      "discovery_context": {
+       "format_version": "tiktok-posts-2026-10-23",
+       "provider_id": "brightdata",
+       "response_sha256": null
+      },
+      "limits": {
+       "max_bytes": 1048576,
+       "max_pages": 10,
+       "max_records": 10,
+       "max_requests": 10
+      },
+      "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+      "manifest_path": "@ROOT@/manifest.json",
+      "route": "brightdata-tiktok-keyword",
+      "route_version": "brightdata-keyword-v1",
+      "supplementation_policy": {
+       "expected_information_value": 1,
+       "field": "nickname",
+       "max_capture_age_seconds": 86400,
+       "minimum_information_value": 1,
+       "route": "brightdata-tiktok-profile",
+       "version": "missing-nickname-v1"
+      }
+     }
+    },
+    "id": "92195edd-62e8-4dff-8356-fcd27d3371d4",
+    "initiator_id": "offline-task-worker",
+    "initiator_kind": "automation",
+    "keyword_key": "sunscreen",
+    "reason": null,
+    "recorded_at": "2026-10-04T00:00:00+00:00",
+    "status": "submitted",
+    "task_id": "4ffd88cc-7e0b-4db1-b685-9d232e4195f3",
+    "workspace_id": "local"
+   }
+  ],
+  "keyword_schedules": [
+   {
+    "accounting_timezone": "Asia/Seoul",
+    "current_version": 1,
+    "last_tick_at": "2026-10-04T00:00:00+00:00",
+    "workspace_id": "local"
+   }
+  ],
+  "knowledge_brands": [
+   {
+    "brand_id": "aprilskin",
+    "preferred_name": "APRILSKIN",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "clio",
+    "preferred_name": "CLIO",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "fwee",
+    "preferred_name": "fwee",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "hera",
+    "preferred_name": "HERA",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "tirtir",
+    "preferred_name": "TIRTIR",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "wakemake",
+    "preferred_name": "WAKEMAKE",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   }
+  ],
+  "knowledge_catalogs": [
+   {
+    "catalog_id": "beauty-caption-lexicon-v1",
+    "digest": "c5d96c60a2bc5788df1e19d7db87f31a629ff77b7d68bae6c6f51978329e708d",
+    "document": {
+     "brands": [
+      {
+       "aliases": [
+        "APRILSKIN",
+        "エイプリルスキン"
+       ],
+       "id": "aprilskin",
+       "name": "APRILSKIN"
+      },
+      {
+       "aliases": [
+        "TIRTIR",
+        "ティルティル"
+       ],
+       "id": "tirtir",
+       "name": "TIRTIR"
+      },
+      {
+       "aliases": [
+        "HERA",
+        "ヘラ"
+       ],
+       "id": "hera",
+       "name": "HERA"
+      },
+      {
+       "aliases": [
+        "CLIO",
+        "クリオ"
+       ],
+       "id": "clio",
+       "name": "CLIO"
+      },
+      {
+       "aliases": [
+        "WAKEMAKE",
+        "ウェイクメイク"
+       ],
+       "id": "wakemake",
+       "name": "WAKEMAKE"
+      },
+      {
+       "aliases": [
+        "fwee"
+       ],
+       "id": "fwee",
+       "name": "fwee"
+      }
+     ],
+     "catalog_id": "beauty-caption-lexicon-v1",
+     "products": [
+      {
+       "aliases": [
+        "ヒーロークッション",
+        "Hero Cushion"
+       ],
+       "brand_id": "aprilskin",
+       "id": "aprilskin-hero-cushion",
+       "name": "Hero Cushion",
+       "specificity": "family"
+      },
+      {
+       "aliases": [
+        "マジックスノークッション"
+       ],
+       "brand_id": "aprilskin",
+       "id": "aprilskin-magic-snow-cushion",
+       "name": "Magic Snow Cushion",
+       "specificity": "family"
+      },
+      {
+       "aliases": [
+        "Mask Fit Red Cushion",
+        "maskfitredcushion",
+        "tirtirmaskfitredcushion",
+        "redcushion"
+       ],
+       "brand_id": "tirtir",
+       "id": "tirtir-mask-fit-red-cushion",
+       "name": "Mask Fit Red Cushion",
+       "specificity": "family"
+      },
+      {
+       "aliases": [
+        "ブラッククッション",
+        "herablackcushion"
+       ],
+       "brand_id": "hera",
+       "id": "hera-black-cushion",
+       "name": "Black Cushion",
+       "specificity": "family"
+      },
+      {
+       "aliases": [
+        "キルカバーメッシュグロウエッセンシャルクッション"
+       ],
+       "brand_id": "clio",
+       "id": "clio-mesh-glow-essential",
+       "name": "キルカバーメッシュグロウエッセンシャルクッション",
+       "specificity": "family"
+      },
+      {
+       "aliases": [
+        "キルカバーファンウェアクッション"
+       ],
+       "brand_id": "clio",
+       "id": "clio-founwear",
+       "name": "キルカバーファンウェアクッション",
+       "specificity": "family"
+      },
+      {
+       "aliases": [
+        "オールデイカバークッション"
+       ],
+       "brand_id": "clio",
+       "id": "clio-all-day-cover",
+       "name": "オールデイカバークッション",
+       "specificity": "family"
+      }
+     ],
+     "topics": [
+      {
+       "aliases": [
+        "クッション",
+        "cushion",
+        "cushionfoundation",
+        "koreancushion"
+       ],
+       "id": "cushion-foundation",
+       "name": "Cushion foundation mention"
+      },
+      {
+       "aliases": [
+        "ヨレ",
+        "崩れ"
+       ],
+       "id": "durability",
+       "name": "Durability-related wording"
+      },
+      {
+       "aliases": [
+        "カバー",
+        "毛穴"
+       ],
+       "id": "coverage",
+       "name": "Coverage-related wording"
+      }
+     ],
+     "version": "v1"
+    },
+    "recorded_at": "2026-12-26T08:25:16.398615+00:00",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   }
+  ],
+  "knowledge_products": [
+   {
+    "brand_id": "aprilskin",
+    "preferred_name": "Hero Cushion",
+    "product_id": "aprilskin-hero-cushion",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "aprilskin",
+    "preferred_name": "Magic Snow Cushion",
+    "product_id": "aprilskin-magic-snow-cushion",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "clio",
+    "preferred_name": "オールデイカバークッション",
+    "product_id": "clio-all-day-cover",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "clio",
+    "preferred_name": "キルカバーファンウェアクッション",
+    "product_id": "clio-founwear",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "clio",
+    "preferred_name": "キルカバーメッシュグロウエッセンシャルクッション",
+    "product_id": "clio-mesh-glow-essential",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "hera",
+    "preferred_name": "Black Cushion",
+    "product_id": "hera-black-cushion",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   },
+   {
+    "brand_id": "tirtir",
+    "preferred_name": "Mask Fit Red Cushion",
+    "product_id": "tirtir-mask-fit-red-cushion",
+    "recorded_by": "task-marketer",
+    "workspace_id": "local"
+   }
+  ],
+  "scheduled_post_days": [
+   {
+    "accounting_day": "2026-10-04",
+    "accounting_timezone": "Asia/Seoul",
+    "allowance_limit": 50,
+    "allowance_version": 1,
+    "day_end": "2026-10-04T15:00:00+00:00",
+    "day_start": "2026-10-03T15:00:00+00:00",
+    "workspace_id": "local"
+   }
+  ],
+  "task_progress_events": [
+   {
+    "attempt_id": "02c3cf44-ace8-40b2-a8cc-d932abf5a21a",
+    "attempt_number": 1,
+    "code": "live_discovery_disabled",
+    "effect": "waiting:02c3cf44-ace8-40b2-a8cc-d932abf5a21a:0",
+    "execution_id": "61751d23-720b-4c5d-a4c2-624fe2d5311b",
+    "outcome": null,
+    "phase": "waiting",
+    "publication_id": null,
+    "recorded_at": "2026-12-26T08:25:16.635968+00:00",
+    "sequence": 3,
+    "status": "waiting",
+    "task_id": "4ffd88cc-7e0b-4db1-b685-9d232e4195f3"
+   },
+   {
+    "attempt_id": null,
+    "attempt_number": null,
+    "code": null,
+    "effect": "accepted",
+    "execution_id": null,
+    "outcome": null,
+    "phase": "accepted",
+    "publication_id": null,
+    "recorded_at": "2026-12-26T08:25:16.536697+00:00",
+    "sequence": 1,
+    "status": "queued",
+    "task_id": "4ffd88cc-7e0b-4db1-b685-9d232e4195f3"
+   },
+   {
+    "attempt_id": "02c3cf44-ace8-40b2-a8cc-d932abf5a21a",
+    "attempt_number": 1,
+    "code": null,
+    "effect": "collecting:02c3cf44-ace8-40b2-a8cc-d932abf5a21a",
+    "execution_id": "61751d23-720b-4c5d-a4c2-624fe2d5311b",
+    "outcome": null,
+    "phase": "collecting",
+    "publication_id": null,
+    "recorded_at": "2026-12-26T08:25:16.600605+00:00",
+    "sequence": 2,
+    "status": "collecting",
+    "task_id": "4ffd88cc-7e0b-4db1-b685-9d232e4195f3"
+   }
+  ]
+ },
+ "task_id": "4ffd88cc-7e0b-4db1-b685-9d232e4195f3"
+}
