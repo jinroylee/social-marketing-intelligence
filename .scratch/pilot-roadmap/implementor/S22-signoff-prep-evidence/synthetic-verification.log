@@ -1,0 +1,30 @@
+synthetic git-common-dir: <scratchpad>/signoff/synth/.git
+== case 1: synthetic context absent (no S22 approval)
+ls: <scratchpad>/signoff/synth/.git/h1-trust: No such file or directory
+comparison base=1ca76ac785fa34728de4768471ac0b3a241f5586 head=4daf748fb05e375a93d1c20d00dddacedb2e85ce
+diagnostics: 93
+  55 ASSERTION_CHANGE
+   1 EXCEPTION_GUARD_CHANGE
+   5 PROTECTED_CHANGE
+  32 TEST_CHANGE
+exit=1
+== case 2: synthetic context with the S22 approval
+{"schema_version": 1, "approvals": [{"approval_commit": "1c48f078c1267496a7c35547417f8aaa49bc3214", "manifest_sha256": "313f68cd4970f5fcc0c54341df547b192dc5f7c3b3590d8c85610fa93dd22d13", "decision_id": "S22-signoff-2026-12-26"}], "revoked": []}
+comparison base=1ca76ac785fa34728de4768471ac0b3a241f5586 head=4daf748fb05e375a93d1c20d00dddacedb2e85ce
+diagnostics: 0
+exit=0
+== case 3: synthetic context with the S22 decision_id revoked
+{"schema_version": 1, "approvals": [{"approval_commit": "1c48f078c1267496a7c35547417f8aaa49bc3214", "manifest_sha256": "313f68cd4970f5fcc0c54341df547b192dc5f7c3b3590d8c85610fa93dd22d13", "decision_id": "S22-signoff-2026-12-26"}], "revoked": ["S22-signoff-2026-12-26"]}
+comparison base=1ca76ac785fa34728de4768471ac0b3a241f5586 head=4daf748fb05e375a93d1c20d00dddacedb2e85ce
+diagnostics: 93
+  55 ASSERTION_CHANGE
+   1 EXCEPTION_GUARD_CHANGE
+   5 PROTECTED_CHANGE
+  32 TEST_CHANGE
+exit=1
+case 3 PROTECTED_CHANGE paths:
+src/smi_knowledge/queries/AGENTS.md
+src/smi_monitoring/context/AGENTS.md
+src/smi_monitoring/promotion/AGENTS.md
+src/smi_review/AGENTS.md
+src/smi_review/static/client/AGENTS.md
