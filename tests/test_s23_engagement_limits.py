@@ -115,6 +115,14 @@ def test_e24_an_incomplete_live_window(stack, tmp_path):
     assert assess(env.owner(version=LIVE_PAGE), w, b)['limitations'] == ['collection_incomplete']
 
 
+def test_e24_d10_an_incomplete_live_window_with_no_recorded_retrieval_time(stack, tmp_path):
+    # S23-D10 (1): with no recorded `retrieved_at`, each live member has an unknown time as well.
+    env = Engagement(stack, tmp_path)
+    b, w = env.live_pair()
+    env.sql("UPDATE monitoring_windows SET acquisition=jsonb_set(acquisition,'{returned_records}','4') - 'retrieved_at' WHERE id=%s", w)
+    assert assess(env.owner(version=LIVE_PAGE), w, b)['limitations'] == ['collection_incomplete', 'measurement_time_unknown']
+
+
 def test_e25_e132_an_unknown_measurement_time(stack, tmp_path):
     env = Engagement(stack, tmp_path)
     b = env.window('06:00', env.posts(F_BASELINE, first=1))
