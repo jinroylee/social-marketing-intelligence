@@ -22,8 +22,8 @@ from smi_monitoring.recent.route import fingerprint, instant
 from smi_monitoring.recent.rules import StateUnreadable
 
 from . import codes
-from .method import (LIVE_PAGE, METHOD_VERSIONS, PRODUCT_METHOD_VERSION, V1, EngagementDefinition, engagement_damaged, evaluate,
-                     method_document, number, stored_definition, stored_version, window_result)
+from .method import (LIVE_PAGE, METHOD_NAME, METHOD_VERSIONS, PRODUCT_METHOD_VERSION, SIGNIFICANCE, UNCERTAINTY, V1, EngagementDefinition,
+                     engagement_damaged, evaluate, method_document, number, stored_definition, stored_version, window_result)
 
 __all__ = ['LIVE_PAGE', 'MAX_ASSESSMENTS', 'MAX_REQUESTS', 'METHOD_VERSIONS', 'PRODUCT_METHOD_VERSION', 'V1', 'EngagementAlerts']
 
@@ -53,6 +53,14 @@ def _uuid(value: Any) -> str | None:
 def _limitations(stored: Any, computed: list[str]) -> Any:
     readable = isinstance(stored, list) and all(isinstance(code, str) for code in stored)
     return sorted({*stored, *computed}) if readable else DAMAGED
+
+
+# The fixed fields of the pinned method document (AC4). Another stored value withholds the comparison, as an unreadable definition does (AC6).
+_FIXED_METHOD_FIELDS = {'name': METHOD_NAME, 'significance': SIGNIFICANCE, 'uncertainty': UNCERTAINTY}
+
+
+def _fixed_fields_readable(method: Any) -> bool:
+    return isinstance(method, dict) and all(method.get(key) == value for key, value in _FIXED_METHOD_FIELDS.items())
 
 
 def _supported(window: dict) -> bool:
@@ -237,7 +245,8 @@ class EngagementAlerts:
         elif unavailable:
             # Lost support shows only this code; the input digest is not compared (G20).
             computed = [codes.SOURCE_SUPPORT_UNAVAILABLE]
-        elif definition is not None and processing['detection'] is not None and not any(engagement_damaged(window, moment.policy) for window in both):
+        elif (definition is not None and _fixed_fields_readable(row['method']) and processing['detection'] is not None
+              and not any(engagement_damaged(window, moment.policy) for window in both)):
             result = evaluate(processing['baseline'], processing['detection'], definition, version)
             computed, comparison = result.limitations, result.comparison
             if result.input_digest != row['input_digest']:
