@@ -16,6 +16,7 @@ Rules:
 - The value estimate comes from the operator. Do not call it a measurement.
 - Do not write `acquisition_tasks.supplementation`. Read it only for tasks from before S27.
 - A read never raises for a damaged stored value. Mark the smallest member.
+- Let the owner decide what is readable. `check_steps` accepts a stored scope only when the admission validators accept it, and a saved support reference only when the support owner has all of its IDs. Do not write a second rule for these values here.
 - Do not import `smi_tasks.store`, `worker`, `progress`, `status` or `lineage`. `smi_tasks.schedules` does not import this package.
 
 Antipatterns: a second class rule in a reader or a screen, a step that a form or an assistant supplies, a retry loop, a fallback route, a lock that joins tasks of different approvals, an `UPDATE` of a decision row.

@@ -11,6 +11,7 @@ from datetime import datetime, UTC
 from decimal import Decimal
 from typing import Any, Literal
 
+from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ..adapters import selection as ranking
@@ -291,6 +292,25 @@ class IngestedEvidence:
                 (Jsonb([{'observation_id': o, 'derivation_id': d} for o, d in pairs]), self.workspace_id, include_synthetic)).fetchall()
         known = {(str(row['id']), str(row['derivation_id'])) for row in rows}
         return tuple(pair for pair in pairs if pair in known)
+
+    def require_exact(self, references: tuple[SupportReference, ...], actor: ActorContext, *, connection=None) -> None:
+        """Raise ``invalid_support_reference`` unless each assertion and metric ID belongs to its nominated derivation.
+
+        This is a content-free existence check in the workspace, also for synthetic, withdrawn and superseded support. It reads
+        no source value or policy, purges nothing and gives no permission. ``validity`` checks only the observation and the
+        derivation, so a caller that shows a count of saved references uses both.
+        """
+        actor.require_workspace(self.workspace_id)
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            for table, member in (('field_assertions', 'assertion_ids'), ('metric_observations', 'metric_ids')):
+                named = {(r.observation_id, r.derivation_id, identity) for r in references for identity in getattr(r, member)}
+                owned = connection.execute(
+                    sql.SQL('SELECT d.observation_id,d.id AS derivation_id,x.id FROM {} x JOIN derivations d ON d.id=x.derivation_id '
+                            'JOIN source_observations o ON o.id=d.observation_id JOIN ingestion_runs r ON r.id=o.run_id '
+                            'WHERE x.id=ANY(%s::uuid[]) AND r.workspace_id=%s').format(sql.Identifier(table)),
+                    (sorted({identity for _, _, identity in named}), self.workspace_id)).fetchall() if named else []
+                if named - {(str(row['observation_id']), str(row['derivation_id']), str(row['id'])) for row in owned}:
+                    raise EvidenceError('invalid_support_reference')
 
     def validity(self, references, actor: ActorContext, *, include_synthetic: bool = False, connection=None,
                  display_ids=None) -> dict[str, Any]:

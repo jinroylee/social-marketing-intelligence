@@ -642,12 +642,17 @@ class AcquisitionPlan:
 
     def _availability(self, support: dict[str, Any], actor: ActorContext, connection: Connection[Any],
                       known: dict[str, dict[str, bool] | None]) -> dict[str, bool] | None:
-        """Whether each observation of a support value can be displayed now; null when the workspace does not have one of them."""
-        pairs = sorted({(r['observation_id'], r['derivation_id']) for references in support.values() for r in references})
-        key = json.dumps(pairs)
+        """Whether each observation of a support value can be displayed now; null when the workspace does not have one of the references.
+
+        A reference is its four members: an assertion or a metric of another derivation also makes the value not readable.
+        """
+        documents = [reference for references in support.values() for reference in references]
+        pairs = sorted({(r['observation_id'], r['derivation_id']) for r in documents})
+        key = json.dumps(documents, sort_keys=True)
         if key not in known:
             found: dict[str, bool] = {}
             try:
+                self.support.require_exact(_references(documents), actor, connection=connection)
                 # One observation can have a different derivation in another list; the owner takes one of each in a call.
                 while pairs:
                     batch = dict(reversed(pairs))
