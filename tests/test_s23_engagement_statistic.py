@@ -10,7 +10,7 @@ from dataclasses import replace
 
 import pytest
 
-from s23_support import D, F_BASELINE, Engagement, Post, at, support_ids_of
+from s23_support import D, F_BASELINE, F_DETECTION, Engagement, Post, at, support_ids_of
 from smi_monitoring.engagement import LIVE_PAGE, V1
 from smi_monitoring.history.store import valid_point
 from test_recent_monitoring import OPERATOR, no_external_io as recent_no_external_io
@@ -279,6 +279,32 @@ def test_e28_withhold_policy_withholds_the_window(stack, tmp_path):
     w = env.window('07:00', [Post('101', None, metrics={'repost_count': 4}), *env.posts((12, 15, 20, 22), first=102)])
     result = assess(env, env.owner(definition=withhold), w, b)
     assert (result['outcome'], result['limitations']) == ('not_assessable', ['metric_value_missing'])
+
+
+def _affected_pair(env, side, *, lost_body):
+    """Return `(detection, baseline)`: the `side` window holds a post with no `like_count`, then an unknown time or a lost body."""
+    first = 101 if side == 'detection' else 1
+    posts = [Post(str(first), None, metrics={'repost_count': 4}), Post(str(first + 1), 10, measured=lost_body), *env.posts((15, 20, 22), first=first + 2)]
+    if side == 'detection':
+        pair = env.window('07:00', posts), env.window('06:00', env.posts(F_BASELINE, first=1))
+    else:
+        pair = env.window('07:00', env.posts(F_DETECTION, first=101)), env.window('06:00', posts)
+    if lost_body:
+        # The producer of the capture is `RecentMonitoring.poll`; the test purges it as the retention rule does.
+        env.sql("UPDATE recent_x_observations SET body=NULL,purged_reason='retention_expired' WHERE native_id=%s", str(first + 1))
+    return pair
+
+
+@pytest.mark.parametrize('side', ['detection', 'baseline'])
+@pytest.mark.parametrize('version', [V1, LIVE_PAGE])
+@pytest.mark.parametrize(('lost_body', 'expected'), [(False, ['measurement_time_unknown', 'metric_value_missing']),
+                                                     (True, ['metric_value_missing', 'source_support_unavailable'])])
+def test_e28_a_missing_value_is_listed_beside_an_unknown_time(stack, tmp_path, side, version, lost_body, expected):
+    # S23-r1 C1: under `withhold`, a missing value gives `metric_value_missing` whatever other limitation the window has (AC3, Q6).
+    env = Engagement(stack, tmp_path)
+    w, b = _affected_pair(env, side, lost_body=lost_body)
+    result = assess(env, env.owner(definition=replace(D, missing_value_policy='withhold'), version=version), w, b)
+    assert (result['outcome'], result['limitations'], result['comparison']) == ('not_assessable', expected, None)
 
 
 def test_e29_reposts_and_replies_never_enter_the_sample(stack, tmp_path):
