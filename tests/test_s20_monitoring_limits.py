@@ -187,7 +187,7 @@ def test_e158_each_owner_exception_and_code_gives_its_fault():
     assert fault(EvidenceError('some_record_not_found')) == (404, 'not_found', 'same-read', {'reason': None})
     assert fault(EvidenceError('invalid_other'))[:2] == (400, 'invalid_request') and fault(EvidenceError('other'))[:2] == (503, 'unavailable')
     statuses = [fault(EvidenceError(code))[0] for code in M1_REASONS if code not in ('monitoring_topic_version_conflict',)]
-    assert [statuses.count(status) for status in (404, 409, 400, 503)] == [6, 19, 19, 8]
+    assert [statuses.count(status) for status in (404, 409, 400, 503)] == [6, 19, 19, 9]
 
 
 # --- The composed application ----------------------------------------------------------------
