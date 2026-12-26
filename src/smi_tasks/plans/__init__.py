@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from contextlib import nullcontext
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, fields, replace
 from datetime import UTC, datetime
 import hashlib
 import json
+from pathlib import Path
 from typing import Any
 import uuid
 
@@ -15,6 +16,7 @@ from psycopg import Connection
 
 from smi_costs import DeferredProviderOperationAdapter, DeferredProviderResult, UsageAccounting
 from smi_ingestion.adapters.bright_data import BrightDataNicknameMapper, BrightDataProfileFieldCollector
+from smi_ingestion.adapters.keyword_fixture import validate_keyword_scope
 from smi_ingestion.adapters.local import parse_time
 from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE, LiveDiscoveryConfig
 from smi_ingestion.contracts import CollectedBatch, Collector, ObservationDraft, RawObservation, RunLimits
@@ -25,7 +27,9 @@ from smi_ingestion.stored_json import marked_cursor
 from smi_ingestion.support import IngestedEvidence, SupportReference
 from smi_knowledge import KnowledgePublications, KnowledgeQueries, QueryScope
 
-from ..discovery import DiscoveryHistory
+from ..contracts import OfflineRoute
+from ..discovery import DiscoveryHistory, DiscoveryPolicy, SelectionPolicy
+from ..supplementation.policy import ProfileSupplement, SupplementationPolicy
 from . import codes, store
 
 __all__ = ['AcquisitionPlan']
@@ -691,8 +695,8 @@ class AcquisitionPlan:
 
 
 def _instant(value: Any) -> datetime | None:
-    """An ISO time with an offset, or None. Two texts of one instant are equal."""
-    if not isinstance(value, str) or not 1 <= len(value) <= 64:
+    """An ISO time with an offset, or None. Two texts of one instant are equal. The length bound is that of the admission."""
+    if not isinstance(value, str) or not 1 <= len(value) <= 100:
         return None
     try:
         return parse_time(value)
@@ -733,17 +737,36 @@ def _proposed(steps: Any) -> list[dict[str, Any]]:
     return steps
 
 
+def _pinned(kind: type, value: Any) -> Any:
+    """A pinned scope member as its owner type, or None for an absent one. A missing or unknown key raises ``ValueError``."""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) != {member.name for member in fields(kind)}:
+        raise ValueError
+    return kind(**value)
+
+
 def _approved(scope: Any, limits: Any) -> dict[str, Any] | None:
-    """The authority of a stored scope, or None when the scope has no plan method or is not readable."""
+    """The authority of a stored scope, or None when the scope has no plan method or is not readable.
+
+    A stored scope is readable exactly when the admission validators of its owners accept it. This function has no rule of its
+    own for a value that they check. A proposed step does not go through them: its difference is a reason and not a refusal.
+    """
     if not isinstance(scope, dict) or not isinstance(scope.get('route'), str) or scope['route'] not in store.PLANNED_ROUTES:
         return None
-    discovery, policy, target = scope.get('discovery'), scope.get('supplementation_policy'), scope.get('profile_supplement')
-    if not isinstance(discovery, dict) or not _broad_scope(discovery) or _limits(limits) is None:
+    if _limits(limits) is None or not isinstance(scope.get('capability', {}), dict) or not isinstance(scope.get('discovery'), dict):
         return None
-    if policy is not None and not (isinstance(policy, dict) and isinstance(policy.get('route'), str)) or target is not None and not _target(target):
+    try:
+        validate_keyword_scope(scope['discovery'])
+        policy, target = _pinned(SupplementationPolicy, scope.get('supplementation_policy')), _pinned(ProfileSupplement, scope.get('profile_supplement'))
+        OfflineRoute(Path(), scope.get('route_version', ''), RunLimits(**limits), _pinned(DiscoveryPolicy, scope.get('discovery_policy')), policy,
+                     _pinned(SelectionPolicy, scope.get('selection_policy'))).validate()
+        if target is not None:
+            target.validate()
+    except (EvidenceError, ValueError, TypeError):
         return None
-    detail = {'route': policy['route'], 'target': target} if policy is not None and scope['route'] == LIVE_ROUTE else None
-    return {'route': scope['route'], **discovery, 'limits': limits, 'detail': detail}
+    detail = {'route': policy.route, 'target': scope.get('profile_supplement')} if policy and scope['route'] == LIVE_ROUTE else None
+    return {'route': scope['route'], **scope['discovery'], 'limits': limits, 'detail': detail}
 
 
 def _refusals(step: dict[str, Any], approved: dict[str, Any]) -> list[str]:
