@@ -1977,7 +1977,7 @@ Owner: [`smi_ingestion`](../src/smi_ingestion/schema.sql), with [`evidence_sets`
 | `evidence_sets` | One named, immutable dataset registration: the manifest, byte digest, local import run, and actor and time. | The 19-post sample dataset. |
 | `evidence_set_members` | One ordered dataset member. It pins its local observation and derivation and the original source IDs. | Member 0 binds O1/D1 to the original exported observation reference. |
 
-### Task admission, schedules and outcomes — 15 tables
+### Task admission, schedules and outcomes — 18 tables
 
 Owner: [`smi_tasks`](../src/smi_tasks/schema.sql). See the [public task contract](tasks.md).
 
