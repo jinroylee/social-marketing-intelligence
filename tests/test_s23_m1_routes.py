@@ -337,6 +337,30 @@ def test_e64_an_unreadable_method_document(env, stored):
     assert m1.data('/assessments?method=engagement')['assessments'][0]['method_version'] == UNREADABLE
 
 
+METHOD_FIELD_DAMAGE = [(field, value) for field in ('name', 'significance', 'uncertainty') for value in ('false', 'null', '[]', '{}', '"unknown-code"', None)]
+
+
+@pytest.mark.parametrize('field, value', METHOD_FIELD_DAMAGE, ids=[f'{field}-{value or "absent"}' for field, value in METHOD_FIELD_DAMAGE])
+def test_e64_an_unreadable_method_field_withholds_the_comparison(env, field, value):
+    # S23-r1 C2: each field of the pinned method document of AC4 decides the comparison (AC6).
+    m1 = m1_of(env)
+    saved = assess(m1, env.w, env.b)
+    control = m1.data('/assessments/engagement/' + saved['assessment_id'])
+    assert (control['comparison']['baseline']['value'], control['comparison']['detection']['value']) == (3, 15)
+    # The producer of the row is `EngagementAlerts.assess`; the test writes one field of the stored method document.
+    if value is None:
+        env.sql('UPDATE monitoring_engagement_assessments SET method=method-%s', field)
+    else:
+        env.sql('UPDATE monitoring_engagement_assessments SET method=jsonb_set(method,ARRAY[%s],%s::jsonb)', field, value)
+    status, body = m1._send('GET', '/assessments/engagement/' + saved['assessment_id'])
+    data = body['data']
+    assert status == 200 and data['method_document'] == {**control['method_document'], field: UNREADABLE}
+    assert (data['comparison'], data['outcome'], data['current_support']) == (None, 'significant_change', 'available')
+    assert data['limitations'] == [] and data['result_statement']['evidence']['code'] == 'counts_unavailable'
+    [notice] = m1.engagement.notifications(OPERATOR)
+    assert notice['message'] == 'Retained X engagement alert. Current support unavailable; no current engagement claim.'
+
+
 @pytest.mark.parametrize('key, value', [('reference_age_seconds', '"3600"'), ('reference_age_seconds', '0'), ('age_tolerance_seconds', '3601'),
                                         ('minimum_ratio', '1'), ('metric', '"view_count"'), ('missing_value_policy', '"drop"'),
                                         ('minimum_sample_posts', '0'), ('reference_age_seconds', '3600.0')])
