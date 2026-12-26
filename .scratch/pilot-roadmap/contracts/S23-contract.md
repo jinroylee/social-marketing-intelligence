@@ -68,6 +68,7 @@ Window limitations (each window alone; these are the window-level codes of AC10)
 - `collection_incomplete`: V1 and a window whose `collection_status` is not `complete`; LIVE_PAGE and a window that `live_page_sample` classifies `incomplete`.
 - `collection_saturated` (Q5): LIVE_PAGE and a `saturated_sample` window, detection or baseline.
 - `measurement_time_unknown` (Q7): an unknown time on a member of the window.
+- Both together (S23-D10, AC3, E24): LIVE_PAGE and an `incomplete` live window with no recorded `metrics_retrieved_at` give `collection_incomplete` and `measurement_time_unknown` together. E24 gives only `collection_incomplete` because its window has a recorded `metrics_retrieved_at`.
 - `metric_capability_absent` (Q7): `capabilities.entry(route)` of the window `acquisition.route` gives an S11 entry whose `metrics` do not hold `x_public_like_count`. `unknown_source_route` from `entry` gives no limitation.
 - `age_tolerance_exceeds_cadence` (Q3b): `age_tolerance_seconds` > `cadence_minutes` × 60 + `indexing_delay_seconds` of the window.
 - `metric_value_missing` (Q6): policy `withhold` and `missing` > 0 in the window.
