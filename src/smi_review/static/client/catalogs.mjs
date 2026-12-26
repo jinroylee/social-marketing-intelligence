@@ -9018,7 +9018,7 @@ export const TASK_FIELD_TEXT = Object.freeze({
   charge_basis: tr => tr.t('task.field.charge_basis'),
   matched: tr => tr.t('task.field.matched'),
   other_namespace: tr => tr.t('task.field.other_namespace'),
-  unavailable: tr => tr.t('task.field.unavailable'),
+  [UNAVAILABLE]: tr => tr.t('task.field.unavailable'),
   superseded: tr => tr.t('task.field.superseded'),
   reusable: tr => tr.t('task.field.reusable'),
   method_version: tr => tr.t('task.field.method_version'),
@@ -9163,7 +9163,7 @@ const PLAN = record({
     estimate: record({basis: code(TASK_PLAN_ESTIMATE_BASIS_TEXT), policy_version: DATA, expected: COUNT, minimum: COUNT, marginal: COUNT}),
     bounds: record({basis: code(TASK_PLAN_BOUNDS_BASIS_TEXT), requests: COUNT, pages: COUNT, records: COUNT, bytes: COUNT, charge_units: DATA,
       charge_basis: code(TASK_PLAN_CHARGE_BASIS_TEXT)}),
-    avoidance: record({matched: COUNT, other_namespace: COUNT, unavailable: COUNT, superseded: COUNT, reusable: FLAG,
+    avoidance: record({matched: COUNT, other_namespace: COUNT, [UNAVAILABLE]: COUNT, superseded: COUNT, reusable: FLAG,
       reason: code(TASK_PLAN_AVOIDANCE_TEXT)}),
     support_count: COUNT, available_count: COUNT, decided_at: DATA})),
   result_statement: record({
