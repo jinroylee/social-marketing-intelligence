@@ -13,8 +13,10 @@ from pathlib import Path
 
 import pytest
 
-from live_x_support import BASELINE_END, DETECTION_END, live_reply, posts_in, save_live_window
+from live_x_support import BASELINE_END, DETECTION_END, live_reply, posts_in, save_live_window, x_post
 from s20_support import M1, NEUTRAL, live_topic
+from smi_monitoring.engagement import LIVE_PAGE, EngagementAlerts, EngagementDefinition
+from smi_monitoring.recent.route import instant
 from test_monitoring_planning import SCOPE, campaigns as shared_campaigns, monitoring as shared_monitoring
 from test_recent_monitoring import OPERATOR, no_external_io as recent_no_external_io
 from test_s19_live_volume import offline_window
@@ -25,6 +27,10 @@ from test_source_capabilities_api import composed, get as read_source
 no_external_io = recent_no_external_io
 campaigns, monitoring = shared_campaigns, shared_monitoring
 ROOT = Path(__file__).parents[1]
+# The age band 1 h to 4 h holds both windows of the recorded engagement pair (ages 1.5 h and 3.5 h at the receipt time).
+ENGAGEMENT = EngagementDefinition(platform='x', metric='like_count', unit='likes', statistic='median', reference_age_seconds=9000,
+                                  age_tolerance_seconds=5400, indexing_delay_seconds=3600, minimum_sample_posts=3, minimum_increase=5,
+                                  minimum_ratio=2, missing_value_policy='exclude')
 NODE = shutil.which('node') or 'node'
 HEADER = '''/** One recorded real response of each M1 read and command, and some states that the screen tests need (S20 AC19).
  *
@@ -94,12 +100,27 @@ def record(m1, tmp_path, monkeypatch):
     get('volume', '/assessments/volume/' + volume)
     get('volumeAlone', '/assessments/volume/' + single['assessment_id'])
     get('controversy', '/assessments/controversy/' + controversy)
+    # S23 E107 (T12): MR1, MC7, MR7 and MR8 with a configured engagement owner over live pair L shaped windows.
+    m1.engagement = EngagementAlerts(recent, definition=ENGAGEMENT, clock=recent.clock, method_version=LIVE_PAGE)
+    m1.engagement.migrate()
+    receipt_time = instant('2026-10-28T07:00:00Z')
+    pair = [save_live_window(recent, OPERATOR, end, [x_post(first + i, published, f'cushion live {first + i}',
+                                                            public_metrics={'like_count': likes, 'repost_count': 0, 'reply_count': 0})
+                                                     for i, likes in enumerate(values)], now=receipt_time)
+            for end, published, first, values in (('2026-10-28T04:00:00+00:00', '2026-10-28T03:30:00Z', 700, (2, 3, 4)),
+                                                  ('2026-10-28T06:00:00+00:00', '2026-10-28T05:30:00Z', 800, (20, 30, 40)))]
+    get('topicsEngagement', '/topics')
+    engaged = post('assessedEngagement', '/assessments/engagement', {'detection_window_id': pair[1], 'baseline_window_id': pair[0]})
+    get('historyEngagement', '/assessments?method=engagement')
+    get('engagement', '/assessments/engagement/' + engaged['assessment_id'])
     keep('notFound', m1._send('GET', '/topics/unknown-topic'))
     recent.withdraw('100', OPERATOR)
     get('volumeLost', '/assessments/volume/' + volume)
     get('controversyLost', '/assessments/controversy/' + controversy)
     members = get('windowLost', '/windows/' + detection)['members']
     get('captureLost', '/captures/' + next(row['observation_id'] for row in members if row['state'] != 'available'))
+    recent.withdraw('800', OPERATOR)
+    get('engagementLost', '/assessments/engagement/' + engaged['assessment_id'])
     return out
 
 

@@ -1,10 +1,12 @@
-"""The S20 M1 reads MR1-MR9 and commands MC1-MC6 under ``/api/v1`` (S20 AC1-AC8).
+"""The S20 M1 reads MR1-MR9 and commands MC1-MC7 under ``/api/v1`` (S20 AC1-AC8, S23 AC9).
 
 Every route registers through ``decisions.reply`` (a read with its ``ReplyShape``, a command
 behind the admission check). Parsers check a request in the order of the contract and return
 only the first failure. Executors call only the public monitoring owners: ``RecentMonitoring``,
-``RecentPolling``, ``QuantitativeAlerts``, ``SemanticAlerts`` and ``MonitoringStore``. One read
-uses one locked ``moment`` of the recent owner for all of them.
+``RecentPolling``, ``QuantitativeAlerts``, ``SemanticAlerts``, ``EngagementAlerts`` and
+``MonitoringStore``. One read uses one locked ``moment`` of the recent owner for all of them.
+``METHODS`` holds each difference of the three assessment methods (volume, controversy and
+engagement) as one table entry.
 
 Owner codes map through ``m1_fault`` to a fixed error with a reason of ``M1_REASONS`` or null.
 A stored value that the reader refuses is the M1 unreadable value in its own field. A stored
@@ -18,6 +20,7 @@ import re
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
+from functools import cached_property
 from typing import Any
 
 import psycopg
@@ -29,6 +32,9 @@ from smi_monitoring import MonitoringStore
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
 from smi_monitoring.alerts import codes as volume_codes
 from smi_monitoring.alerts import store as volume_method
+from smi_monitoring.engagement import EngagementAlerts
+from smi_monitoring.engagement import codes as engagement_codes
+from smi_monitoring.engagement import method as engagement_method
 from smi_monitoring.polling import RecentPolling
 from smi_monitoring.polling import codes as polling_codes
 from smi_monitoring.polling.store import ActivationNotFound, IntervalAttempted
@@ -76,13 +82,12 @@ INVALID_REASONS = ('invalid_monitoring_request', 'invalid_monitoring_head', rece
 CONFIGURATION_REASONS = (recent_codes.MONITORING_OPERATOR_REQUIRED, FIXTURE_UNAVAILABLE, volume_codes.VOLUME_THRESHOLD_UNCONFIGURED,
                          controversy_codes.CONTROVERSY_THRESHOLD_UNCONFIGURED, controversy_codes.MODEL_ROUTE_UNAVAILABLE,
                          controversy_codes.MODEL_CREDENTIAL_UNAVAILABLE, controversy_codes.MODEL_TRANSPORT_CLASSIFICATION_MISMATCH,
-                         controversy_codes.MODEL_LIVE_DISABLED)
+                         controversy_codes.MODEL_LIVE_DISABLED, engagement_codes.ENGAGEMENT_DEFINITION_UNCONFIGURED)
 # The closed reason list of every M1 error, in contract order; the client map has one entry for each.
 M1_REASONS = (*NOT_FOUND_REASONS, *CONFLICT_REASONS, *RECONCILIATION_REASONS, *INVALID_REASONS, *CONFIGURATION_REASONS)
 RECEIPT_STATUSES = ('configured', polling_codes.ACTIVATED, 'paused', polling_codes.COLLECTED, 'assessed', polling_codes.DUPLICATE)
 RECEIPT_KEYS = ('status', 'topic_key', 'version', 'activation_id', 'window_id', 'assessment_id', 'alert_id', 'outcome')
 POLLING_STATES = ('not_activated', 'paused', 'reactivation_required', 'interval_blocked', 'stalled', 'active')
-METHODS = ('volume', 'controversy')
 
 # The installed suggestions for a new topic; `ReviewApp(topic_defaults=...)` replaces some of them.
 DEFAULT_SETTINGS = {'query': 'cushion', 'cadence_minutes': 60, 'window_minutes': 120, 'max_records': 50,
@@ -380,37 +385,95 @@ def _method(assessment: dict) -> dict:
     return method if isinstance(method, dict) and bounded(method) else {}
 
 
-def _versions(method: str) -> tuple[str, ...]:
-    return volume_method.METHOD_VERSIONS if method == 'volume' else controversy_method.METHOD_VERSIONS
+def _volume_document(stored: dict) -> dict[str, Any]:
+    data = fields(stored, {'name': _one_of('distinct_native_post_volume'), 'version': _one_of(*volume_method.METHOD_VERSIONS),
+                           'significance': _one_of('configured_threshold_signal'),
+                           'configuration': _nested(dict.fromkeys(('minimum_baseline_posts', 'minimum_increase_posts', 'minimum_ratio'),
+                                                                  lambda v: count(v, 1, 100)))},
+                  ('name', 'version', 'significance', 'configuration'))
+    data['metric'] = text_code('metric', stored.get('version'), stored.get('metric'))
+    data['uncertainty'] = text_code('uncertainty', stored.get('version'), stored.get('uncertainty'))
+    return data
+
+
+def _controversy_document(stored: dict) -> dict[str, Any]:
+    data = fields(stored, {'name': _one_of('possible_quality_controversy'), 'version': _one_of(*controversy_method.METHOD_VERSIONS),
+                           'schema_version': _one_of(controversy_method.SCHEMA_VERSION),
+                           'significance': _one_of('configured_mixed_position_sample_signal'),
+                           'configuration': _nested(dict.fromkeys(('minimum_concern_posts', 'minimum_counterposition_posts'), lambda v: count(v, 1, 20))),
+                           'input_limit': count, 'context_byte_limit': count},
+                  ('name', 'version', 'schema_version', 'significance', 'configuration', 'input_limit', 'context_byte_limit'))
+    data['uncertainty'] = text_code('uncertainty', stored.get('version'), stored.get('uncertainty'))
+    return data
+
+
+def _definition(value: Any) -> Any:
+    """A stored engagement definition that ``EngagementDefinition`` accepts, as its eleven fields (G35)."""
+    definition = engagement_method.stored_definition({'definition': value})
+    return unreadable() if definition is None else asdict(definition)
+
+
+ENGAGEMENT_DOCUMENT = {'name': _one_of(engagement_method.METHOD_NAME), 'version': _one_of(*engagement_method.METHOD_VERSIONS),
+                       'definition': _definition, 'significance': _one_of(engagement_method.SIGNIFICANCE),
+                       'uncertainty': _one_of(engagement_method.UNCERTAINTY)}
+
+
+def _engagement_document(stored: dict) -> dict[str, Any]:
+    # The engagement owner stores codes, not sentences, so each key has its own reader.
+    return fields(stored, ENGAGEMENT_DOCUMENT, tuple(ENGAGEMENT_DOCUMENT))
 
 
 def method_data(method: str, assessment: dict) -> Any:
     """The pinned method document with codes in place of the stored sentences."""
     stored = _method(assessment)
-    if not stored:
-        return unreadable()
-    selector = stored.get('version')
-    if method == 'volume':
-        data = fields(stored, {'name': _one_of('distinct_native_post_volume'), 'version': _one_of(*_versions(method)),
-                               'significance': _one_of('configured_threshold_signal'),
-                               'configuration': _nested(dict.fromkeys(('minimum_baseline_posts', 'minimum_increase_posts', 'minimum_ratio'),
-                                                                      lambda v: count(v, 1, 100)))},
-                      ('name', 'version', 'significance', 'configuration'))
-        data['metric'] = text_code('metric', selector, stored.get('metric'))
-    else:
-        data = fields(stored, {'name': _one_of('possible_quality_controversy'), 'version': _one_of(*_versions(method)),
-                               'schema_version': _one_of(controversy_method.SCHEMA_VERSION),
-                               'significance': _one_of('configured_mixed_position_sample_signal'),
-                               'configuration': _nested(dict.fromkeys(('minimum_concern_posts', 'minimum_counterposition_posts'), lambda v: count(v, 1, 20))),
-                               'input_limit': count, 'context_byte_limit': count},
-                      ('name', 'version', 'schema_version', 'significance', 'configuration', 'input_limit', 'context_byte_limit'))
-    data['uncertainty'] = text_code('uncertainty', selector, stored.get('uncertainty'))
-    return data
+    return METHODS[method].document(stored) if stored else unreadable()
 
 
 def comparison_data(comparison: dict | None) -> dict[str, Any] | None:
     """The four owner values and the count bound; the version 1 comparison has no stored bound and is exact."""
     return comparison and {**{name: comparison[name] for name in COMPARISON}, 'count_bound': comparison.get('detection_count_bound', 'exact')}
+
+
+def _number(value: Any) -> bool:
+    return type(value) is int or type(value) is float and math.isfinite(value)
+
+
+def amount(value: Any) -> Any:
+    """A computed engagement value (a median, a ratio or a median age): a finite number from 0 to 10^15 (G11)."""
+    return _checked(value, _number(value) and 0 <= value <= MAX_METRIC)
+
+
+def difference(value: Any) -> Any:
+    """A computed engagement increase: any finite number."""
+    return _checked(value, _number(value))
+
+
+def identities(value: Any) -> Any:
+    """A list of observation UUID texts."""
+    return _checked(value, isinstance(value, list) and all(_canonical(identity) for identity in value))
+
+
+ENGAGEMENT_SIDE = {'value': amount, 'sample': count, 'missing': count, 'out_of_band': count, 'support_ids': identities,
+                   'median_age_seconds': amount}
+
+
+def _engagement_side(value: Any) -> Any:
+    return fields(value, ENGAGEMENT_SIDE, tuple(ENGAGEMENT_SIDE))
+
+
+ENGAGEMENT_COMPARISON = {
+    'statistic': _one_of('median'), 'metric': _one_of('like_count'), 'unit': _one_of('likes'),
+    'age_basis': _one_of(engagement_method.MEASURED, engagement_method.RECEIPT_UPPER_BOUND),
+    'label': _one_of(engagement_method.MATCHED_AGE, engagement_method.YOUNG_AGE),
+    'baseline': _engagement_side, 'detection': _engagement_side,
+    'increase': difference, 'ratio': _or_null(amount)}
+SIDES = ('baseline', 'detection')
+SAMPLE_COUNTS = ('sample', 'missing', 'out_of_band')
+
+
+def engagement_comparison(comparison: dict | None) -> Any:
+    """The comparison of an engagement assessment (S23 AC4), each value through its reader, or null."""
+    return None if comparison is None else fields(comparison, ENGAGEMENT_COMPARISON, tuple(ENGAGEMENT_COMPARISON))
 
 
 def _counted_positions(assessment: dict) -> dict[str, Any] | None:
@@ -429,35 +492,130 @@ def judgment_data(judgment: Any) -> Any:
     return {name: judgment[name] for name in ('observation_id', 'native_id', 'position', 'start', 'end', 'excerpt')}
 
 
+def _volume_fields(row: dict) -> dict[str, Any]:
+    return {'comparison': comparison_data(row['comparison'])}
+
+
+def _controversy_fields(row: dict) -> dict[str, Any]:
+    judgments, usage, configuration = row['judgments'], row['usage'], row['configuration']
+    return {'status': text(row['status']), 'reason': _or_null(text)(row['reason']), 'usable': row['usable'], 'support_purged': row['support_purged'],
+            'judgments': unreadable() if judgments is DAMAGED else [judgment_data(judgment) for judgment in judgments],
+            'judgment_count': 0 if judgments is DAMAGED else len(judgments), 'judgments_truncated': False,
+            'position_counts': _counted_positions(row), 'input_observation_ids': row['input_observation_ids'],
+            'input_digest': text(row['input_digest']), 'configuration': fields(configuration, CONFIGURATION), 'comparison': row['comparison'],
+            'generated_by': row['generated_by'], 'operation_id': row['operation_id'], 'usage': _or_null(_nested(USAGE))(usage),
+            'finished_at': _or_null(time)(row['finished_at'])}
+
+
+def _engagement_fields(row: dict) -> dict[str, Any]:
+    return {'comparison': engagement_comparison(row['comparison'])}
+
+
+# Result statement items that differ by method; `data` is the MR8 body and `main` its detection window or its one window.
+
+def item(code: str, **values: Any) -> dict[str, Any]:
+    """One result statement item."""
+    return {'code': code, 'data': values}
+
+
+def _posts_population(data: dict, main: dict) -> dict[str, Any]:
+    return item('distinct_x_posts', topic_key=main['topic_key'])
+
+
+def _age_band_population(data: dict, main: dict) -> dict[str, Any]:
+    """S23 AC9a: the age band of the pinned definition, or the unreadable value for each bound."""
+    document = data['method_document']
+    definition = unreadable() if is_unreadable(document) else document['definition']
+    band = {name: unreadable() if is_unreadable(definition) else definition[name] for name in ('reference_age_seconds', 'age_tolerance_seconds')}
+    return item('distinct_x_posts_in_age_band', topic_key=main['topic_key'], **band)
+
+
+def _bounded_counts(counts: dict | None, names: tuple[str, ...]) -> dict[str, Any]:
+    code = 'counts_unavailable' if counts is None else 'counts_lower_bound' if counts['count_bound'] == 'lower_bound' else 'counts_exact'
+    return item(code, **{name: counts and counts[name] for name in names})
+
+
+def _at(document: Any, name: str) -> Any:
+    return unreadable() if is_unreadable(document) else document[name]
+
+
+def _sample_counts(data: dict) -> dict[str, Any]:
+    """S23 AC9a: the six sample counts of both windows, each null when the comparison is null."""
+    comparison = data['comparison']
+    values = {f'{side}_{name}': None if comparison is None else _at(comparison[side], name) for side in SIDES for name in SAMPLE_COUNTS}
+    return item('counts_unavailable' if comparison is None else 'counts_exact', **values)
+
+
+def _receipt_freshness(data: dict, main: dict) -> dict[str, Any]:
+    return item('receipt_not_recorded' if main['metrics_retrieved_at'] is None else 'receipt_upper_bound',
+                metrics_retrieved_at=main['metrics_retrieved_at'], retrieval_bound_seconds=main['retrieval_bound_seconds'], recorded_at=data['recorded_at'])
+
+
+def _age_basis_freshness(data: dict, main: dict) -> dict[str, Any]:
+    """S23 AC9a: `receipt_upper_bound` for LIVE_PAGE and a `complete_sample` detection window, else `measured`."""
+    document = data['method_document']
+    live = (not is_unreadable(document) and document['version'] == engagement_method.LIVE_PAGE and main['sample_class'] == 'complete_sample')
+    basis = engagement_method.RECEIPT_UPPER_BOUND if live else engagement_method.MEASURED
+    return item(basis, age_basis=basis, metrics_retrieved_at=main['metrics_retrieved_at'], retrieval_bound_seconds=main['retrieval_bound_seconds'],
+                recorded_at=data['recorded_at'])
+
+
+@dataclass(frozen=True)
+class Method:
+    """One M1 assessment method (S23 AC9): each two-way method branch of S20 is one field here.
+
+    A ``pair`` method compares a detection window with a baseline window or null; the other method
+    judges one window. ``document`` projects a stored method document that is a bounded object,
+    ``fields`` gives the method keys of MR8 from the owner document, and ``population``,
+    ``evidence`` and ``freshness`` give those three items of the result statement.
+    """
+
+    versions: tuple[str, ...]
+    not_found: str
+    pair: bool
+    document: Callable[[dict], dict[str, Any]]
+    fields: Callable[[dict], dict[str, Any]]
+    population: Callable[[dict, dict], dict[str, Any]]
+    evidence: Callable[[dict], dict[str, Any]]
+    freshness: Callable[[dict, dict], dict[str, Any]]
+
+
+METHODS = {
+    'volume': Method(volume_method.METHOD_VERSIONS, volume_codes.MONITORING_ASSESSMENT_NOT_FOUND, True, _volume_document, _volume_fields,
+                     _posts_population, lambda data: _bounded_counts(data['comparison'], COMPARISON), _receipt_freshness),
+    'controversy': Method(controversy_method.METHOD_VERSIONS, controversy_codes.MONITORING_SEMANTIC_ASSESSMENT_NOT_FOUND, False,
+                          _controversy_document, _controversy_fields, _posts_population,
+                          lambda data: _bounded_counts(data['position_counts'], POSITIONS), _receipt_freshness),
+    'engagement': Method(engagement_method.METHOD_VERSIONS, volume_codes.MONITORING_ASSESSMENT_NOT_FOUND, True, _engagement_document,
+                         _engagement_fields, _age_band_population, _sample_counts, _age_basis_freshness)}
+
+
+def assessment_windows(method: str, row: dict) -> dict[str, dict | None]:
+    """The windows of one owner document: ``detection`` and ``baseline`` of a pair method, else ``window``."""
+    return row['windows'] if METHODS[method].pair else {'window': row['window']}
+
+
 def result_statement(method: str, data: dict) -> dict[str, Any]:
     """The ten statement items of one MR8 body, each ``{code, data}``, built only from the other fields of that body."""
-    volume = method == 'volume'
+    spec = METHODS[method]
     windows, document = data['windows'], data['method_document']
-    main, baseline = windows['detection' if volume else 'window'], windows.get('baseline')
+    main, baseline = windows['detection' if spec.pair else 'window'], windows.get('baseline')
     stored_version = unreadable() if is_unreadable(document) else document['version']
-    counts, names = (data['comparison'], COMPARISON) if volume else (data['position_counts'], POSITIONS)
     uncertainty: Any = unreadable() if is_unreadable(document) else document['uncertainty']
-
-    def item(code: str, **values: Any) -> dict[str, Any]:
-        return {'code': code, 'data': values}
-
     return {
         'decision': item('support_unavailable' if data['current_support'] == 'unavailable' else data['outcome'], outcome=data['outcome']),
-        'population': item('distinct_x_posts', topic_key=main['topic_key']),
+        'population': spec.population(data, main),
         'market_coverage': item('unknown'),
         'source_coverage': item(main['sample_class'], sample_kind=main['sample_kind'],
                                 collection_status=unreadable() if is_unreadable(main['coverage']) else main['coverage'].get('collection_status', unreadable()),
                                 baseline_sample_class=baseline and baseline['sample_class']),
-        'time_window': item('single_window' if not volume else 'baseline_and_detection' if baseline else 'detection_only',
+        'time_window': item('single_window' if not spec.pair else 'baseline_and_detection' if baseline else 'detection_only',
                             baseline_start=baseline and baseline['window_start'], baseline_end=baseline and baseline['window_end'],
                             start=main['window_start'], end=main['window_end']),
         'method_versions': item('method_version_unsupported' if is_unreadable(stored_version) else 'registered', version=stored_version),
-        'evidence': item('counts_unavailable' if counts is None else 'counts_lower_bound' if counts['count_bound'] == 'lower_bound' else 'counts_exact',
-                         **{name: counts and counts[name] for name in names}),
+        'evidence': spec.evidence(data),
         'uncertainty': uncertainty if is_unreadable(uncertainty) else item(uncertainty),
-        'freshness': item('receipt_not_recorded' if main['metrics_retrieved_at'] is None else 'receipt_upper_bound',
-                          metrics_retrieved_at=main['metrics_retrieved_at'], retrieval_bound_seconds=main['retrieval_bound_seconds'],
-                          recorded_at=data['recorded_at']),
+        'freshness': spec.freshness(data, main),
         'limits': item('listed' if data['limitations'] else 'none', limitations=data['limitations'])}
 
 
@@ -552,10 +710,6 @@ def _record_path(captures: dict, name: str, reason: str) -> str:
     return captures[name]
 
 
-def _assessment_reason(method: str) -> str:
-    return 'monitoring_semantic_assessment_not_found' if method == 'controversy' else 'monitoring_assessment_not_found'
-
-
 def no_query(document: dict, captures: dict) -> None:
     """MR1 and MR9: no query key."""
     query_keys(document, ())
@@ -618,7 +772,7 @@ def assessment_query(document: dict, captures: dict) -> tuple[str, str]:
     method = captures['method']
     if method not in METHODS:
         raise not_found('monitoring_assessment_not_found')
-    return method, _record_path(captures, 'assessment_id', _assessment_reason(method))
+    return method, _record_path(captures, 'assessment_id', METHODS[method].not_found)
 
 
 def _command_topic(captures: dict) -> str:
@@ -693,8 +847,8 @@ def collection_command(document: dict, captures: dict) -> dict:
     return {'topic_key': key, 'expected_head': head, 'window_end': _exact(payload, {'window_end': str})['window_end']}
 
 
-def volume_command(document: dict, captures: dict) -> dict:
-    """MC5: the detection window and the baseline window or null."""
+def pair_command(document: dict, captures: dict) -> dict:
+    """MC5 and MC7: the detection window and the baseline window or null."""
     payload = _exact(_payload(document, head=False), {'detection_window_id': str, 'baseline_window_id': (str, type(None))})
     return {**_window_ids(payload, 'detection_window_id', 'baseline_window_id'), 'request_id': document['request_id']}
 
@@ -712,15 +866,29 @@ def receipt(status: str, **values: Any) -> ApiRead:
 
 
 class MonitoringReads:
-    """The MR1-MR9 and MC1-MC6 executors for the actor that ``reviewer`` gives at request time."""
+    """The MR1-MR9 and MC1-MC7 executors for the actor that ``reviewer`` gives at request time."""
 
     def __init__(self, recent: RecentMonitoring, polling: RecentPolling, volume: QuantitativeAlerts, controversy: SemanticAlerts,
                  snapshots: MonitoringStore, reviewer: Callable[[], ActorContext], *, monitoring_operator: bool,
-                 topic_defaults: dict | None = None):
+                 topic_defaults: dict | None = None, engagement: EngagementAlerts | None = None):
+        """``engagement`` None makes the engagement method unconfigured (S23 AC9)."""
         self.recent, self.polling, self.snapshots, self.reviewer = recent, polling, snapshots, reviewer
-        self.volume, self.controversy = volume, controversy
+        self.volume, self.controversy, self._engagement = volume, controversy, engagement
         self.monitoring_operator = monitoring_operator
         self.defaults = {**DEFAULT_SETTINGS, **(topic_defaults or {})}
+
+    @cached_property
+    def engagement(self) -> EngagementAlerts:
+        """The engagement owner. For None the read builds an unconfigured owner of the product version at first use, so
+        the constructor needs no database."""
+        if self._engagement is not None:
+            return self._engagement
+        return EngagementAlerts(self.recent, method_version=engagement_method.PRODUCT_METHOD_VERSION)
+
+    def _owner(self, method: str) -> QuantitativeAlerts | SemanticAlerts | EngagementAlerts:
+        owners: dict[str, QuantitativeAlerts | SemanticAlerts | EngagementAlerts] = {
+            'volume': self.volume, 'controversy': self.controversy, 'engagement': self.engagement}
+        return owners[method]
 
     def _read(self, project: Callable[[Any], ApiRead], *, reconcile: bool = True) -> ApiRead:
         """Project one locked moment of the recent owner; a database failure is 503 with reason null."""
@@ -740,7 +908,12 @@ class MonitoringReads:
     def _methods(self) -> dict[str, Any]:
         def configured(owner):
             return {'version': owner.method_version, 'threshold': asdict(owner.threshold) if owner.threshold is not None else None}
-        return {'volume': configured(self.volume), 'controversy': {**configured(self.controversy), 'model_ready': self.controversy.model_ready}}
+        definition = self.engagement.definition
+        engagement = {'version': self.engagement.method_version, 'definition': None if definition is None else asdict(definition),
+                      'state': 'unconfigured' if definition is None else 'ready',
+                      'reason': engagement_codes.ENGAGEMENT_DEFINITION_UNCONFIGURED if definition is None else None}
+        return {'volume': configured(self.volume), 'controversy': {**configured(self.controversy), 'model_ready': self.controversy.model_ready},
+                'engagement': engagement}
 
     # Reads.
 
@@ -801,7 +974,10 @@ class MonitoringReads:
                    'pause_topic': data['polling_state'] not in ('not_activated', 'paused'),
                    'collect_offline': (self.recent.route is not None and moment.accepts_collection(topic, moment.settings(topic))
                                        and self.polling.activation_readable(moment.connection, topic['topic_key'])),
-                   'assess_volume': self.volume.accepts_assessment(moment), 'assess_controversy': self.controversy.accepts_assessment(moment)}
+                   'assess_volume': self.volume.accepts_assessment(moment),
+                   # `accepts_assessment` is false for an owner with no definition, so the offer needs the state `ready`.
+                   'assess_engagement': self.engagement.accepts_assessment(moment),
+                   'assess_controversy': self.controversy.accepts_assessment(moment)}
         return tuple(name for name, offer in offered.items() if offer)
 
     def windows(self, context, query: Page) -> ApiRead:
@@ -849,9 +1025,6 @@ class MonitoringReads:
         return self._read(lambda moment: self._governed(moment, capture_data(moment.capture(observation_id)),
                                                         kind='monitoring_capture', observation_id=observation_id))
 
-    def _owner(self, method: str) -> QuantitativeAlerts | SemanticAlerts:
-        return self.volume if method == 'volume' else self.controversy
-
     def assessments(self, context, query: Page) -> ApiRead:
         """MR7: one source-free page of the history of one method."""
         def project(moment):
@@ -864,10 +1037,11 @@ class MonitoringReads:
         return self._read(project)
 
     def _history_row(self, method: str, row: dict) -> dict[str, Any]:
-        windows = row['windows'] if method == 'volume' else {'detection': row['window'], 'baseline': None}
+        pair = METHODS[method].pair
+        windows = row['windows'] if pair else {'detection': row['window'], 'baseline': None}
         return {'assessment_id': row['assessment_id'], 'alert_id': row['alert_id'], 'outcome': text(row['outcome']),
-                'status': None if method == 'volume' else text(row['status']), 'reason': None if method == 'volume' else _or_null(text)(row['reason']),
-                'current_support': row['current_support'], 'method_version': _one_of(*_versions(method))(_method(row).get('version')),
+                'status': None if pair else text(row['status']), 'reason': None if pair else _or_null(text)(row['reason']),
+                'current_support': row['current_support'], 'method_version': _one_of(*METHODS[method].versions)(_method(row).get('version')),
                 'limitations': codes(row['limitations']), 'window_id': windows['detection']['window_id'],
                 'baseline_window_id': windows['baseline'] and windows['baseline']['window_id'], 'recorded_by': text(row['recorded_by']),
                 'actor_kind': text(row['actor_kind']), 'recorded_at': time(row['recorded_at'])}
@@ -878,29 +1052,16 @@ class MonitoringReads:
 
         def project(moment):
             row = self._owner(method).assessment(moment, assessment_id)
-            windows = row['windows'] if method == 'volume' else {'window': row['window']}
+            windows = assessment_windows(method, row)
             data = {'assessment_id': row['assessment_id'], 'method': method, 'alert_id': row['alert_id'], 'notification_id': row['notification_id'],
                     'outcome': text(row['outcome']), 'current_support': row['current_support'], 'limitations': codes(row['limitations']),
                     'method_document': method_data(method, row),
                     'windows': {name: window and window_data(window, moment.window_facts(window['window_id'])) for name, window in windows.items()},
                     'recorded_by': text(row['recorded_by']), 'actor_kind': text(row['actor_kind']), 'recorded_at': time(row['recorded_at']),
-                    **(self._volume_fields(row) if method == 'volume' else self._controversy_fields(row))}
+                    **METHODS[method].fields(row)}
             data['result_statement'] = result_statement(method, data)
             return self._governed(moment, data, kind='monitoring_alert', method=method, assessment_id=assessment_id)
         return self._read(project)
-
-    def _volume_fields(self, row: dict) -> dict[str, Any]:
-        return {'comparison': comparison_data(row['comparison'])}
-
-    def _controversy_fields(self, row: dict) -> dict[str, Any]:
-        judgments, usage, configuration = row['judgments'], row['usage'], row['configuration']
-        return {'status': text(row['status']), 'reason': _or_null(text)(row['reason']), 'usable': row['usable'], 'support_purged': row['support_purged'],
-                'judgments': unreadable() if judgments is DAMAGED else [judgment_data(judgment) for judgment in judgments],
-                'judgment_count': 0 if judgments is DAMAGED else len(judgments), 'judgments_truncated': False,
-                'position_counts': _counted_positions(row), 'input_observation_ids': row['input_observation_ids'],
-                'input_digest': text(row['input_digest']), 'configuration': fields(configuration, CONFIGURATION), 'comparison': row['comparison'],
-                'generated_by': row['generated_by'], 'operation_id': row['operation_id'], 'usage': _or_null(_nested(USAGE))(usage),
-                'finished_at': _or_null(time)(row['finished_at'])}
 
     def investigations(self, context, query) -> ApiRead:
         """MR9: the newest fifty snapshot questions, each text cut at 500 code points."""
@@ -956,6 +1117,12 @@ class MonitoringReads:
                              request_id='m1:volume:' + command['request_id'])
         return self._assessed(found, command['detection_window_id'])
 
+    def assess_engagement(self, context, command: dict) -> ApiRead:
+        """MC7: compare the matched-age native engagement of two saved windows (S23 AC9)."""
+        found = command_call(self.engagement.assess_with_disposition, command['detection_window_id'], command['baseline_window_id'], self.reviewer(),
+                             request_id='m1:engagement:' + command['request_id'])
+        return self._assessed(found, command['detection_window_id'])
+
     def assess_controversy(self, context, command: dict) -> ApiRead:
         """MC6: claim one window and make at most one model call."""
         found = command_call(self.controversy.detect_with_disposition, command['window_id'], self.reviewer(),
@@ -981,5 +1148,6 @@ class MonitoringReads:
                 reply.command(topic + '/activation', activation_command, self.activate),
                 reply.command(topic + '/pause', pause_command, self.pause),
                 reply.command(topic + '/collections', collection_command, self.collect),
-                reply.command('/monitoring/assessments/volume', volume_command, self.assess_volume),
-                reply.command('/monitoring/assessments/controversy', controversy_command, self.assess_controversy))
+                reply.command('/monitoring/assessments/volume', pair_command, self.assess_volume),
+                reply.command('/monitoring/assessments/controversy', controversy_command, self.assess_controversy),
+                reply.command('/monitoring/assessments/engagement', pair_command, self.assess_engagement))

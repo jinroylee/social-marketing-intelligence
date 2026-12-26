@@ -31,8 +31,9 @@ from smi_monitoring.history import MonitoringHistory
 from smi_monitoring.promotion import MonitoringPromotion
 from smi_monitoring.recent import OfflineXRoute, RecentMonitoring
 from smi_monitoring.polling import RecentPolling
-from smi_monitoring import alerts, semantic
+from smi_monitoring import alerts, engagement, semantic
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
+from smi_monitoring.engagement import EngagementAlerts, EngagementDefinition
 from smi_monitoring.semantic import ControversyThreshold, SemanticAlerts
 from smi_runtime import RuntimeStore
 from smi_tasks.schedules import ScheduledDiscovery
@@ -61,7 +62,9 @@ from .workspace import ReviewWorkspace
 # One key or ID segment is not empty; the client shows the not-found text for a key or ID that is not valid. The last five
 # addresses are the M2 views of S22 (AC15), which replace the retired English window, alert, investigation and promotion pages.
 MONITORING_ADDRESS = re.compile(r'/monitoring/(?:topics|assessments|semantic-assessments)(?:/[^/]+)?|/monitoring/observations/[^/]+'
-                                r'|/monitoring/(?:windows|alerts|semantic-alerts|alert-investigations|promotions)/[^/]+')
+                                r'|/monitoring/(?:windows|alerts|semantic-alerts|alert-investigations|promotions)/[^/]+'
+                                # S23 AC11: the list and the detail of the engagement assessments.
+                                r'|/monitoring/engagement-assessments(?:/[^/]+)?')
 
 
 class ReviewApp:
@@ -72,7 +75,8 @@ class ReviewApp:
                  recent_x_route: OfflineXRoute | None = None, monitoring_operator: bool = False, monitoring_clock: Callable[[], datetime] | None = None, monitoring_threshold: VolumeThreshold | None = None, monitoring_controversy_threshold: ControversyThreshold | None = None,
                  model_route: ResponsesRoute | None = None, model_transport: ResponsesTransport | None = None, model_credential: str | None = None, default_catalog_id: str | None = None, topic_defaults: dict | None = None, semantic_model_enabled: bool = True,
                  display_max_age_seconds: int = 30, revalidation_interval_seconds: int = 15, conversations: ConversationSettings | None = None,
-                 runtime_interval_seconds: int = 60, spending_operator: bool = False, cost_scopes: tuple[tuple[str, CostScope], ...] = ()):
+                 runtime_interval_seconds: int = 60, spending_operator: bool = False, cost_scopes: tuple[tuple[str, CostScope], ...] = (),
+                 monitoring_engagement_definition: EngagementDefinition | None = None):
         # S16 AC9: the D1 shell gives the client the configured runtime tick interval (1 to 3,600 s, as `LocalRuntime`) and the
         # revalidation interval, so the screen stale bound of the runtime health panel is 3 x runtime + revalidation.
         if type(runtime_interval_seconds) is not int or not 1 <= runtime_interval_seconds <= 3600:
@@ -96,7 +100,13 @@ class ReviewApp:
         self.alerts = QuantitativeAlerts(self.recent, threshold=monitoring_threshold, clock=monitoring_clock, method_version=alerts.PRODUCT_METHOD_VERSION)
         self.semantic_alerts = SemanticAlerts(self.recent, threshold=monitoring_controversy_threshold, model_route=model_route if semantic_model_enabled else None,
             model_transport=model_transport, model_credential=model_credential, clock=monitoring_clock, method_version=semantic.PRODUCT_METHOD_VERSION)
+        # S23 AC1: the engagement owner; `None` as the definition leaves it unconfigured.
+        self.engagement_alerts = EngagementAlerts(self.recent, definition=monitoring_engagement_definition, clock=monitoring_clock,
+                                                  method_version=engagement.PRODUCT_METHOD_VERSION)
         self.history = MonitoringHistory(self.recent, self.recent_polling, self.alerts, self.semantic_alerts)
+        # S23 AC10: only a configured engagement owner installs the declared series; else it stays `method_not_installed`.
+        if monitoring_engagement_definition is not None:
+            self.history.register('matched_age_likes', engagement.PRODUCT_METHOD_VERSION, self.engagement_alerts.points, unit='likes')
         self.alert_investigations = AlertInvestigations(self.recent)
         self.promotions = MonitoringPromotion(self.recent, EvidenceStore(db, None))
         self.monitoring_operator = monitoring_operator
@@ -127,7 +137,8 @@ class ReviewApp:
                     *ScheduleReads(self.schedules, self.tasks, RuntimeStore(db, workspace_id), lambda: self.actor,
                                    schedule_operator=schedule_operator).routes(),
                     *MonitoringReads(self.recent, self.recent_polling, self.alerts, self.semantic_alerts, self.monitoring, lambda: self.actor,
-                                     monitoring_operator=monitoring_operator, topic_defaults=topic_defaults).routes(),
+                                     monitoring_operator=monitoring_operator, topic_defaults=topic_defaults,
+                                     engagement=self.engagement_alerts).routes(),
                     *HistoryReads(self.history, lambda: self.actor).routes(),
                     *InvestigationReads(self.recent, self.alert_investigations, self.promotions, lambda: self.actor, monitoring_operator=monitoring_operator).routes(),
                     *SpendingReads(self.costs, self.tasks, lambda: self.actor, cost_scopes=cost_scopes,
@@ -230,7 +241,10 @@ class ReviewApp:
             # S13 AC12: the legacy lineage page is retired; TR4 and the shared inspector show the task lineage.
             raise EvidenceError("record_not_found")
         if path == "/inbox":
-            return self.page("Completion inbox", inbox_views.index(self.inbox.list(self.actor), self.alerts.notifications(self.actor) + self.semantic_alerts.notifications(self.actor)))
+            # S23 AC7: the engagement notifications come after the volume and semantic notifications.
+            notifications = (self.alerts.notifications(self.actor) + self.semantic_alerts.notifications(self.actor)
+                             + self.engagement_alerts.notifications(self.actor))
+            return self.page("Completion inbox", inbox_views.index(self.inbox.list(self.actor), notifications))
         match = re.fullmatch(r"/inbox/([^/]+)", path)
         if match:
             return self.page("Task completion", inbox_views.detail(self.inbox.read(identifier(match[1]), self.actor)))

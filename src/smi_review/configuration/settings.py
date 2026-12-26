@@ -17,6 +17,9 @@ from smi_campaigns.responses import ResponsesRoute
 from smi_ingestion.contracts import RunLimits
 from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.alerts import VolumeThreshold
+from smi_monitoring.engagement import EngagementDefinition
+from smi_monitoring.engagement import codes as engagement_codes
+from smi_monitoring.engagement.method import DEFINITION_FIELDS, invalid_field
 from smi_monitoring.semantic import ControversyThreshold
 from smi_ingestion.adapters import capabilities
 from smi_tasks import OfflineRoute
@@ -145,6 +148,25 @@ class RouteSettings:
                    fixture=(base / fixture).resolve() if fixture else None, **gates)
 
 
+def _engagement(value):
+    """Parse `[monitoring.engagement]` (S23 AC1) into the engagement definition; no key has a default.
+
+    The keys are the definition fields except `platform`, which is always `x`. The first field in definition
+    order that is missing, has a wrong type or is outside its set names the error; when every field is valid,
+    the first extra key in sorted order (`platform` included) names it. The value rule is the owner's
+    `invalid_field`, not a copy.
+    """
+    if not isinstance(value, dict):
+        raise ConfigurationError('invalid_table', 'monitoring.engagement')
+    first = invalid_field({**value, 'platform': 'x'})
+    if first is None:
+        extra = sorted(set(value) - (set(DEFINITION_FIELDS) - {'platform'}))
+        first = extra[0] if extra else None
+    if first is not None:
+        raise ConfigurationError(engagement_codes.INVALID_ENGAGEMENT_DEFINITION, 'monitoring.engagement.' + first)
+    return EngagementDefinition(platform='x', **value)
+
+
 def _conversations(document):
     """Validate the optional `[conversations]` table (S15 AC2); every key is required and has no default."""
     section = table(document, ('enabled', 'retention_days', 'draft_retention_days', 'max_context_turns', 'max_context_bytes'), 'conversations')
@@ -220,6 +242,7 @@ class PilotConfig:
     runtime: RuntimeSettings | None = None
     conversations: ConversationSettings | None = None
     spending_operator: bool = False
+    engagement_definition: EngagementDefinition | None = None
 
     def __repr__(self):
         return f'PilotConfig(digest={self.digest!r})'
@@ -342,17 +365,21 @@ class PilotConfig:
         if offline_route:
             offline_route = replace(offline_route, limits=replace(offline_route.limits, **supplied_limits))
             owner_validation(offline_route.validate, 'offline')
-        thresholds = table(doc.get('monitoring', {}), ('volume', 'controversy'), 'monitoring')
+        thresholds = table(doc.get('monitoring', {}), ('volume', 'controversy', 'engagement'), 'monitoring')
         volume, controversy = None, None
         if 'volume' in thresholds:
             volume = owner_validation(lambda: VolumeThreshold(**table(thresholds['volume'], VolumeThreshold.__dataclass_fields__, 'monitoring.volume')), 'monitoring.volume')
         if 'controversy' in thresholds:
             controversy = owner_validation(lambda: ControversyThreshold(**table(thresholds['controversy'], ControversyThreshold.__dataclass_fields__, 'monitoring.controversy')), 'monitoring.controversy')
+        engagement = _engagement(thresholds['engagement']) if 'engagement' in thresholds else None
         defaults = table(doc.get('defaults', {}), ('topic_cadence_minutes', 'topic_window_minutes', 'topic_max_records', 'topic_retention_hours', 'runtime_interval_seconds'), 'defaults')
         topic = tuple((k, integer(defaults.get('topic_' + k, default), 'defaults.topic_' + k, 1, cap)) for k, default, cap in (
             ('cadence_minutes', 60, 1440), ('window_minutes', 120, 10080), ('max_records', 50, 100), ('retention_hours', 24, 720)))
         interval = integer(defaults.get('runtime_interval_seconds', 60), 'defaults.runtime_interval_seconds', 1, 3600)
         runtime = _runtime(doc['runtime'], actor) if 'runtime' in doc else None
+        if runtime is not None and runtime_codes.ENGAGEMENT in runtime.components and engagement is None:
+            # S23 AC8: the engagement component needs the configured definition.
+            raise ConfigurationError(engagement_codes.ENGAGEMENT_DEFINITION_UNCONFIGURED, 'runtime.components')
         conversations = _conversations(doc['conversations']) if 'conversations' in doc else None
         canonical = json.dumps(doc, sort_keys=True, separators=(',', ':'))
         effective = {'actor': actor, 'workspace': workspace, 'database_url_env': env, 'schema': schema,
@@ -376,10 +403,13 @@ class PilotConfig:
         if spending:
             # S26 AC8: the key joins the digest only when true, so a file without it keeps its digest.
             effective['spending_operator'] = True
+        if engagement is not None:
+            # S23 AC1 (G36): the key joins the digest only with the table, so a file without it keeps its digest.
+            effective['engagement'] = asdict(engagement)
         digest = hashlib.sha256(json.dumps(effective, sort_keys=True, default=str, separators=(',', ':')).encode()).hexdigest()
         return cls(digest, actor, workspace, env, schema, (base / evidence).resolve(), port, display_age, revalidation, schedule, monitoring, catalog,
                    tuple(parsed), tuple(scopes), model_route, criteria, offline_route, limits, volume, controversy, topic, interval, canonical, base,
-                   runtime=runtime, conversations=conversations, spending_operator=spending)
+                   runtime=runtime, conversations=conversations, spending_operator=spending, engagement_definition=engagement)
 
     def override(self, updates: dict[str, dict], *, database_identity=()) -> PilotConfig:
         """Apply explicit CLI fields through the same validator and refresh the effective digest."""

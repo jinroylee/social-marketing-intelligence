@@ -16,7 +16,7 @@ def test_e01_e76_the_application_serves_mr10_and_keeps_the_installed_pages(stack
     routes = [(route.method, route.pattern) for route in app.api.routes]
     [added] = HistoryReads(app.history, lambda: OPERATOR).routes()
     assert routes.count((added.method, added.pattern)) == 1 and added.method == 'GET' and added.reasons
-    assert len([pattern for _, pattern in routes if pattern.startswith('/monitoring')]) == 22
+    assert len([pattern for _, pattern in routes if pattern.startswith('/monitoring')]) == 23
     window = history.rows()[5]['window_id']
     with served(app) as client:
         status, body = client.get('/monitoring/topics/cushion/history')

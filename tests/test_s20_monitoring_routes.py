@@ -78,7 +78,7 @@ def test_each_route_registers_through_the_reply_path_with_its_shape():
         ('GET', '/monitoring/assessments'), ('GET', '/monitoring/assessments/{method}/{assessment_id}'), ('GET', '/monitoring/snapshots'),
         ('POST', '/monitoring/topics/{topic_key}/revisions'), ('POST', '/monitoring/topics/{topic_key}/activation'),
         ('POST', '/monitoring/topics/{topic_key}/pause'), ('POST', '/monitoring/topics/{topic_key}/collections'),
-        ('POST', '/monitoring/assessments/volume'), ('POST', '/monitoring/assessments/controversy')]
+        ('POST', '/monitoring/assessments/volume'), ('POST', '/monitoring/assessments/controversy'), ('POST', '/monitoring/assessments/engagement')]
     assert all(route.reasons for route in routes)
     assert all(isinstance(route.execute, reply.Bounded) for route in routes[:9]) and all(isinstance(route.parse, reply.Admitted) for route in routes[9:])
     assert [route.execute.shape for route in routes[:9]] == list(SHAPES.values())
@@ -97,7 +97,7 @@ def test_ac8_the_paged_shapes_and_the_capped_lists():
 
 
 def test_e55_the_closed_reason_list_has_53_codes():
-    assert len(M1_REASONS) == len(set(M1_REASONS)) == 53
+    assert len(M1_REASONS) == len(set(M1_REASONS)) == 54
     assert 'invalid_recent_x_policy' not in M1_REASONS
     assert DEFAULT_SETTINGS == SETTINGS
 
