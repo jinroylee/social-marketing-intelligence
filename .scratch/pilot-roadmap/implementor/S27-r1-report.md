@@ -2,11 +2,18 @@
 
 Goal: a keyword task records and executes a finite acquisition plan, and a retention withdrawal purges the knowledge copies that tasks built.
 
-Base `4e1fd3027f19a5752535dc59ecb6999ec661068b`. Ticket base `2f598bf80b807cba5cd3233719a988787ff4701a`. Code head `a8a9dac2acd32280b538f4eb0c632842ed38a40c`. Branch `integration/pilot-roadmap`. No merge of `coord/pilot-roadmap`. No push.
+Base `4e1fd3027f19a5752535dc59ecb6999ec661068b`. Ticket base `2f598bf80b807cba5cd3233719a988787ff4701a`. Code head `eaca29d0dfdc2b336abffead561375e39f8486e2`. Branch `integration/pilot-roadmap`. No merge of `coord/pilot-roadmap`. No push.
 
-## One open question
+## Answered question (S27-r1-Q1, decision S27-D4)
 
-The T8 file `tests/client/tasks.test.mjs` has one failing test that I did not edit past T8: "R4-C9: no code token shows anywhere in T1 or the inspector, and no catalog text equals its code". The contract names the plan state `recorded` and the statement code `registered`. The two words are also ordinary words in older T1 texts. The test has a map for this case, `CODE_WORDS`. T8 does not list a change of that map. The result file has the exact edit and the options.
+The contract codes `recorded` and `registered` are also ordinary words in older T1 texts, so the test R4-C9 in `tests/client/tasks.test.mjs` failed. S27-D4 permits two more entries in the map `CODE_WORDS`, as an extension of T8. The edit is lines 661 and 662, after the entry `snapshot`:
+
+```js
+  ['recorded', 'EN task.state.published "... is not recorded yet"'],
+  ['registered', 'EN task.interpretation.noCatalogs "No registered catalogs"'],
+```
+
+No other line of the map changed. An effect of the edit: this test does not find these two words if a screen shows them as raw codes.
 
 ## Commits (ticket base to code head, oldest first)
 
@@ -31,6 +38,7 @@ The T8 file `tests/client/tasks.test.mjs` has one failing test that I did not ed
 | ff410496 | test(S27): each concurrent task gets the broad reply of its own target |
 | 7b6c4a2f | docs(S27): the dictionary heading counts the three plan tables |
 | a8a9dac2 | fix(S27): the task read gives its connection to the plan read |
+| eaca29d0 | test(S27): recorded and registered are ordinary words of older task texts (S27-D4) |
 
 ## What changed
 
@@ -70,7 +78,7 @@ E214 uses stubs for the five kinds of task in the client test. The owner reads o
 
 ## Existing test lines that changed (old lines → new lines against the base)
 
-- `tests/client/tasks.test.mjs`: 28→28 60→60,4 309→312 316→319 339,4→342,10 345,2→354,2 348→357 350→359,2 352,3→362,3 355,0→366 
+- `tests/client/tasks.test.mjs`: 28→28 60→60,4 309→312 316→319 339,4→342,10 345,2→354,2 348→357 350→359,2 352,3→362,3 355,0→366 649,0→661,2
 - `tests/h3_registry_scan.py`: 77→77 
 - `tests/test_conversation_docs.py`: 41→41 
 - `tests/test_discovery_display.py`: 233→233 
@@ -103,11 +111,11 @@ Two points for the reviewer of these lines:
 
 ## Checks at the code head
 
-Code head `a8a9dac2acd32280b538f4eb0c632842ed38a40c`, unless a line names a different commit. Python 3.14.9.
+Code head `eaca29d0dfdc2b336abffead561375e39f8486e2`, unless a line names a different commit. After `a8a9dac2` only `tests/client/tasks.test.mjs` changed (and this report and the summary). Python 3.14.9.
 
-- **Recorder** (`tools/check_record.py --base 4e1fd302… --label S27-r1`): exit code 1, `CHECK_FAILED` at the approval guard, as the ticket expects. The record is valid. The recorder did not start the Python stage or the Node stage. Record: `.scratch/pilot-roadmap/harness/check-records/a8a9dac2acd3-1798289054222647000-67d4f1b0c2ae484b84ab5715d81a3830.json`. It has 114 diagnostics: 56 `ASSERTION_CHANGE`, 46 `TEST_CHANGE`, 1 `PARAMETER_CHANGE` and 11 `PROTECTED_CHANGE`. They name only the files of T1 to T16 and the instruction files below.
-- **Ruff** on `src`, `tests` and `tools`: passed. **mypy** on the 15 changed Python files of `src/` and `tools/`: no issues. **import-linter**: 11 contracts kept, 0 broken. **`tools/check_docs.py`**: passed. **`tools/check_client.mjs`**: passed at `ff410496`.
-- **Node suite** at `ff410496`: 869 tests, 868 passed, 1 failed (R4-C9, the open question). After `ff410496` only `docs/data-model.md` and `src/smi_tasks/store.py` changed.
+- **Recorder** (`tools/check_record.py --base 4e1fd302… --label S27-r1b`): exit code 1, `CHECK_FAILED` at the approval guard, as the ticket expects. The record is valid. The recorder did not start the Python stage or the Node stage. Record: `.scratch/pilot-roadmap/harness/check-records/eaca29d0dfdc-1798297994324507000-1c8478bff8254bda8eadb05aa87df989.json`. It has 115 diagnostics: 56 `ASSERTION_CHANGE`, 47 `TEST_CHANGE`, 1 `PARAMETER_CHANGE` and 11 `PROTECTED_CHANGE`. They name only the files of T1 to T16 and the instruction files above. The earlier record at `a8a9dac2` (label S27-r1, 114 diagnostics) is superseded.
+- **Ruff** on `src`, `tests` and `tools`: passed. **mypy** on the 15 changed Python files of `src/` and `tools/`: no issues. **import-linter**: 11 contracts kept, 0 broken. **`tools/check_docs.py`**: passed. **`tools/check_client.mjs`**: passed.
+- **Node suite**: 869 tests, 869 passed, 0 failed. `tests/client/tasks.test.mjs` alone: 23 of 23 passed. Before the S27-D4 edit, at `ff410496`, 868 passed and 1 failed (R4-C9).
 
 ### Full pytest runs (two of two used)
 
