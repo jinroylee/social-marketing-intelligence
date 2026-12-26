@@ -57,7 +57,10 @@ const task = (changes = {}) => ({task_id: T, workspace_id: 'local', origin: 'cam
   execution: {state: 'recoverable', owner: null}, failure: null, waiting: null, historical_coverage: {collected_observations: 2},
   attempts: [{attempt_id: 'a1', number: 1, run_id: R, recovery_count: 0, started_at: SUBMITTED, finished_at: null}], attempt_count: 1,
   attempts_truncated: false, publication_ids: [], publication_count: 0, publications_truncated: false, completion: null, head: 2,
-  progress: {phase: 'collecting'}, interpretation: null, discovery_history: null, daily_allowance: null, supplementation: null, ...changes});
+  progress: {phase: 'collecting'}, interpretation: null, discovery_history: null, daily_allowance: null, plan: null, ...changes});
+/** A recorded plan (S27) with its detail step only: `step` holds the members that a test reads. */
+const planOf = step => ({state: 'recorded', method_version: 'broad-detail-plan-v1', revision: 1, value_policy_version: 'missing-nickname-v1',
+  steps: [{number: 2, kind: 'detail', ...step}], result_statement: null});
 const event = (sequence, phase, changes = {}) => ({sequence, phase, status: 'collecting', outcome: null, attempt_id: 'a1', attempt_number: 1,
   execution_id: null, code: null, publication_id: null, recorded_at: ACCEPTED, ...changes});
 const page = (events, changes = {}) => {
@@ -306,14 +309,14 @@ test('not found: 404, 400 and a malformed ID show only the not-found text', asyn
   assert.deepEqual(malformed.calls, []);
 });
 
-test('interpretation, discovery history, daily allowance and supplementation panels', async () => {
+test('interpretation, discovery history, daily allowance and acquisition plan panels', async () => {
   const s = setup({routes: detailRoutes(task({
     interpretation: {status: 'prepared', catalog_count: 2, processed: 4, missing_caption: 1, zero_matches: 0, not_retained: 0, published_claims: 3},
     discovery_history: {decision: 'skip', reason: 'unchanged_fresh_published', decided_at: SUBMITTED, prior_task_id: PT, prior_publication_id: P2,
       publication_id: null, processing_complete: true, outcome: 'no_usable_update'},
     daily_allowance: {accounting_day: '2026-11-01', accounting_timezone: 'Asia/Tokyo', limit: 10, used: 3, remaining: 7, enforcement: 'enforced',
       counts: {admitted_posts: 3, limit_excluded_posts: 1}, occurrence_counts: {admitted_posts: 2}},
-    supplementation: {state: 'stopped', decision: 'stop', reason: 'profile_target_not_approved', current_support_count: 0, available_count: 0}}))});
+    plan: planOf({state: 'stopped', decision: 'stop', reason: 'profile_target_not_approved', support_count: 0, available_count: 0})}))});
   await s.settle();
   const labels = s.all('[data-i18n]').filter(node => node.getAttribute('data-i18n').startsWith('task.interpretation.'));
   assert.equal(labels.length, 8);
@@ -336,23 +339,31 @@ test('interpretation, discovery history, daily allowance and supplementation pan
     assert.ok(texts.includes(line), line);
   }
   assert.ok(texts.some(text => text.startsWith('Fewer records can be returned')));
-  const supplementation = s.one('[data-task-supplementation]');
-  assert.equal(supplementation.querySelector('[data-supplementation="state"]').textContent, 'State: Stopped');
-  assert.equal(supplementation.querySelector('[data-supplementation="decision"]').textContent, 'Decision: Do not retrieve');
-  assert.equal(supplementation.querySelector('[data-supplementation="reason"]').textContent, 'Reason: The profile target is not approved.');
+  const plan = s.one('[data-task-plan]');
+  assert.equal(s.one('[data-task-supplementation]'), null);
+  assert.equal(plan.querySelector('h3').textContent, 'Acquisition plan');
+  assert.equal(plan.getAttribute('data-plan-state'), 'recorded');
+  const step = plan.querySelector('[data-plan-step="2"]');
+  assert.equal(step.querySelector('[data-plan-field="state"]').textContent, 'State: Stopped');
+  assert.equal(step.querySelector('[data-plan-field="decision"]').textContent, 'Decision: Do not retrieve');
+  assert.equal(step.querySelector('[data-plan-field="reason"]').textContent, 'Reason: The profile target is not approved.');
+  assert.equal(step.querySelector('[data-plan-field="support_count"]').textContent, 'Current support: 0');
+  assert.equal(step.querySelector('[data-plan-field="available_count"]').textContent, 'Available: 0');
 });
 
-test('C7: the supplementation state, decision and reason render through the catalog in EN and KO', async () => {
-  const value = {state: 'completed', decision: 'retrieve', reason: 'field_observed', current_support_count: 1, available_count: 1};
+test('C7: the state, decision and reason of a plan step render through the catalog in EN and KO', async () => {
+  const value = {state: 'completed', decision: 'retrieve', reason: 'field_observed', support_count: 1, available_count: 1};
   for (const locale of ['en', 'ko']) {
-    const s = setup({locale, routes: detailRoutes(task({supplementation: value}))});
+    const s = setup({locale, routes: detailRoutes(task({plan: planOf(value)}))});
     await s.settle();
-    const text = field => s.one('[data-task-supplementation]').querySelector(`[data-supplementation="${field}"]`).textContent;
+    const step = s.one('[data-plan-step="2"]');
+    const node = field => step.querySelector(`[data-plan-field="${field}"]`), text = field => node(field).textContent;
     const c = catalogs[locale];
-    assert.equal(text('state'), c['task.supplementation.state'].replace('{value}', c['task.supplementationState.completed']), locale);
-    assert.equal(text('decision'), c['task.supplementation.decision'].replace('{value}', c['task.supplementationDecision.retrieve']), locale);
-    assert.equal(text('reason'), c['task.supplementation.reason'].replace('{value}', c['task.supplementationReason.field_observed']), locale);
+    assert.equal(text('state'), `${c['task.field.state']}: ${c['task.planStepState.completed']}`, locale);
+    assert.equal(text('decision'), `${c['task.field.decision']}: ${c['task.planDecision.retrieve']}`, locale);
+    assert.equal(text('reason'), `${c['task.field.reason']}: ${c['task.planReason.field_observed']}`, locale);
     for (const field of ['state', 'decision', 'reason']) {
+      assert.equal(node(field).getAttribute('data-value'), value[field], `${locale} ${field}`);
       assert.ok(!text(field).includes(c['task.fact.none']), `${locale} ${field}`);
       assert.ok(!/completed|retrieve|field_observed/.test(text(field)), `${locale} ${field} shows a raw code`);
     }

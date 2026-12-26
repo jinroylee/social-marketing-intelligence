@@ -16,7 +16,7 @@ TR2_KEYS = {'task_id', 'workspace_id', 'origin', 'campaign_id', 'state', 'status
             'proposal_approval', 'scope_version', 'scope', 'limits', 'attempt_limit', 'execution', 'failure', 'waiting',
             'historical_coverage', 'attempts', 'attempt_count', 'attempts_truncated', 'publication_ids', 'publication_count',
             'publications_truncated', 'completion', 'head', 'progress', 'interpretation', 'discovery_history', 'daily_allowance',
-            'supplementation'}
+            'plan'}
 TR4_KEYS = {'task_id', 'authority', 'limits', 'stages', 'attempts', 'attempt_count', 'attempts_truncated', 'publications',
             'publication_count', 'publications_truncated', 'support', 'support_count', 'support_truncated', 'support_restricted',
             'support_visible', 'costs_href', 'include_synthetic'}
