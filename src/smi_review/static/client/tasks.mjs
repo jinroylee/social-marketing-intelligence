@@ -13,7 +13,7 @@
  */
 import {ERROR} from './registry.mjs';
 import {errorText} from './i18n.mjs';
-import {TASK_DISPLAY, TASK_FACT_TEXT, TASK_INTERPRETATION_STATUS_TEXT, isUnreadable, taskDisplay, taskDisplayAt,
+import {TASK_DISPLAY, TASK_FACT_TEXT, TASK_FIELD_TEXT, TASK_INTERPRETATION_STATUS_TEXT, isUnreadable, taskDisplay, taskDisplayAt,
   taskDisplayAttributes} from './catalogs.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -44,7 +44,8 @@ const LABEL = Object.freeze({
   discovery: tr => tr.t('task.discovery.title'), skip: tr => tr.t('task.discovery.skip'), priorTask: tr => tr.t('task.discovery.priorTask'),
   priorPublication: tr => tr.t('task.discovery.priorPublication'), discoveryPublication: tr => tr.t('task.discovery.publication'),
   allowance: tr => tr.t('task.allowance.title'), allowanceNote: tr => tr.t('task.allowance.note'), counts: tr => tr.t('task.allowance.counts'),
-  occurrenceCounts: tr => tr.t('task.allowance.occurrenceCounts'), supplementation: tr => tr.t('task.supplementation.title'),
+  occurrenceCounts: tr => tr.t('task.allowance.occurrenceCounts'), plan: tr => tr.t('task.plan.title'),
+  planStatement: tr => tr.t('task.plan.statement'),
 });
 const FILTER_LABEL = Object.freeze({
   status: tr => tr.t('task.filter.status'), outcome: tr => tr.t('task.filter.outcome'), origin: tr => tr.t('task.filter.origin'),
@@ -58,6 +59,7 @@ const INTERPRETATION_COUNTS = Object.freeze([
   ['not_retained', 'task.interpretation.notRetained', tr => tr.t('task.interpretation.notRetained')],
   ['published_claims', 'task.interpretation.published', tr => tr.t('task.interpretation.published')],
 ]);
+const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const part = (value, key) => isUnreadable(value) ? value : value && typeof value === 'object' ? value[key] : undefined;
 /** The TR2 path of each T1 fact, in the order of TASK_FACT_TEXT; the fact shows through its TASK_DISPLAY entry. */
 export const FACT_PATHS = Object.freeze({
@@ -378,7 +380,7 @@ export function mountTasks({document, api, translator, freshness, location = glo
       interpretation(task.interpretation);
       discovery(task.discovery_history);
       allowance(task.daily_allowance);
-      supplementation(task.supplementation);
+      plan(task.plan);
     }
     function publications(task) {
       const section = head.make('section', {'data-task-publications': ''});
@@ -477,24 +479,55 @@ export function mountTasks({document, api, translator, freshness, location = glo
       }
       head.add(section);
     }
-    function supplementation(value) {
-      if (value === null || value === undefined) return;
-      const section = head.make('section', {'data-task-supplementation': ''});
-      section.append(head.text('h3', LABEL.supplementation));
-      const kind = TASK.fields.supplementation;
-      if (isUnreadable(value)) section.append(head.text('p', taskDisplay(kind, value).text));
-      else {
-        // State, decision and reason are owner codes (a shared reason through TASK_CODE_TEXT); `data-value` keeps the code itself.
-        for (const [name, key, label] of [['state', 'state', (tr, text) => tr.t('task.supplementation.state', {value: text})],
-          ['decision', 'decision', (tr, text) => tr.t('task.supplementation.decision', {value: text})],
-          ['reason', 'reason', (tr, text) => tr.t('task.supplementation.reason', {value: text})],
-          [null, 'current_support_count', (tr, text) => tr.t('task.supplementation.current', {value: text})],
-          [null, 'available_count', (tr, text) => tr.t('task.supplementation.available', {value: text})]]) {
-          const shown = taskDisplayAt(kind, value, [key]);
-          section.append(head.text('p', tr => label(tr, shown.text(tr)), {...(name ? {'data-supplementation': name} : {}), ...taskDisplayAttributes(shown)}));
+    /** Add the lines of one record: one line for a null, unreadable or plain member, and one line `<member>.<key>` for each key of a nested record. */
+    function planLines(parent, kind, value, attribute, prefix = '') {
+      for (const [key, field] of Object.entries(kind.fields)) {
+        const member = part(value, key);
+        if (field.kind === 'record' && member !== null && typeof member === 'object' && !Array.isArray(member) && !isUnreadable(member)) {
+          parent.append(head.text('h5', TASK_FIELD_TEXT[key]));
+          planLines(parent, field, member, attribute, `${prefix}${key}.`);
+          continue;
         }
+        const shown = taskDisplay(field, member);
+        parent.append(head.text('p', tr => `${TASK_FIELD_TEXT[key](tr)}: ${shown.text(tr)}`, {[attribute]: prefix + key, ...taskDisplayAttributes(shown)}));
       }
+    }
+    /** The acquisition plan (S27): the plan state, its method, each step and, for a finished plan, the ten items of its statement. */
+    function plan(value) {
+      if (value === null || value === undefined) return;
+      const kind = TASK.fields.plan, {state: stateKind, steps: stepsKind, result_statement: statementKind, ...method} = kind.fields;
+      const unreadable = !plain(value) || isUnreadable(value);
+      const state = taskDisplay(stateKind, unreadable ? 'unreadable' : value.state);
+      const section = head.make('section', {'data-task-plan': '', 'data-plan-state': state.codes.join(' ')});
+      section.append(head.text('h3', LABEL.plan), head.text('p', state.text, {'data-plan-member': 'state', ...taskDisplayAttributes(state)}));
       head.add(section);
+      if (unreadable) return;
+      planLines(section, {fields: method}, value, 'data-plan-member');
+      if (Array.isArray(value.steps)) value.steps.forEach((step, index) => {
+        const number = plain(step) && Number.isSafeInteger(step.number) ? step.number : index + 1;
+        const block = head.make('section', {'data-plan-step': String(number)});
+        block.append(head.text('h4', tr => tr.t('task.plan.step', {number})));
+        if (!plain(step) || isUnreadable(step)) block.append(head.text('p', taskDisplay(stepsKind.item, step).text));
+        else {
+          const {number: _, ...members} = stepsKind.item.fields;
+          planLines(block, {fields: members}, step, 'data-plan-field');
+        }
+        section.append(block);
+      });
+      else section.append(head.text('p', taskDisplay(stepsKind, value.steps).text, {'data-plan-member': 'steps'}));
+      const statement = value.result_statement;
+      if (statement === null || statement === undefined) return;
+      section.append(head.text('h4', LABEL.planStatement));
+      if (!plain(statement) || isUnreadable(statement)) {
+        section.append(head.text('p', taskDisplay(statementKind, statement).text, {'data-plan-member': 'result_statement'}));
+        return;
+      }
+      for (const [item, field] of Object.entries(statementKind.fields)) {
+        const code = taskDisplayAt(field, part(statement, item), ['code']), data = taskDisplayAt(field, part(statement, item), ['data']);
+        const detail = Object.keys(field.fields.data.fields).length > 0;
+        section.append(head.text('p', tr => `${TASK_FIELD_TEXT[item](tr)}: ${code.text(tr)}${detail ? ` ${data.text(tr)}` : ''}`,
+          {'data-plan-statement': item, ...taskDisplayAttributes({codes: [...code.codes, ...(detail ? data.codes : [])]})}));
+      }
     }
 
     const view = freshness.open({key: `task:${id}`, read, show, withhold});
