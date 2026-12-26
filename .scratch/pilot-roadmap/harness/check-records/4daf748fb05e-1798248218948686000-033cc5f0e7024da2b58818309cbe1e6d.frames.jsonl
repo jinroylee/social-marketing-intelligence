@@ -15,3 +15,5 @@
 {"offset": 109785, "kind": "start", "stage": "database"}
 {"offset": 109785, "kind": "end", "stage": "database", "exit_code": 0}
 {"offset": 109785, "kind": "start", "stage": "python"}
+{"offset": 135017, "kind": "end", "stage": "python", "exit_code": 1}
+{"offset": 135017, "kind": "finish", "exit_code": 1}

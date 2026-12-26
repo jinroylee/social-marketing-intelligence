@@ -1126,4 +1126,290 @@ a load current read resolves the conflict while a result is not known: R3: a rec
 ........................................................................ [ 48%]
 ........................................................................ [ 48%]
 ........................................................................ [ 49%]
-.........................................................
+........................................................................ [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+........................................................................ [ 54%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+........................................................................ [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 59%]
+........................................................................ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+........................................................................ [ 65%]
+........................................................................ [ 66%]
+........................................................................ [ 67%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+........................................................................ [ 70%]
+........................................................................ [ 70%]
+........................................................................ [ 71%]
+........................................................................ [ 72%]
+........................................................................ [ 73%]
+........................................................................ [ 74%]
+........................................................................ [ 74%]
+........................................................................ [ 75%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 78%]
+........................................................................ [ 79%]
+........................................................................ [ 80%]
+........................................................................ [ 81%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................................................................ [ 83%]
+........................................................................ [ 84%]
+........................................................................ [ 85%]
+........................................................................ [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 87%]
+........................................................................ [ 88%]
+........................................................................ [ 89%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+........................................................................ [ 92%]
+........................................................................ [ 92%]
+........................................................................ [ 93%]
+........................................................................ [ 94%]
+........................................................................ [ 95%]
+........................................................................ [ 96%]
+........................................................................ [ 96%]
+........................................................................ [ 97%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+...........................................................              [100%]
+==================================== ERRORS ====================================
+_ ERROR at teardown of test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts _
+tests/conftest.py:71: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at teardown of test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads _
+tests/conftest.py:71: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e18_route_basis_and_the_live_pin_show_the_composed_selection_policy _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e42_dr1_mode_allowance_and_live_authority_follow_the_owner_predicates _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e68_a_successor_save_keeps_the_acknowledged_occurrence_and_moves_only_the_limit _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e80_authority_keys_in_a_payload_are_refused_and_dc1_saves_offline _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at teardown of test_e28_failed_seed_continuation_rolls_back_and_a_retry_pins_once _
+tests/conftest.py:71: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_______________ ERROR at setup of test_e10_synthetic_visibility ________________
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+________ ERROR at setup of test_ac8_result_statement_has_the_ten_items _________
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+____ ERROR at setup of test_e22_migrate_command_is_additive_and_repeatable _____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e13_malformed_query_is_refused_before_the_owner[generation=1&generation=1] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e13_malformed_query_is_refused_before_the_owner[root=] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e13_malformed_query_is_refused_before_the_owner[max_hops=two] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e13_malformed_query_is_refused_before_the_owner[colour=red] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e13_malformed_query_is_refused_before_the_owner[synthetic=yes] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e13_malformed_query_is_refused_before_the_owner[cursor=x] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+=================================== FAILURES ===================================
+___ test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts ____
+tests/test_decisions_regeneration.py:271: in test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts
+    assert status == 200 and accepted['receipt']['status'] == 'generated', accepted
+E   AssertionError: {'api_version': 1, 'kind': 'error', 'correlation_id': '6ab99186-2d45-44b6-858a-175f78a18d95', 'data': {}, ...}
+E   assert (503 == 200)
+_ test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads _
+tests/test_discovery_rows.py:172: in test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads
+    owner.configure(document(keywords=[keyword(i) for i in range(10)], daily_allowance=version + 1), HUMAN, expected_version=version)
+src/smi_tasks/schedules/__init__.py:260: in configure
+    return self.read(actor)
+           ^^^^^^^^^^^^^^^^
+src/smi_tasks/schedules/__init__.py:399: in read
+    'occurrences': [self._occurrence(row, actor) for row in occurrences], 'occurrence_count': occurrence_count}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/schedules/__init__.py:440: in _occurrence
+    'task': self.tasks.read(task_id, actor) if task_id else None}
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/store.py:632: in read
+    with self.db.connect() as connection:
+         ^^^^^^^^^^^^^^^^^
+src/smi_ingestion/db.py:16: in connect
+    connection = psycopg.connect(self.dsn, row_factory=dict_row)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____ test_e70_dr3_follows_a_graceful_stop_a_kill_a_sigstop_and_a_restart ______
+tests/test_discovery_rows.py:470: in test_e70_dr3_follows_a_graceful_stop_a_kill_a_sigstop_and_a_restart
+    assert latest['last_tick_at'] > third['last_tick_at'] and latest['next_due'] is not None
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: '>' not supported between instances of 'str' and 'NoneType'
+______ test_e28_failed_seed_continuation_rolls_back_and_a_retry_pins_once ______
+tests/test_graph_pages.py:1009: in test_e28_failed_seed_continuation_rolls_back_and_a_retry_pins_once
+    f2 = F2(stack)
+         ^^^^^^^^^
+tests/test_graph_pages.py:332: in __init__
+    self.builder.post([(f'bulk-post-{index:03d}', f'bulk-{index:03d}', f'bulk caption {index}')], minutes=index)
+tests/test_graph_pages.py:99: in post
+    run = self.evidence.start_run(Path('graph-pages.json'), 'graph-pages-v1', 'graph-pages', RunLimits(max_records=10, max_requests=10))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_ingestion/evidence.py:152: in start_run
+    with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+                                                                ^^^^^^^^^^^^^^^^^
+src/smi_ingestion/db.py:16: in connect
+    connection = psycopg.connect(self.dsn, row_factory=dict_row)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+================================ tests coverage ================================
+_______________ coverage: platform darwin, python 3.13.9-final-0 _______________
+
+Coverage XML written to file /var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/smi-check-u0sqiiec/coverage.xml
+=========================== short test summary info ============================
+FAILED tests/test_decisions_regeneration.py::test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts
+FAILED tests/test_discovery_rows.py::test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads
+FAILED tests/test_discovery_rows.py::test_e70_dr3_follows_a_graceful_stop_a_kill_a_sigstop_and_a_restart
+FAILED tests/test_graph_pages.py::test_e28_failed_seed_continuation_rolls_back_and_a_retry_pins_once
+ERROR tests/test_decisions_regeneration.py::test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts
+ERROR tests/test_discovery_rows.py::test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads
+ERROR tests/test_discovery_rows.py::test_e18_route_basis_and_the_live_pin_show_the_composed_selection_policy
+ERROR tests/test_discovery_rows.py::test_e42_dr1_mode_allowance_and_live_authority_follow_the_owner_predicates
+ERROR tests/test_discovery_rows.py::test_e68_a_successor_save_keeps_the_acknowledged_occurrence_and_moves_only_the_limit
+ERROR tests/test_discovery_rows.py::test_e80_authority_keys_in_a_payload_are_refused_and_dc1_saves_offline
+ERROR tests/test_graph_pages.py::test_e28_failed_seed_continuation_rolls_back_and_a_retry_pins_once
+ERROR tests/test_graph_pages.py::test_e10_synthetic_visibility - psycopg.Oper...
+ERROR tests/test_graph_pages.py::test_ac8_result_statement_has_the_ten_items
+ERROR tests/test_graph_pages.py::test_e22_migrate_command_is_additive_and_repeatable
+ERROR tests/test_graph_pages.py::test_e13_malformed_query_is_refused_before_the_owner[generation=1&generation=1]
+ERROR tests/test_graph_pages.py::test_e13_malformed_query_is_refused_before_the_owner[root=]
+ERROR tests/test_graph_pages.py::test_e13_malformed_query_is_refused_before_the_owner[max_hops=two]
+ERROR tests/test_graph_pages.py::test_e13_malformed_query_is_refused_before_the_owner[colour=red]
+ERROR tests/test_graph_pages.py::test_e13_malformed_query_is_refused_before_the_owner[synthetic=yes]
+ERROR tests/test_graph_pages.py::test_e13_malformed_query_is_refused_before_the_owner[cursor=x]
+4 failed, 8823 passed, 16 errors in 7744.47s (2:09:04)
