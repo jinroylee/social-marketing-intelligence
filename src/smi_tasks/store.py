@@ -29,6 +29,7 @@ from smi_ingestion.stored_json import tolerant_loads
 from .contracts import EnrichmentProposal, OfflineRoute, TaskAuthority, execution_configuration_digest
 from .execution import execution_is_running
 from .discovery import DiscoveryHistory
+from .plans import AcquisitionPlan
 from smi_costs import codes as cost_codes
 
 
@@ -56,12 +57,6 @@ def _accounting_day(scope: Any) -> str | None:
         return None
 
 
-def _support_entry(value: Any) -> bool:
-    """A stored supplementation support entry of the written shape; an entry of another shape is skipped (S13-G20)."""
-    return (isinstance(value, dict) and isinstance(value.get('observation_id'), str) and isinstance(value.get('derivation_id'), str)
-            and isinstance(value.get('assertion_ids'), list) and isinstance(value.get('metric_ids'), list))
-
-
 class AcquisitionTasks:
     """Submit and inspect bounded offline tasks in one trusted workspace."""
 
@@ -80,6 +75,7 @@ class AcquisitionTasks:
         from .schedules import migrate
         migrate(self.db)
         DiscoveryHistory(self.db, self.workspace_id).migrate()
+        AcquisitionPlan(self.db, self.workspace_id).migrate()
 
     def submit_campaign(self, campaign_id: str, actor: ActorContext, *, brief_id: str, purpose: str, request_id: str) -> dict[str, Any]:
         """Persist acknowledgment before I/O; the trusted campaign establishes origin."""
@@ -670,16 +666,10 @@ class AcquisitionTasks:
         from .schedules.allowance import ScheduledPostAllowance
         day = _accounting_day(row['scope'])
         allowance = ScheduledPostAllowance(self.db, self.workspace_id).read(day, actor, occurrence_id=str(row['schedule_occurrence_id'])) if row['origin'] == 'schedule' and day else None
-        supplementation = dict(row['supplementation']) if isinstance(row['supplementation'], dict) and row['supplementation'] else None
-        if supplementation is not None:
-            refs = tuple(SupportReference(r['observation_id'], r['derivation_id'], tuple(r['assertion_ids']), tuple(r['metric_ids']))
-                         for r in _list_or(supplementation.get('support'), []) if _support_entry(r))
-            current = IngestedEvidence(self.db, self.workspace_id).read(refs, actor) if refs else []
-            supplementation['current_support'] = [{key: m[key] for key in ('observation_id', 'availability', 'support_status')} for m in current]
         return {'task_id': task_id, 'workspace_id': self.workspace_id, 'request_id': row['request_id'],
                 'discovery_history': DiscoveryHistory(self.db, self.workspace_id).read(task_id, actor),
                 'selection': self._selection(row, attempts, actor) if scope_readable else {'status': 'unreadable'},
-                'supplementation': supplementation,
+                'plan': AcquisitionPlan(self.db, self.workspace_id).read(task_id, actor),
                 'daily_allowance': allowance, 'origin': row['origin'], 'initiator': {'actor_id': row['initiator_id'], 'kind': row['initiator_kind']},
                 'scope_version': row['scope_version'], 'scope': row['scope'], 'limits': row['limits'], 'attempt_limit': row['attempt_limit'],
                 'status': row['status'], 'progress': progress, 'outcome': row['outcome'], 'coverage': coverage,
