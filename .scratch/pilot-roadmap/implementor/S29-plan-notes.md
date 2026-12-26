@@ -1,6 +1,6 @@
 # S29 plan notes
 
-The contract is `contracts/S29-contract.md`: 22 ACs, 168 edge rows, 34 parity rows, 19 entries of existing tests. It holds the recommended option of each question below. No question has a decision. Facts marked "read" come from the code at `f4dc6fc1` (coord). No test and no database command ran for this plan.
+The contract is `contracts/S29-contract.md`: 22 ACs, 238 edge rows, 34 parity rows, 28 entries of existing tests. Each question below has a decision in `reviews/S29-constraints.md`; section 10 lists the merge. Sections 1 to 9 are the plan text from before the merge. Facts marked "read" come from the code at `f4dc6fc1` (coord). No test and no database command ran for this plan.
 
 ## 1. Design in short
 
@@ -229,3 +229,72 @@ Order: S23, S24, S27, then S29. S29 before S23 or S24 would make each of them wr
 - An accepted reply of the server does not prove receipt. Bounces are not visible in S29. S31 has the actual delivery validation.
 - A person who can read the database file or a dump can read the two addresses.
 - The import and package lists in `pyproject.toml` must change in the first commit, or the new package is not in the wheel and not in the import check.
+
+## 10. Gap merge
+
+Inputs: `reviews/S29-contract-gaps.md` (52 gaps, 10 questions, 10 ACs, 19 tests) and `reviews/S29-constraints.md` (S29-Q0 to Q21, S29-G-Q1 to Q10, S29-D1). No test and no database command ran for this merge. All code facts are read facts at `f1de998f` and `e768dc74` (coord).
+
+### Constraint to contract
+
+| Constraint | Contract |
+| --- | --- |
+| S29-Q0 to Q21 | already in the plan text; Q17 changed by G-Q8 (AC12); the two texts of Q3 and Q4 got keys (AC16) |
+| G-Q1 (G1) | AC3 (one compare rule), AC21 (one sentence), E169, E170 |
+| G-Q2 (G3) | AC5 (check order), AC14 (four more refusals), C10, E172, E173 |
+| G-Q3 (G4, G5) | the AC8 result table and the expected replies, E174 to E181 |
+| G-Q4 (G14) | AC12, E194 |
+| G-Q5 (G18) | AC12 (`ITEM`, `COUNTS`, `ITEM`), E99, E101, E198 |
+| G-Q6 (G27) | AC14, E208 |
+| G-Q7 (G38) | AC13 (cursor), E219 |
+| G-Q8 (G42, G47) | AC12, E104, E223, E224 |
+| G-Q9 (G46) | AC10, E88, E228, E229 |
+| G-Q10 (G48) | AC13 (`sender_configured`), AC16 (two texts), E230 |
+| S29-D1 (G49) | T20 to T26, E231 |
+
+### Gap to row
+
+G1 E169, E170. G2 E171. G3 E172, E173. G4 E174. G5 E175 to E181. G6 E182, E183. G7 E184. G8 E185, E186. G9 E187. G10 E188, E189. G11 E190, E191. G12 E192. G13 E193. G14 E194. G15 E195. G16 E196. G17 E197. G18 E198. G19 E199. G20 E200. G21 E201. G22 E202. G23 E203. G24 E204. G25 E205, E206. G26 E207. G27 E208. G28 E209. G29 E210. G30 E211. G31 E212. G32 E213. G33 E214. G34 E215. G35 E216. G36 E217. G37 E218. G38 E219. G39 E220. G40 E221. G41 E222. G42 E223. G43 E225. G44 E226. G45 E227. G46 E228, E229. G47 E224. G48 E230. G49 E231. G50 E232. G51 E233. G52 E234.
+
+Rows with no gap number: E235 (AC22), E236 (AC16), E237 (one UUID in two kinds), E238 (a turn without the tables).
+
+Changed rows: E13, E19, E28, E47, E54, E61, E67, E70, E88, E99, E101, E104, E116, E117, E119, E121, E136, E140, E142, E147, E157, E159.
+
+### The ten ACs that were not testable
+
+| AC | Now |
+| --- | --- |
+| AC20 | the base commit has S23, S24 and S27; `make_legacy.py` runs there |
+| AC8 (TLS) | `SmtpTransport(*, ssl_context=None)`; a weaker context is refused; the certificate is made at run time |
+| AC8 (lookup) | `socket.getaddrinfo` through `smi_notifications.transport` |
+| AC2 | statement capture with a table and column rule |
+| AC21 (phrases) | a table of 16 texts with the file of each |
+| AC21 (sentence) | two literal sentences in seven files |
+| AC16 | six state texts and four forbidden letter groups |
+| AC22 | a compare of named functions at the base and at the head |
+| AC18 | a range and two recorded constants |
+| AC17, S29-Q3 | the key `inbox.channel.unread` with its texts |
+
+### Rules that the gap file left to the contract
+
+- A position is one text form, and an owner refuses a position that names no event. A forged cursor thus gives 400 without a signature.
+- `owner_unavailable` is the one reason for each owner exception. `smi_notifications` cannot read the code registry of an owner.
+- A `cancelled` delivery with purged attempts cannot be sent again: the rows that show that no attempt was `dispatched` are gone.
+- `reason` of NR3 also names a block reason in `not_activated`, `disabled` and `configuration_changed`. Without it the human sees a refused activation and no cause.
+- `attention_needed` holds `uncertain` and `failed` only, as before. The control for a `cancelled` delivery is on `/inbox/{id}`.
+- A `fixture` on `routes.email` is accepted at the base in the mode `simulated`. It stays accepted, because an installed file must keep its behaviour (AC22).
+- A bad credential value stops the startup at the base (`missing_secret`, `invalid_secret`). The state `blocked` applies to an absent `credential_env` and to a `Delivery` that a Python caller builds.
+- G19 applies to the component `notifications` only. `test_runtime_health.py:211-217` deletes a `volume` row that is not in the component list and expects `unrecognized`.
+
+### Check against the code
+
+- `_call` with `ITEM` catches each `Exception` and counts one failure; `COUNTS` counts and raises again. An `EvidenceError` then sets the block, an `OperationalError` or `OSError` the backoff.
+- None of the 15 new stored reasons is in `STORED_REASONS` now (209 members here, 210 at coord).
+- Import contracts: I1 to I11 in both trees; the new one is I12.
+- ADR files end at 0028 here and at 0027 at coord, so 0029 is the next number.
+- Installed tables: 101 here (with S27) and 101 at coord (with S23). S23, S24 and S27 together give 107, and S29 gives 114.
+- Not in this tree: S23, S24. Their addresses, message rules and tests come from their contracts and from coord.
+
+### Open for the implement ticket
+
+- T27 (`tests/test_s23_engagement_docs.py`) and T28 (`tests/test_s27_docs.py:77`) pin the table count or the component list. They are not in S29-Q0 or S29-D1. S24 can add more tests of this kind. They need the approval of the product owner before the edit.
+- Line numbers of the test table are measured again at the implement base.
