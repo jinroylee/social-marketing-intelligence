@@ -18,6 +18,7 @@ from .recent import RecentMonitoring
 from .recent.documents import iso
 from .polling import RecentPolling
 from .alerts import QuantitativeAlerts
+from .engagement import EngagementAlerts
 from .semantic import SemanticAlerts
 from .context import AlertInvestigations
 from .promotion import MonitoringPromotion
@@ -48,6 +49,7 @@ class MonitoringStore:
             connection.execute(Path(__file__).with_name("schema.sql").read_text())
         RecentPolling(RecentMonitoring(self.db, self.workspace_id)).migrate()
         QuantitativeAlerts(RecentMonitoring(self.db, self.workspace_id)).migrate()
+        EngagementAlerts(RecentMonitoring(self.db, self.workspace_id)).migrate()
         SemanticAlerts(RecentMonitoring(self.db, self.workspace_id)).migrate()
         AlertInvestigations(RecentMonitoring(self.db, self.workspace_id)).migrate()
         MonitoringPromotion(RecentMonitoring(self.db, self.workspace_id), EvidenceStore(self.db, None)).migrate()
