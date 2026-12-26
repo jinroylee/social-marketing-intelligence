@@ -55,6 +55,7 @@ def avoidance(matched=0, other_namespace=0, unavailable=0, superseded=0, reusabl
             'reusable': reusable, 'reason': reason}
 
 
+SUPPORT = ('source_observations', 'canonical_entities', 'field_assertions')  # E56: a comparison changes no row of these.
 SECOND, DAY = timedelta(seconds=1), timedelta(seconds=86_400)
 MICRO = timedelta(microseconds=1)
 AGES = [
@@ -66,18 +67,17 @@ AGES = [
 
 
 @pytest.mark.parametrize(('ages', 'matched', 'reason'), [case[1:] for case in AGES], ids=[case[0] for case in AGES])
-def test_e42_to_e46_e57_e209_a_match_stops_the_step_with_its_capture_age(live, ages, matched, reason):
+def test_e42_to_e46_e56_e57_e209_a_match_stops_the_step_with_its_capture_age(live, ages, matched, reason):
     owner = live()
     kept = [retain(owner, captured=None if age is None else BASE - age, label=f'kept-{n}') for n, age in enumerate(ages)]
-    tables = ('source_observations', 'canonical_entities', 'field_assertions')
-    before = {table: rows(owner, table) for table in tables}
+    before = {table: rows(owner, table) for table in SUPPORT}
     done = owner.run(options={'clock': lambda: BASE})
     fresh = reason == 'fresh_support'
     assert step(done, 2)['avoidance'] == avoidance(matched, reusable=fresh, reason=reason)
     assert result(done, 2) == ('stopped', 'field_already_supported', 'sufficient_fresh' if fresh else 'low_marginal_value')
     assert (len(owner.calls), step(done, 2)['support_count'], step(done, 2)['estimate']['marginal']) == (1, matched, 0)
     assert [r['observation_id'] for r in step(done, 2)['support']['matched']] == sorted(kept)
-    assert all(set(before[table]) <= set(rows(owner, table)) for table in tables)
+    assert all(before[table] and set(before[table]) <= set(rows(owner, table)) for table in SUPPORT)
 
 
 OTHERS = [
@@ -90,10 +90,12 @@ OTHERS = [
 
 
 @pytest.mark.parametrize(('support', 'expected'), [case[1:] for case in OTHERS], ids=[case[0] for case in OTHERS])
-def test_e47_to_e49_e193_other_support_does_not_replace_the_request(live, support, expected):
+def test_e47_to_e49_e56_e193_e194_other_support_does_not_replace_the_request(live, support, expected):
     owner = live()
     retain(owner, captured=BASE, **support)
+    before = {table: rows(owner, table) for table in SUPPORT}
     done = owner.run(options={'clock': lambda: BASE})
+    assert all(before[table] and set(before[table]) <= set(rows(owner, table)) for table in SUPPORT)
     assert step(done, 2)['avoidance'] == expected
     assert result(done, 2) == ('completed', 'field_observed', None) and len(owner.profile_calls()) == 1
 

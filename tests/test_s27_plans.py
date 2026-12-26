@@ -538,7 +538,7 @@ def assert_source_free(owner):
 
 
 @pytest.mark.parametrize('replies', [()], ids=['E81'])
-def test_e81_e218_a_failed_save_of_the_detail_response(live, replies):
+def test_e81_e82_e218_a_failed_save_of_the_detail_response(live, replies):
     owner = live(*replies)
     task_id = owner.submit()
     with readonly_after(1, owner.evidence.root) as observe:
@@ -549,6 +549,7 @@ def test_e81_e218_a_failed_save_of_the_detail_response(live, replies):
     assert query(owner, 'SELECT status FROM ingestion_runs') == [{'status': 'completed'}]
     assert step(done, 2)['operation_id'] and owner.outstanding() == '2'
     assert_source_free(owner)
+    # E82: the root is writable again; the next run gives the same document and no request.
     assert owner.work(task_id) == done and len(owner.profile_calls()) == 1
 
 

@@ -22,6 +22,7 @@ DEVELOPMENT = (ROOT / 'docs/development.md').read_text()
 TASKS = (ROOT / 'docs/tasks.md').read_text()
 MONITORING = (ROOT / 'docs/monitoring.md').read_text()
 GAP = 'task-built knowledge runs (dataset_id NULL) are not reconciled by reconcile-knowledge'
+CLOSED = '`KnowledgeStore.reconcile_support_runs`'  # The purge that closed the gap (S27).
 DOCUMENTED = ['uv', 'run', '--locked', 'smi-runtime', 'run', '--config', 'pilot.toml']
 
 
@@ -107,12 +108,13 @@ def test_r32_old_not_installed_sentences_are_gone_and_readiness_shapes_are_docum
         assert 'No queue consumer, dispatcher, cron service or scheduler daemon is deployed' not in document
     assert '{"installed": true, "state": "blocked", "missing_prerequisites": ["runtime"]}' in DEVELOPMENT
     assert '"state": "configured"' in DEVELOPMENT
-    assert '3 × `max_items`' in DEVELOPMENT
+    assert '4 × `max_items`' in DEVELOPMENT and '3 × `max_items`' not in DEVELOPMENT + GUIDE
 
 
 def test_ac16_gap_sentence_agents_pair_and_erd():
-    assert GAP in TASKS
-    assert GAP in (ROOT / 'src/smi_runtime/AGENTS.md').read_text()
+    for document in (TASKS, (ROOT / 'src/smi_runtime/AGENTS.md').read_text()):
+        assert GAP not in document and CLOSED in document
+    assert '`smi-ingest reconcile-knowledge --task-runs`' in TASKS
     link = ROOT / 'src/smi_runtime/CLAUDE.md'
     assert link.is_symlink() and os.readlink(link) == 'AGENTS.md'
     model = (ROOT / 'docs/data-model.md').read_text()
