@@ -1,4 +1,4 @@
-# S30 known issues (round 1 closed; MINOR; both need a damaged stored value that the product does not write)
+# S30 known issues (round 1 closed; items 1 and 2 are MINOR and need a damaged stored value that the product does not write; items 3 to 5 are lock cases)
 
 Source: reviews/S30-r1check/validator-vote.md (focused Validator check of the round 1 corrections, 2026-12-25).
 
