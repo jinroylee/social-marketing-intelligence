@@ -971,5 +971,5 @@ W is the closed set `smi_tasks.runnable.RETRYABLE_WAIT_CODES`: `provider_pending
 
 The runtime spaces repeated resumes. When a resumed task returns the same waiting code again, its next resume waits `defaults.runtime_interval_seconds` × 2^(n−1) seconds, capped at `runtime.max_backoff_seconds`, where n is the count of consecutive returns of that code. This backoff state is in the memory of each runtime instance. A new instance resumes each due task at once.
 
-Task-built knowledge runs have no dataset (`dataset_id` is NULL). The runtime maintenance component purges their withdrawn copies in its own stage, through `KnowledgeStore.reconcile_support_runs`. An operator can start the same purge with `smi-ingest reconcile-knowledge --task-runs`. Reads of task-built runs also recheck the source policy.
+Task-built knowledge runs have no dataset (`dataset_id` is NULL). The runtime maintenance component purges their withdrawn copies in its own stage, through `KnowledgeStore.reconcile_support_runs`. An operator can start the same purge with `smi-ingest reconcile-knowledge --task-runs [--limit N]`. N is the largest number of copies to purge. `smi-ingest reconcile-knowledge --task-runs` without a limit purges all of them. Reads of task-built runs also recheck the source policy.
 

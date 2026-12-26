@@ -194,7 +194,9 @@ class AcquisitionPlan:
         A document that is not readable gives a stopped step: the task then makes no profile request.
         """
         detail['bounds'] = None
-        saved = store.legacy_step(document) if isinstance(document, dict) else None
+        # The read takes the decision from the state; a damaged saved decision still makes the document not readable here.
+        intact = isinstance(document, dict) and document.get('decision') in (None, *codes.DECISIONS)
+        saved = store.legacy_step(document) if intact else None
         if saved is None or not store.is_readable(saved) or saved['decided_at'] is None or saved['estimate'] is None:
             detail.update(state='stopped', reason='source_support_unavailable', stop_class=codes.stop_class('source_support_unavailable'))
             return None

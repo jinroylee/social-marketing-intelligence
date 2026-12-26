@@ -158,6 +158,13 @@ def test_e101_a_damaged_document_makes_no_profile_request(old, value):
     assert (calls, column(tasks), done['coverage']['published_members']) == ([], before, 1)
 
 
+@pytest.mark.parametrize('value', ['other', []], ids=str)
+def test_e101_a_document_with_a_damaged_decision_makes_no_profile_request(old, value):
+    tasks, evidence, task_id, calls, _ = old('selected')
+    execute(tasks, "UPDATE acquisition_tasks SET supplementation=supplementation||%s::jsonb", (json.dumps({'decision': value}),))
+    assert result(work(tasks, evidence, task_id), 2) == ('stopped', 'source_support_unavailable', 'policy_denied') and calls == []
+
+
 @pytest.mark.parametrize('value', ['[]', '"text"', '12', '{"state": [], "reason": {}}'])
 def test_e100_a_damaged_document_of_a_terminal_task_is_unreadable(old, value):
     tasks, _, task_id, _, _ = old('terminal')
@@ -179,6 +186,19 @@ def test_e165_the_reader_gives_a_class_to_an_incomplete_document(old, changes, e
     for plan in (tasks.read(task_id, HUMAN)['plan'], tasks.status(task_id, HUMAN)['plan']):
         found = step({'plan': plan}, 2)
         assert (found['reason'], found['source_outcome'], found['stop_class']) == expected
+
+
+@pytest.mark.parametrize('saved_decision', ['retrieve', 'stop', None, 'other', []], ids=str)
+@pytest.mark.parametrize(('state', 'reason', 'decision'), [
+    ('selected', 'valuable_missing_field', 'retrieve'), ('returned', 'awaiting_mapping', 'retrieve'), ('completed', 'field_observed', 'retrieve'),
+    ('stopped', 'source_failure', 'stop'), ('planned', 'source_failure', UNREADABLE), ('new_state', 'source_failure', UNREADABLE)])
+def test_ac11_the_decision_of_a_legacy_step_comes_from_its_state(old, state, reason, decision, saved_decision):
+    """S27-D6: the saved `decision` of the document is not read; a state that no old document can have has no decision."""
+    tasks, _, task_id, _, _ = old('terminal')
+    execute(tasks, 'UPDATE acquisition_tasks SET supplementation=supplementation||%s::jsonb',
+            (json.dumps({'state': state, 'reason': reason, 'decision': saved_decision}),))
+    for plan in (tasks.read(task_id, HUMAN)['plan'], tasks.status(task_id, HUMAN)['plan']):
+        assert step({'plan': plan}, 2)['decision'] == decision
 
 
 def test_e151_the_scope_and_the_digest_of_a_proposal_are_those_of_the_base(stack, tmp_path):

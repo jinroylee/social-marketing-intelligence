@@ -34,7 +34,7 @@ def test_e144_the_documents_state_the_changed_interfaces():
     stated = {
         'docs/tasks.md': ['AcquisitionPlan.read(task_id, actor)', 'AcquisitionPlan.check_steps(task_id, steps, actor)', 'invalid_acquisition_plan_steps',
                           'acquisition_plan_not_available', 'evidence_not_saved', 'result_statement', 'operator estimate', 'trend stays deferred',
-                          'no live readiness', 'can each pay for one profile request', '`smi-ingest reconcile-knowledge --task-runs`'],
+                          'no live readiness', 'can each pay for one profile request', '`smi-ingest reconcile-knowledge --task-runs [--limit N]`'],
         'docs/costs.md': ['can each pay for one request', 'monetary_refusal', 'response_unknown'], 'docs/architecture.md': ['`smi_tasks.plans`'],
         'docs/source-integrations.md': ['tasks.md#acquisition-plans'], 'docs/knowledge.md': ['KnowledgeStore.reconcile_support_runs(actor'],
         'docs/development.md': ['four maintenance stages', '4 × `max_items`'], 'docs/user-guide.md': ['--task-runs', '4 × `max_items`', 'operator estimate'],

@@ -340,7 +340,7 @@ def plan_is_readable(rows: Rows) -> bool:
 def legacy_step(document: Any) -> dict[str, Any]:
     """The nickname fill document of ``acquisition_tasks.supplementation`` as step 2; an absent member is null.
 
-    ``document`` must be an object. The stop class comes from the same rule as that of a plan step.
+    ``document`` must be an object. The decision and the stop class come from the same rules as those of a plan step.
     """
     policy = document.get('policy')
     checks = document.get('checks') if isinstance(document.get('checks'), dict) else {}
@@ -369,7 +369,7 @@ def legacy_step(document: Any) -> dict[str, Any]:
             'stop_class': stopped, 'source_outcome': outcome, 'field_state': None, 'estimate': _guard(_optional(points), policy),
             'bounds': None, 'avoidance': None, 'support': _guard(support, {key: document.get(key) for key in ('basis', 'support')}),
             'operation_id': _guard(_optional(_text), document.get('operation_id')), 'updated_at': None,
-            'decision': _guard(_optional(_member(codes.DECISIONS)), document.get('decision')),
+            'decision': decision_of(state),
             'decided_at': _guard(_optional(decided), document.get('decided_at'))}
 
 
