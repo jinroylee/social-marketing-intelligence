@@ -13,7 +13,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from smi_ingestion.evidence import EvidenceError
-from smi_ingestion.stored_json import DAMAGED, marked_cursor
+from smi_ingestion.stored_json import DAMAGED, as_text, marked_cursor
 from smi_monitoring.alerts import codes as volume_codes
 from smi_monitoring.contracts import require
 from smi_monitoring.recent import RecentMonitoring
@@ -22,8 +22,8 @@ from smi_monitoring.recent.route import fingerprint, instant
 from smi_monitoring.recent.rules import StateUnreadable
 
 from . import codes
-from .method import (LIVE_PAGE, METHOD_VERSIONS, PRODUCT_METHOD_VERSION, V1, EngagementDefinition, engagement_damaged, evaluate,
-                     method_document, number, stored_definition, stored_version, window_result)
+from .method import (LIVE_PAGE, METHOD_NAME, METHOD_VERSIONS, PRODUCT_METHOD_VERSION, SIGNIFICANCE, UNCERTAINTY, V1, EngagementDefinition,
+                     engagement_damaged, evaluate, method_document, number, stored_definition, stored_version, window_result)
 
 __all__ = ['LIVE_PAGE', 'MAX_ASSESSMENTS', 'MAX_REQUESTS', 'METHOD_VERSIONS', 'PRODUCT_METHOD_VERSION', 'V1', 'EngagementAlerts']
 
@@ -53,6 +53,14 @@ def _uuid(value: Any) -> str | None:
 def _limitations(stored: Any, computed: list[str]) -> Any:
     readable = isinstance(stored, list) and all(isinstance(code, str) for code in stored)
     return sorted({*stored, *computed}) if readable else DAMAGED
+
+
+# The fixed fields of the pinned method document (AC4). Another stored value withholds the comparison, as an unreadable definition does (AC6).
+_FIXED_METHOD_FIELDS = {'name': METHOD_NAME, 'significance': SIGNIFICANCE, 'uncertainty': UNCERTAINTY}
+
+
+def _fixed_fields_readable(method: Any) -> bool:
+    return isinstance(method, dict) and all(method.get(key) == value for key, value in _FIXED_METHOD_FIELDS.items())
 
 
 def _supported(window: dict) -> bool:
@@ -237,7 +245,8 @@ class EngagementAlerts:
         elif unavailable:
             # Lost support shows only this code; the input digest is not compared (G20).
             computed = [codes.SOURCE_SUPPORT_UNAVAILABLE]
-        elif definition is not None and processing['detection'] is not None and not any(engagement_damaged(window, moment.policy) for window in both):
+        elif (definition is not None and _fixed_fields_readable(row['method']) and processing['detection'] is not None
+              and not any(engagement_damaged(window, moment.policy) for window in both)):
             result = evaluate(processing['baseline'], processing['detection'], definition, version)
             computed, comparison = result.limitations, result.comparison
             if result.input_digest != row['input_digest']:
@@ -379,12 +388,15 @@ class EngagementAlerts:
         with self.db.connect() as connection:
             if not self._installed(connection):
                 return []
-            rows = connection.execute('SELECT a.id,l.created_at FROM monitoring_engagement_assessments a JOIN monitoring_engagement_alerts l ON l.assessment_id=a.id '
-                                      'WHERE a.workspace_id=%s ORDER BY l.created_at DESC,l.id DESC LIMIT %s', (self.workspace_id, MAX_NOTIFICATIONS)).fetchall()
+            # A stored time that Python cannot hold is unreadable text in its own entry (C3.7).
+            rows = marked_cursor(connection).execute('SELECT a.id,l.created_at FROM monitoring_engagement_assessments a '
+                                                     'JOIN monitoring_engagement_alerts l ON l.assessment_id=a.id '
+                                                     'WHERE a.workspace_id=%s ORDER BY l.created_at DESC,l.id DESC LIMIT %s',
+                                                     (self.workspace_id, MAX_NOTIFICATIONS)).fetchall()
             moment, result = self.recent.snapshot(connection), []
             for row in rows:
                 assessment = self._read(moment, row['id'])
-                result.append({'notification_id': assessment['notification_id'], 'alert_id': assessment['alert_id'], 'created_at': iso(row['created_at']),
+                result.append({'notification_id': assessment['notification_id'], 'alert_id': assessment['alert_id'], 'created_at': as_text(iso(row['created_at'])),
                                'href': '/monitoring/engagement-assessments/' + assessment['assessment_id'], 'message': message(assessment),
                                'current_support': assessment['current_support'], 'kind': 'engagement'})
             return result

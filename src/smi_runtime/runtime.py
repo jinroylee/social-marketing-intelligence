@@ -486,9 +486,10 @@ class LocalRuntime:
         its previous window when the previous end is the window end minus the cadence of the window revision. A
         cadence that is not an integer 1 to 1,440 gives no pair. A new collected window with no pair waits on
         ``engagement_baseline_unavailable``. A raised ``assess`` fails that window only (``ITEM``), and the window is
-        not called again in this instance.
+        not called again in this instance. After the deadline no ``assess`` starts: the step reads the remaining pages
+        and counts each unassessed pair as waiting (S09 AC5), also when the deadline passes at a page boundary.
         """
-        method, cadences, topics, after = self.engagement.method_version, {}, set(), None
+        method, cadences, topics, after, late = self.engagement.method_version, {}, set(), None, False
         while True:
             page = self._call(turn, 'polling.collected_windows', self.polling.collected_windows, self.actor, after=after, limit=VOLUME_PAGE)
             for topic in sorted({w['topic_key'] for w in page['windows']} - topics):
@@ -515,16 +516,18 @@ class LocalRuntime:
             done = self._call(turn, 'engagement.requested', self.engagement.requested, [request for _, _, request in pairs], self.actor)
             pending = [pair for pair in pairs if pair[2] not in done and pair[0] not in self._engagement_failed]
             for index, (detection, baseline, request) in enumerate(pending):
-                if self.monotonic() >= deadline:
+                if late or self.monotonic() >= deadline:
+                    late = True
                     turn.wait(None, len(pending) - index)
-                    return
+                    break
                 if self._call(turn, 'engagement.assess', self.engagement.assess, detection, baseline, self.actor, request_id=request) is _ITEM_FAILED:
                     self._engagement_failed.add(detection)  # not called again in this instance
                 else:
                     turn.attempted += 1
             after = page['next']
-            if after is None or self.monotonic() >= deadline:
+            if after is None:
                 return
+            late = late or self.monotonic() >= deadline
 
     def _maintenance(self, turn, bounds, deadline, now):
         cadence = self.settings.maintenance.cadence_seconds

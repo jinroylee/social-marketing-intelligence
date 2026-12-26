@@ -378,6 +378,38 @@ def test_ac8_the_engagement_step_stops_starting_assessments_at_the_time_budget(s
     assert live.engagement_rows() == (0, 0)
 
 
+@pytest.mark.parametrize('page', [2, 1000], ids=['page-boundary', 'one-page-control'])
+def test_ac8_a_deadline_at_a_page_boundary_counts_the_unread_pair(stack, tmp_path, monkeypatch, page):
+    # S23-r1 C4: a pair on a page after the deadline counts as waiting (S09 AC5 count rule, S23 AC8, C2.8).
+    from runtime_support import Monotonic
+    h = Harness(stack, tmp_path)
+    live = Live(stack, tmp_path, monkeypatch)
+    with h.runtime(settings(components=('polling',), max_polls=1), clock=live.clock, **live.owners()) as rt:
+        collect_two(live, rt)
+        live.clock.advance(3600)
+        live.reply(DETECTION_LIKES)
+        rt.tick(RUNTIME)
+    first, second, third = live.windows()
+    live.engagement.assess(second, first, RUNTIME, request_id=request_id(second, first))
+    monkeypatch.setattr('smi_runtime.runtime.VOLUME_PAGE', page)
+    mono, original, reads = Monotonic(), live.engagement.requested, []
+
+    def requested(ids, actor):
+        if not reads:
+            mono.value += 100  # The deadline passes during the first read of the first tick.
+        reads.append(list(ids))
+        return original(ids, actor)
+    live.engagement.requested = requested
+    with h.runtime(settings(components=('engagement',), max_seconds=1), clock=live.clock, monotonic=mono, **live.owners()) as rt:
+        late = rt.tick(RUNTIME)['components']['engagement']
+        assert (late['attempted'], late['waiting'], late['state']) == (0, 1, 'waiting')
+        assert live.engagement_rows()[0] == 1
+        later = rt.tick(RUNTIME)['components']['engagement']
+    assert (later['attempted'], later['waiting'], later['state']) == (1, 0, 'healthy')
+    assert sorted((str(r['detection_window_id']), str(r['baseline_window_id'])) for r in live.rows('monitoring_engagement_assessments')) == sorted(
+        [(second, first), (third, second)])
+
+
 # E49 (S23-A03): two runtime instances tick the same new window.
 
 def test_e49_two_runtime_instances_give_one_assessment_and_one_alert(stack, tmp_path, monkeypatch):

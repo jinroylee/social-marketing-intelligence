@@ -337,6 +337,30 @@ def test_e64_an_unreadable_method_document(env, stored):
     assert m1.data('/assessments?method=engagement')['assessments'][0]['method_version'] == UNREADABLE
 
 
+METHOD_FIELD_DAMAGE = [(field, value) for field in ('name', 'significance', 'uncertainty') for value in ('false', 'null', '[]', '{}', '"unknown-code"', None)]
+
+
+@pytest.mark.parametrize('field, value', METHOD_FIELD_DAMAGE, ids=[f'{field}-{value or "absent"}' for field, value in METHOD_FIELD_DAMAGE])
+def test_e64_an_unreadable_method_field_withholds_the_comparison(env, field, value):
+    # S23-r1 C2: each field of the pinned method document of AC4 decides the comparison (AC6).
+    m1 = m1_of(env)
+    saved = assess(m1, env.w, env.b)
+    control = m1.data('/assessments/engagement/' + saved['assessment_id'])
+    assert (control['comparison']['baseline']['value'], control['comparison']['detection']['value']) == (3, 15)
+    # The producer of the row is `EngagementAlerts.assess`; the test writes one field of the stored method document.
+    if value is None:
+        env.sql('UPDATE monitoring_engagement_assessments SET method=method-%s', field)
+    else:
+        env.sql('UPDATE monitoring_engagement_assessments SET method=jsonb_set(method,ARRAY[%s],%s::jsonb)', field, value)
+    status, body = m1._send('GET', '/assessments/engagement/' + saved['assessment_id'])
+    data = body['data']
+    assert status == 200 and data['method_document'] == {**control['method_document'], field: UNREADABLE}
+    assert (data['comparison'], data['outcome'], data['current_support']) == (None, 'significant_change', 'available')
+    assert data['limitations'] == [] and data['result_statement']['evidence']['code'] == 'counts_unavailable'
+    [notice] = m1.engagement.notifications(OPERATOR)
+    assert notice['message'] == 'Retained X engagement alert. Current support unavailable; no current engagement claim.'
+
+
 @pytest.mark.parametrize('key, value', [('reference_age_seconds', '"3600"'), ('reference_age_seconds', '0'), ('age_tolerance_seconds', '3601'),
                                         ('minimum_ratio', '1'), ('metric', '"view_count"'), ('missing_value_policy', '"drop"'),
                                         ('minimum_sample_posts', '0'), ('reference_age_seconds', '3600.0')])
@@ -472,6 +496,25 @@ def test_e127_the_number_form_in_mr8(stack, tmp_path):
     assert comparison['detection']['value'] == 5 and type(comparison['detection']['value']) is int
     assert comparison['increase'] == 2.5 and comparison['ratio'] == 2 and type(comparison['ratio']) is int
     assert comparison['detection']['median_age_seconds'] == 3600
+
+
+def test_d11_the_maximum_ratio_reads_in_mr8(stack, tmp_path):
+    # S23-D11: the MR8 `ratio` reader admits 0 to 2×10^15, the maximum ratio of half-integer medians; `value` keeps 0 to 10^15.
+    env = Engagement(stack, tmp_path)
+    b = env.window('06:00', env.posts((0, 1), first=1))
+    w = env.window('07:00', env.posts((10**15, 10**15), first=101))
+    m1 = m1_of(env, definition=replace(D, minimum_sample_posts=2))
+    saved = assess(m1, w, b)
+    status, raw = m1._send('GET', '/assessments/engagement/' + saved['assessment_id'])
+    comparison = raw['data']['comparison']
+    assert status == 200 and raw['data']['outcome'] == 'significant_change'
+    assert (comparison['baseline']['value'], comparison['detection']['value']) == (0.5, 10**15)
+    assert comparison['ratio'] == 2 * 10**15 and type(comparison['ratio']) is int
+    from smi_review.monitoring_reads import engagement_comparison
+    for ratio, read in ((2 * 10**15, 2 * 10**15), (2e15, 2e15), (2 * 10**15 + 1, UNREADABLE), (-1, UNREADABLE), (float('inf'), UNREADABLE)):
+        assert engagement_comparison({**comparison, 'ratio': ratio})['ratio'] == read, ratio
+    side = {**comparison['detection'], 'value': 1.5e15}
+    assert engagement_comparison({**comparison, 'detection': side})['detection']['value'] == UNREADABLE
 
 
 # Engagement damage through the routes (AC3, AC6; G3 to G7): MC7 409 with no row, MR8 200 with a null comparison, never 503.

@@ -9,7 +9,7 @@ names the producer of the row that it changes.
 import re
 import uuid
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
 import pytest
@@ -20,6 +20,7 @@ from s21_support import NO_COMPARISON, POINT_KEYS
 from s23_support import D, D_FIELDS, F_DETECTION, Engagement, Post, support_ids_of
 from smi_campaigns import CampaignStore
 from smi_ingestion.adapters import capabilities
+from smi_ingestion.stored_json import UNREADABLE as STORED_UNREADABLE
 from smi_knowledge import KnowledgeStore
 from smi_monitoring import MonitoringStore
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
@@ -344,6 +345,26 @@ def test_e151_the_four_sentences_on_the_inbox(stack, tmp_path, case):
     with served(app) as client:
         status, _, page = request(client.url, path='/inbox')
     assert status == 200 and page.count('X engagement alert ') == 1 and SENTENCES[case] in page
+
+
+@pytest.mark.parametrize('created_at', ['10000-01-01T00:00:00Z', '0001-01-01T00:00:00+05:00', '9999-12-31T23:59:59-05:00', 'infinity'])
+def test_ac7_a_damaged_alert_time_keeps_the_inbox(stack, tmp_path, created_at):
+    # S23-r1 C3: a stored alert time that Python cannot hold is unreadable text in its entry; the inbox stays (AC7, C3.7).
+    env = Engagement(stack, tmp_path)
+    b, w = env.fixture_f()
+    migrate_pages(stack)
+    owner = env.owner(definition=D, version=LIVE_PAGE)
+    assert owner.assess(w, b, OPERATOR, request_id='c3')['outcome'] == 'significant_change'
+    app = app_of(env)
+    [control] = app.engagement_alerts.notifications(OPERATOR)
+    assert datetime.fromisoformat(control['created_at']).tzinfo is not None
+    # The producer of the row is `EngagementAlerts.assess`; the test writes the stored alert time.
+    env.sql('UPDATE monitoring_engagement_alerts SET created_at=%s::timestamptz', created_at)
+    [notice] = app.engagement_alerts.notifications(OPERATOR)
+    assert notice == {**control, 'created_at': STORED_UNREADABLE}
+    with served(app) as client:
+        status, _, page = request(client.url, path='/inbox')
+    assert status == 200 and page.count('X engagement alert ') == 1 and control['href'] in page
 
 
 # AC11: the shell addresses (E95); AC15: the installed M2 refusal (E93) and the volume answers (E122).
