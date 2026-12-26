@@ -1,0 +1,31 @@
+# S24 constraints (binding decisions; every line binds)
+- W02 does not apply to S24.
+- S24-Q0 (coordinator under the owner's delegation): S24 may edit the 13 existing-test entries T1 to T13 and the seven AGENTS.md pairs exactly as the contract lists them (the Implementor lists each edit in the sign-off prep; no assertion becomes weaker; the product owner approves at sign-off).
+- S24-Q1 (Answerer, decision a): The coding vocabulary has five codes for the attitude to the topic: `negative`, `positive`, `neutral`, `ambiguous` and `unresolved`.
+- S24-Q2 (Answerer, decision a): The share uses resolved posts only as its denominator, with a configured maximum of unresolved posts, and the screen shows both counts.
+- S24-Q3 (Answerer, decision a): A shift in either direction that reaches one configured minimum in percentage points gives an alert, and the alert states the direction.
+- S24-Q4 (Answerer, decision a): One model call codes the posts of both windows without telling the model which post belongs to which window.
+- S24-Q5 (Answerer, decision a): Each judgment gives the offsets and the exact quote, the validator compares them and refuses a mismatch, and the quote is not stored.
+- S24-Q6 (Answerer, decision a): The model gives a language from a closed set for each capture, and a difference of the language mix of the two windows above a configured maximum makes the pair not assessable, with the label shown as provisional.
+- S24-Q7 (Answerer, decision a): The validator is a separate deterministic function with its own version that always runs, and an exception in it gives a refused output.
+- S24-Q8 (Answerer, decision a): A saturated detection window is not assessable, as a saturated baseline is.
+- S24-Q9 (Answerer, decision a): With no baseline the call runs and the result is a snapshot (codes and counts, no change), the form says that a snapshot costs one call, and an incomparable baseline makes no call.
+- S24-Q10 (Answerer, decision a): The runtime has no semantic component, and a test proves that the runtime makes no semantic call.
+- S24-Q11 (Answerer, decision a): The kind `semantic_shift` is added to the context owner, IR1, IR2, IC1 and the M2 alert view.
+- S24-Q12 (Answerer, decision a): The method reuses the installed semantic codes with general texts and adds only `semantic_shift_definition_unconfigured`.
+- S24-Q13 (Answerer, decision a for this ticket): A budget-blocked claim stays saved, a new request returns it, and the same pair runs again only after a change of the definition or the model configuration.
+- S24-Q14 (Answerer, decision a): Only assessments that have the window as detection window make its history point.
+- S24-Q15 (Answerer, decision a): S24 adds one new additive ADR and the evaluation case design as a section of `docs/evaluation.md`, and the named evaluation runs later (S32, S35).
+- S24-G2 (Answerer, decision a): The configured limit counts `ambiguous` and `unresolved` posts together, and the definition field text, the method document, `docs/monitoring.md`, the catalogs and the contract say "ambiguous and unresolved".
+- S24-G3 (Answerer, decision a): "Adds only `semantic_shift_definition_unconfigured`" counts new M1 reasons only, and the contract lists the new owner code sets by name.
+- S24-G7 (Answerer, decision a): `bounds` owns a non-integer, non-null type of `start` or `end` and a non-string `quote`, and `spans` owns each null or non-null mismatch with the code.
+- S24-G13 (Answerer, decision a): The instructions ask for the shortest sufficient quote, `docs/costs.md` and the docs state the minimum route output bound, and an oversize answer is a `meter_failure` as installed.
+- S24-G16 (Answerer, decision a): With `FixtureResponsesTransport` MR2 offers the action and each submit ends `transport_uncertain` with held liability, as the controversy method does, and the contract, `docs/monitoring.md` and the readiness text state this.
+- S24-G20 (Answerer, decision a): Native post identity is the exact string, so `0000123` and `123` are two posts, and `shift/AGENTS.md` states this.
+- S24-G21 (Answerer, decision b): `assess` (a new claim) and MR8 `usable` decide a damaged window with `window_damaged` over a snapshot, the controversy owner keeps its installed rule, and the rows add `configuration.query` as a string and `acquisition.synthetic` as a boolean.
+- S24-G23 (Answerer, decision a, plus two sentences): The stored `baseline` check is `passed` for a pair with no AC4 limitation, `failed` for a pair with one (also for a window-only limitation of the detection window when a baseline exists) and `not_run` with no baseline, and the contract says that the language rule is a result limitation that meets S24-A02 through `language_mix_incomparable`.
+- S24-G26 (Answerer, decision newest usable, except after a purge (keeps S21-G15)): The newest usable assessment gives the history point, but when a newer finished assessment of the window lost its support (purged) the point is `support_unavailable`, and one row covers an older snapshot with a newer purged pair.
+- S24-G27 (Answerer, decision b): The history filter matches both the definition and the method version.
+- S24-G28 (Answerer, decision b): MR10 chooses an assessment with a damaged pinned definition and shows the point as `assessment_not_usable`, and an intact but different definition still gives `not_assessed`.
+- S24-G30 (Answerer, decision b): A read applies the coverage, membership and group checks of the validator's pure functions to the stored judgments, and a failing list gives the marker with `coding` null and `withheld`.
+- S24-G31 (Answerer, decision b): For damage, an unsupported version or an unreadable `synthetic` flag the inbox shows "Retained semantic shift X alert. Current derived finding cannot be read." in place of the "lost" sentence.
