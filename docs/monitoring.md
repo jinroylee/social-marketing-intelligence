@@ -142,7 +142,7 @@ Metrics have X-specific meanings:
 - `reply_count` is public replies.
 - `view_count` is reported views at `metric_measured_at`.
 
-They are nonnegative integers up to 10^15. They are not unique audience (the number of distinct people who saw a post), sentiment, sales or engagement that is comparable across sources. Engagement is the set of user interactions with a post, for example likes, reposts and replies. The recent module synthesizes no combined engagement metric. The [engagement method](#matched-age-native-engagement) reads only `like_count`.
+They are nonnegative integers up to 10^15. They are not unique audience (the number of distinct people who saw a post), sentiment, sales or engagement that is comparable across sources. Engagement is the set of user interactions with a post, for example likes, reposts and replies. The recent module and the [engagement method](#matched-age-native-engagement) synthesize no combined engagement metric, and the engagement method reads only `like_count`.
 
 ### Reopen and lifecycle
 

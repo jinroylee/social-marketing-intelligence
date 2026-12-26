@@ -3,6 +3,7 @@
 The expected names and numbers are literals of the contract, not values that the code under test computes.
 """
 
+import json
 import re
 import shutil
 import subprocess
@@ -81,7 +82,8 @@ def test_e110_each_engagement_exception_sentence_names_its_method():
     found = [s for s in sentences(read(MONITORING)) if re.search(r'does not use engagement metrics|no combined engagement metric', s)]
     assert len(found) == 2
     for sentence in found:
-        assert 'The volume method' in sentence or 'The recent module' in sentence, sentence
+        # S23-D10 (2): the method is named in the same sentence, not in the next one.
+        assert 'The volume method' in sentence or 'engagement method' in sentence, sentence
 
 
 def test_e111_each_old_sentence_names_the_installed_method_or_the_coded_negative_share():
@@ -96,6 +98,18 @@ def test_e111_each_old_sentence_names_the_installed_method_or_the_coded_negative
     row = next(line for line in read(MONITORING).splitlines() if line.startswith('| Matched-age likes (`matched_age_likes`) |'))
     assert '`matched-age-engagement-live-page-v1`' in row and 'Declared' not in row
 
+
+def test_ac14_the_state_cell_of_each_s23_traceability_row_names_s23_installed():
+    """S23-D10 (3): FR-C02, PROP-33 and R2-STREAM name S23 as installed in the "Installed foundation" cell; the JSON mirrors agree."""
+    rows = {line.split(' | ')[0].removeprefix('| '): line.split(' | ') for line in read('implementation-roadmap/traceability.md').splitlines()
+            if line.startswith('| ')}
+    assert rows['ID'][2] == 'Installed foundation'
+    trace = {row['id']: row for row in json.loads(read('implementation-roadmap/traceability.json')) if isinstance(row, dict) and 'id' in row}
+    built = json.loads(read('implementation-roadmap/source/plan_source.json'))['built_foundations']
+    for key in ('FR-C02', 'PROP-33', 'R2-STREAM'):
+        state = rows[key][2]
+        assert re.search(r'S23 installs the matched-age (native )?engagement method', state), (key, state)
+        assert trace[key]['foundation'] == state == built[key], key
 
 # --- E112 ------------------------------------------------------------------------------------
 
