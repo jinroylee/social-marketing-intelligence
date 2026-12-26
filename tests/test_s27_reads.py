@@ -170,7 +170,37 @@ def test_e66_a_task_without_a_plan_is_not_available(live, stack, tmp_path):
             plan.check_steps(unknown, steps, actor)
 
 
-@pytest.mark.parametrize('damage', ["'\"text\"'", "'[]'", "jsonb_set(scope,'{discovery,query}','[]')", "jsonb_set(scope,'{supplementation_policy}','{}')"])
+@pytest.mark.parametrize('length', [64, 65, 100])
+@pytest.mark.parametrize('key', ['published_from', 'published_before'])
+def test_ac6_a_time_that_admission_accepts_is_compared_as_an_instant(live, key, length):
+    """S27-R1-C1: admission takes a time of at most 100 characters, in a proposed step and in the saved scope."""
+    start, zone = BROAD[key].removesuffix('+00:00') + '.', '+00:00'
+    value = start + '0' * (length - len(start) - len(zone)) + zone
+    assert len(value) == length
+    owner = live()
+    check = plans(owner).check_steps
+    usual, saved = owner.submit(), owner.submit('long', scope={key: value})
+    [scope] = [row['scope'] for row in query(owner, 'SELECT scope FROM acquisition_tasks WHERE id=%s', (saved,))]
+    assert scope['discovery'][key] == value
+    assert reasons(check(usual, steps_of(owner, usual, {key: value}), WORKER)) == [[], []]
+    assert reasons(check(saved, steps_of(owner, saved), WORKER)) == [[], []]
+    other = {key: value.replace('T00:00:00.0', 'T00:00:00.1')}
+    assert reasons(check(saved, steps_of(owner, saved, other), WORKER)) == [['step_window_not_approved'], []]
+
+
+@pytest.mark.parametrize('damage', [
+    "'\"text\"'", "'[]'", "jsonb_set(scope,'{discovery,query}','[]')", "jsonb_set(scope,'{supplementation_policy}','{}')",
+    # S27-R1-C2: a value that the admission validators of the owners refuse.
+    "jsonb_set(scope,'{discovery,query}','\"\"')", "jsonb_set(scope,'{discovery,subject_ids}','[]')",
+    "jsonb_set(scope,'{discovery,subject_ids}','[\"product:sunscreen\",\"product:sunscreen\"]')",
+    "jsonb_set(scope,'{discovery,published_before}','\"2026-09-30T00:00:00+00:00\"')", "jsonb_set(scope,'{discovery,extra}','1')",
+    "jsonb_set(scope,'{supplementation_policy,route}','\"\"')", "scope #- '{supplementation_policy,expected_information_value}'",
+    "jsonb_set(scope,'{supplementation_policy,field}','\"bio\"')", "jsonb_set(scope,'{supplementation_policy,extra}','1')",
+    "jsonb_set(scope,'{supplementation_policy}','5')", "jsonb_set(scope,'{profile_supplement,native_id}','\"bad\"')",
+    "scope #- '{profile_supplement,profile_url}'", "jsonb_set(scope,'{profile_supplement}','[]')",
+    "jsonb_set(scope,'{capability}','5')", "jsonb_set(scope,'{capability}','null')", "jsonb_set(scope,'{selection_policy}','5')",
+    "jsonb_set(scope,'{selection_policy}','{}')", "jsonb_set(scope,'{discovery_policy}','{\"max_capture_age_seconds\": 0}')",
+    "jsonb_set(scope,'{route_version}','\"\"')", "scope - 'route_version'"])
 def test_e206_a_scope_that_is_not_readable_is_not_available(live, damage):
     owner = live()
     task_id = owner.submit()
@@ -178,6 +208,27 @@ def test_e206_a_scope_that_is_not_readable_is_not_available(live, damage):
     execute(owner, f'UPDATE acquisition_tasks SET scope={damage}')  # noqa: S608 - a literal of this test
     with pytest.raises(EvidenceError, match='^acquisition_plan_not_available$'):
         plans(owner).check_steps(task_id, steps, WORKER)
+
+
+@pytest.mark.parametrize(('key', 'value'), [('max_requests', 101), ('max_pages', 101), ('max_records', 101), ('max_bytes', 10_485_761), ('max_requests', 0)])
+def test_e206_a_stored_limit_that_admission_refuses_is_not_available(live, key, value):
+    owner = live()
+    task_id = owner.submit()
+    steps = steps_of(owner, task_id)
+    execute(owner, 'UPDATE acquisition_tasks SET limits=limits||%s::jsonb', (json.dumps({key: value}),))
+    with pytest.raises(EvidenceError, match='^acquisition_plan_not_available$'):
+        plans(owner).check_steps(task_id, steps, WORKER)
+
+
+def test_ac6_a_scope_from_before_the_pins_is_readable(live):
+    """An absent capability, policy or target is not damage: an old task has no such member."""
+    owner = live()
+    task_id = owner.submit()
+    steps = steps_of(owner, task_id)
+    execute(owner, "UPDATE acquisition_tasks SET scope=scope-'capability'")
+    assert reasons(plans(owner).check_steps(task_id, steps, WORKER)) == [[], []]
+    execute(owner, "UPDATE acquisition_tasks SET scope=scope-'supplementation_policy'-'profile_supplement'")
+    assert reasons(plans(owner).check_steps(task_id, steps[:1], WORKER)) == [[]]
 
 
 def test_e207_each_actor_of_the_workspace_can_compare(live):
