@@ -230,7 +230,7 @@ def owner_sets() -> dict[str, set[str]]:
         'discovery.selection.': set(selection._CLOSED.values()),
         'discovery.trend.': {selection.TREND_UNKNOWN},
         # S16-R3-C6: `SupplementationPolicy.validate` accepts only the field `nickname`; the supplementation owner serves only the
-        # profile route (`smi_tasks/supplementation/__init__.py`), and any other route name reads as an unavailable capability.
+        # profile route (`smi_tasks/plans/`), and any other route name reads as an unavailable capability.
         'discovery.supplementationField.': {'nickname'},
         'discovery.supplementationRoute.': {'brightdata-tiktok-profile'},
     }
