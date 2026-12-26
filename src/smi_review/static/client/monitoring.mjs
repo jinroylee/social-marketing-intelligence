@@ -991,7 +991,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   const engagedBaseline = control('select', 'engagement_baseline_window_id', tr => tr.t('monitoring.engagement.baseline'), value => edit('engagement_baseline_window_id', value));
   const engagement = inputForm({name: 'engagement', kind: 'assessEngagement', title: tr => tr.t('monitoring.engagement.title'),
     action: tr => tr.t('monitoring.engagement.assess'), notes: [K.note(ASSESSMENT_NOTE.engagement, 'engagement')], fields: [engagedDetection, engagedBaseline],
-    needs: {action: 'assess_engagement', missing: data => data?.methods?.engagement?.state !== 'ready', configuration: tr => tr.t('monitoring.engagement.definitionRequired'),
+    needs: {action: 'assess_engagement', missing: data => data?.methods?.engagement?.state !== 'ready', configuration: tr => tr.t('monitoring.reason.engagement_definition_unconfigured'),
       unavailable: tr => tr.t('monitoring.engagement.unavailable')}});
   // The two list choices write the same input as the ID field next to them.
   detection.node.append(detectionList.node);
