@@ -498,6 +498,25 @@ def test_e127_the_number_form_in_mr8(stack, tmp_path):
     assert comparison['detection']['median_age_seconds'] == 3600
 
 
+def test_d11_the_maximum_ratio_reads_in_mr8(stack, tmp_path):
+    # S23-D11: the MR8 `ratio` reader admits 0 to 2×10^15, the maximum ratio of half-integer medians; `value` keeps 0 to 10^15.
+    env = Engagement(stack, tmp_path)
+    b = env.window('06:00', env.posts((0, 1), first=1))
+    w = env.window('07:00', env.posts((10**15, 10**15), first=101))
+    m1 = m1_of(env, definition=replace(D, minimum_sample_posts=2))
+    saved = assess(m1, w, b)
+    status, raw = m1._send('GET', '/assessments/engagement/' + saved['assessment_id'])
+    comparison = raw['data']['comparison']
+    assert status == 200 and raw['data']['outcome'] == 'significant_change'
+    assert (comparison['baseline']['value'], comparison['detection']['value']) == (0.5, 10**15)
+    assert comparison['ratio'] == 2 * 10**15 and type(comparison['ratio']) is int
+    from smi_review.monitoring_reads import engagement_comparison
+    for ratio, read in ((2 * 10**15, 2 * 10**15), (2e15, 2e15), (2 * 10**15 + 1, UNREADABLE), (-1, UNREADABLE), (float('inf'), UNREADABLE)):
+        assert engagement_comparison({**comparison, 'ratio': ratio})['ratio'] == read, ratio
+    side = {**comparison['detection'], 'value': 1.5e15}
+    assert engagement_comparison({**comparison, 'detection': side})['detection']['value'] == UNREADABLE
+
+
 # Engagement damage through the routes (AC3, AC6; G3 to G7): MC7 409 with no row, MR8 200 with a null comparison, never 503.
 
 DAMAGE = [
