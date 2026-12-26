@@ -1,6 +1,6 @@
 # S24 plan notes (implementor)
 
-Status: plan only. No product code, test or tool changed. Written at `e030a736` of this branch, with the installed code and control files read from coord `782dbb90`. The contract is `contracts/S24-contract.md`. It states the recommended option of each question below. No decision on S24 exists yet.
+Status: plan only. No product code, test or tool changed. Written at `e030a736` of this branch, with the installed code and control files read from coord `782dbb90`. The contract is `contracts/S24-contract.md`. Each question below has a decision now (`reviews/S24-constraints.md`). Section 11 lists the merge.
 
 I read the code. I ran no test for this plan, and I made no model call. Each statement about installed behaviour comes from the named file.
 
@@ -36,7 +36,7 @@ I read the code. I ran no test for this plan, and I made no model call. Each sta
 | S09, S02 | `COMPONENTS` (read only), `[monitoring]` in `settings.py`, `composition.py` |
 | Shared ports | `execute_request`, `generated_document`, `ResponsesRoute`, `ResponsesTransport`; `UsageAccounting`, `cost_codes.METER_FAILURE_REASONS` |
 
-Fakes: `Model` and `semantic(...)` in `tests/test_semantic_alerts.py`, the `semantic(...)` factory of `tests/test_s19_live_semantic.py`, and `FixtureResponsesTransport` in `smi_review.configuration.simulation`. The last one raises `fixture_schema_unavailable` for a semantic schema. The contract keeps that, so the simulated local mode offers no shift assessment (`model_ready` is false).
+Fakes: `Model` and `semantic(...)` in `tests/test_semantic_alerts.py`, the `semantic(...)` factory of `tests/test_s19_live_semantic.py`, and `FixtureResponsesTransport` in `smi_review.configuration.simulation`. The last one raises `fixture_schema_unavailable` for a semantic schema. The composed simulated pilot gives no model route to a semantic owner, so it offers no shift assessment (`model_ready` is false). The cause is the missing route and not the schema. Section 11 has the proof.
 
 ## 4. Routes and screen
 
@@ -204,3 +204,68 @@ IMPLEM-010 (all arguments and the owner lock before a write), -011 and -017 (one
 6. The context owner and M2.
 7. Client: reducers with their checkers first, then the views and the texts.
 8. Documents and AGENTS.md, then the counts by `git grep`.
+
+## 11. Gap merge
+
+Task S24-gapmerge, at head `944f68e8`. Inputs: `reviews/S24-constraints.md` (30 lines) and `reviews/S24-contract-gaps.md` (37 gaps, 13 questions, 18 items that a test could not use, 16 tests that the contract did not list). I changed only scratch files. I ran no test suite and no database command.
+
+### 11.1 Result
+
+The contract has 18 ACs and 155 rows. Rows E114 to E150 are G1 to G37 in order, one row for each gap. Rows E151 to E155 are new rows for section 3 and section 4 of the gap file. A script checked these facts: the row numbers have no hole, each gap and each AC has a row, each `E` and `T` reference exists, the prompt digest is that of the literal text, and the schema literal is valid JSON.
+
+### 11.2 Constraints that changed the contract
+
+| Constraint | Change |
+| --- | --- |
+| W02 | W02 is no source. AC16 has a row for decision 002 and a sentence for `docs/monitoring.md`. The ADR paragraphs stay, because tests compare them with the decision file |
+| S24-Q3, G1 | AC9: `increased` or `decreased`, and the key `direction` |
+| S24-Q6, G4 | AC13: a provisional note on each language |
+| G2 | The words "ambiguous and unresolved" in the definition, the method document, the documents and the catalogs |
+| G3 | AC10 says what "only" counts. AC15 names the owner sets |
+| G7 | AC6: one owner for each type error and for each null mismatch |
+| G13 | AC5: the route sizing. 200,000 bytes is measured: 40 judgments with 300 emoji each are 175,212 bytes in compact JSON. 4,000 tokens is an estimate |
+| G16 | AC5, "Fixture transport" (see 11.4) |
+| G20, G21, G23 | The post identity, one damage rule for `assess`, MR8 and IC1, and the meaning of the `baseline` check |
+| G26, G27, G28 | AC12: the candidate rule of the history point |
+| G30, G31 | AC8: `check_members` on read. AC9: the "cannot be read" sentence |
+
+The other constraint lines were in the contract already.
+
+### 11.3 The 18 items of section 3
+
+- Names: `semantic_shift_definition` and `monitoring_semantic_shift_definition` (AC1), the owner sets (AC15), the key prefix `monitoring.shift.` with six fixed texts (AC13), the recording script with its volatile keys (AC17), the checklist document (AC16, AC18).
+- Literals: the schema, the instructions and their digest (AC5), and the returned document of `assess` (AC3).
+- Test seams: `shift.validator.validate_coding` (E39), and two faults for E46.
+- AC14 refers to S20 F1 to F8 and R1 to R14. The restated table is gone. The checkers have numbers: the monitoring checker counts states (2,000,000 and 20,000,000) and the investigation checker counts transitions (3,000,000).
+- Rows: E2 names the right reads, E47 has its HTTP result, E55 has a seed helper, E91 is two rows (E91, E151), and AC18 outcome 5 has a server test (E155).
+
+### 11.4 Finding on S24-G16
+
+The decision says that MR2 offers the action with `FixtureResponsesTransport`. I ran both compositions with no database connection:
+
+| Composition | Route of the semantic owner | `model_ready` |
+| --- | --- | --- |
+| `compose()` with the simulated model (the pilot) | None | false, `model_route_unavailable` |
+| `ReviewApp` built directly with the same route and transport | the route | true |
+
+`composition.py:141` passes `semantic_model_enabled=model.mode != 'simulated'`, and `app.py:94` then removes the route. `docs/development.md:327` states the same. So the decision is true for an owner that has the route, and it is false for the composed pilot. The decision also says "as the controversy method does", and the controversy method is not offered there. The contract states both cases and needs a decision.
+
+### 11.5 Other differences from the gap file
+
+- G32 names database time. The recent owner decides an expiry by its own Python clock (`recent/snapshot.py`, `now`). E145 therefore moves that clock and tests both offsets of the process clock.
+- G6 and E34 use a depth of 100,000. Python 3.14 decodes 10,000 levels, and 3.12 and 3.13 do not. All three refuse 100,000.
+- G13 and G14: the stored reason of a meter failure is the cost owner code `synthetic_service_bound_violated`, not the transport code.
+- The rounding has no tie: I compared all pairs of the 129 possible shares.
+
+### 11.6 Existing tests that neither the contract nor the gap file listed
+
+I traced each changed count, literal and list with `git grep` in this tree and in coord `1ebc1cc2`.
+
+- Four edits are necessary, and S24-Q0 does not approve them: T14 (five more pins of the table count), T15 (the M1 route count in `test_s20_docs.py`), T16 (the count of 503 reasons) and T17 (the heading list of `docs/monitoring.md`).
+- S23 reaches the same pins first, and the T table of its contract does not list them. The coordinator can pass this to the writer of S23.
+- `tests/test_s19_live_volume.py:449` lets the text `live-page-v1` occur only in files of `alerts/` and `semantic/`. A version literal in `semantic/shift/` would fail it. The contract puts both literals in `semantic/codes.py`, so no edit is necessary. The package `engagement/` of S23 has the same problem.
+- `tests/conftest.py`, `pyproject.toml` and the cost code scan need no edit: the new package uses the clock of the recent owner and one shared classification function.
+
+### 11.7 Tree
+
+The ticket says that S22, S23 and S26 code is not in this tree. S26 code is in it. S22 code is on coord only, and S23 has no code yet. I read the S20, S22 and S23 contracts, and I searched coord for S22 interface names and test pins.
