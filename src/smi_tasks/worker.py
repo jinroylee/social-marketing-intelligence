@@ -66,7 +66,9 @@ class _ControlledCollector:
         identity = hashlib.sha256(json.dumps(checkpoint, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         live = manifest['adapter'] == LIVE_ROUTE
         if live:
-            self.collector.require_available(manifest, checkpoint)
+            self.collector.require_available(manifest)
+            self.collector.check_checkpoint(checkpoint)
+            self.collector.require_due(checkpoint)
             if self.schedule_context and checkpoint.get('phase', 'start') == 'start':
                 # A pending snapshot already has a paid dispatch identity. Its GET
                 # recovery remains metered; only new POST work stops at this cap.

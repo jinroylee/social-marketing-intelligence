@@ -20,7 +20,7 @@ TASK_FAILURE_CODES = frozenset({'normalization_failed', 'source_unavailable', 'i
     'processing_not_permitted', 'record_limit_reached', 'request_limit_reached', 'byte_limit_reached',
     'incomplete_input', 'publication_support_unavailable', 'publication_request_conflict',
     'ingested_support_not_found', 'evidence_unavailable', 'replay_unavailable', 'unsupported_task_route',
-    'discovery_selection_unassessable', 'supplementary_source_failure', 'provider_snapshot_failed',
+    'discovery_selection_unassessable', 'invalid_discovery_checkpoint', 'supplementary_source_failure', 'provider_snapshot_failed',
     'provider_snapshot_canceled', 'provider_snapshot_pending_limit',
     'invalid_interpretation_support', 'invalid_interpretation_value', 'invalid_interpretation_caption',
     'interpretation_selection_limit', 'knowledge_support_changed', 'knowledge_preparation_method_changed',

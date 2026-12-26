@@ -25,7 +25,7 @@ const PHASES = ['accepted', 'snapshot', 'collecting', 'resumed', 'evidence_commi
   'publication_prepared', 'interpretation_prepared', 'publication_committed', 'completed'];
 const STATES = ['failed', 'completed_usable', 'completed_partial', 'completed_no_update', 'waiting', 'queued', 'recoverable', 'published',
   'retrieved_not_usable', 'running'];
-const CODES = ['byte_limit_reached', 'discovery_selection_unassessable', 'evidence_unavailable', 'incomplete_input', 'ingested_support_not_found',
+const CODES = ['byte_limit_reached', 'discovery_selection_unassessable', 'invalid_discovery_checkpoint', 'evidence_unavailable', 'incomplete_input', 'ingested_support_not_found',
   'input_changed', 'interpretation_selection_limit', 'invalid_interpretation_caption', 'invalid_interpretation_support', 'invalid_interpretation_value',
   'knowledge_preparation_method_changed', 'knowledge_preparation_request_conflict', 'knowledge_support_changed', 'normalization_failed',
   'offline_input_unavailable', 'processing_not_permitted', 'provider_snapshot_canceled', 'provider_snapshot_failed', 'provider_snapshot_pending_limit',

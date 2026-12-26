@@ -16,7 +16,7 @@ from ..selection import (OUTSIDE_QUERY_SCOPE, Candidate, count, rank_inputs, val
 from ...contracts import RawObservation, RunLimits, ExternalKey, FieldCandidate, MetricCandidate, NormalizedBatch, ObservationDraft, SourcePolicy, SourceReference
 
 from ...contracts import CollectedBatch
-from ...evidence import EvidenceError
+from ...evidence import CollectionFailure, EvidenceError
 from smi_ingestion import codes as wait_codes
 
 ROUTE = 'brightdata-tiktok-keyword'
@@ -72,7 +72,7 @@ class TikTokKeywordCollector:
         self.cost_configured = cost_configured
         self.clock = clock or (lambda: datetime.now(timezone.utc))
 
-    def require_available(self, manifest: dict[str, Any], checkpoint: dict[str, Any] | None = None) -> None:
+    def require_available(self, manifest: dict[str, Any]) -> None:
         """Keep source-use policy independent of credential/transport access."""
         reason = self.config.unavailable_reason()
         if reason:
@@ -86,18 +86,39 @@ class TikTokKeywordCollector:
                 raise LiveDiscoveryUnavailable('source_policy_disallows_discovery')
         if not self.cost_configured:
             raise LiveDiscoveryUnavailable('live_discovery_cost_configuration_required')
-        if checkpoint and checkpoint.get('not_before'):
-            due = parse_time(checkpoint['not_before'])
-            if due is None:
-                raise EvidenceError('invalid_discovery_checkpoint')
-            if self.clock() < due:
-                raise LiveDiscoveryUnavailable('provider_retry_not_due', retry_not_before=due.isoformat())
+
+    @staticmethod
+    def check_checkpoint(checkpoint: Any) -> None:
+        """Refuse a checkpoint that holds the selection of a finished response but no finished phase.
+
+        The run keeps such a frontier after a failed payload save. The paid response is gone, so a resume must not
+        send the request again. The presence of the member decides, whatever its value is. The refusal keeps the
+        checkpoint as the frontier of the run and ends its wait.
+        """
+        if not isinstance(checkpoint, dict):
+            raise EvidenceError('invalid_discovery_checkpoint')
+        if 'selection' in checkpoint and checkpoint.get('phase') in (None, 'start', 'progress', 'download'):
+            raise CollectionFailure('invalid_discovery_checkpoint', checkpoint)
+
+    def require_due(self, checkpoint: dict[str, Any]) -> None:
+        """Wait until the retry time that the provider gave; a value that is not a time refuses the checkpoint."""
+        value = checkpoint.get('not_before')
+        if value is None:
+            return
+        try:
+            due = parse_time(value)
+        except (EvidenceError, AttributeError, TypeError, ValueError, OverflowError):
+            due = None
+        if due is None:
+            raise CollectionFailure('invalid_discovery_checkpoint', checkpoint)
+        if self.clock() < due:
+            raise LiveDiscoveryUnavailable('provider_retry_not_due', retry_not_before=due.isoformat())
 
     def collect(self, manifest: dict[str, Any], checkpoint: dict[str, Any], limits: RunLimits) -> CollectedBatch:
         """Perform one bounded HTTPS attempt or reopen the saved snapshot phase."""
-        if not isinstance(checkpoint, dict):
-            raise EvidenceError('invalid_discovery_checkpoint')
-        self.require_available(manifest, checkpoint)
+        self.require_available(manifest)
+        self.check_checkpoint(checkpoint)
+        self.require_due(checkpoint)
         phase = checkpoint.get('phase', 'start')
         if phase not in {'start', 'progress', 'download'}:
             raise EvidenceError('invalid_discovery_checkpoint')

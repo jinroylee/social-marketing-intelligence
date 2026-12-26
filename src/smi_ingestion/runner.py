@@ -179,6 +179,8 @@ class IngestionRunner:
         ``policy_version`` pins canonical processing independently of the actual
         mapper software. It applies to new/pending observations, not already
         applied observations in this run.
+        An ``OSError`` of a payload save propagates after the run keeps the
+        frontier of its batch; it adds no issue.
         """
         if not isinstance(policy_version, str) or not policy_version.strip() or len(policy_version) > 100:
             raise EvidenceError('invalid_processing_policy_version')
@@ -254,6 +256,13 @@ class IngestionRunner:
                         if observation is not None:
                             self.evidence.discard_uncommitted(observation)
                         raise
+                except OSError:
+                    # The payload root failed. Keep the frontier of the batch, so a terminal failure can name each
+                    # record that was not collected; the caller gets the same error.
+                    if batch.frontier is not None:
+                        with _transaction(transaction, 'collection_failed') as connection:
+                            self.evidence.advance(run_id, batch.frontier, complete=False, connection=connection)
+                    raise
                 except EvidenceError as error:
                     with _transaction(transaction, 'collection_failed') as connection:
                         if batch.frontier is not None:

@@ -87,7 +87,7 @@ def test_e137_a_failed_save_without_a_selection_policy_keeps_its_result(stack, t
     with readonly_after(0, evidence.root) as observe:
         done = work(tasks, evidence, task_id, before_commit=observe)
     assert (done['status'], done['failure']['code']) == ('failed', 'offline_input_unavailable')
-    assert done['selection'] == {'status': 'source_response_order'}
+    assert done['selection']['status'] == 'source_response_order'
     assert query(tasks, 'SELECT code FROM ingestion_issues') == []
 
 
