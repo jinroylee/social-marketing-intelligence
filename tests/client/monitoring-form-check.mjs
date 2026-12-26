@@ -20,6 +20,10 @@
  * The default profile has no other bound than its depth. `DEEP` gives the largest number of some events in one sequence, so that the
  * deep profile can explore every order of the remaining events to depth 12.
  *
+ * S23: `assessEngagement` is a command of topic `a` as `assessVolume` is, with its own selected detection window. Only topic `a` has the
+ * action `assess_engagement`, so the control table of topic `b` shows that the reducer offers the control only with its action. Each
+ * command effect must name a kind of `KINDS`.
+ *
  * The integer field `cadence_minutes` carries every edit: 60 is stored at the start, 30 is an edit, 45 comes from the second writer,
  * and the text `0` is a field error.
  */
@@ -32,10 +36,11 @@ const BASE = {query: 'q', cadence_minutes: 60, window_minutes: 120, max_records:
 const settings = cadence => ({...BASE, cadence_minutes: cadence});
 const SAVED = new Map([60, 30, 45, '0'].map(cadence => [cadence, Object.freeze(settings(cadence))]));
 const VERSION_CONFLICT = 'monitoring_topic_version_conflict';
-const REQUESTING = {save: 'save', confirmActivation: 'activate', pause: 'pause', collect: 'collect', assessVolume: 'assessVolume', assessControversy: 'assessControversy'};
+const REQUESTING = {save: 'save', confirmActivation: 'activate', pause: 'pause', collect: 'collect', assessVolume: 'assessVolume', assessEngagement: 'assessEngagement',
+  assessControversy: 'assessControversy'};
 const PROVABLE = ['save', 'activate', 'pause'];
 const ALL_CONTROLS = ['edit', 'save', 'loadCurrent', 'keepMine', 'reload', 'openExisting', 'openActivation', 'confirmActivation', 'cancelActivation',
-  'pause', 'collect', 'assessVolume', 'assessControversy', 'resend', 'checkSaved', 'discardUncertain'];
+  'pause', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy', 'resend', 'checkSaved', 'discardUncertain'];
 export const ALPHABET = Object.freeze(['editDifferent', 'editEqual', 'editInvalid', 'editInput', 'editKey', ...ALL_CONTROLS.filter(name => name !== 'edit'),
   'accepted', 'duplicate', 'refused', 'conflict', 'lostRequest', 'lostResponse', 'loaded', 'loadedOlder', 'loadedMissing', 'readFailed', 'timerRead',
   'openTopic', 'leaveTopic', 'localeChanged', 'writerRevision', 'writerActivation', 'writerPause', 'writerCreate',
@@ -52,7 +57,7 @@ export const LATE_ORDERS = Object.freeze({
 /** The event budget of the deep profile (depth 12): a sequence holds each of these events at most this number of times. An event with 0
  * occurs in the default profile only; it changes no fact that the other events of a long sequence need. */
 export const DEEP = Object.freeze({openTopic: 1, leaveTopic: 1, timerRead: 1, editDifferent: 1, editEqual: 0, editInvalid: 0, editInput: 0, editKey: 1,
-  collect: 0, assessVolume: 0, assessControversy: 0, refused: 1, readFailed: 1, lostRequest: 1, lostResponse: 1, writerRevision: 1, writerActivation: 1,
+  collect: 0, assessVolume: 0, assessEngagement: 0, assessControversy: 0, refused: 1, readFailed: 1, lostRequest: 1, lostResponse: 1, writerRevision: 1, writerActivation: 1,
   writerPause: 1, writerCreate: 1, loadedOlder: 1, cancelActivation: 0, resend: 1, reload: 1, save: 2, openActivation: 1, confirmActivation: 1, pause: 1,
   checkSaved: 1, loadCurrent: 1, keepMine: 1, discardUncertain: 1, openExisting: 1});
 
@@ -63,8 +68,9 @@ function ownerRead(server, topic) {
   const row = server[topic];
   if (row === undefined) return null;
   const active = row.activations.find(item => item.enabled);
+  // S23: only topic `a` offers the engagement assessment, so the control table also checks a topic without that offer.
   const allowed = [...(row.version < LIMIT ? ['configure_topic'] : []), ...(active ? ['pause_topic'] : ['activate_topic']), 'collect_offline', 'assess_volume',
-    'assess_controversy'];
+    ...(topic === 'a' ? ['assess_engagement'] : []), 'assess_controversy'];
   return {version: row.version, settings: SAVED.get(row.cadence), allowed, suggested: `end-${row.activations.length % 3}`,
     activation: active ? {id: active.id, version: active.version, at: 't'} : null, revisions: row.revisions, activations: row.activations};
 }
@@ -128,7 +134,7 @@ function table(o, topic) {
   if (dirty(o, topic)) list.push('loadCurrent');
   if (can('activate_topic')) list.push('openActivation');
   if (can('pause_topic')) list.push('pause');
-  return [...list, 'collect', 'assessVolume', 'assessControversy'];
+  return [...list, 'collect', 'assessVolume', ...(can('assess_engagement') ? ['assessEngagement'] : []), 'assessControversy'];
 }
 
 class Oracle {
@@ -273,6 +279,7 @@ const ORACLE = {
   },
   // Only topic `a` has selected windows; a form with no selected window sends nothing.
   assessVolume(o, {topic, requestId: id}) { if (topic === 'a') o.start(topic, 'assessVolume', id, {request_id: id, payload: {detection_window_id: 'd', baseline_window_id: null}}); },
+  assessEngagement(o, {topic, requestId: id}) { if (topic === 'a') o.start(topic, 'assessEngagement', id, {request_id: id, payload: {detection_window_id: 'd', baseline_window_id: null}}); },
   assessControversy(o, {topic, requestId: id}) { if (topic === 'a') o.start(topic, 'assessControversy', id, {request_id: id, payload: {window_id: 'w'}}); },
   resend(o, {topic}) {
     const {checked, ...command} = o.topics[topic].unknown;
@@ -357,7 +364,7 @@ function keyOf(w) {
 }
 
 export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly = false, most = {}} = {}) {
-  const {initialMonitoring, reduceMonitoring, offers} = form;
+  const {initialMonitoring, reduceMonitoring, offers, KINDS} = form;
   const started = process.hrtime.bigint();
   const violations = {}, paths = {}, seen = new Set();
   let transitions = 0;
@@ -392,6 +399,7 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
     if (!same(effects, oracle.effects)) fail(`${rule}: the effects of ${event.type} are wrong`);
     for (const effect of effects) {
       if (effect.kind === 'command') {
+        if (!KINDS.includes(effect.command)) fail(`R11: the command ${effect.command} is not one of KINDS`);
         if (w.net.some(item => item.kind === 'command' && item.topic === effect.topic)) fail('R3: two commands of one topic are in flight');
         w.net = [...w.net, effect];
       } else if (effect.kind === 'read') w.net = [...w.net, {kind: 'read', topic: effect.topic, seq: effect.seq, from: w.server, timer: false}];
@@ -440,7 +448,7 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
       }
       for (const name of ALL_CONTROLS) {
         // Topic `b` shows the isolation of the topics (R9): its commands are the save and the pause.
-        if (name === 'edit' || !offer[name] || open === 'b' && ['openActivation', 'collect', 'assessVolume', 'assessControversy'].includes(name)) continue;
+        if (name === 'edit' || !offer[name] || open === 'b' && ['openActivation', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy'].includes(name)) continue;
         act(name, next => ({type: name, topic: open, requestId: name in REQUESTING || name === 'keepMine' ? id(next) : undefined}));
       }
       act('leaveTopic', () => ({type: 'leaveTopic', topic: open}));
@@ -494,7 +502,7 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
       dispatch(w, {type: 'readStarted', topic}, 'timerRead');
       dispatch(w, {type: 'loaded', topic, seq: w.st.next_seq, read: ownerRead(w.server, topic)}, 'loaded');
     }
-    for (const [field, value] of [['detection_window_id', 'd'], ['window_id', 'w']]) w.st = freeze(reduceMonitoring(w.st, {type: 'edit', topic: 'a', field, value}).state);
+    for (const [field, value] of [['detection_window_id', 'd'], ['engagement_detection_window_id', 'd'], ['window_id', 'w']]) w.st = freeze(reduceMonitoring(w.st, {type: 'edit', topic: 'a', field, value}).state);
     dispatch(w, {type: 'openTopic', topic: 'a'}, 'openTopic');
     return w;
   }
