@@ -446,7 +446,7 @@ def test_r69_no_source_construction_passes_method_version():
     assert {'smi_review/app.py', 'smi_monitoring/context/store.py', 'smi_monitoring/store.py', 'smi_review/quality/store.py'} <= set(calls)
     for path in root.rglob('*.py'):
         text = path.read_text()
-        assert 'live-page-v1' not in text or path.parts[-3:-1] in {('smi_monitoring', 'alerts'), ('smi_monitoring', 'semantic')}, path
+        assert 'live-page-v1' not in text or path.parts[-3:-1] in {('smi_monitoring', 'alerts'), ('smi_monitoring', 'semantic'), ('smi_monitoring', 'engagement')}, path
 
 
 def review_app(stack, recent, **kwargs):

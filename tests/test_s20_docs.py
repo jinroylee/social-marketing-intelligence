@@ -124,7 +124,7 @@ def test_e52_each_number_in_the_changed_docs_equals_the_code():
     text = section(REVIEW, M1_HEADING)
     stub: Any = object()
     routes = MonitoringReads(stub, stub, stub, stub, stub, lambda: OPERATOR, monitoring_operator=False).routes()
-    assert f'serves the {len(routes)} routes below' in text and len(routes) == 15
+    assert f'serves the {len(routes)} routes below' in text and len(routes) == 16
     assert f'`M1_REASONS` ({len(M1_REASONS)} codes)' in text and len(M1_REASONS) == 53
     listed = re.findall(r'`([a-z_0-9]+)`', '\n'.join(line for line in subsection('M1 reasons').splitlines() if line.startswith('- ')))
     kinds = {'not_found', 'conflict', 'invalid_request', 'configuration_required', 'expected_head', 'current_head'}
@@ -135,7 +135,7 @@ def test_e52_each_number_in_the_changed_docs_equals_the_code():
         assert phrase in text, phrase
     installed = {name.lower() for path in (ROOT / 'src').rglob('*.sql')
                  for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+(\w+)', path.read_text(encoding='utf-8'), re.I)}
-    assert len(installed) == 98 and f'all {len(installed)} installed tables' in read('docs/data-model.md')
+    assert len(installed) == 101 and f'all {len(installed)} installed tables' in read('docs/data-model.md')
 
 
 # --- Review round 1 (S20-R1) -----------------------------------------------------------------

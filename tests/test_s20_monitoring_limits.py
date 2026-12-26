@@ -200,7 +200,7 @@ def test_e64_the_application_starts_with_no_connection():
             raise AssertionError('a connection at start')
     database: Any = Unused()
     app = ReviewApp(database, OPERATOR.actor_id, monitoring_operator=True)
-    assert sum(route.pattern.startswith('/monitoring/') for route in app.api.routes) == 22
+    assert sum(route.pattern.startswith('/monitoring/') for route in app.api.routes) == 23
 
 
 def test_e79_the_app_serves_the_routes_and_refuses_a_foreign_request_before_the_body(stack, tmp_path):

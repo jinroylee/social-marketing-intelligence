@@ -100,7 +100,7 @@ def test_e36_each_count_in_the_documents_equals_the_code():
     # 98 installed tables: S22 adds no table.
     installed = {name.lower() for path in (ROOT / 'src').rglob('*.sql')
                  for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+(\w+)', path.read_text(encoding='utf-8'), re.I)}
-    assert len(installed) == 98 and 'all 98 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
+    assert len(installed) == 101 and 'all 101 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
 
 
 # --- E37 --------------------------------------------------------------------------------------
