@@ -411,13 +411,21 @@ def reference(number=1, observation=None, **changes):
             **changes}
 
 
-@pytest.mark.parametrize('case', ['101 entries', '20000 entries', 'repeated observation', 'other workspace', 'assertion ID'])
+@pytest.mark.parametrize('case', ['101 entries', '20000 entries', 'repeated observation', 'other workspace', 'assertion ID', 'unknown assertion',
+                                  'unknown metric', 'assertion of another derivation', 'one unknown of two', 'repeated assertion', 'no ID'])
 def test_e197_a_damaged_support_list_hides_the_two_counts(live, case):
     owner = live()
     done = owner.run()
-    [own] = step(done, 2)['support']['collected']
+    [own], [broad] = (step(done, number)['support']['collected'] for number in (2, 1))
+    unknown = str(uuid.UUID(int=123))
     support = {'101 entries': [reference(n) for n in range(101)], '20000 entries': [reference(n) for n in range(20_000)],
-               'repeated observation': [own, own], 'other workspace': [reference()], 'assertion ID': [{**own, 'assertion_ids': ['x']}]}[case]
+               'repeated observation': [own, own], 'other workspace': [reference()], 'assertion ID': [{**own, 'assertion_ids': ['x']}],
+               # S27-R1-C3: a reference is its four members, so each ID must belong to the named derivation.
+               'unknown assertion': [{**own, 'assertion_ids': [unknown]}], 'unknown metric': [{**own, 'metric_ids': [unknown]}],
+               'assertion of another derivation': [{**own, 'assertion_ids': broad['assertion_ids'][:1]}],
+               'one unknown of two': [{**own, 'assertion_ids': [*own['assertion_ids'], unknown]}],
+               'repeated assertion': [{**own, 'assertion_ids': own['assertion_ids'][:1] * 2}],
+               'no ID': [{**own, 'assertion_ids': [], 'metric_ids': []}]}[case]
     damaged = json.dumps({'basis': [], 'matched': [], 'collected': support})
     execute(owner, 'UPDATE acquisition_plan_steps SET support=%s::jsonb WHERE number=2', (damaged,))
     execute(owner, "UPDATE acquisition_plan_decisions SET support=%s::jsonb WHERE step_number=2 AND state='completed'", (damaged,))
@@ -434,6 +442,34 @@ def test_e197_a_damaged_support_list_hides_the_two_counts(live, case):
     execute(owner, 'UPDATE acquisition_tasks SET supplementation=%s::jsonb', (json.dumps({'state': 'completed', 'reason': 'field_observed', 'support': support}),))
     [legacy] = plan_of(owner, done['task_id'])[1]['steps']
     assert (legacy['state'], legacy['support_count'], legacy['available_count']) == ('completed', UNREADABLE, UNREADABLE)
+
+
+@pytest.mark.parametrize('damaged', ['step', 'decision'])
+def test_e197_a_good_reference_does_not_hide_a_damaged_one_of_the_same_pair(live, damaged):
+    """S27-R1-C3: one read checks each reference with its own IDs, also when the observation and the derivation are equal."""
+    owner = live()
+    done = owner.run()
+    [own] = step(done, 2)['support']['collected']
+    bad = json.dumps({'basis': [], 'matched': [], 'collected': [{**own, 'assertion_ids': [str(uuid.UUID(int=123))]}]})
+    good = json.dumps({'basis': [], 'matched': [], 'collected': [own]})
+    execute(owner, 'UPDATE acquisition_plan_steps SET support=%s::jsonb WHERE number=2', (bad if damaged == 'step' else good,))
+    execute(owner, "UPDATE acquisition_plan_decisions SET support=%s::jsonb WHERE step_number=2 AND state='completed'", (bad if damaged == 'decision' else good,))
+    read, status = plan_of(owner, done['task_id'])
+    [decision] = [d for d in read['decisions'] if (d['step_number'], d['state']) == (2, 'completed')]
+    assert (read['steps'][1]['support'] == UNREADABLE, decision['support'] == UNREADABLE) == (damaged == 'step', damaged == 'decision')
+    assert status['steps'][1]['available_count'] == (UNREADABLE if damaged == 'step' else 1)
+
+
+@pytest.mark.parametrize('member', ['basis', 'matched', 'collected'])
+def test_e197_each_list_of_a_support_value_is_checked(live, member):
+    owner = live()
+    done = owner.run()
+    support = step(done, 2)['support']
+    [own] = support['collected']
+    execute(owner, 'UPDATE acquisition_plan_steps SET support=%s::jsonb WHERE number=2',
+            (json.dumps({**support, member: [{**own, 'metric_ids': [str(uuid.UUID(int=123))]}]}),))
+    found = plan_of(owner, done['task_id'])[0]['steps'][1]
+    assert (found['support'], found['support_count'], found['available_count'], found['state']) == (UNREADABLE,) * 3 + ('completed',)
 
 
 def test_e196_one_read_is_one_snapshot(live):
