@@ -8,7 +8,7 @@
  "result": "/Users/makinarocks/smi-h2/outputs/review/700055619f034636a857eefb634630e0/dispatches/S16-r4-review/result.md",
  "terminal": {
   "agent": "codex",
-  "handle": "t84",
+  "handle": "t88",
   "where": "smi / Reviewer"
  },
  "database_label": "review",
