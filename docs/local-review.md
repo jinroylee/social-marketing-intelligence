@@ -562,7 +562,7 @@ Task details show the retrieval history of discovery, the freshness and policy a
 
 The [live keyword route](source-integrations.md#bounded-live-tiktok-keyword-discovery) needs `--enable-live-discovery` on the trusted server before a proposal save or a new task submission. This flag controls admission only. The separate worker still needs the operation, source-use, credential and cost gates. The existing navigation of tasks, history and publications does not read a manifest at app construction, and it continues to work after source inputs are removed. Live pages separate provider fields and unknown capture and final charges from synthetic fixture data. Browser fields cannot enable execution.
 
-The live proposal form, if configured, can include one exact profile URL or native ID for nickname supplementation. Before human approval, the review shows the pinned policy for the field and the value. Form fields cannot give runtime profile authorization, and they cannot select another field or route. Task detail shows the durable selection or stop reason, the known source outcome and the current health of supplementary support, separately from historical results. T1 shows the owner state, decision and reason through `task.*` catalog text, and the current and available support counts. The source outcome shows as the state and the reason (`completed` with `field_observed` or `field_still_unknown`, `stopped` with `source_failure`). Publication pages keep separate namespaces, nickname support and explicit unknown profile attributes and equivalence. See [the bounded contract](tasks.md#one-missing-profile-nickname).
+The live proposal form, if configured, can include one exact profile URL or native ID for nickname supplementation. Before human approval, the review shows the pinned policy for the field and the value. Form fields cannot give runtime profile authorization, and they cannot select another field or route. T1 shows the decision, the reason and the present support counts of each step in the section "Acquisition plan". Publication pages keep separate namespaces, nickname support and explicit unknown profile attributes and equivalence. See [the bounded contract](tasks.md#one-missing-profile-nickname).
 
 ## Free-form KB questions and exact supported findings
 
@@ -1023,7 +1023,7 @@ All routes are GET routes under `/api/v1`. They use the S04 and S10 transport ru
 The `data` keys are:
 
 - TR1: `tasks` (each `{task_id, origin, campaign_id, state, status, outcome, submitted_at, finished_at}`) and `next_cursor` (a task ID or null).
-- TR2: the task facts, `state`, `execution`, `failure`, `waiting`, `historical_coverage`, at most 20 `attempts` and 20 `publication_ids` with their counts and truncated flags, `completion`, `head` and the parity keys of the retired task page.
+- TR2: the task facts, `state`, `execution`, `failure`, `waiting`, `historical_coverage`, at most 20 `attempts` and 20 `publication_ids` with their counts and truncated flags, `completion`, `head`, `plan` and the other parity keys of the retired task page. `plan` is null for a supplied-reference task. Otherwise it is the source-free [acquisition plan](tasks.md#acquisition-plans).
 - TR3: `events`, `cursor`, `head`, `removed_through` and `reset` (null or `{oldest_sequence}`).
 - TR4: `task_id`, `authority`, `limits`, `stages`, at most 20 `attempts` and 20 `publications`, at most 100 `support` items with `support_count`, `support_visible`, `support_truncated` and `support_restricted`, the counts and truncated flags of the other lists, `costs_href` and `include_synthetic`.
 
@@ -1060,6 +1060,15 @@ T1 has this element text contract:
 - `[data-task-event]`: one element for each event, with `data-sequence`. Its children are `[data-phase]` (`task.phase.*`), `[data-time]` (`recorded_at`, or `task.timeline.timeUnknown` when it is null), `[data-code]` (`task.code.*`, absent when `code` is null) and `[data-publication]` (the publication ID, absent when null). An unknown phase or code shows `task.phase.unknown` or `task.code.unknown`.
 - `[data-task-facts]`: the facts of TR2 and TR4, each in `[data-fact="<key>"]` with a `task.fact.*` label. The values of `status`, `outcome`, `origin`, `execution` and `progress` show the `task.lifecycle.*`, `task.outcome.*`, `task.origin.*`, `task.execution.*` and `task.phase.*` text. `progress` shows the `task.lifecycle.*` text for the status fallback of an empty stored progress. The `data-value` attribute keeps the code. A code that the client does not know shows the `unknown` entry of its first map (`task.phase.unknown` for `progress`), else `task.value.unknown`, never the code.
 - The inspector stage lines show the `task.stage.*` text, and the completion stage the `task.outcome.*` text, with the code in `data-value`.
+
+The section "Acquisition plan" (`[data-task-plan]`, S27) comes after the daily allowance. A null plan has no section. Its attributes are:
+
+- `data-plan-state` holds the plan state. The first line of the section gives its text.
+- `[data-plan-step="1"]` and `[data-plan-step="2"]` hold the steps in order.
+- `[data-plan-field="<name>"]` in a step holds one member of TR2. A nested member has the name `<member>.<key>`, for example `estimate.expected`.
+- `[data-plan-statement="<item>"]` holds one of the ten items of the result statement of a finished task.
+
+The texts say that the value is an operator estimate and that the final charge is unknown. The section adds no command, timer or read.
 
 Each value of T1 and of the `task_lineage` inspector shows through one display function, `taskDisplay` of `catalogs.mjs`, with its entry in the display schema `TASK_DISPLAY` (R3-C1). The schema has the roots `list` (a TR1 row), `task` (TR2), `event` (a TR3 event) and `lineage` (TR4). It declares each wire key whose value the screen shows as text. A key that the screen uses only as an attribute, a link, a page cursor or a condition is not in the schema; `tests/test_task_parity.py` lists these keys in one literal and checks the real reads against the schema and that list. The schema declares each leaf with one of these kinds:
 

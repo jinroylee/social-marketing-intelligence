@@ -211,6 +211,8 @@ To prepare again explicitly after evidence permissions recover, or when another 
 
 `KnowledgeStore.reconcile(dataset_id, actor)` removes retained `value` and `excerpt` copies when their observation no longer permits retention. This includes expiry and revocation. Reads and preparation start reconciliation automatically.
 
+`KnowledgeStore.reconcile_support_runs(actor, include_synthetic=False, limit=None)` does the same for the copies of task-built runs, which have no dataset. It reads the current policy of each supported observation in pages of 500 observations, with one transaction for each page. It purges at most `limit` copies and returns the number of purged copies. A second call returns 0. The run, its support IDs and the publication membership stay.
+
 Operators can reconcile explicitly after policy changes. Permitted dependency and audit metadata stays. A restoration of permission or a retry of the same request does not reconstruct purged values. Explicitly new work uses a new preparation request ID and checks the current permissions again.
 
 This is synchronous reconciliation during knowledge operations. It is not an autonomous cleanup worker. The source evidence store still owns the cleanup of raw payloads. Canonical source values and input files that the operator manages keep their lifecycle, which other documents describe separately. Future campaign reasons and caches must take part through their own dependency tracking.
@@ -314,7 +316,10 @@ uv run smi-ingest search-knowledge --text APRILSKIN --platform tiktok --max-age-
 uv run smi-ingest inspect-query RESULT_ID
 uv run smi-ingest review-packet RUN_ID
 uv run smi-ingest reconcile-knowledge jp-kbeauty-tiktok-public-video-sample-2026-10-05
+uv run smi-ingest reconcile-knowledge --task-runs --limit 500
 ```
+
+`reconcile-knowledge` needs a dataset ID or `--task-runs`, and not both. `--limit` works only with `--task-runs` and takes 1 to 10000.
 
 Use the `run_id` that preparation returns. Synthetic input needs the explicit `--include-synthetic` flag. All actions keep the trusted local workspace and actor context. These commands prepare knowledge. They do not prepare a campaign or a confirmed shortlist.
 

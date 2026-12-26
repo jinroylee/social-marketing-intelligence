@@ -24,7 +24,7 @@ These modules own the physical schemas:
 
 A campaign is a marketing effort in which a brand asks creators to promote a product. In this system, a campaign is an internal planning record that a marketer (the end user) creates. A creator is a person, group or organization that publishes content on social platforms. Monitoring (market monitoring) is the continuous observation of public social media evidence about a market. Monitoring is independent of campaigns. The [glossary](../GLOSSARY.md) gives the full definitions of these terms.
 
-The diagrams cover all 98 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
+The diagrams cover all 101 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
 
 ```mermaid
 erDiagram
@@ -1127,6 +1127,9 @@ erDiagram
     acquisition_tasks ||--o{ task_progress_events : reports
     acquisition_attempts o|--o{ task_progress_events : attempts
     acquisition_tasks ||--o| discovery_history : explains_avoidance
+    acquisition_tasks ||--o{ acquisition_plans : plans
+    acquisition_plans ||--|{ acquisition_plan_steps : orders
+    acquisition_plan_steps ||--|{ acquisition_plan_decisions : decides
     discovery_history o|--o{ discovery_history : cites_prior_retrieval
     knowledge_publications o|--o{ discovery_history : identifies_usable_basis
     discovery_history {
@@ -1218,6 +1221,54 @@ erDiagram
         text failure_code
         timestamptz submitted_at
         timestamptz finished_at
+    }
+    acquisition_plans {
+        uuid id PK
+        text workspace_id
+        uuid task_id FK
+        int revision
+        text method_version
+        text scope_digest
+        jsonb capability
+        jsonb selection_policy
+        jsonb value_policy
+        text recorded_by
+        text actor_kind
+        timestamptz created_at
+    }
+    acquisition_plan_steps {
+        uuid plan_id PK, FK
+        int number PK
+        text kind
+        text route
+        text purpose
+        text field
+        jsonb target
+        text state
+        text reason
+        text stop_class
+        text source_outcome
+        text field_state
+        jsonb estimate
+        jsonb bounds
+        jsonb avoidance
+        jsonb support
+        text operation_id
+        timestamptz updated_at
+    }
+    acquisition_plan_decisions {
+        uuid plan_id PK, FK
+        int step_number PK, FK
+        text state PK
+        text reason
+        text stop_class
+        text source_outcome
+        jsonb estimate
+        jsonb avoidance
+        jsonb bounds
+        jsonb support
+        text operation_id
+        timestamptz recorded_at
     }
     acquisition_attempts {
         uuid id PK
@@ -1581,19 +1632,19 @@ The physical ERD above does not change: S11 adds no new table or column. It adds
 
 The `acquisition_tasks.scope`, `ingestion_runs.checkpoint` and rank-inputs reads decode these stored values tolerantly: an oversized number or a too-deep value gives `unreadable` or a null member, not an exception. The discovery history read (`DiscoveryHistory.read`) of `discovery_history.retrieval_context` and the older evidence read still use the default decoder. A stored number of more than 4,300 digits there makes `AcquisitionTasks.read` raise. This is the known issue S11-HG3, for a later ticket.
 
-### Missing-field decision persistence
+### Acquisition plan persistence
 
-`acquisition_tasks.supplementation` is a nullable JSON decision and result that the task owns. An idempotent change adds it to databases that already exist. It keeps these items:
+The [plan schema](../src/smi_tasks/plans/schema.sql) owns three tables (S27). `AcquisitionPlan` writes them only through the fenced transaction of the task.
 
-- The pinned policy.
-- The source-free checks and stop reason.
-- The selected primary support references.
-- The exact optional IDs of supplementary support.
-- The attributable accounting operation.
+- `acquisition_plans` holds one row for each task with a keyword scope that a worker ran. UNIQUE (`task_id`, `revision`) makes a repeat write nothing. S27 writes only revision 1. The row pins the scope digest, the capability, the selection policy and the value policy.
+- `acquisition_plan_steps` holds the present state of step 1 (`broad`) and step 2 (`detail`). `target` holds the approved profile URL and native ID of the detail step.
+- `acquisition_plan_decisions` holds one append-only row for each state that a step reached. The key (`plan_id`, `step_number`, `state`) makes the first writer win.
 
-Source wording, nickname values (the display names of accounts), credentials and provider snapshot handles stay outside it.
+`support` holds lists of exact support IDs, at most 100 in each list. The tables hold no source wording, nickname value (the display name of an account), credential, provider snapshot handle or amount of money. The [task contract](tasks.md#acquisition-plans) gives the states and the reads.
 
-`scope.profile_supplement` pins the exact approved reference and native ID. `scope.supplementation_policy` pins the trusted configuration of fields and values. It is part of the execution digest and of the recorded schedule route authority. This decision creates no extra task, attempt, ingestion run or publication receipt. The original ingestion frontier and the cumulative bounds cover both routes. Canonical observations and derivations stay separate, with their own namespaces and unknown capture dates.
+`acquisition_tasks.supplementation` is a legacy column. Tasks from before S27 have their old nickname decision there. The code reads it and never writes it. A new task has NULL there.
+
+`scope.profile_supplement` pins the exact approved reference and native ID. `scope.supplementation_policy` pins the trusted configuration of fields and values. It is part of the execution digest and of the recorded schedule route authority. A plan creates no extra task, attempt, ingestion run or publication receipt. The original ingestion frontier and the cumulative bounds cover both routes. Canonical observations and derivations stay separate, with their own namespaces and unknown capture dates.
 
 Current task reads reopen the health of supplementary support through ingestion. They do not cache the permission. See [the contract](tasks.md#one-missing-profile-nickname).
 
@@ -1943,6 +1994,9 @@ Owner: [`smi_tasks`](../src/smi_tasks/schema.sql). See the [public task contract
 | `keyword_schedule_occurrences` | One disposition for each workspace, day and keyword key, with the exact context of configuration, day, window and allowance, and an optional task. | Refusals and task history survive restarts and edits. The system does not replay missed days. |
 | `discovery_history` | The exact context of the discovery query, input and processing, the policy, the prior basis and the capture-based avoidance decision. It also has the referenced support, the usable publications and the failure or outcome. | A fresh complete repeat can make zero source calls without a new publication. Old or unknown capture time, quota exclusions and failures stay eligible. The current policy controls the detail of source identity and time. |
 | `acquisition_tasks` | A configured schedule, campaign or approved assistant task, bound to a workspace and request. It has the exact scope of brief, approval and configuration, the initiator and hard limits. It has the latest execution ID and session owner, and the durable progress of commits and waits. It also has the outcome, and the sanitized coverage and failure. | The system accepts the task now. It executes the task separately through a configured local capability for supplied references or keyword discovery. Its active PostgreSQL ownership lock shows the difference between running work and recoverable work. |
+| `acquisition_plans` | The finite plan of one keyword task (S27), with the pinned scope digest, capability and policies, and the worker that wrote it. | The worker writes it before the first request. The approved scope stays the authority. |
+| `acquisition_plan_steps` | The present state of the broad step and of the optional detail step, with the reason, the stop class, the estimate, the bounds, the comparison and the support IDs. | Step 2 stops with `field_already_supported` and `sufficient_fresh`. The broad evidence still publishes. |
+| `acquisition_plan_decisions` | One append-only decision for each state that a step reached, with the database time. | A recovery adds no second row for a state. |
 | `acquisition_attempts` | One attributable worker attempt, with the exact ingestion run and the total recovery count. It has the most recent 20 recovery actors and 100 phases, the prepared support IDs and the times. | Worker B resumes the same run and support of Worker A after a disconnected session. A late Worker A cannot commit local effects. A valid subset can publish, and the failed remainder stays visible. |
 | `acquisition_task_publications` | A receipt that the task owns. It commits atomically with its exact knowledge publication. | Task T produced publication P. Recovery checks the prepared support and run lineage. Public request text and fetch-only input create no receipt. |
 | `task_completion_events` | One source-free event identity, task and time that commits with a terminal outcome. Each task has one unique event. | Reopen a usable, partial, no-update or failure result in **Inbox** after restart, with historical coverage and current permitted publication links. |

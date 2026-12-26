@@ -50,6 +50,7 @@ Start with the [complete user and operator guide](user-guide.md). It gives the s
 - [graph layout and client state](adr/0025-graph-layout-and-client-state.md)
 - [operator scope selection and tolerant spending reads](adr/0026-operator-scope-selection-and-tolerant-spending-reads.md)
 - [P1 packet preview without browser review records](adr/0027-p1-packet-preview-without-browser-review-records.md)
+- [finite acquisition plans](adr/0028-finite-acquisition-plans.md)
 
 For a specific decision, follow the links from the related feature contract.
 

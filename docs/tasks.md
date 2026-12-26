@@ -604,6 +604,84 @@ The D1 screen records the activation with `POST /api/v1/schedules/activation` (D
 
 A read-only startup reopens the persisted history and reads no source manifests. Technical verification uses simulated HTTPS and real PostgreSQL. These items stay unmet runtime prerequisites: actual credentials, source-use permission, operation authorization, an enabled runtime, commercial limits and a separately authorized live receipt. This software does not establish live readiness or human quality.
 
+## Acquisition plans
+
+Each keyword task has one finite acquisition plan (S27). `smi_tasks.plans.AcquisitionPlan` owns it. A supplied-reference task (`fixture-json`) has no plan. The plan is a record inside the approved scope of the task. It gives no new authority. See [ADR 0028](adr/0028-finite-acquisition-plans.md).
+
+A plan has one or two steps:
+
+| Number | Kind | Purpose | When it exists |
+| --- | --- | --- | --- |
+| 1 | `broad` | `discover_scope`: collect the bounded sample of the approved query. | Always. |
+| 2 | `detail` | `fill_missing_field`: fill one missing nickname. | The task is live and its scope pins a `supplementation_policy`. |
+
+The worker writes the plan at its first run, before the first request, in the transaction of the discovery decision. A task that waits in the queue has no plan rows.
+
+### Step states
+
+A step moves only forward: `planned`, `selected`, `returned`, and then `completed` or `stopped`. The broad step starts as `selected`, because the approval covers it. Each reached state has one decision row with its reason, estimate, bounds, comparison and support IDs. The first writer of a state wins. A repeat after a recovery writes nothing.
+
+A saved `selected` state gives the scope of the step. It does not give permission to dispatch. After a restart, the worker reads the support, the runtime gates and the cost binding again. A request with a dispatch record is never sent again.
+
+### Stop classes
+
+A stopped step has one reason and one of eight stop classes:
+
+| Stop class | Meaning |
+| --- | --- |
+| `sufficient_fresh` | Fresh evidence is sufficient. |
+| `low_marginal_value` | More collection adds too little value. |
+| `capability_unavailable` | The source capability is not available. |
+| `policy_denied` | A policy, a gate or an approval does not permit the step. |
+| `hard_bound_exhausted` | A hard limit of the task, a scan or the day is used up. |
+| `monetary_refusal` | The cost control refused the request. |
+| `response_unknown` | The result of a sent request is not known. |
+| `source_failed` | The source step failed or did not finish. |
+
+`broad_source_failure` and `primary_source_failure` say that the step did not finish. They do not say that the source failed.
+
+A stop of the detail step does not stop the publication of eligible broad evidence. When the payload of the detail response cannot be saved, the step stops with `source_failure` and the source outcome `evidence_not_saved`. The worker does not request the response again.
+
+### Value estimate
+
+The estimate of a detail step has the points of the operator policy: `expected`, `minimum` and `marginal`. This value is an operator estimate. It is not a measured fact. `marginal` is 0 when support exists, and it is null before the comparison. Selection by trend stays deferred.
+
+### Comparison with existing support
+
+Before the worker selects the detail step, it compares the retained support of the field from each route: the bounded knowledge search, the 100 newest earlier tasks with the same native ID, and the present run. A member matches only when the platform, the namespace `tiktok:public`, the kind, the native ID text and the field are equal. There is no folding of case or digits.
+
+`avoidance` holds the counts `matched`, `other_namespace`, `unavailable` and `superseded`, the flag `reusable`, and one reason. The reason is the first of `support_withdrawn`, `fresh_support`, `capture_stale`, `capture_unknown`, `support_superseded`, `namespace_differs` and `no_support` that applies. `reusable` is true only for `fresh_support`. A stale match also stops the step, because the policy fills a missing field and refreshes no field.
+
+### Bounds and cost
+
+All steps share the limits of the task. The detail step gets only the remaining requests, pages, records and bytes. Each request has its own admission in the one shared cost scope. The declared charge is a commitment, and the final charge is unknown. A detail step uses no daily new post.
+
+Two tasks with one target that run at the same time can each pay for one profile request. No lock joins them. The ceiling of the cost scope bounds the spend.
+
+### Plan reads
+
+`AcquisitionPlan.read(task_id, actor)`, the member `plan` of `AcquisitionTasks.read` and the member `plan` of TR2 show the plan. The plan state is one of these values:
+
+| Plan state | Meaning |
+| --- | --- |
+| `recorded` | The plan rows exist. |
+| `not_started` | The task is not finished and has no plan. The plan starts at the next run of the worker. |
+| `legacy` | The task ran before S27. The read shows the old nickname document as step 2 and invents no broad step. |
+| `not_recorded` | The task ran before S27 and has no document. |
+| `unreadable` | The stored plan is damaged. |
+
+One read uses one database snapshot. A damaged stored value reads as `{"state": "unreadable", "code": "task_value_unreadable"}` for the smallest member that holds it. The other members stay readable. A read writes no plan row.
+
+When a task waits, the broad step shows the code that holds the task. `provider_pending` and `provider_retry_not_due` have no stop class. A code that is not known shows as `unclassified_wait`.
+
+TR2 is source-free. It shows no profile URL, native ID, operation ID or support ID. For a finished task with a recorded plan, `result_statement` has ten items: `decision`, `population`, `market_coverage`, `source_coverage`, `time_window`, `method_versions`, `evidence`, `uncertainty`, `freshness` and `limits`. Market coverage is always `unknown`.
+
+### Step comparison
+
+`AcquisitionPlan.check_steps(task_id, steps, actor)` compares one or two proposed steps with the approved scope. It writes nothing and starts nothing. The status `authorized` gives no new authority. The status `successor_required` names each difference. The path for a different step is a new proposal, a human approval of its exact digest and a new task. A list with a wrong shape raises `invalid_acquisition_plan_steps`. A task with no readable planned scope raises `acquisition_plan_not_available`.
+
+Simulated tests establish no live readiness and no quality for marketers.
+
 ## One missing profile nickname
 
 The optional implemented extension is one fill of the `nickname` field through the existing Bright Data profile dataset. A profile is the public account page of a creator on a platform. A creator is a person, group or organization that publishes content. The extension is configured through trusted Python composition with these items:
@@ -624,19 +702,7 @@ Existing permitted nickname support for a `tiktok:public` account and native ID 
 
 The KB lookup uses the existing bounded public literal search and an exact filter on identity and field. Denied or truncated scans stop conservatively. They do not declare that support is absent. The original source capture times govern freshness. The clocks of retrieval, import and publication never refresh them.
 
-The `supplementation` read, which the task owns, records a persisted selection or stop and its later result, with support IDs and source-free accounting references. These cases all stay available for inspection:
-
-- unchanged primary support
-- a target that is not discovered
-- an unavailable capability (also oEmbed)
-- insufficient information value
-- unavailable source support
-- unmet runtime authorization
-- exhausted original limits
-- denied shared cost admission
-- source failure
-
-A selected decision stays after an interruption, but the dispatch reopens its exact support and the current gates for runtime, source and cost. The separate `current_support` view reports the present source availability and derivation health. It does not copy nickname values into task metadata. After a withdrawal, the historical `field_observed` is distinct from the current permission.
+This request is the detail step of the [acquisition plan](#acquisition-plans). The plan records the selection or the stop, its reason and class, and the support IDs. A selected decision stays after an interruption, but the dispatch reopens its exact support and the current gates for runtime, source and cost. The plan reads count the present support and copy no nickname value. After a withdrawal, the historical `field_observed` is distinct from the current permission.
 
 One request for only the profile uses the existing Bright Data transport with a fixed host, one input, `limit_per_input=1` and `custom_output_fields='id|account_id|url|nickname'`. It never goes on to posts. The identity fields are necessary corroboration for the single requested nickname. Only that field is mapped. Unexpected response fields and profile metrics give no additional canonical facts. Valid missing nickname support stays explicitly unknown.
 
@@ -654,7 +720,7 @@ A successful subset can publish, also if supplementary work fails. The task repo
 
 Transport ambiguity is recorded separately. Pending, failed or lost supplementary work gets no paid reissue. A durable deferred admission prevents a replay after a lost evidence commit.
 
-The original request and byte counters of the run describe committed ingestion receipts. Supplementary metadata can separately keep a known response attempt whose evidence commit was lost. Reconciliation settles only billing. These items stay unmet external prerequisites until someone actually supplies them: current credentials, source-use permission, explicit operation authorization, profile authorization and commercial configuration. Simulated tests establish no result for live readiness or human quality. See [the source contract](source-integrations.md#profile-only-nickname-supplementation) and [ADR 0016](adr/0016-explicit-bounded-profile-supplementation.md).
+The original request and byte counters of the run describe committed ingestion receipts. The plan can separately keep a known response attempt whose evidence commit was lost. Reconciliation settles only billing. These items stay unmet external prerequisites until someone actually supplies them: current credentials, source-use permission, explicit operation authorization, profile authorization and commercial configuration. Simulated tests establish no result for live readiness or human quality. See [the source contract](source-integrations.md#profile-only-nickname-supplementation) and [ADR 0016](adr/0016-explicit-bounded-profile-supplementation.md).
 
 
 ## Assistant knowledge-gap enrichment
@@ -905,5 +971,5 @@ W is the closed set `smi_tasks.runnable.RETRYABLE_WAIT_CODES`: `provider_pending
 
 The runtime spaces repeated resumes. When a resumed task returns the same waiting code again, its next resume waits `defaults.runtime_interval_seconds` × 2^(n−1) seconds, capped at `runtime.max_backoff_seconds`, where n is the count of consecutive returns of that code. This backoff state is in the memory of each runtime instance. A new instance resumes each due task at once.
 
-Known gap: task-built knowledge runs (dataset_id NULL) are not reconciled by reconcile-knowledge. The runtime maintenance component calls `KnowledgeStore.reconcile` only for the datasets of `EvidenceSetReader.list_sets`. Current reads of task-built runs still recheck source policy.
+Task-built knowledge runs have no dataset (`dataset_id` is NULL). The runtime maintenance component purges their withdrawn copies in its own stage, through `KnowledgeStore.reconcile_support_runs`. An operator can start the same purge with `smi-ingest reconcile-knowledge --task-runs`. Reads of task-built runs also recheck the source policy.
 
