@@ -224,6 +224,15 @@ def test_e40_each_permanent_withhold_names_a_read_that_found_lost_support():
         assert any(bounded in text for text in changed_sections()), bounded
 
 
+# The two insertions of S23 in docs/development.md (S23-D9): each pair is (current text, S22 base text).
+S23_DEVELOPMENT_INSERTIONS = (
+    ('`minimum_counterposition_posts`. Optional `engagement` with exactly the ten keys of the [engagement definition](monitoring.md#matched-age-native-engagement), '
+     'each necessary; a bad key gives `invalid_engagement_definition`. Without `engagement`, the configuration digest does not change. The existing',
+     '`minimum_counterposition_posts`. The existing'),
+    ('`volume`, `engagement`, `maintenance`; `engagement` needs the table `monitoring.engagement`, else `engagement_definition_unconfigured`)',
+     '`volume`, `maintenance`)'))
+
+
 # --- AC16 -------------------------------------------------------------------------------------
 
 def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
@@ -246,9 +255,15 @@ def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
         assert sibling.is_symlink() and str(sibling.readlink()) == 'AGENTS.md', path
     for name in ('recent_views', 'alert_views', 'semantic_views', 'context_views'):
         assert name not in read('src/smi_review/AGENTS.md'), name
-    pinned = ('docs/adr/0021-pinned-local-alert-context.md', 'docs/adr/0022-promoted-source-lifecycle-inheritance.md', 'docs/development.md',
+    pinned = ('docs/adr/0021-pinned-local-alert-context.md', 'docs/adr/0022-promoted-source-lifecycle-inheritance.md',
               'src/smi_monitoring/recent/AGENTS.md', 'src/smi_monitoring/alerts/AGENTS.md', 'src/smi_monitoring/semantic/AGENTS.md')
     assert git('diff', '--name-only', BASE, '--', *pinned) == ''
+    # S23-D9: docs/development.md stays pinned. Only the two S23 insertions of the engagement component may differ.
+    development = read('docs/development.md')
+    for inserted, base_text in S23_DEVELOPMENT_INSERTIONS:
+        assert development.count(inserted) == 1, inserted
+        development = development.replace(inserted, base_text)
+    assert development == git('show', f'{BASE}:docs/development.md')
 
 
 # --- S22-R1 C4: the documents state what the screen keeps ------------------------------------------------------------
