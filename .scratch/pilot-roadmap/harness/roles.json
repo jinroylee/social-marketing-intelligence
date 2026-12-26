@@ -22,7 +22,7 @@
     "agent": "claude"
   },
   "review_lead": {
-    "handle": "t88",
+    "handle": "t8c",
     "where": "smi / Reviewer",
     "agent": "codex"
   }
