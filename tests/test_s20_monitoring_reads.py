@@ -46,7 +46,8 @@ def test_ac1_the_topic_list(m1, pair):
         'policy_count': 2, 'policies_truncated': False,
         'methods': {'volume': {'version': 'distinct-post-volume-live-page-v1', 'threshold': {'minimum_baseline_posts': 1, 'minimum_increase_posts': 3, 'minimum_ratio': 3}},
                     'controversy': {'version': 'bounded-quality-controversy-live-page-v1', 'model_ready': True,
-                                    'threshold': {'minimum_concern_posts': 2, 'minimum_counterposition_posts': 2}}},
+                                    'threshold': {'minimum_concern_posts': 2, 'minimum_counterposition_posts': 2}},
+                    'engagement': {'version': 'matched-age-engagement-live-page-v1', 'definition': None, 'state': 'unconfigured', 'reason': 'engagement_definition_unconfigured'}},
         'monitoring_operator': True, 'offline_route': True, 'campaign_required': False}
     assert body['content_state'] == 'source_free' and body['allowed_actions'] == ['configure_topic']
 

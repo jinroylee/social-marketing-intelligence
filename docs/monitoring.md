@@ -2,7 +2,7 @@
 
 [`smi_monitoring`](../src/smi_monitoring/__init__.py) owns the human investigation scopes and the versioned, rule-based insight revisions. An insight is a finding that answers a monitoring investigation (see [Market insight](../GLOSSARY.md)). The module uses the public knowledge and evidence interfaces. It has no campaign dependency and no action that creates a campaign. A campaign is an internal planning record that a marketer (the end user who plans marketing work) creates to plan work with creators. A creator is a person, group or organization that makes social media content.
 
-Snapshot investigations and [bounded offline recent-X evidence](#bounded-offline-recent-x-evidence) are two separate implemented paths. One [configured quantitative volume assessment](#configured-quantitative-volume-assessments) now keeps supported alerts and local notifications. One [bounded provisional quality-controversy method](#bounded-provisional-quality-controversy-assessments) also keeps semantic alerts. A quality controversy is a disagreement in public posts about the quality of a product. A [bounded existing-KB investigation](#existing-kb-alert-investigations) is installed for both alert methods.
+Snapshot investigations and [bounded offline recent-X evidence](#bounded-offline-recent-x-evidence) are two separate implemented paths. One [configured quantitative volume assessment](#configured-quantitative-volume-assessments) now keeps supported alerts and local notifications. One [bounded provisional quality-controversy method](#bounded-provisional-quality-controversy-assessments) also keeps semantic alerts. One [matched-age native engagement method](#matched-age-native-engagement) (S23) compares the median likes of two samples at one post age and keeps engagement alerts. A quality controversy is a disagreement in public posts about the quality of a product. A [bounded existing-KB investigation](#existing-kb-alert-investigations) is installed for the volume and the controversy alert methods. The engagement method has no investigation.
 
 The [target anomaly flow](functional-requirements.md#c--lightweight-x-monitoring-and-anomaly-detection) also contains semantic shift and broader controversy analysis. An anomaly is an unusual change in market activity. A semantic shift is a change over time in the meaning or the sentiment (the positive or negative attitude) of posts about a topic. Semantic shift and broader controversy analysis remain future work. Snapshot preparation is independent of these paths.
 
@@ -108,7 +108,7 @@ The route reads exactly one regular local JSON file. The file has at most 262,14
 
 Native source references are canonical `https://x.com/i/status/ID` pointers. They do not verify availability. Example: [recent X fixture](../examples/monitoring/recent-x.json).
 
-Capture, publication, metric measurement and local import times remain distinct. A known capture time or measurement time cannot be in the future. The publication cannot be after its capture, and the measurement cannot be after a known capture. If the publication time or the text is unknown, the window and query eligibility is unassessable, and the route excludes that row. If the capture time is unknown, the route keeps the row visibly, without a freshness claim. Missing measurements and counts remain unknown, never zero.
+Capture, publication, metric measurement and local import times remain distinct. The [engagement method](#matched-age-native-engagement) uses `metric_measured_at` as the measurement time of a capture. Under `matched-age-engagement-live-page-v1`, it uses the `metrics_retrieved_at` of a live window as an upper bound of the measurement time. A known capture time or measurement time cannot be in the future. The publication cannot be after its capture, and the measurement cannot be after a known capture. If the publication time or the text is unknown, the window and query eligibility is unassessable, and the route excludes that row. If the capture time is unknown, the route keeps the row visibly, without a freshness claim. Missing measurements and counts remain unknown, never zero.
 
 The original source capture identity is the native post plus the original capture time. This identity is independent of mutable text and of fixture `capture_id` labels. If the capture time is unknown, the available original publication and measurement times form a conservative identity, and this identity establishes no refresh. Changed values within that identity fail. Source captures that are genuinely later remain separate observations.
 
@@ -142,7 +142,7 @@ Metrics have X-specific meanings:
 - `reply_count` is public replies.
 - `view_count` is reported views at `metric_measured_at`.
 
-They are nonnegative integers up to 10^15. They are not unique audience (the number of distinct people who saw a post), sentiment, sales or engagement that is comparable across sources. Engagement is the set of user interactions with a post, for example likes, reposts and replies. The module synthesizes no combined engagement metric.
+They are nonnegative integers up to 10^15. They are not unique audience (the number of distinct people who saw a post), sentiment, sales or engagement that is comparable across sources. Engagement is the set of user interactions with a post, for example likes, reposts and replies. The recent module synthesizes no combined engagement metric. The [engagement method](#matched-age-native-engagement) reads only `like_count`.
 
 ### Reopen and lifecycle
 
@@ -151,7 +151,7 @@ These operations reopen workspace-scoped data after a restart, without the fixtu
 Window reads (`read_window` and `read_window_in_transaction`) also return three receipt projections. They come from the stored acquisition receipt, and a read writes nothing to make them. `null` means that the value is not recorded. Offline and fixture windows return `null` for all three. When Python cannot hold a stored value of a window or a capture, these reads, `read_observation` and `timeline` return its text: the digits of an integer of more than 4,300 digits, or the stored text of a time such as `infinity`.
 
 - `collection_saturated` is the stored `pagination_remaining` value of a live window. `true` means that the provider had more results than the one collected page. This is a saturated window. A value that is not a JSON boolean gives `null`.
-- `metrics_retrieved_at` is the stored receipt time of a live window, in UTC. It is an upper bound only: the capture time and the metric measurement time at the provider are not later than this time. Otherwise these times stay unknown. It is not a capture time, a measurement time or a source timestamp, and it is not proof of freshness.
+- `metrics_retrieved_at` is the stored receipt time of a live window, in UTC. It is an upper bound only: the capture time and the metric measurement time at the provider are not later than this time. Otherwise these times stay unknown. It is not a capture time, a measurement time or a source timestamp, and it is not proof of freshness. Only the [engagement method](#matched-age-native-engagement) uses it, as an upper bound of the measurement time, and it then labels the result `young_age`.
 - `retrieval_bound_seconds` is the stored duration of the one request, from 0 to 20 seconds. It is not a lower bound on the capture time or on the measurement time.
 
 A live window without a stored receipt time (a legacy window) keeps `metrics_retrieved_at: null`. The module never uses the import time or another time in its place. The observation capture and measurement times, the stored coverage and the stored acquisition stay unchanged. There is no new column and no backfill.
@@ -197,7 +197,7 @@ The [M1 screen](local-review.md#monitoring-workspace-and-the-m1-screen) shows to
 - the outcome and the limitation codes
 - the actor, the actor kind and the time.
 
-The baseline window is the earlier reference window for the comparison. A threshold crossing means that the comparison meets both the absolute increase and the configured multiplicative ratio. It is an increase signal in the supplied synthetic sample. It is not independent statistical significance or proof of market growth. The method does not use engagement metrics. If engagement metrics are missing, the volume coverage can still be complete.
+The baseline window is the earlier reference window for the comparison. A threshold crossing means that the comparison meets both the absolute increase and the configured multiplicative ratio. It is an increase signal in the supplied synthetic sample. It is not independent statistical significance or proof of market growth. The volume method does not use engagement metrics. The separate [engagement method](#matched-age-native-engagement) uses likes. If engagement metrics are missing, the volume coverage can still be complete.
 
 Each window counts distinct native X posts, independently of repeated captures. The two samples require the same values for these items:
 
@@ -341,6 +341,105 @@ If a read observes that **any** original input is unavailable, the module perman
 
 Notifications share the public local alert shape, but they identify `kind=semantic` and use different semantic routes. Their fixed messages state a provisional possible controversy or an unavailable derived finding. They never contain copied source wording or a numerical spike (a sudden large increase in a count). The browser composes them together with volume alerts and task completions through public readers, without fake task events. See [the browser contract](local-review.md#provisional-semantic-x-assessments-and-alerts). Offline tests do not establish live source or model execution, original-language semantic quality or marketer usefulness.
 
+## Matched-age native engagement
+
+[`smi_monitoring.engagement`](../src/smi_monitoring/engagement/__init__.py) owns `EngagementAlerts(recent, definition=..., clock=..., method_version=..., automations=...)` (S23). The method `matched_age_native_engagement` compares the median native likes of distinct X posts at one post age between a baseline window and a detection window. Engagement is the set of user reactions to a post, for example likes. This method uses only likes. Its `migrate()` adds three tables: `monitoring_engagement_assessments`, `monitoring_engagement_requests` and `monitoring_engagement_alerts`. `MonitoringStore.migrate()` also installs them. The method needs only bounded recent evidence. It is independent of catalogs, KB publications, campaigns, models and acquisition tasks.
+
+**Engagement definition.**
+
+The table `[monitoring.engagement]` of the [configuration file](development.md#toml-version-1) gives the `EngagementDefinition`. Each key is necessary, and no key has a default:
+
+| Key | Accepted values |
+| --- | --- |
+| `metric` | `"like_count"` |
+| `unit` | `"likes"` |
+| `statistic` | `"median"` |
+| `reference_age_seconds` | An integer from 60 to 604,800 |
+| `age_tolerance_seconds` | An integer from 0 to `reference_age_seconds` |
+| `indexing_delay_seconds` | An integer from 0 to 3,600 |
+| `minimum_sample_posts` | An integer from 1 to 100 |
+| `minimum_increase` | An integer from 1 to 10^15 |
+| `minimum_ratio` | An integer from 2 to 100 |
+| `missing_value_policy` | `"exclude"` or `"withhold"` |
+
+The platform is always `x`. The table does not accept the key `platform`. An integer key accepts only an integer, and a boolean is not an integer. A missing key, an extra key, a wrong type or a value outside its set stops the load with `invalid_engagement_definition` and the name of the first bad key. Without the table, the owner is unconfigured: an assessment gives `engagement_definition_unconfigured`, and the configuration digest does not change. These are signal parameters that the operator selects. They are not calibrated probabilities. This example loads as written:
+
+```toml
+version = 1
+
+[monitoring.engagement]
+metric = "like_count"
+unit = "likes"
+statistic = "median"
+reference_age_seconds = 3600
+age_tolerance_seconds = 900
+indexing_delay_seconds = 600
+minimum_sample_posts = 3
+minimum_increase = 5
+minimum_ratio = 2
+missing_value_policy = "exclude"
+```
+
+The local runtime assesses engagement only when `runtime.components` contains `engagement`. A runtime list that contains `engagement` without a `[monitoring.engagement]` table stops the load with `engagement_definition_unconfigured`.
+
+**Measurement time, band and sample.**
+
+The measurement time of a capture depends on the method version and on the window:
+
+- Under `matched-age-engagement-v1`, and for a `not_live` window under `matched-age-engagement-live-page-v1`, the measurement time is the `metric_measured_at` of the capture.
+- Under `matched-age-engagement-live-page-v1`, a `complete_sample` live window uses its `metrics_retrieved_at`. This receipt time is an upper bound: the provider measured the likes at that time or earlier.
+
+The measurement age is the measurement time minus `published_at`, as an integer count of microseconds. The method does not round it. The time-zone offset of the stored text and the time zone of the database session do not change it. A negative age is a known age. A member with an unknown measurement time or an unknown `published_at` gives `measurement_time_unknown` for its window.
+
+A capture is in the band when the difference between its age and `reference_age_seconds` is not more than `age_tolerance_seconds`, in either direction. Because the tolerance is not more than the reference age, a negative age is never in the band.
+
+Native post identity is the exact `native_id` text. Thus `0000123` and `123` are two posts. The chosen capture of a post is its capture in the band that has a body and the newest measurement time. A tie takes the smallest `capture_id`, then the smallest observation UUID, in code-point order. The sample of a window has one member for each post whose chosen capture has the key `like_count` in `body.metrics`. The value of the member is that integer. `missing` counts the posts whose chosen capture has no key `like_count`. `out_of_band` counts the posts with a known age and no capture in the band. A post is in at most one of `sample`, `missing` and `out_of_band`. A sample never mixes two metrics, two acquisition routes or two age bands.
+
+**Limitations of an engagement assessment.**
+
+The assessment saves `not_assessable` with the sorted list of each limitation that applies, and with no comparison, in these conditions:
+
+- `baseline_missing`: there is no baseline window.
+- The pair rule of the volume method: `native_publication_incomparable`, `topic_incomparable`, `windows_incomparable` (unequal lengths, an overlap, a pair of one window or a reversed pair) and each `<field>_incomparable` and `<field>_unrecorded` code of the configuration and the acquisition. The two methods call one function, `comparability` of `smi_monitoring.alerts.store`.
+- `source_support_unavailable`: the process read of a window does not permit support, or a member has no body.
+- `collection_incomplete`: under `matched-age-engagement-v1`, the collection of the window is not complete. Under `matched-age-engagement-live-page-v1`, `live_page_sample` classifies the window as `incomplete`.
+- `collection_saturated`: under `matched-age-engagement-live-page-v1`, a `saturated_sample` window, baseline or detection.
+- `measurement_time_unknown`: a member of the window has an unknown time.
+- `metric_capability_absent`: the source capability entry of the acquisition route of the window does not have `x_public_like_count`.
+- `age_tolerance_exceeds_cadence`: `age_tolerance_seconds` is more than the cadence of the window in seconds plus `indexing_delay_seconds`.
+- `metric_value_missing`: the policy is `withhold`, and `missing` is more than 0 in the window.
+- `engagement_sample_below_minimum`: `sample` is less than `minimum_sample_posts` in the window.
+- `method_version_unsupported`: the stored method version is not a version of this owner.
+
+Damage of a window is not a limitation. The damage rule `engagement_damaged` uses `window_damaged` of the recent owner and also checks the stored cadence, route and synthetic value. `assess` then raises `StateUnreadable` and writes no row.
+
+**Decision and number form.**
+
+The statistic is the median of the sample values. For an even count, it is the mean of the two middle values. Let B be two times the baseline median and T two times the detection median. The result is `significant_change` when T ≥ B + 2 × `minimum_increase` and T ≥ `minimum_ratio` × B. Otherwise the result is `no_change`. A crossing is a configured threshold signal in a sample (`configured_threshold_signal`). It is not a statistical significance test. The uncertainty is `sample_not_population`: the sample comparison is not population growth, and market coverage stays unknown.
+
+The comparison has `statistic`, `metric`, `unit`, `age_basis`, `label`, `baseline`, `detection`, `increase` and `ratio`. `increase` is the detection value minus the baseline value. `ratio` is the detection value divided by the baseline value, or null when the baseline value is 0. Each side has `value`, `sample`, `missing`, `out_of_band`, `support_ids` and `median_age_seconds`. `support_ids` are the observation UUIDs of the chosen captures, in code-point order. `age_basis` is `measured` or `receipt_upper_bound`. `label` is `young_age` when either window has `receipt_upper_bound`, else `matched_age`.
+
+A median, an increase, a ratio and a median age are a JSON integer when the value is whole, else a JSON float, for example `3`, `2.5` or `10.5`.
+
+**Engagement method versions.**
+
+Two versions are installed:
+
+- `matched-age-engagement-v1` reads `metric_measured_at` and needs a complete collection. A live page has no `metric_measured_at`, so a live pair gives `collection_incomplete` and `measurement_time_unknown`.
+- `matched-age-engagement-live-page-v1` keeps the v1 rule for offline windows. For a live window, it uses the `live_page_sample` rule and the receipt time `metrics_retrieved_at` as an upper bound of the measurement time. The result then has `age_basis` `receipt_upper_bound` and `label` `young_age`: the posts are at most the stated age, and possibly younger.
+
+The two versions give the same result for offline windows. The live-page version is registered under the accepted [decision W02](../implementation-roadmap/decisions/002-x-metric-measurement-time.md). The review application and the local runtime pass the constant `PRODUCT_METHOD_VERSION` (`matched-age-engagement-live-page-v1`). An omitted `method_version` gives `matched-age-engagement-v1`. Any other value, `None` included, raises `unsupported_engagement_method_version` before any database use. No configuration key, environment variable, CLI flag, HTTP parameter or form field supplies the version. Each assessment keeps its pinned version, definition and outcome after a change of the configured version or definition.
+
+**Engagement storage, reads and alerts.**
+
+`assess(detection_window_id, baseline_window_id, actor, request_id=...)` and `assess_with_disposition(...)` check the actor, the definition, the arguments, the workspace lock, the two windows, the saved request, the saved pair and damage, in that order. The actor is the monitoring operator or an automation that trusted composition names in `automations`. The pair digest covers the two windows and the method document. One pair digest owns one assessment: a second request for it gives `duplicate` with the first assessment. A saved request ID with other inputs gives `detection_request_conflict`. Each workspace keeps at most 5,000 engagement assessments and 20,000 engagement request receipts.
+
+The tables store no metric value, text, author or native ID. They store the window references, the pinned method document, the input digest, the outcome, the limitations and the attribution. A read calculates the comparison again from the current windows, with the display and the process permissions. When support is lost, `current_support` is `unavailable`, the comparison is null, the stored outcome stays and the read adds only `source_support_unavailable`. When support is available and the inputs changed, the read adds `assessment_input_changed` and gives no comparison. A stored value that the owner cannot read gives the unreadable marker in its own key. A database without the engagement tables gives empty reads, and a read runs no DDL.
+
+Only `significant_change` adds one alert row and one notification ID, in the same transaction as the assessment. `notifications(actor)` gives the newest 100 notifications with `kind` `engagement` and the link `/monitoring/engagement-assessments/<assessment_id>`. The message is one of four fixed English sentences: the support-lost sentence, the synthetic v1 sentence, the synthetic sentence and the live young-age sentence. The inbox lists these notifications after the volume and the semantic notifications, with the label "X engagement alert".
+
+The M1 workspace serves the history (MR7 with `method=engagement`), one assessment (MR8) and the command MC7; see the [browser contract](local-review.md#monitoring-workspace-and-the-m1-screen). The engagement view has no alert investigation: M2 keeps the volume and the controversy methods. The interval history shows the series `matched_age_likes` of this owner (see [Metrics and points](#metrics-and-points)). The runtime component `engagement` assesses the collected pairs; see [Gated periodic live recent X](#gated-periodic-live-recent-x). [ADR 0019](adr/0019-source-free-quantitative-alert-history.md) records the source-free storage of this method.
+
 ## Existing-KB alert investigations
 
 [`smi_monitoring.context`](../src/smi_monitoring/context/__init__.py) owns `AlertInvestigations(recent)`. `migrate()` additively installs the recent, alert, semantic and current-knowledge prerequisites, and its source-free manifest. `MonitoringStore.migrate()` also composes it. `investigate(kind, alert_id, actor, request_id=..., include_synthetic=False)` accepts `kind="quantitative"` or `"semantic"` and an exact retained alert. It requires current usable recent support and needs no enrichment approval. `read(investigation_id, actor, include_synthetic=False)` reopens the exact saved context after a restart, without a route, model or detection threshold.
@@ -421,7 +520,7 @@ The installed anomaly investigation uses only existing KB context, as the sectio
 
 ## Interval history
 
-`MonitoringHistory` in [`smi_monitoring.history`](../src/smi_monitoring/history/__init__.py) reads one topic as a list of intervals with one metric. An interval is the time that one collection covers. `MonitoringHistory.read(topic_key, actor, metric_key=..., from_time=..., to_time=..., cursor=..., limit=...)` returns one page, newest interval first, and the validity of the recent owner. The review application serves it as [MR10](local-review.md#monitoring-interval-history-mr10). The history owner holds no SQL and stores nothing. It calls the recent, polling, volume and controversy owners, and each read uses one moment of the recent owner: one clock value and one workspace lock. A read makes no source request and no model call.
+`MonitoringHistory` in [`smi_monitoring.history`](../src/smi_monitoring/history/__init__.py) reads one topic as a list of intervals with one metric. An interval is the time that one collection covers. `MonitoringHistory.read(topic_key, actor, metric_key=..., from_time=..., to_time=..., cursor=..., limit=...)` returns one page, newest interval first, and the validity of the recent owner. The review application serves it as [MR10](local-review.md#monitoring-interval-history-mr10). The history owner holds no SQL and stores nothing. It calls the recent, polling, volume and controversy owners, and the review application registers the series `matched_age_likes` of the engagement owner. Each read uses one moment of the recent owner: one clock value and one workspace lock. A read makes no source request and no model call.
 
 A value needs captures that are retained and that the source policy permits now. A withdrawal, an expiry or a revoked permission removes the value at the next read, and the interval stays with its reason. A chart is not a census of the market. It shows the bounded samples that the system collected, and the market coverage stays unknown.
 
@@ -456,10 +555,12 @@ The column `disabled_at` keeps the time at which an activation stops. A stop bef
 | --- | --- | --- | --- |
 | Posts (`posts`) | The number of distinct X posts in the captures of one window. The denominator is the number of captures | `window-distinct-posts-v1` | `posts` |
 | Controversy inputs (`controversy_inputs`) | The number of distinct posts that the model read for the newest usable [controversy assessment](#bounded-provisional-quality-controversy-assessments) of the window. It is an input and not a finding of controversy | `controversy-input-posts-v1` | `posts` |
-| Matched-age likes (`matched_age_likes`) | Declared. No method is installed | None | `likes` |
-| Coded negative share (`coded_negative_share`) | Declared. No method is installed | None | `percent` |
+| Matched-age likes (`matched_age_likes`) | The median likes of the sample of one window at the configured post age, from the [engagement method](#matched-age-native-engagement). Installed when `[monitoring.engagement]` is configured | `matched-age-engagement-live-page-v1` | `likes` |
+| Coded negative share (`coded_negative_share`) | Declared. No method is installed for `coded_negative_share` | None | `percent` |
 
-A metric with no method has the state `unavailable` and the reason `method_not_installed`, and its points are null.
+A metric with no method has the state `unavailable` and the reason `method_not_installed`, and its points are null. This applies to `coded_negative_share`, and to `matched_age_likes` when the engagement owner is unconfigured.
+
+A point of `matched_age_likes` has the median as `value`, the unit `likes`, the bound `exact`, the sample count as `denominator` and the median age of the sample as `measurement_age_seconds`. A window with damage gives `window_unreadable`. A window with a window limitation of the engagement method gives `assessment_not_usable`. `assessment_id` and `comparison` name the newest assessment of the window as detection whose pinned definition equals the configured definition. A point of a live window under `matched-age-engagement-live-page-v1` is a young-age value: the age is an upper bound.
 
 A point has `value`, `unit`, `bound`, `numerator`, `denominator`, `support_ids`, `measurement_age_seconds`, `reason`, `assessment_id`, `method_version` and `comparison`. The bound is `exact` for a complete sample and `lower_bound` for each other sample. A point names at most 200 support IDs, and each one is a capture of its window. A zero is a measured value: the sample has no post that matches. A null value always has one of these reasons: `support_unavailable`, `window_unreadable`, `collection_missing`, `not_assessed`, `assessment_not_usable`, `method_version_unsupported` or `point_unreadable`.
 
@@ -557,4 +658,6 @@ Retained semantic alerts support the separate [operational quality packet](evalu
 The `volume` component registers volume detection by exact windows and method version. On each tick it follows every page of `RecentPolling.collected_windows`, so the number of saved windows does not hide any pair. For each collected window D it looks for the baseline B: the collected window of the same topic and the same activation whose end is the end of D minus the cadence of the pinned topic revision. A window of an earlier activation is never a baseline. For each pair that has no result for the request ID `runtime-volume:<method>:<D>:<B>`, it calls `QuantitativeAlerts.detect(D, B, automation, request_id=...)`, in order of the end of D and then its ID, and it stops at `runtime.tick.max_seconds`. The method is `distinct-post-volume-live-page-v1`. After the change from `distinct-post-volume-v1`, each collected pair of one activation that has only a version 1 result gets one new assessment. Without B it makes no call. A window collected in that tick without B gives the component reason `volume_baseline_unavailable`. A repeated call reopens the same assessment. A window that a process saved just before it died gets its call in a later tick. No runtime table records volume work.
 
 `QuantitativeAlerts(..., automations=frozenset({...}))` lets trusted composition name the automation that may call `detect`. Every other caller still needs the human monitoring operator. `QuantitativeAlerts.requested(request_ids, actor)` returns which of the given request IDs already have an assessment.
+
+The `engagement` component runs after `volume` and assesses engagement by exact windows and method version. It follows every page of `RecentPolling.collected_windows` itself and reads the cadence through `RecentMonitoring.read_topic`, so it does not need the `volume` component. A collected window D has the baseline B when B is the previous collected window of the same activation and the end of B is the end of D minus the cadence of the topic revision of D. A cadence that is not an integer from 1 to 1,440 minutes gives no pair. A window collected in that tick without B gives the wait reason `engagement_baseline_unavailable`. For each pair that has no result for the request ID `runtime-engagement:<method>:<D>:<B>`, the component calls `EngagementAlerts.assess(D, B, automation, request_id=...)`. The method is `matched-age-engagement-live-page-v1`. `EngagementAlerts.requested(request_ids, actor)` returns which request IDs already have an assessment. An exception from one `assess` call fails only that item: the reason is the owner code when it is in `STORED_REASONS`, otherwise `runtime_item_failed`. The process does not call that detection window again, and the other items and components of the tick run. Two runtime processes, or a restart between the call and the commit, give one assessment and at most one alert. `EngagementAlerts(..., automations=frozenset({...}))` lets trusted composition name the runtime automation.
 

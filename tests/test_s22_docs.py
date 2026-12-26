@@ -97,7 +97,7 @@ def test_e36_each_count_in_the_documents_equals_the_code():
     for path in (*DOCS, *AGENTS):
         for found in re.findall(r'([\d,]+) (?:investigations|promotions|promotion requests) (?:for each|per) workspace', read(path)):
             assert found == '5,000', path
-    # 98 installed tables: S22 adds no table.
+    # 101 installed tables (S23 adds three): S22 adds no table.
     installed = {name.lower() for path in (ROOT / 'src').rglob('*.sql')
                  for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+(\w+)', path.read_text(encoding='utf-8'), re.I)}
     assert len(installed) == 101 and 'all 101 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')

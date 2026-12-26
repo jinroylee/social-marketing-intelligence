@@ -16,6 +16,7 @@ import pytest
 from smi_costs import codes as cost_codes
 from smi_monitoring.alerts import codes as volume_codes
 from smi_monitoring.alerts import store as volume_method
+from smi_monitoring.engagement import codes as engagement_codes, method as engagement
 from smi_monitoring.polling.codes import POLLING_CODES
 from smi_monitoring.recent.codes import RECENT_X_CODES
 from smi_monitoring.recent.sample import SAMPLE_CLASSES
@@ -30,7 +31,7 @@ NODE = shutil.which('node') or 'node'
 
 OWNER_SETS = {
     'reason': set(M1_REASONS),
-    'limitation': set(volume_codes.VOLUME_LIMITATIONS | controversy_codes.CONTROVERSY_LIMITATIONS),
+    'limitation': set(volume_codes.VOLUME_LIMITATIONS | controversy_codes.CONTROVERSY_LIMITATIONS | engagement_codes.ENGAGEMENT_LIMITATIONS),
     'position': set(controversy_method.POSITIONS),
     'captureState': {'available', 'source_withdrawn', 'retention_expired', 'source_retention_unavailable', 'permission_denied'},
     'pollingState': set(POLLING_STATES),
@@ -59,8 +60,8 @@ OWNER_SETS = {
     'currentSupport': {'available', 'unavailable'},
     'changeStatus': {'not_assessed'},
     'actorKind': {'human', 'automation'},
-    'methodName': {'distinct_native_post_volume', 'possible_quality_controversy'},
-    'methodVersion': {*volume_method.METHOD_VERSIONS, *controversy_method.METHOD_VERSIONS},
+    'methodName': {'distinct_native_post_volume', 'possible_quality_controversy', 'matched_age_native_engagement'},
+    'methodVersion': {*volume_method.METHOD_VERSIONS, *controversy_method.METHOD_VERSIONS, *engagement.METHOD_VERSIONS},
     'schemaVersion': {'exact-post-quality-position-v1'},
     'significance': {'configured_threshold_signal', 'configured_mixed_position_sample_signal'},
     'executionMode': {'provider', 'simulated'},
@@ -69,18 +70,21 @@ OWNER_SETS = {
     'countBound': {'exact', 'lower_bound'},
     'instanceState': set(INSTANCE_STATES),
     'componentState': {*COMPONENT_STATES, 'unrecognized'},
-    'component': {'polling', 'volume'},
+    'component': {'polling', 'volume', 'engagement'},
+    'ageBasis': {'measured', 'receipt_upper_bound'},
+    'engagementLabel': {'matched_age', 'young_age'},
+    'definitionValue': {'x', 'like_count', 'likes', 'median', 'exclude', 'withhold'},
 }
 STATEMENT_CODES = {
     'decision': {'significant_change', 'no_change', 'not_assessable', 'possible_controversy', 'no_signal', 'support_unavailable'},
-    'population': {'distinct_x_posts'},
+    'population': {'distinct_x_posts', 'distinct_x_posts_in_age_band'},
     'market_coverage': {'unknown'},
     'source_coverage': {'complete_sample', 'saturated_sample', 'incomplete', 'not_live'},
     'time_window': {'baseline_and_detection', 'detection_only', 'single_window'},
     'method_versions': {'registered', 'method_version_unsupported'},
     'evidence': {'counts_exact', 'counts_lower_bound', 'counts_unavailable'},
-    'uncertainty': {'uncertainty_volume_fixture', 'uncertainty_volume_live_page', 'uncertainty_controversy'},
-    'freshness': {'receipt_upper_bound', 'receipt_not_recorded'},
+    'uncertainty': {'uncertainty_volume_fixture', 'uncertainty_volume_live_page', 'uncertainty_controversy', 'sample_not_population'},
+    'freshness': {'receipt_upper_bound', 'receipt_not_recorded', 'measured'},
     'limits': {'listed', 'none'},
 }
 # The capability facets have the codes of the S16 screen, which `tests/test_discovery_display.py` compares with the S11 owner.
@@ -101,7 +105,7 @@ def differences(maps, sets):
 
 
 def test_e55_e57_e124_each_client_map_equals_its_owner_set(client_maps):
-    assert len(M1_REASONS) == len(set(M1_REASONS)) == 53 and 'invalid_monitoring_head' in M1_REASONS
+    assert len(M1_REASONS) == len(set(M1_REASONS)) == 54 and 'invalid_monitoring_head' in M1_REASONS
     assert differences(client_maps['maps'], OWNER_SETS) == {}
     assert differences(client_maps['statements'], STATEMENT_CODES) == {}
     assert set(client_maps['maps']) == set(OWNER_SETS) | FACETS

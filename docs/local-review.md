@@ -615,19 +615,19 @@ The later-question link (`/knowledge/questions`) opens the conversation screen, 
 
 ## Monitoring workspace and the M1 screen
 
-S20 replaces the topic, capture and assessment pages with the monitoring workspace M1. In M1, a marketer configures a topic, starts and pauses its periodic collection, and examines its windows, captures and assessments. M1 needs no campaign and no populated KB. The server serves the shell (`views.monitoring_shell`), and the client module `monitoring.mjs` mounts on `[data-monitoring]`. The form and command state is the pure reducer of `monitoring-form.mjs`, and `monitoring-display.mjs` renders each value in EN and KO. `smi_review.monitoring_reads.MonitoringReads` serves the 15 routes below. It calls only the public monitoring owners and holds no SQL.
+S20 replaces the topic, capture and assessment pages with the monitoring workspace M1. In M1, a marketer configures a topic, starts and pauses its periodic collection, and examines its windows, captures and assessments. M1 needs no campaign and no populated KB. The server serves the shell (`views.monitoring_shell`), and the client module `monitoring.mjs` mounts on `[data-monitoring]`. The form and command state is the pure reducer of `monitoring-form.mjs`, and `monitoring-display.mjs` renders each value in EN and KO. `smi_review.monitoring_reads.MonitoringReads` serves the 16 routes below. It calls only the public monitoring owners and holds no SQL.
 
 ### M1 reads
 
 | Route | Data |
 | --- | --- |
-| `GET /api/v1/monitoring/topics` (MR1) | At most 50 topics with the version, query, polling state and last collection of each topic. At most 50 source policies, the suggested settings, the two method versions with their thresholds, `model_ready`, `monitoring_operator`, `offline_route` and `campaign_required` (always `false`) |
+| `GET /api/v1/monitoring/topics` (MR1) | At most 50 topics with the version, query, polling state and last collection of each topic. At most 50 source policies, the suggested settings, the method versions with their thresholds and `methods.engagement`, `model_ready`, `monitoring_operator`, `offline_route` and `campaign_required` (always `false`) |
 | `GET /api/v1/monitoring/topics/{topic_key}` (MR2) | One topic: the current settings, the revisions (at most 100), the current policy, the methods, the polling state, the newest 100 activations, the newest 100 attempts, the attempt that blocks the next interval (`blocking_attempt`, also when it is older than the newest 100, or null), the last collection, the suggested end of the first interval and the activation blockers. `allowed_actions` holds each action that the operator can start now |
 | `GET /api/v1/monitoring/topics/{topic_key}/windows` (MR3) | One page of windows, newest end first, with the sample kind, the saturation, the receipt times and the baseline state. Query keys `cursor` and `limit` (1–100, default 25) |
 | `GET /api/v1/monitoring/topics/{topic_key}/captures` (MR4) | One page of retained captures. Query keys `cursor` and `limit` (1–100, default 25). Governed |
 | `GET /api/v1/monitoring/windows/{window_id}` (MR5) | One window and one page of its members. Query keys `cursor` and `limit` (1–100, default 25). Governed |
 | `GET /api/v1/monitoring/captures/{observation_id}` (MR6) | One capture. Governed |
-| `GET /api/v1/monitoring/assessments` (MR7) | One page of the history of one method. Query keys `method` (`volume` or `controversy`, required), `topic`, `cursor` and `limit` (1–50, default 25) |
+| `GET /api/v1/monitoring/assessments` (MR7) | One page of the history of one method. Query keys `method` (`volume`, `controversy` or `engagement`, required), `topic`, `cursor` and `limit` (1–50, default 25) |
 | `GET /api/v1/monitoring/assessments/{method}/{assessment_id}` (MR8) | One assessment with its windows, its numbers or positions, and the ten items of `result_statement`. Governed |
 | `GET /api/v1/monitoring/snapshots` (MR9) | The newest 50 snapshot investigations. The question and the market context are cut at 500 characters, and `truncated_fields` names each cut field |
 
@@ -636,6 +636,8 @@ A read makes no source request, no model call and no KB query. MR1, MR2, MR3, MR
 A stored value that the reader cannot read is `{state: "unreadable", code: "monitoring_value_unreadable"}`. The other fields keep their values. A policy that cannot be read permits no use. A topic whose settings or enabled activation cannot be read offers no activation and no collection; MC2 and MC4 then answer 409 `monitoring_state_unreadable`. A new revision (MC1) or a pause (MC3) repairs the topic.
 
 A sentence that a producer stored does not go into a reply. The reply has a code, for example `uncertainty_volume_live_page`, and the client shows the catalog text of the code.
+
+MR1 and MR2 give `methods.engagement` with `version`, `definition` (the eleven fields of the definition, or null), `state` (`ready` or `unconfigured`) and `reason` (null or `engagement_definition_unconfigured`). MR2 `allowed_actions` offers `assess_engagement` after `assess_volume` only when `methods.engagement.state` is `ready` and the engagement owner accepts an assessment. MR8 of an engagement assessment gives `method_document`, `comparison` (or null) and the ten items of `result_statement`. The population item is `distinct_x_posts_in_age_band`, and the uncertainty item is `sample_not_population`. The freshness item gives the age basis: `measured`, or `receipt_upper_bound` for a live window. A live window has the label `young_age`.
 
 This local check needs a migrated database ([run the application](#run-the-application)) and no operator role:
 
@@ -658,6 +660,7 @@ Each command body has exactly `request_id` (a canonical lowercase UUID), `payloa
 | `POST /api/v1/monitoring/topics/{topic_key}/collections` (MC4) | `window_end` | `collected` or `duplicate` |
 | `POST /api/v1/monitoring/assessments/volume` (MC5) | `detection_window_id` and `baseline_window_id` (or null) | `assessed` or `duplicate` |
 | `POST /api/v1/monitoring/assessments/controversy` (MC6) | `window_id` | `assessed` or `duplicate` |
+| `POST /api/v1/monitoring/assessments/engagement` (MC7) | `detection_window_id` and `baseline_window_id` (or null) | `assessed` or `duplicate` |
 
 A receipt has exactly `status`, `topic_key`, `version`, `activation_id`, `window_id`, `assessment_id`, `alert_id` and `outcome`. It holds no query text and no source value.
 
@@ -667,20 +670,21 @@ A receipt has exactly `status`, `topic_key`, `version`, `activation_id`, `window
 - MC4 reads the configured offline sample one time (`--recent-x-fixture`). It makes no live request. The same topic and window end always give the same saved window.
 - MC5 compares two saved windows and makes no source or model call. The [volume contract](monitoring.md#configured-quantitative-volume-assessments) gives the rules.
 - MC6 makes at most one model call for one window, method and configuration. When the model is not ready, MC6 writes no row.
+- MC7 compares the median likes of two saved windows at one post age and makes no source or model call. The owner request ID is `m1:engagement:` followed by the request ID. Without a `[monitoring.engagement]` table, MC7 answers 503 `engagement_definition_unconfigured` and writes no row. The [engagement contract](monitoring.md#matched-age-native-engagement) gives the rules.
 
 A payload never sets a clock, an actor, a source route, a policy, a method version, a threshold or a model. A refused command writes no row. No M1 command creates a task, a proposal, a campaign or a KB record.
 
-MC1, MC2, MC5 and MC6 keep their request ID. An exact replay gives `duplicate` with the saved values. MC3 is idempotent by `activation_id`, and MC4 by topic and window end; the server does not store their request ID.
+MC1, MC2, MC5, MC6 and MC7 keep their request ID. An exact replay gives `duplicate` with the saved values. MC3 is idempotent by `activation_id`, and MC4 by topic and window end; the server does not store their request ID.
 
 ### M1 reasons
 
-The `error.reason` of an M1 route is one code of `M1_REASONS` (53 codes) or null.
+The `error.reason` of an M1 route is one code of `M1_REASONS` (54 codes) or null.
 
 - 404 `not_found`: `monitoring_topic_not_found`, `monitoring_window_not_found`, `recent_x_observation_not_found`, `monitoring_assessment_not_found`, `monitoring_semantic_assessment_not_found`, `monitoring_poll_activation_not_found`.
 - 409 `conflict`, retry `new-human-request`: `monitoring_topic_version_conflict` (with `expected_head` and `current_head`), `monitoring_topic_request_conflict`, `monitoring_poll_activation_conflict`, `monitoring_poll_already_active`, `monitoring_poll_interval_attempted`, `detection_request_conflict`, `semantic_request_conflict`, `recent_x_capture_conflict`, `recent_x_collection_not_permitted`, `monitoring_topic_limit`, `monitoring_topic_revision_limit`, `monitoring_poll_activation_limit`, `monitoring_poll_occurrence_limit`, `recent_x_window_limit`, `recent_x_observation_limit`, `monitoring_assessment_limit`, `monitoring_detection_request_limit`, `monitoring_semantic_assessment_limit`, `monitoring_semantic_request_limit`.
 - 409 `conflict`, retry `operator-reconciliation`: `monitoring_state_unreadable`.
 - 400 `invalid_request`: `invalid_monitoring_request`, `invalid_monitoring_head`, `invalid_monitoring_topic_key`, `invalid_monitoring_topic`, `invalid_monitoring_topic_query`, `invalid_monitoring_topic_cadence_minutes`, `invalid_monitoring_topic_window_minutes`, `invalid_monitoring_topic_max_records`, `invalid_monitoring_topic_retention_hours`, `monitoring_source_policy_not_found`, `invalid_recent_x_window`, `invalid_recent_x_time`, `recent_x_timezone_required`, `monitoring_activation_confirmation_required`, `live_x_literal_query_required`, `live_x_recent_time_limit`, `live_x_request_byte_limit`, `invalid_monitoring_window_id`, `invalid_monitoring_cursor`.
-- 503 `configuration_required`: `monitoring_operator_required`, `recent_x_fixture_unavailable`, `volume_threshold_unconfigured`, `controversy_threshold_unconfigured`, `model_route_unavailable`, `model_credential_unavailable`, `model_transport_classification_mismatch`, `model_live_disabled`.
+- 503 `configuration_required`: `monitoring_operator_required`, `recent_x_fixture_unavailable`, `volume_threshold_unconfigured`, `controversy_threshold_unconfigured`, `model_route_unavailable`, `model_credential_unavailable`, `model_transport_classification_mismatch`, `model_live_disabled`, `engagement_definition_unconfigured`.
 
 The listed codes map first. MC4 maps `recent_x_route_unavailable`, `invalid_recent_x_source_time` and each code that the offline file read raises to 503 `recent_x_fixture_unavailable`. Then another owner code that ends in `not_found` is 404 with reason null, and another code that starts with `invalid_` is 400 with reason null. Every other failure is 503 `unavailable` with reason null.
 
@@ -693,8 +697,10 @@ The listed codes map first. MC4 maps `recent_x_route_unavailable`, `invalid_rece
 | `GET /monitoring/observations/{id}` | One capture |
 | `GET /monitoring/assessments`, `GET /monitoring/semantic-assessments` | The history of one method. The query key `topic` filters it |
 | `GET /monitoring/assessments/{id}`, `GET /monitoring/semantic-assessments/{id}` | One assessment |
+| `GET /monitoring/engagement-assessments` | The history of the engagement method (MR7 with `method=engagement`). The query key `topic` filters it |
+| `GET /monitoring/engagement-assessments/{id}` | One engagement assessment (MR8): the outcome, the two windows and their samples (value, sample, missing, out of band and median age), the label, the limitations and the result statement. It has no investigation section |
 
-The seven addresses serve the shell for each ID. An unknown or malformed ID shows the not-found text, and a malformed ID starts no request. On these addresses, the query keys `window=<window_id>` and `assessment=<method>:<assessment_id>` select a value in the inspector.
+The nine addresses serve the shell for each ID. An unknown or malformed ID shows the not-found text, and a malformed ID starts no request. On these addresses, the query keys `window=<window_id>` and `assessment=<method>:<assessment_id>` select a value in the inspector.
 
 - **Sample text.** Each window shows its sample kind (synthetic sample or live page), its saturation, its receipt time as "not later than", its declared coverage and that market coverage is unknown. A count of a saturated window shows as "at least N", also the increase, the ratio and each position count.
 - **Periodic collection.** The panel shows one state: not activated, paused, reactivation required, interval blocked, stalled or active. For each state it shows the steps that the operator can do. It shows at most the newest 100 attempts; the saved identity of an older attempt still stops a second dispatch of its topic and end.
@@ -728,7 +734,7 @@ S21 adds one governed read and one panel to the topic view of M1. No route is re
 | --- | --- |
 | `GET /api/v1/monitoring/topics/{topic_key}/history` (MR10) | One page of intervals of one topic, newest first, with one metric. `metrics` lists the metrics, `latest_window_id` names the newest window of the topic, and `loaded_from` and `loaded_to` give the range of the page. Governed |
 
-The query keys are `metric` (default `posts`), `from` and `to` (times with a UTC offset, `from` earlier than `to`), `cursor` and `limit` (1–50, default 12). Each key occurs at most one time. A key or a value that is not valid gives 400 `invalid_request`. A cursor that is no longer valid gives the reason `invalid_monitoring_cursor`. `M1_REASONS` stays at 53 codes. The read needs no operator role, and it writes no row of its own.
+The query keys are `metric` (default `posts`), `from` and `to` (times with a UTC offset, `from` earlier than `to`), `cursor` and `limit` (1–50, default 12). Each key occurs at most one time. A key or a value that is not valid gives 400 `invalid_request`. A cursor that is no longer valid gives the reason `invalid_monitoring_cursor`. `M1_REASONS` stays at 54 codes. The read needs no operator role, and it writes no row of its own.
 
 This local check needs a migrated database and the topic `cushion`:
 
@@ -872,6 +878,8 @@ The volume form is in the topic view. It shows that server configuration. The ma
 When a supported value crosses the threshold, the system creates one alert and one local notification atomically. An exact retry reopens the saved assessment. A new request for the same pair, method and configuration keeps its first result and notification. Changed inputs, configuration or actor under one request cause a conflict. A refusal, a conflict or a lost response keeps the selected window IDs. A command body cannot carry a threshold, method version, actor, query, scope, policy, search or campaign authority.
 
 No detection action submits tasks, creates campaigns or acquires source or model evidence.
+
+The topic view also has **Assess engagement** when MR2 offers `assess_engagement`. MC7 sends only the two window IDs and the request identity. `/inbox` lists the engagement notifications after the volume and the semantic notifications, with the label "X engagement alert" and a link to `/monitoring/engagement-assessments/{id}`. See [the engagement contract](monitoring.md#matched-age-native-engagement).
 
 The detail page shows the method version, the exact threshold configuration, the original windows, query, revisions, sampling, limits and coverage, the original source capture, publication, measurement and import times, and the governed evidence. Complete synthetic fixture coverage is not complete market coverage or an independent statistical proof. An inadequate, missing, partial or incomparable baseline has no numerical spike claim. Missing engagement fields stay explicit and do not become zero metrics. Engagement is the measured interaction of users with a post, for example likes, comments and shares.
 

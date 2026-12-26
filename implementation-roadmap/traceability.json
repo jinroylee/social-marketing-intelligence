@@ -352,7 +352,7 @@
   {
     "id": "FR-C02",
     "target": "Quantitative anomalies including volume/engagement spikes",
-    "foundation": "Partial target. Configured comparable-window sampled volume installed. S19 added a live-page volume method version. The product uses it from S20, under the W02 acceptance of 2026-12-02. Engagement method future.",
+    "foundation": "Partial target. Configured comparable-window sampled volume installed. S19 added a live-page volume method version. The product uses it from S20, under the W02 acceptance of 2026-12-02. S23 installs the matched-age engagement method (matched-age-engagement-live-page-v1 in the product).",
     "capability_gap": "Live X windows state their saturation and receipt-time bounds truthfully and, under an accepted W02, produce honest live volume and controversy outcomes inside ADR 0023's one-page rule.",
     "ui_gap": "Method selector: volume and matched-age engagement success; inspect method/evidence; R2-STREAM SVG recent windows, red latest, selected-window summary/evidence",
     "readiness_gap": "Actual live/provider or named human acceptance remains independent of build.",
