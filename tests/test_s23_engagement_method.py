@@ -1,6 +1,8 @@
 """S23 engagement owner: the definition, the versions, the method document and the number form (no database)."""
 
+import ast
 from dataclasses import asdict, fields, replace
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -123,3 +125,22 @@ def test_the_code_registry():
                                         'engagement_sample_below_minimum'} == codes.WINDOW_LIMITATIONS
     assert 'baseline_below_minimum' not in codes.ENGAGEMENT_LIMITATIONS
     assert 'engagement_definition_unconfigured' in codes.ENGAGEMENT_ASSESS_REFUSAL_CODES <= codes.ENGAGEMENT_CODES
+
+
+def test_r69_class_only_the_method_module_names_the_engagement_live_page_version():
+    # S23 sign-off, lost check of tests/test_s19_live_volume.py:449 (S23-D7): that allow-list now admits the whole engagement
+    # package. This test keeps the base strictness for the new package: one module names the version, and each construction in
+    # the source passes no version or `PRODUCT_METHOD_VERSION`.
+    root = Path(__file__).parents[1] / 'src'
+    named = sorted(str(path.relative_to(root)) for path in root.rglob('*.py') if LIVE_PAGE in path.read_text())
+    assert named == ['smi_monitoring/engagement/method.py']
+    package = root / 'smi_monitoring' / 'engagement'
+    assert sorted(path.name for path in package.rglob('*.py') if 'live-page-v1' in path.read_text()) == ['method.py']
+    calls = []
+    for path in root.rglob('*.py'):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Call) and getattr(node.func, 'id', getattr(node.func, 'attr', None)) == 'EngagementAlerts':
+                versions = [ast.unparse(keyword.value) for keyword in node.keywords if keyword.arg == 'method_version']
+                calls.append(str(path.relative_to(root)))
+                assert all(value.rsplit('.', 1)[-1] == 'PRODUCT_METHOD_VERSION' for value in versions), path
+    assert sorted(calls) == ['smi_monitoring/store.py', 'smi_review/app.py', 'smi_review/configuration/composition.py', 'smi_review/monitoring_reads.py']

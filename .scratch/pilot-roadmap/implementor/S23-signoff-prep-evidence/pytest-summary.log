@@ -1,0 +1,27 @@
+== full run at 7094243b (started Sun Dec 27 05:28:21 KST 2026; Sun Dec 27 07:35:51 KST 2026 end; exit=1)
+FAILED tests/test_discovery_rows.py::test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads
+FAILED tests/test_live_discovery.py::test_exhausted_shared_ceiling_and_source_policy_both_stop_before_https
+FAILED tests/test_lock_coordination_isolation.py::test_A7_two_overlapping_runs_hold_and_release_within_deadlines
+-- errors by file
+   6 ERROR tests/test_discovery_rows.py
+  12 ERROR tests/test_live_discovery.py
+  35 ERROR tests/test_live_recent.py
+  11 ERROR tests/test_live_schedules.py
+  24 ERROR tests/test_lock_coordination_isolation.py
+-- causes (E lines, counted)
+   1 E AssertionError: run A did not enter within 10s
+  90 E psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+3 failed, 9223 passed, 88 errors in 7649.47s (2:07:29)
+
+== rerun of the 5 files alone (started Sun Dec 27 07:36:04 KST 2026; exit=0)
+files: tests/test_discovery_rows.py tests/test_live_discovery.py tests/test_live_recent.py tests/test_live_schedules.py tests/test_lock_coordination_isolation.py
+142 passed in 831.40s (0:13:51)
+✔ inspector: a caption has the translation-pending note beside the original source link (3.976959ms)
+ℹ tests 993
+ℹ suites 0
+ℹ pass 993
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2241310.199458
