@@ -439,8 +439,13 @@ def _number(value: Any) -> bool:
 
 
 def amount(value: Any) -> Any:
-    """A computed engagement value (a median, a ratio or a median age): a finite number from 0 to 10^15 (G11)."""
+    """A computed engagement value (a median or a median age): a finite number from 0 to 10^15 (G11)."""
     return _checked(value, _number(value) and 0 <= value <= MAX_METRIC)
+
+
+def engagement_ratio(value: Any) -> Any:
+    """A computed engagement ratio: a finite number from 0 to 2×10^15, the maximum ratio of half-integer medians (S23-D11)."""
+    return _checked(value, _number(value) and 0 <= value <= 2 * MAX_METRIC)
 
 
 def difference(value: Any) -> Any:
@@ -466,7 +471,7 @@ ENGAGEMENT_COMPARISON = {
     'age_basis': _one_of(engagement_method.MEASURED, engagement_method.RECEIPT_UPPER_BOUND),
     'label': _one_of(engagement_method.MATCHED_AGE, engagement_method.YOUNG_AGE),
     'baseline': _engagement_side, 'detection': _engagement_side,
-    'increase': difference, 'ratio': _or_null(amount)}
+    'increase': difference, 'ratio': _or_null(engagement_ratio)}
 SIDES = ('baseline', 'detection')
 SAMPLE_COUNTS = ('sample', 'missing', 'out_of_band')
 
