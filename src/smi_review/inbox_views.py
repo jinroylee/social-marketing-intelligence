@@ -2,6 +2,9 @@
 
 from .views import e
 
+# The label of each monitoring notification kind; a notification with no `kind` is a volume alert.
+ALERT_LABELS = {'semantic': 'Semantic X alert', 'engagement': 'X engagement alert'}
+
 
 def index(events, monitoring_notifications=()):
     """List bounded completion events without copying source or task-purpose text."""
@@ -13,7 +16,7 @@ def index(events, monitoring_notifications=()):
         content += '<p>No completed tasks yet.</p>'
     content += '<h2>Monitoring alerts</h2><p>Latest 100 durable local notifications per monitoring method; current source support is checked when reopened.</p>'
     for notification in monitoring_notifications:
-        content += f'<section class="panel"><p><a href="{e(notification["href"])}">{"Semantic X alert" if notification.get("kind") == "semantic" else "X volume alert"} {e(notification["created_at"])}</a></p><p>{e(notification["message"])}</p></section>'
+        content += f'<section class="panel"><p><a href="{e(notification["href"])}">{ALERT_LABELS.get(notification.get("kind"), "X volume alert")} {e(notification["created_at"])}</a></p><p>{e(notification["message"])}</p></section>'
     return content
 
 

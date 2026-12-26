@@ -62,7 +62,9 @@ from .workspace import ReviewWorkspace
 # One key or ID segment is not empty; the client shows the not-found text for a key or ID that is not valid. The last five
 # addresses are the M2 views of S22 (AC15), which replace the retired English window, alert, investigation and promotion pages.
 MONITORING_ADDRESS = re.compile(r'/monitoring/(?:topics|assessments|semantic-assessments)(?:/[^/]+)?|/monitoring/observations/[^/]+'
-                                r'|/monitoring/(?:windows|alerts|semantic-alerts|alert-investigations|promotions)/[^/]+')
+                                r'|/monitoring/(?:windows|alerts|semantic-alerts|alert-investigations|promotions)/[^/]+'
+                                # S23 AC11: the list and the detail of the engagement assessments.
+                                r'|/monitoring/engagement-assessments(?:/[^/]+)?')
 
 
 class ReviewApp:
@@ -102,6 +104,9 @@ class ReviewApp:
         self.engagement_alerts = EngagementAlerts(self.recent, definition=monitoring_engagement_definition, clock=monitoring_clock,
                                                   method_version=engagement.PRODUCT_METHOD_VERSION)
         self.history = MonitoringHistory(self.recent, self.recent_polling, self.alerts, self.semantic_alerts)
+        # S23 AC10: only a configured engagement owner installs the declared series; else it stays `method_not_installed`.
+        if monitoring_engagement_definition is not None:
+            self.history.register('matched_age_likes', engagement.PRODUCT_METHOD_VERSION, self.engagement_alerts.points, unit='likes')
         self.alert_investigations = AlertInvestigations(self.recent)
         self.promotions = MonitoringPromotion(self.recent, EvidenceStore(db, None))
         self.monitoring_operator = monitoring_operator
@@ -132,7 +137,8 @@ class ReviewApp:
                     *ScheduleReads(self.schedules, self.tasks, RuntimeStore(db, workspace_id), lambda: self.actor,
                                    schedule_operator=schedule_operator).routes(),
                     *MonitoringReads(self.recent, self.recent_polling, self.alerts, self.semantic_alerts, self.monitoring, lambda: self.actor,
-                                     monitoring_operator=monitoring_operator, topic_defaults=topic_defaults).routes(),
+                                     monitoring_operator=monitoring_operator, topic_defaults=topic_defaults,
+                                     engagement=self.engagement_alerts).routes(),
                     *HistoryReads(self.history, lambda: self.actor).routes(),
                     *InvestigationReads(self.recent, self.alert_investigations, self.promotions, lambda: self.actor, monitoring_operator=monitoring_operator).routes(),
                     *SpendingReads(self.costs, self.tasks, lambda: self.actor, cost_scopes=cost_scopes,
@@ -235,7 +241,10 @@ class ReviewApp:
             # S13 AC12: the legacy lineage page is retired; TR4 and the shared inspector show the task lineage.
             raise EvidenceError("record_not_found")
         if path == "/inbox":
-            return self.page("Completion inbox", inbox_views.index(self.inbox.list(self.actor), self.alerts.notifications(self.actor) + self.semantic_alerts.notifications(self.actor)))
+            # S23 AC7: the engagement notifications come after the volume and semantic notifications.
+            notifications = (self.alerts.notifications(self.actor) + self.semantic_alerts.notifications(self.actor)
+                             + self.engagement_alerts.notifications(self.actor))
+            return self.page("Completion inbox", inbox_views.index(self.inbox.list(self.actor), notifications))
         match = re.fullmatch(r"/inbox/([^/]+)", path)
         if match:
             return self.page("Task completion", inbox_views.detail(self.inbox.read(identifier(match[1]), self.actor)))
