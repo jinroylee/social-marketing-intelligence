@@ -47,6 +47,31 @@ def test_e144_the_documents_state_the_changed_interfaces():
         assert [text for text in texts if text not in content] == [], name
 
 
+def test_ac13_the_knowledge_guide_separates_a_bounded_call():
+    """S27-R1-C5: with a limit, a second call can purge more copies (E116: 2, 2, 1)."""
+    [paragraph] = [line for line in read('docs/knowledge.md').splitlines() if line.startswith('`KnowledgeStore.reconcile_support_runs(')]
+    assert 'A second call returns 0.' not in paragraph
+    assert 'Without `limit`, one call purges each copy that is due, so a second call returns 0.' in paragraph
+    assert 'Repeat the call until it returns fewer than `limit`.' in paragraph
+
+
+def test_ac10_the_documents_name_the_task_that_gets_no_plan():
+    """S27-R1-C6: E185 holds the behaviour. A task with prepared publication support finishes with no plan row."""
+    [decision] = [line for line in read('docs/adr/0028-finite-acquisition-plans.md').splitlines() if 'gets a plan at its next run' in line]
+    [table] = [line for line in read('docs/data-model.md').splitlines() if line.startswith('- `acquisition_plans` holds ')]
+    guide = read('docs/tasks.md').split('\n## Acquisition plans\n')[1].split('\n## ')[0].splitlines()
+    [state] = [line for line in guide if line.startswith('| `not_started` |')]
+    [written] = [line for line in guide if line.startswith('The worker writes the plan at its first run')]
+    for text in (decision, table, state, written):
+        assert 'prepared publication support' in text
+    assert not [line for line in guide if line.startswith('Each keyword task has one')]
+    [absent] = [line for line in guide if line.startswith('| `not_recorded` |')]
+    assert 'ended before the worker wrote a plan' in absent
+    assert '`legacy` or `not_recorded`' in decision
+    assert 'one row for each task with a keyword scope that a worker ran' not in table
+    assert '`source_capability_changed`' in table and '`task_configuration_changed`' in table
+
+
 @pytest.mark.parametrize('name', ['smi_tasks', 'smi_tasks/plans', 'smi_tasks/supplementation', 'smi_tasks/discovery', 'smi_ingestion',
                                   'smi_ingestion/adapters/tiktok_keyword', 'smi_knowledge', 'smi_runtime', 'smi_review', 'smi_review/static/client'])
 def test_e144_each_changed_owner_has_its_instruction_pair(name):
