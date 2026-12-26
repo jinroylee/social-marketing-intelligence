@@ -114,7 +114,7 @@ def test_e119_a_failed_database_is_unavailable(filled, monkeypatch):
 
 
 def test_mr10_adds_no_reason_code():
-    assert len(M1_REASONS) == 53 and codes.INVALID_MONITORING_CURSOR in M1_REASONS
+    assert len(M1_REASONS) == 54 and codes.INVALID_MONITORING_CURSOR in M1_REASONS
 
 
 # --- The envelope ----------------------------------------------------------------------------------

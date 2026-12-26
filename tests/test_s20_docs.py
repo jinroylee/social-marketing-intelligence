@@ -37,7 +37,8 @@ READS = {'MR1': 'GET /api/v1/monitoring/topics', 'MR2': 'GET /api/v1/monitoring/
          'MR8': 'GET /api/v1/monitoring/assessments/{method}/{assessment_id}', 'MR9': 'GET /api/v1/monitoring/snapshots'}
 COMMANDS = {'MC1': 'POST /api/v1/monitoring/topics/{topic_key}/revisions', 'MC2': 'POST /api/v1/monitoring/topics/{topic_key}/activation',
             'MC3': 'POST /api/v1/monitoring/topics/{topic_key}/pause', 'MC4': 'POST /api/v1/monitoring/topics/{topic_key}/collections',
-            'MC5': 'POST /api/v1/monitoring/assessments/volume', 'MC6': 'POST /api/v1/monitoring/assessments/controversy'}
+            'MC5': 'POST /api/v1/monitoring/assessments/volume', 'MC6': 'POST /api/v1/monitoring/assessments/controversy',
+            'MC7': 'POST /api/v1/monitoring/assessments/engagement'}
 RETIRED = ('POST /monitoring/topics', 'POST /monitoring/topics/{key}', 'POST /monitoring/topics/{key}/poll', 'POST /monitoring/assessments',
            'POST /monitoring/semantic-assessments')
 
@@ -71,7 +72,8 @@ def test_e46_the_route_tables_list_the_reads_the_commands_the_shells_and_the_kep
         assert f'| `{route}` ({name}) |' in section(REVIEW, M1_HEADING), name
     assert table_routes(subsection('M1 screen')) == [
         'GET /monitoring/topics', 'GET /monitoring/topics/{key}', 'GET /monitoring/observations/{id}', 'GET /monitoring/assessments',
-        'GET /monitoring/semantic-assessments', 'GET /monitoring/assessments/{id}', 'GET /monitoring/semantic-assessments/{id}']
+        'GET /monitoring/semantic-assessments', 'GET /monitoring/assessments/{id}', 'GET /monitoring/semantic-assessments/{id}',
+        'GET /monitoring/engagement-assessments', 'GET /monitoring/engagement-assessments/{id}']
     # S22 AC15 and AC16: the window, alert, alert investigation and promotion pages are retired; three English pages stay.
     assert table_routes(subsection('Monitoring pages that stay in English')) == ['/investigations', '/investigations/{id}', '/insights/{id}']
     assert re.findall(r'`(POST [^`]+)`', subsection('Monitoring routes retired by S20')) == list(RETIRED)
@@ -125,7 +127,7 @@ def test_e52_each_number_in_the_changed_docs_equals_the_code():
     stub: Any = object()
     routes = MonitoringReads(stub, stub, stub, stub, stub, lambda: OPERATOR, monitoring_operator=False).routes()
     assert f'serves the {len(routes)} routes below' in text and len(routes) == 16
-    assert f'`M1_REASONS` ({len(M1_REASONS)} codes)' in text and len(M1_REASONS) == 53
+    assert f'`M1_REASONS` ({len(M1_REASONS)} codes)' in text and len(M1_REASONS) == 54
     listed = re.findall(r'`([a-z_0-9]+)`', '\n'.join(line for line in subsection('M1 reasons').splitlines() if line.startswith('- ')))
     kinds = {'not_found', 'conflict', 'invalid_request', 'configuration_required', 'expected_head', 'current_head'}
     assert [code for code in listed if code not in kinds] == list(M1_REASONS)

@@ -98,7 +98,7 @@ def test_e105_the_data_model_shows_the_stop_time():
 
 def test_e106_each_number_equals_its_constant():
     review, rules = section(REVIEW, HEADING), section(MONITORING, RULES)
-    assert (MAX_LIMIT, DEFAULT_LIMIT, MAX_SUPPORT_IDS, len(M1_REASONS)) == (50, 12, 200, 53)
+    assert (MAX_LIMIT, DEFAULT_LIMIT, MAX_SUPPORT_IDS, len(M1_REASONS)) == (50, 12, 200, 54)
     sizes = [int(size) for size in re.findall(r'\d+', re.search(r'SIZES = .*?\[([^]]*)\]', read('src/smi_review/static/client/monitoring-history.mjs'))[1])]
     assert sizes == [6, 12, 24]
     for phrase in (f'1–{MAX_LIMIT}, default {DEFAULT_LIMIT}', f'{sizes[0]}, {sizes[1]} or {sizes[2]} intervals', f'`M1_REASONS` stays at {len(M1_REASONS)} codes'):
