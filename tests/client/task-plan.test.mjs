@@ -293,3 +293,19 @@ test('P7: an unreadable plan, step and member show the unreadable text', async (
     assert.ok((await mount([one({state: UNREADABLE})], locale)).field(2, 'state').textContent.endsWith(text));
   }
 });
+
+test('T8 sign-off: the codes "recorded" and "registered" show in no text of the plan section', async () => {
+  // R4-C9 in tasks.test.mjs exempts these two words, because older texts of T1 use them. Only the plan section carries them as codes.
+  const inside = node => [node, ...node.children.flatMap(inside)];
+  const items = Object.keys(PLAN.result_statement);
+  assert.equal(items.length, 10);
+  for (const locale of LOCALES) {
+    for (const name of items) {
+      const s = await mount([{...PLAN, result_statement: {...PLAN.result_statement, [name]: {...PLAN.result_statement[name], code: 'registered'}}}], locale);
+      assert.equal(s.plan().getAttribute('data-plan-state'), 'recorded');
+      assert.equal(s.item(name).getAttribute('data-value').split(' ')[0], 'registered');
+      const shown = inside(s.plan()).filter(node => words(node.ownText).some(word => ['recorded', 'registered'].includes(word)));
+      assert.deepEqual(shown.map(node => node.ownText), [], `${locale} ${name}`);
+    }
+  }
+});
