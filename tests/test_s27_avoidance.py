@@ -226,7 +226,7 @@ def test_e192_a_new_handle_of_the_same_account_is_a_match(live, handle):
 
 def concurrent(owner, monkeypatch, targets):
     """Run one task for each target; both wait at a barrier after the detail step is selected."""
-    numbers, lock, send = itertools.count(1), threading.Lock(), OpenerDirector.open
+    numbers, lock, send, own = itertools.count(1), threading.Lock(), OpenerDirector.open, threading.local()
 
     def answer(opener, request, data=None, timeout=None):
         with lock:
@@ -236,15 +236,14 @@ def concurrent(owner, monkeypatch, targets):
                                                 'id': next(t['native_id'] for t in targets if t['profile_url'] == url)}]))
             else:
                 number = next(numbers)
-                found = [broad(number * 10 + n, handle=t['profile_url'].split('@')[1], profile_id=t['native_id'])[1][0] for n, t in enumerate(targets)]
-                owner.replies.insert(0, (200, found[number - 1:number] if targets[0] != targets[1] else found[:1]))
+                owner.replies.insert(0, broad(number, handle=own.target['profile_url'].split('@')[1], profile_id=own.target['native_id']))
             return send(opener, request, data, timeout)
     monkeypatch.setattr(OpenerDirector, 'open', answer)
     barrier, tasks = threading.Barrier(2, timeout=20), []
     tasks = [owner.submit(f'task-{n}', **t) for n, t in enumerate(targets)]
 
-    def run(task_id):
-        seen = []
+    def run(task_id, target):
+        seen, own.target = [], target
 
         def observe(phase):
             if phase == 'plan_permission' and not seen:
@@ -252,7 +251,7 @@ def concurrent(owner, monkeypatch, targets):
                 barrier.wait()
         return owner.work(task_id, before_commit=observe)
     with ThreadPoolExecutor(2) as pool:
-        return list(pool.map(run, tasks))
+        return list(pool.map(run, tasks, targets))
 
 
 SAME = [{'profile_url': 'https://www.tiktok.com/@example', 'native_id': '9876'}] * 2
