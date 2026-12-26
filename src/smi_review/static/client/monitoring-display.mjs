@@ -17,13 +17,16 @@ const names = ['reason', 'limitation', 'position', 'captureState', 'pollingState
   'missingField', 'sampleKind', 'sampleClass', 'collectionStatus', 'marketCoverage', 'fieldCoverage', 'route', 'routeVersion', 'samplingMethod',
   'recordSchema', 'baselineState', 'outcome', 'status', 'currentSupport', 'changeStatus', 'actorKind', 'methodName', 'methodVersion', 'schemaVersion',
   'significance', 'executionMode', 'execution', 'measurementPolicy', 'countBound', 'instanceState', 'component', 'componentState', 'configuration',
-  'permission', 'access', 'activationFacet', 'manifestCheck', 'prerequisite', 'operation', 'taskIntegration'];
+  'permission', 'access', 'activationFacet', 'manifestCheck', 'prerequisite', 'operation', 'taskIntegration', 'ageBasis', 'engagementLabel', 'definitionValue'];
 /** The code maps of M1 by namespace name. */
 export const MONITORING_MAPS = Object.freeze(Object.fromEntries(names.map(name => [name, catalogMap(`monitoring.${name}.`)])));
 /** The ten statement items; each has its own codes (`monitoring.statement.<item>.<code>`). */
 export const STATEMENT_ITEMS = Object.freeze(['decision', 'population', 'market_coverage', 'source_coverage', 'time_window', 'method_versions', 'evidence',
   'uncertainty', 'freshness', 'limits']);
 export const STATEMENT_MAPS = Object.freeze(Object.fromEntries(STATEMENT_ITEMS.map(item => [item, catalogMap(`monitoring.statement.${item}.`)])));
+/** The readiness states `ready` and `unconfigured` of the engagement method of MR1 and MR2 (S23 AC9). The server writes them as literals,
+ * so the map is not part of `MONITORING_MAPS`; `tests/client/monitoring-engagement.test.mjs` compares it with the two states. */
+export const METHOD_STATES = catalogMap('monitoring.methodState.');
 /** The metric names and the text of their meaning. */
 export const METRIC_MEANING = Object.freeze({
   like_count: tr => tr.t('monitoring.metric.like_count.meaning'),
@@ -49,8 +52,14 @@ const POLICY = record({context_id: DATA, version: COUNT, can_process: FLAG, can_
   expires_at: withNone(TIME, tr => tr.t('monitoring.value.noExpiry'))});
 const VOLUME_THRESHOLD = record({minimum_baseline_posts: COUNT, minimum_increase_posts: COUNT, minimum_ratio: COUNT});
 const CONTROVERSY_THRESHOLD = record({minimum_concern_posts: COUNT, minimum_counterposition_posts: COUNT});
+/** The eleven fields of an engagement definition (S23 AC1); a coded value shows the text of `monitoring.definitionValue.*` (G33). */
+const DEFINITION = record({platform: required('definitionValue'), metric: required('definitionValue'), unit: required('definitionValue'),
+  statistic: required('definitionValue'), reference_age_seconds: COUNT, age_tolerance_seconds: COUNT, indexing_delay_seconds: COUNT,
+  minimum_sample_posts: COUNT, minimum_increase: COUNT, minimum_ratio: COUNT, missing_value_policy: required('definitionValue')});
 const METHODS = record({volume: record({version: required('methodVersion'), threshold: VOLUME_THRESHOLD}),
-  controversy: record({version: required('methodVersion'), threshold: CONTROVERSY_THRESHOLD, model_ready: FLAG})});
+  controversy: record({version: required('methodVersion'), threshold: CONTROVERSY_THRESHOLD, model_ready: FLAG}),
+  engagement: record({version: required('methodVersion'), definition: DEFINITION, state: Object.freeze({...code(METHOD_STATES), required: true}),
+    reason: optional('reason')})});
 const LAST_COLLECTION = record({window_id: DATA, window_end: TIME, imported_at: TIME, metrics_retrieved_at: RECEIPT.metrics_retrieved_at,
   collection_saturated: RECEIPT.collection_saturated, sample_kind: required('sampleKind')});
 const REVISION = record({version: COUNT, settings: SETTINGS, request_id: DATA, recorded_by: DATA, recorded_at: TIME});
@@ -89,20 +98,27 @@ const COMPARED = {baseline_posts: COUNT, detection_posts: COUNT, increase_posts:
 const POSITIONS = {quality_concern: COUNT, quality_counterposition: COUNT, unresolved: COUNT};
 const METHOD_DOCUMENT = {name: required('methodName'), version: required('methodVersion'), significance: required('significance'), uncertainty: required('text')};
 const item = (name, fields = {}) => record({code: Object.freeze({kind: 'code', maps: Object.freeze([STATEMENT_MAPS[name]]), required: true}), data: record(fields)});
-const statement = counts => record({decision: item('decision', {outcome: required('outcome')}), population: item('population', {topic_key: DATA}),
+/** The ten statement items; `population` and `freshness` add the data fields of a method (S23 AC9a). */
+const statement = (counts, {population = {}, freshness = {}} = {}) => record({decision: item('decision', {outcome: required('outcome')}),
+  population: item('population', {topic_key: DATA, ...population}),
   market_coverage: item('market_coverage'),
   source_coverage: item('source_coverage', {sample_kind: required('sampleKind'), collection_status: required('collectionStatus'),
     baseline_sample_class: optional('sampleClass')}),
   time_window: item('time_window', {baseline_start: TIME, baseline_end: TIME, start: TIME, end: TIME}),
   method_versions: item('method_versions', {version: required('methodVersion')}), evidence: item('evidence', counts), uncertainty: item('uncertainty'),
-  freshness: item('freshness', {metrics_retrieved_at: RECEIPT.metrics_retrieved_at, retrieval_bound_seconds: RECEIPT.retrieval_bound_seconds, recorded_at: TIME}),
+  freshness: item('freshness', {...freshness, metrics_retrieved_at: RECEIPT.metrics_retrieved_at, retrieval_bound_seconds: RECEIPT.retrieval_bound_seconds,
+    recorded_at: TIME}),
   limits: item('limits', {limitations: LIMITATIONS})});
 const ASSESSMENT = {assessment_id: DATA, method: DATA, alert_id: DATA, notification_id: DATA, outcome: required('outcome'), current_support: required('currentSupport'),
   limitations: LIMITATIONS, recorded_by: DATA, actor_kind: required('actorKind'), recorded_at: TIME};
+/** One sample of an engagement comparison (S23 AC4): a number that is not whole is a JSON float, so `value`, `increase`, `ratio` and
+ * `median_age_seconds` show as data. */
+const SIDE = record({value: DATA, sample: COUNT, missing: COUNT, out_of_band: COUNT, support_ids: IDS, median_age_seconds: DATA});
+const ENGAGEMENT_COUNTS = Object.fromEntries(['baseline', 'detection'].flatMap(side => ['sample', 'missing', 'out_of_band'].map(name => [`${side}_${name}`, COUNT])));
 const COMPONENT = record({enabled: FLAG, state: required('componentState'), last_attempt_at: TIME, last_success_at: TIME, reason: optional('storedReason'), next_due: TIME});
 
 /** The schema of every M1 value: MR1 `topics`, MR2 `topic`, MR3 `windows`, MR4 `captures`, MR5 `window`, MR6 `capture`, MR7 `assessments`,
- * MR8 `volume` and `controversy`, MR9 `snapshots`, the runtime `health`, the source `capability` and the `error`. */
+ * MR8 `volume`, `controversy` and `engagement` (S23), MR9 `snapshots`, the runtime `health`, the source `capability` and the `error`. */
 export const MONITORING_DISPLAY = Object.freeze({
   topics: record({topics: list(record({topic_key: DATA, version: COUNT, query: DATA, polling_state: required('pollingState'), last_collection: LAST_COLLECTION})),
     topic_count: COUNT, topics_truncated: FLAG, defaults: SETTINGS, policies: list(POLICY), policy_count: COUNT, policies_truncated: FLAG, methods: METHODS,
@@ -132,10 +148,16 @@ export const MONITORING_DISPLAY = Object.freeze({
     generated_by: record({actor_id: DATA, kind: required('actorKind')}), operation_id: DATA,
     usage: record({input_tokens: COUNT, output_tokens: COUNT, total_tokens: COUNT, cached_tokens: COUNT, cache_write_tokens: COUNT, reasoning_tokens: COUNT}),
     finished_at: TIME, result_statement: statement(POSITIONS)}),
+  engagement: record({...ASSESSMENT, method_document: record({name: required('methodName'), version: required('methodVersion'), definition: DEFINITION,
+    significance: required('significance'), uncertainty: Object.freeze({kind: 'code', maps: Object.freeze([STATEMENT_MAPS.uncertainty]), required: true})}),
+    windows: record({detection: record(WINDOW), baseline: record(WINDOW)}),
+    comparison: record({statistic: required('definitionValue'), metric: required('definitionValue'), unit: required('definitionValue'), age_basis: required('ageBasis'),
+      label: required('engagementLabel'), baseline: SIDE, detection: SIDE, increase: DATA, ratio: DATA}),
+    result_statement: statement(ENGAGEMENT_COUNTS, {population: {reference_age_seconds: COUNT, age_tolerance_seconds: COUNT}, freshness: {age_basis: required('ageBasis')}})}),
   snapshots: record({investigations: list(record({investigation_id: DATA, question: DATA, market_context: DATA, scope_version: COUNT, insight_version: COUNT,
     owner_id: DATA, created_at: TIME, truncated_fields: IDS})), investigation_count: COUNT, investigations_truncated: FLAG}),
   health: record({instances: list(record({instance_id: DATA, state: required('instanceState'), heartbeat_at: TIME,
-    components: record({polling: COMPONENT, volume: COMPONENT})})), instance_count: COUNT, instances_truncated: FLAG, checked_at: TIME}),
+    components: record({polling: COMPONENT, volume: COMPONENT, engagement: COMPONENT})})), instance_count: COUNT, instances_truncated: FLAG, checked_at: TIME}),
   capability: record({route_id: DATA, label: required('route'), operations: list(required('operation')), task_integration: required('taskIntegration'),
     readiness: record({installed: FLAG, configuration: required('configuration'), permission: required('permission'), access: required('access'),
       activation: required('activationFacet'), manifest_check: required('manifestCheck'),
@@ -145,7 +167,7 @@ export const MONITORING_DISPLAY = Object.freeze({
 
 /** The wire fields that hold structure or page bookkeeping: no element labels them. */
 export const UNLABELLED_FIELDS = Object.freeze(['topics', 'topic_count', 'topics_truncated', 'defaults', 'policies', 'policy_count', 'policies_truncated', 'methods',
-  'volume', 'controversy', 'threshold', 'model_ready', 'monitoring_operator', 'offline_route', 'campaign_required', 'last_collection', 'current', 'revisions',
+  'volume', 'controversy', 'engagement', 'threshold', 'model_ready', 'monitoring_operator', 'offline_route', 'campaign_required', 'last_collection', 'current', 'revisions',
   'revision_count', 'revisions_truncated', 'policy', 'activations', 'activation_count', 'activations_truncated', 'attempts', 'attempt_count', 'attempts_truncated',
   'blocking_attempt', 'activation_blockers', 'stalled_reason', 'windows', 'next_cursor', 'captures', 'body', 'text', 'metrics', 'metric_definitions', 'missing_fields', 'source_reference',
   'members', 'assessments', 'assessment_count', 'method_document', 'detection', 'window', 'comparison', 'count_bound', 'result_statement', 'decision', 'population',
