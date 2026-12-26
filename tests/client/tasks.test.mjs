@@ -658,6 +658,8 @@ const CODE_WORDS = new Map([
   ['retrieve', 'EN task.discoveryDecision.skip "Do not retrieve"'],
   ['returned', 'EN task.allowance.note "Fewer records can be returned ..."'],
   ['snapshot', 'EN task.code.provider_snapshot_failed "The provider snapshot failed."'],
+  ['recorded', 'EN task.state.published "... is not recorded yet"'],
+  ['registered', 'EN task.interpretation.noCatalogs "No registered catalogs"'],
 ]);
 const words = text => text.split(/[^A-Za-z0-9_-]+/).filter(Boolean);
 /** The code tokens of the own text of each element of `document` (attributes are not checked, no text is left out). */
