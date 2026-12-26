@@ -18,7 +18,7 @@
         {
           "path": "src/smi_campaigns/planning/AGENTS.md",
           "before_sha256": "f898de75703f6652e7cc8700b39f21a5fa9d73cc56abce4b94ed1cb254a503f5",
-          "after_sha256": "4553476caa8be4f2ed187bb42a3963fc27bee0fb3837d031e81d3faed52f4d4a",
+          "after_sha256": "a16d963a13d1d9dfec7bb73e5ecdcf440057baf9b26851b7f256156a0a115490",
           "before_mode": "100644",
           "after_mode": "100644",
           "rules": [
@@ -48,7 +48,7 @@
         {
           "path": "src/smi_review/quality/AGENTS.md",
           "before_sha256": "3b1aa379414d8a2537b9bb87008b3bb9d746d6057f7fc29e4d6ec53fb71149b0",
-          "after_sha256": "c43a34cab9bda20efdaffa96fa14a3d26f7fe059f3df1b7e24a4aff218483cac",
+          "after_sha256": "74c38a5d8936748af9f7bf892bf586a1a3727245838e8776226e777cbf48b7d0",
           "before_mode": "100644",
           "after_mode": "100644",
           "rules": [

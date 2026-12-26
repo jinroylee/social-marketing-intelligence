@@ -1,44 +1,26 @@
 # S30 sign-off preparation report
 
-**State: NOT READY for sign-off.** The full test run found one S30 defect. The approval below is valid only for the present head. Do not install it before the question is decided.
+**State: READY for the human decision.** I installed no approval. The real trust store was not opened, created or written.
 
-Goal: prepare the human sign-off of the protected-path changes and of the edits of existing tests of S30. I installed no approval. Only the human product owner decides, and the real trust store was not opened, created or written.
+Goal: prepare the human sign-off of the protected-path changes and of the edits of existing tests of S30.
 
 - Guard base: `abd984c62c624a011584f69b9d28534042027945` (the signed-off S21 and S26 head).
-- Sign-off code head: `381394f1011d1fc16a0512c394aa46707c350cfb` on `integration/pilot-roadmap`, not pushed. The commit of this report comes after it and changes only `.scratch`.
-- Start: fast-forward to `e8e26048`. The product diff against `40358b47` was empty.
+- Sign-off code head: `4e1fd3027f19a5752535dc59ecb6999ec661068b` on `integration/pilot-roadmap`, not pushed. The commit of this report comes after it and changes only `.scratch`.
+- This ticket changed no product code and no test. It merged no branch.
 
 ## Read this first
 
-1. **S30 breaks one existing test.** `tests/test_graph_pages.py::test_e25_frontier_comes_from_both_owner_validity_reads` fails in the full run and alone. See "Product defect".
-2. **Three old checks became weaker and one became empty** in two of the five edited test files. The contract (line 627) says that no assertion becomes weaker. New tests hold the four checks now. See "Lost checks".
-3. **One fact is dropped:** the raw reason code is no longer visible text. See "Dropped facts".
-4. **Two known issues stay open** (V1 and V2, both MINOR, `reviews/S30-known-issues.md`).
-5. This ticket changed no product code.
-
-## Product defect
-
-- Test: `test_e25` opens one graph page and expects one call of `IngestedEvidence.validity`. It gets three (`assert (3 == 1)`).
-- Cause: my commit `67eeaa04` of S30-r1corr, the fix of the E179 deadlock. `KnowledgeQueries.read` now calls `_lock_support` when a result has more than one publication. `_lock_support` calls `validity`. A graph page reads the result two times (process and display), so it makes two more calls.
-- Proof: with the call off, the test passes (run `implementor-20261226012559-48538`). With the file restored, it fails (run `implementor-20261226012607-49276`). The file has no change now.
-- Why it is late: S30-r1corr did not run the full suite, as its ticket says. Its report did not list the graph pages as a caller of `read`.
-- Effect: the page result is not proven wrong. Each read of a result with more than one publication does one more validity read. This applies to all callers of `read`, not only to P1.
-
-Options. I tried none of them:
-
-| Option | Change | Result |
-|---|---|---|
-| A (recommended) | `read` takes the ordered lock only when the caller asks for it. The P1 paths (LR3, LR5, LC2) ask | `test_e25` stays as it is. The other callers go back to the behaviour at the base, which includes their old lock order |
-| B | the ordered lock gets its own source lock method and does not call `validity` | all callers keep the protection; more new code in the ingestion owner |
-| C | the product code stays and `test_e25` expects three calls | one more edit of an existing test, which needs exact approval; the extra reads stay |
-
-After A or B, the E179 barrier tests, the graph tests and the full suite must run again. Each option changes the head, so the manifest and the approval commit must be built again.
+1. **Three old checks became weaker and one became empty** in two of the five edited test files. The contract (line 627) says that no assertion becomes weaker. New tests hold the four checks. See "Lost checks".
+2. **One fact is dropped:** the raw reason code is no longer visible text. See "Dropped facts".
+3. **Known issues 1 to 5 stay open** (`reviews/S30-known-issues.md` in the control checkout). Issues 1 and 2 need a damaged stored value. Issues 3 to 5 are lock cases; issues 4 and 5 can give a 503 on a P1 read.
+4. **The full run was not clean.** Database connections dropped. It gave 9 failures and 50 errors. 7 failures are the known Python 3.14 failures. Each other test passed later at the same head. One of them, `test_b3_r15`, passed only one time in three when it ran alone; the cause is older than S30. See "Checks".
+5. **An old approval is out of date.** Commit `f442d6325d4994aba3fe51637fcc1fdbc55ee881` is on `approval/S30-signoff-2026-12-25`. The ticket names the branch `2026-12-26`, but the commit is on the `2026-12-25` branch. Do not install it. The defect that stopped that attempt (`test_e25`) is corrected; the test passes in the full run.
 
 ## Approval request
 
-- Approval commit: `f442d6325d4994aba3fe51637fcc1fdbc55ee881` on the local branch `approval/S30-signoff-2026-12-25`, parent `381394f1011d1fc16a0512c394aa46707c350cfb`, not pushed. It adds only `tools/check_approvals.json`.
+- Approval commit: `a6551fc0083f11d9e3facbcbd278414cc15ce6bd` on the local branch `approval/S30-signoff-2026-12-26`, parent `4e1fd3027f19a5752535dc59ecb6999ec661068b`, not pushed. It adds only `tools/check_approvals.json`.
 - Manifest path: `tools/check_approvals.json` in the approval commit. Evidence copy: `S30-signoff-prep-evidence/check_approvals.json`.
-- Manifest SHA-256: `63711be75d04589624e77b6c43a0483db28fba267d7e18af90b52272f5b8f0df`
+- Manifest SHA-256: `2aaa0ba07909d76b37e7c30db444391372f73cc25220fff9143a6ea6719088a4`
 - Schema: `schema_version` 1, one entry `S30`, the full base SHA, 13 exact paths, no wildcard. Paths and rules come from the guard output. Hashes and modes come from the Git objects of the base and of the code head.
 
 | Path | Guard | Change | Decision |
@@ -65,12 +47,12 @@ P is PROTECTED_CHANGE, T is TEST_CHANGE, A is ASSERTION_CHANGE. The six `CLAUDE.
 `<git-common-dir>` is `/Users/makinarocks/workspace/personal/social-marketing-intelligence/.git`. The human adds this object to `approvals` in `/Users/makinarocks/workspace/personal/social-marketing-intelligence/.git/h1-trust/context.json`. The existing entries stay.
 
 ```json
-{"approval_commit": "f442d6325d4994aba3fe51637fcc1fdbc55ee881", "manifest_sha256": "63711be75d04589624e77b6c43a0483db28fba267d7e18af90b52272f5b8f0df", "decision_id": "S30-signoff-2026-12-25"}
+{"approval_commit": "a6551fc0083f11d9e3facbcbd278414cc15ce6bd", "manifest_sha256": "2aaa0ba07909d76b37e7c30db444391372f73cc25220fff9143a6ea6719088a4", "decision_id": "S30-signoff-2026-12-26"}
 ```
 
 ## Synthetic verification
 
-The guard ran against a temporary clone with its own Git common directory. The clone is removed. Output: `S30-signoff-prep-evidence/synthetic-verification.log`.
+The guard ran against a temporary clone with its own Git common directory, with the final approval commit. The clone is removed. Full output: `S30-signoff-prep-evidence/synthetic-verification.log`.
 
 | Case | Exit | Findings |
 |---|---|---|
@@ -80,7 +62,7 @@ The guard ran against a temporary clone with its own Git common directory. The c
 
 ## Changed lines of the existing tests
 
-Source: `git diff abd984c6 381394f1 -- tests`. Five existing files changed, with the 6 entries of the contract table. None is deleted or renamed. Classes: **R** route call, **T** text source, **S** expected status or code, **C** count or set, **O** other.
+Source: `git diff abd984c6 4e1fd302 -- tests`. Five existing files changed, with the 6 entries of the contract table. None is deleted or renamed. Classes: **R** route call, **T** text source, **S** expected status or code, **C** count or set, **O** other.
 
 ### S30-Q6
 
@@ -118,7 +100,7 @@ Source: `git diff abd984c6 381394f1 -- tests`. Five existing files changed, with
 
 ## Lost checks, now in new tests
 
-I edited no existing test for this. The new tests are in `tests/test_s30_signoff_checks.py`, a file that does not exist at the base. They use the real loopback server and the real screen module. The S30 test renderer `tests/client/learning-render.mjs`, also new since the base, now also gives each attribute of each element.
+I edited no existing test for this. The new tests are in `tests/test_s30_signoff_checks.py`, a file that does not exist at the base. They use the real loopback server and the real screen module. This ticket reused them after a check at the final head. The S30 test renderer `tests/client/learning-render.mjs`, also new since the base, now also gives each attribute of each element.
 
 | ID | Old assertion | What was lost | New test | Mutation that made it fail |
 |---|---|---|---|---|
@@ -127,7 +109,7 @@ I edited no existing test for this. The new tests are in `tests/test_s30_signoff
 | L3 | `"marketer-reviewer" in html` (`:349`) | weakened: only the JSON of LR3 | the same test | M2: the recorder of a note is not shown |
 | L4 | `'/regenerate"' not in page and 'href="/shortlists/' not in page and f'href="/campaigns/{campaign_id}"' not in page` for the planning page (`test_decisions_retirement.py:115`) | **made empty** for the shell, which has no such content; the added check reads only link addresses | `test_no_text_value_or_attribute_of_the_screen_holds_a_retired_address` | M4: a retired form address in an attribute; M5: a retired shortlist address in an attribute |
 
-Before the mutations and after the restore, all 3 tests pass. Under each mutation, exactly the named test fails (`S30-signoff-prep-evidence/mutations.txt`).
+I repeated the mutations at the final head. Before the mutations and after the restore, all 3 tests pass. Under each mutation, exactly the named test fails (`S30-signoff-prep-evidence/mutations.txt`).
 
 My first version of the L1 test failed with 409. The cause was the test: two renders used the same stub request ID, and the server refused the second use with `learning_request_conflict`, as the contract tells. The test now uses one page for both forms.
 
@@ -139,26 +121,46 @@ My first version of the L1 test failed with 409. The cause was the test: two ren
 
 ## Checks
 
-All at `381394f1`. The Python default is 3.14.9.
+All at `4e1fd3027f19a5752535dc59ecb6999ec661068b`. The Python default is 3.14.9.
 
 | Check | Result |
 |---|---|
-| ruff on `src tests tools` | passed |
-| mypy on the 9 changed files of `src` and `tools` (the scope of `tools/check.py`) | passed |
-| mypy on changed test files (not in that scope) | 3 errors: `tests/test_s30_parity.py:38`, `tests/test_s30_client_display.py:58`, `tests/fixtures/s30/make_legacy.py:51` |
+| ruff | passed |
+| mypy on the 12 changed files of `src` and `tools` (the scope of `tools/check.py`) | passed |
+| mypy on the 20 changed test files (not in that scope) | 3 errors, known from before: `tests/test_s30_parity.py:38`, `tests/test_s30_client_display.py:58`, `tests/fixtures/s30/make_legacy.py:51` |
 | lint-imports | 11 kept, 0 broken |
 | `tools/check_docs.py`, `tools/check_client.mjs` | passed |
-| Recorder, label `S30-signoff` | exit 1 at the guard, as expected: 26 findings, all S30. Record `harness/check-records/381394f1011d-1798208102973104000-88ce91a32dd84ec8a6800f4c5af1bfce.json` |
-| Node stage, all client tests | 853 passed, 0 failed, 0 skipped, 2,519 s |
-| Full serial pytest, run `implementor-20261225231531-26994` | **exit 1**: 8258 passed, 10 failed, 258 errors, 6,987 s |
-| The 14 files with failures or errors, alone, run `implementor-20261226011222-92062` | **exit 1**: 917 passed, 8 failed, 1 error, 805 s |
-| `tests/test_s20_monitoring_reads.py` alone, run `implementor-20261226012619-50463` | 121 passed |
+| Recorder, label `S30-signoff` | exit 1 at the guard, as expected without the approval: 26 findings, all S30. Record `harness/check-records/4e1fd3027f19-1798245389929778000-3f4e912152a046a6b9b2e733bf86cd26.json` in the control checkout |
+| Node stage, all client tests | 853 passed, 0 failed, 0 cancelled, 0 skipped. Three parts at the same time (1, 119 and 733 tests); each part exit 0 |
+| Full serial pytest, one run, `implementor-20261226093700-91836` | **exit 1**: 8528 passed, 9 failed, 50 errors, 7,747 s |
+| The 7 files with connection drops, first rerun, `implementor-20261226114641-21777` | **exit 1**: 87 passed, 2 failed, 56 errors |
+| `test_b3_r15` alone with one small test, three times: `implementor-20261226114900-25873`, `implementor-20261226115322-28815`, `implementor-20261226115432-29069` | **passed one time (257 s), failed two times** |
+| The 7 files without `test_b3_r15`, second rerun, `implementor-20261226115726-30220` | exit 0: 143 passed, 1 deselected, 622 s |
 
-The failures of the full run:
+The 9 failures and 50 errors of the full run:
 
-- 258 errors and 2 failures (`test_runtime_tick.py`, `test_s07_r2_fixes.py`) are database connection drops on port 6543. All of them passed in the reruns; one test needed the second rerun.
-- 7 failures are the known failures of Python 3.14 in `S18-interpreter-evidence.md`: `test_graph_pages.py` 2, `test_task_status.py` 4, `test_role_worktrees_round3.py` 1.
-- 1 failure is `test_e25`, the S30 defect.
+- 7 failures are the known failures of Python 3.14 in `S18-interpreter-evidence.md`: `test_graph_pages.py` 2, `test_task_status.py` 4, `test_role_worktrees_round3.py` 1. They are not S30.
+- 50 errors are database connection drops on port 6543 ("server closed the connection unexpectedly"). 24 of them are in `test_s30_reads.py`. All these tests passed in a rerun, `test_decisions_retirement.py` included. The error of `test_b3_r15` is the exception: see below.
+- `test_discovery_rows.py::test_e13_one_hundred_fifty_occurrences_show_the_newest_hundred_with_the_count` got a 503. It passed in the second rerun.
+- `test_decisions_regeneration.py::test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts` got a 503. This test is unreliable. See the next section.
+
+One more test failed only in the first rerun: `test_discovery_rows.py::test_e70_dr3_follows_a_graceful_stop_a_kill_a_sigstop_and_a_restart` read an instance before its first tick (`last_tick_at` was null). This is a time race in the test. It passed in the full run and in the second rerun. S30 changes no runtime code.
+
+## Unreliable test `test_b3_r15`: older than S30
+
+- The test makes 10,000 copies of an interpretation and then accepts a regeneration offer. The accept command reads each interpretation alone, three times. In the measured sizes each read opens its own connection.
+- When the test failed alone, the server also refused the next connections, so the next test failed too. The connection drops of the first rerun start at this test. I infer that the many connections cause these drops. I did not look at the server. Another writer used a database at the same time.
+- S30 did not cause it. I measured the accept command with fewer rows, one time for each size, with the same test body at the base and at the head (`S30-signoff-prep-evidence/b3-scale-base.txt`, `b3-scale-head.txt`):
+
+| Copies | Statements, base | Statements, head | Time, base | Time, head |
+|---|---|---|---|---|
+| 250 | 1,985 | 1,985 | 6.53 s | 5.66 s |
+| 500 | 3,485 | 3,485 | 12.58 s | 9.78 s |
+| 1,000 | 6,485 | 6,485 | 24.15 s | 19.71 s |
+
+The number of statements is equal. The times are single measurements on a shared database, so the difference is not a result. The full size of 10,000 was not run at the base.
+
+Recommendation: a separate ticket for the owner of the campaign store, to read the interpretations in one statement. I changed nothing.
 
 ## Lessons applied
 
