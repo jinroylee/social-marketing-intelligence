@@ -1,0 +1,672 @@
+{
+ "mc5": {
+  "allowed_actions": [],
+  "api_version": 1,
+  "checked_at": "2026-12-26T07:44:38.243315+00:00",
+  "content_state": "source_free",
+  "correlation_id": "b31bb7ef-5451-4c10-a3de-76c05012b747",
+  "data": {
+   "activation_id": null,
+   "alert_id": "a1e89ec4-beec-44fa-a3a0-fd5d6f784cb8",
+   "assessment_id": "666254d6-147b-4142-9314-5569de8cd75f",
+   "outcome": "significant_change",
+   "status": "assessed",
+   "topic_key": null,
+   "version": null,
+   "window_id": "00000000-0000-0000-0000-000000000006"
+  },
+  "display_valid_until": null,
+  "frontier": null,
+  "kind": "command",
+  "receipt": {
+   "activation_id": null,
+   "alert_id": "a1e89ec4-beec-44fa-a3a0-fd5d6f784cb8",
+   "assessment_id": "666254d6-147b-4142-9314-5569de8cd75f",
+   "outcome": "significant_change",
+   "status": "assessed",
+   "topic_key": null,
+   "version": null,
+   "window_id": "00000000-0000-0000-0000-000000000006"
+  },
+  "request_id": "6f1c2a40-0000-4000-8000-000000000023"
+ },
+ "mr10_posts": {
+  "allowed_actions": [],
+  "api_version": 1,
+  "checked_at": "2026-10-28T08:00:40+00:00",
+  "content_state": "governed",
+  "correlation_id": "2448e987-d1a8-46c9-b8b4-8b379f7a52ae",
+  "data": {
+   "from_time": null,
+   "intervals": [
+    {
+     "activation_id": null,
+     "collection_saturated": null,
+     "interval_count": 1,
+     "interval_end": "2026-10-28T08:00:00+00:00",
+     "interval_key": "window:00000000-0000-0000-0000-00000000000f",
+     "interval_start": "2026-10-28T07:00:00+00:00",
+     "joins_previous": true,
+     "metrics_retrieved_at": null,
+     "point": {
+      "assessment_id": null,
+      "bound": "exact",
+      "comparison": {
+       "assessment_id": null,
+       "baseline_window_id": null,
+       "outcome": null,
+       "state": "not_assessed"
+      },
+      "denominator": 1,
+      "measurement_age_seconds": null,
+      "method_version": "window-distinct-posts-v1",
+      "numerator": 1,
+      "reason": null,
+      "support_ids": [
+       "00000000-0000-0000-0000-000000000010"
+      ],
+      "unit": "posts",
+      "value": 1
+     },
+     "reason": null,
+     "sample_kind": "synthetic_sample",
+     "status": "collected",
+     "topic_version": 1,
+     "window_id": "00000000-0000-0000-0000-00000000000f"
+    },
+    {
+     "activation_id": null,
+     "collection_saturated": null,
+     "interval_count": 1,
+     "interval_end": "2026-10-28T07:00:00+00:00",
+     "interval_key": "window:00000000-0000-0000-0000-000000000006",
+     "interval_start": "2026-10-28T06:00:00+00:00",
+     "joins_previous": true,
+     "metrics_retrieved_at": null,
+     "point": {
+      "assessment_id": null,
+      "bound": "exact",
+      "comparison": {
+       "assessment_id": "666254d6-147b-4142-9314-5569de8cd75f",
+       "baseline_window_id": "00000000-0000-0000-0000-000000000003",
+       "outcome": "significant_change",
+       "state": "available"
+      },
+      "denominator": 8,
+      "measurement_age_seconds": null,
+      "method_version": "window-distinct-posts-v1",
+      "numerator": 8,
+      "reason": null,
+      "support_ids": [
+       "00000000-0000-0000-0000-000000000007",
+       "00000000-0000-0000-0000-000000000008",
+       "00000000-0000-0000-0000-000000000009",
+       "00000000-0000-0000-0000-00000000000a",
+       "00000000-0000-0000-0000-00000000000b",
+       "00000000-0000-0000-0000-00000000000c",
+       "00000000-0000-0000-0000-00000000000d",
+       "00000000-0000-0000-0000-00000000000e"
+      ],
+      "unit": "posts",
+      "value": 8
+     },
+     "reason": null,
+     "sample_kind": "synthetic_sample",
+     "status": "collected",
+     "topic_version": 1,
+     "window_id": "00000000-0000-0000-0000-000000000006"
+    },
+    {
+     "activation_id": null,
+     "collection_saturated": null,
+     "interval_count": 1,
+     "interval_end": "2026-10-28T06:00:00+00:00",
+     "interval_key": "window:00000000-0000-0000-0000-000000000003",
+     "interval_start": "2026-10-28T05:00:00+00:00",
+     "joins_previous": false,
+     "metrics_retrieved_at": null,
+     "point": {
+      "assessment_id": null,
+      "bound": "exact",
+      "comparison": {
+       "assessment_id": null,
+       "baseline_window_id": null,
+       "outcome": null,
+       "state": "not_assessed"
+      },
+      "denominator": 2,
+      "measurement_age_seconds": null,
+      "method_version": "window-distinct-posts-v1",
+      "numerator": 2,
+      "reason": null,
+      "support_ids": [
+       "00000000-0000-0000-0000-000000000004",
+       "00000000-0000-0000-0000-000000000005"
+      ],
+      "unit": "posts",
+      "value": 2
+     },
+     "reason": null,
+     "sample_kind": "synthetic_sample",
+     "status": "collected",
+     "topic_version": 1,
+     "window_id": "00000000-0000-0000-0000-000000000003"
+    }
+   ],
+   "latest_window_end": "2026-10-28T08:00:00+00:00",
+   "latest_window_id": "00000000-0000-0000-0000-00000000000f",
+   "limit": 12,
+   "loaded_from": "2026-10-28T05:00:00+00:00",
+   "loaded_to": "2026-10-28T08:00:00+00:00",
+   "metric": {
+    "metric_key": "posts",
+    "reason": null,
+    "state": "available",
+    "unit": "posts",
+    "version": "window-distinct-posts-v1"
+   },
+   "metrics": [
+    {
+     "metric_key": "posts",
+     "reason": null,
+     "state": "available",
+     "unit": "posts",
+     "version": "window-distinct-posts-v1"
+    },
+    {
+     "metric_key": "matched_age_likes",
+     "reason": "method_not_installed",
+     "state": "unavailable",
+     "unit": "likes",
+     "version": null
+    },
+    {
+     "metric_key": "coded_negative_share",
+     "reason": "method_not_installed",
+     "state": "unavailable",
+     "unit": "percent",
+     "version": null
+    },
+    {
+     "metric_key": "controversy_inputs",
+     "reason": null,
+     "state": "available",
+     "unit": "posts",
+     "version": "controversy-input-posts-v1"
+    }
+   ],
+   "next_cursor": null,
+   "to_time": null,
+   "topic_key": "cushion"
+  },
+  "display_valid_until": "2026-10-28T08:01:10+00:00",
+  "frontier": {
+   "recent_x": "129b00598b12911aa512b4f92cf93f1161cca02cf6cf5b8586b191320f888f83"
+  },
+  "kind": "read"
+ },
+ "mr7": {
+  "allowed_actions": [],
+  "api_version": 1,
+  "checked_at": "2026-12-26T07:44:38.259840+00:00",
+  "content_state": "source_free",
+  "correlation_id": "3b6a0f63-7045-40c5-ada6-794b30c7da2a",
+  "data": {
+   "assessment_count": 2,
+   "assessments": [
+    {
+     "actor_kind": "human",
+     "alert_id": "a1e89ec4-beec-44fa-a3a0-fd5d6f784cb8",
+     "assessment_id": "666254d6-147b-4142-9314-5569de8cd75f",
+     "baseline_window_id": "00000000-0000-0000-0000-000000000003",
+     "current_support": "available",
+     "limitations": [],
+     "method_version": "distinct-post-volume-live-page-v1",
+     "outcome": "significant_change",
+     "reason": null,
+     "recorded_at": "2026-10-28T08:00:40+00:00",
+     "recorded_by": "monitoring-operator",
+     "status": null,
+     "window_id": "00000000-0000-0000-0000-000000000006"
+    },
+    {
+     "actor_kind": "human",
+     "alert_id": null,
+     "assessment_id": "00000000-0000-0000-0000-000000000011",
+     "baseline_window_id": null,
+     "current_support": "available",
+     "limitations": [
+      "baseline_missing"
+     ],
+     "method_version": "distinct-post-volume-live-page-v1",
+     "outcome": "not_assessable",
+     "reason": null,
+     "recorded_at": "2026-10-28T08:00:40+00:00",
+     "recorded_by": "monitoring-operator",
+     "status": null,
+     "window_id": "00000000-0000-0000-0000-000000000006"
+    }
+   ],
+   "method": "volume",
+   "next_cursor": null,
+   "topic_key": null
+  },
+  "display_valid_until": null,
+  "frontier": null,
+  "kind": "read"
+ },
+ "mr8_created": {
+  "allowed_actions": [],
+  "api_version": 1,
+  "checked_at": "2026-10-28T08:00:40+00:00",
+  "content_state": "governed",
+  "correlation_id": "b093c186-41a8-4c10-99cd-b1313ef735df",
+  "data": {
+   "actor_kind": "human",
+   "alert_id": "a1e89ec4-beec-44fa-a3a0-fd5d6f784cb8",
+   "assessment_id": "666254d6-147b-4142-9314-5569de8cd75f",
+   "comparison": {
+    "baseline_posts": 2,
+    "count_bound": "exact",
+    "detection_posts": 8,
+    "increase_posts": 6,
+    "ratio": 4.0
+   },
+   "current_support": "available",
+   "limitations": [],
+   "method": "volume",
+   "method_document": {
+    "configuration": {
+     "minimum_baseline_posts": 1,
+     "minimum_increase_posts": 3,
+     "minimum_ratio": 3
+    },
+    "metric": "metric_distinct_posts",
+    "name": "distinct_native_post_volume",
+    "significance": "configured_threshold_signal",
+    "uncertainty": "uncertainty_volume_live_page",
+    "version": "distinct-post-volume-live-page-v1"
+   },
+   "notification_id": "990eb00c-e72a-4ed3-8e0d-3efbd6436b08",
+   "outcome": "significant_change",
+   "recorded_at": "2026-10-28T08:00:40+00:00",
+   "recorded_by": "monitoring-operator",
+   "result_statement": {
+    "decision": {
+     "code": "significant_change",
+     "data": {
+      "outcome": "significant_change"
+     }
+    },
+    "evidence": {
+     "code": "counts_exact",
+     "data": {
+      "baseline_posts": 2,
+      "detection_posts": 8,
+      "increase_posts": 6,
+      "ratio": 4.0
+     }
+    },
+    "freshness": {
+     "code": "receipt_not_recorded",
+     "data": {
+      "metrics_retrieved_at": null,
+      "recorded_at": "2026-10-28T08:00:40+00:00",
+      "retrieval_bound_seconds": null
+     }
+    },
+    "limits": {
+     "code": "none",
+     "data": {
+      "limitations": []
+     }
+    },
+    "market_coverage": {
+     "code": "unknown",
+     "data": {}
+    },
+    "method_versions": {
+     "code": "registered",
+     "data": {
+      "version": "distinct-post-volume-live-page-v1"
+     }
+    },
+    "population": {
+     "code": "distinct_x_posts",
+     "data": {
+      "topic_key": "cushion"
+     }
+    },
+    "source_coverage": {
+     "code": "not_live",
+     "data": {
+      "baseline_sample_class": "not_live",
+      "collection_status": "complete",
+      "sample_kind": "synthetic_sample"
+     }
+    },
+    "time_window": {
+     "code": "baseline_and_detection",
+     "data": {
+      "baseline_end": "2026-10-28T06:00:00+00:00",
+      "baseline_start": "2026-10-28T05:00:00+00:00",
+      "end": "2026-10-28T07:00:00+00:00",
+      "start": "2026-10-28T06:00:00+00:00"
+     }
+    },
+    "uncertainty": {
+     "code": "uncertainty_volume_live_page",
+     "data": {}
+    }
+   },
+   "windows": {
+    "baseline": {
+     "acquisition": {
+      "bytes_read": 453,
+      "declared_coverage": "complete",
+      "fixture_sha256": "0d2f9f71c1aded033248791343c8bd6389e24b873d0e7ebe2bc837a338d32498",
+      "max_records": 10,
+      "policy_context_id": "offline-x",
+      "policy_version": 1,
+      "requests": 1,
+      "route": "offline-x-json",
+      "sampling": {
+       "file_byte_limit": 262144,
+       "file_record_limit": 200,
+       "method": "literal-query-capture-order-v1",
+       "record_schema": "offline-x-record-v1"
+      },
+      "synthetic": true,
+      "version": "offline-x-v1"
+     },
+     "collected_by": "monitoring-operator",
+     "collection_saturated": null,
+     "configuration": {
+      "cadence_minutes": 60,
+      "max_records": 10,
+      "query": "cushion",
+      "retention_hours": 24,
+      "source_policy_id": "offline-x",
+      "window_minutes": 60
+     },
+     "coverage": {
+      "baseline": null,
+      "collection_status": "complete",
+      "duplicate_records": 0,
+      "field_coverage": "partial",
+      "limits": "limits_offline_fixture",
+      "market_coverage": "unknown",
+      "publication_before": "2026-10-28T06:00:00+00:00",
+      "publication_from": "2026-10-28T05:00:00+00:00",
+      "query": "cushion",
+      "record_limit_reached": false,
+      "scanned_records": 2,
+      "selected_records": 2,
+      "unassessable_records": 0,
+      "withdrawn_records": 0
+     },
+     "current_permissions": {
+      "display": true,
+      "process": true,
+      "retain": true
+     },
+     "imported_at": "2026-10-28T06:00:40+00:00",
+     "member_count": 2,
+     "metrics_retrieved_at": null,
+     "retrieval_bound_seconds": null,
+     "sample_class": "not_live",
+     "sample_kind": "synthetic_sample",
+     "support_permitted": true,
+     "topic_key": "cushion",
+     "topic_version": 1,
+     "window_end": "2026-10-28T06:00:00+00:00",
+     "window_id": "00000000-0000-0000-0000-000000000003",
+     "window_start": "2026-10-28T05:00:00+00:00"
+    },
+    "detection": {
+     "acquisition": {
+      "bytes_read": 1725,
+      "declared_coverage": "complete",
+      "fixture_sha256": "f3d858182176acd58549f22521a431e0aa39e5d5c2a3490c97dd66b9c26c28e1",
+      "max_records": 10,
+      "policy_context_id": "offline-x",
+      "policy_version": 1,
+      "requests": 1,
+      "route": "offline-x-json",
+      "sampling": {
+       "file_byte_limit": 262144,
+       "file_record_limit": 200,
+       "method": "literal-query-capture-order-v1",
+       "record_schema": "offline-x-record-v1"
+      },
+      "synthetic": true,
+      "version": "offline-x-v1"
+     },
+     "collected_by": "monitoring-operator",
+     "collection_saturated": null,
+     "configuration": {
+      "cadence_minutes": 60,
+      "max_records": 10,
+      "query": "cushion",
+      "retention_hours": 24,
+      "source_policy_id": "offline-x",
+      "window_minutes": 60
+     },
+     "coverage": {
+      "baseline": null,
+      "collection_status": "complete",
+      "duplicate_records": 0,
+      "field_coverage": "partial",
+      "limits": "limits_offline_fixture",
+      "market_coverage": "unknown",
+      "publication_before": "2026-10-28T07:00:00+00:00",
+      "publication_from": "2026-10-28T06:00:00+00:00",
+      "query": "cushion",
+      "record_limit_reached": false,
+      "scanned_records": 8,
+      "selected_records": 8,
+      "unassessable_records": 0,
+      "withdrawn_records": 0
+     },
+     "current_permissions": {
+      "display": true,
+      "process": true,
+      "retain": true
+     },
+     "imported_at": "2026-10-28T07:00:40+00:00",
+     "member_count": 8,
+     "metrics_retrieved_at": null,
+     "retrieval_bound_seconds": null,
+     "sample_class": "not_live",
+     "sample_kind": "synthetic_sample",
+     "support_permitted": true,
+     "topic_key": "cushion",
+     "topic_version": 1,
+     "window_end": "2026-10-28T07:00:00+00:00",
+     "window_id": "00000000-0000-0000-0000-000000000006",
+     "window_start": "2026-10-28T06:00:00+00:00"
+    }
+   }
+  },
+  "display_valid_until": "2026-10-28T08:01:10+00:00",
+  "frontier": {
+   "recent_x": "dbafc5cffbb8ffd2d3b6003f52647c3b3ba4fdbc11b714915b8d296cc005d550"
+  },
+  "kind": "read"
+ },
+ "mr8_saved": {
+  "allowed_actions": [],
+  "api_version": 1,
+  "checked_at": "2026-10-28T08:00:40+00:00",
+  "content_state": "governed",
+  "correlation_id": "e5e9c52e-b739-47c6-9cc4-70ec8841d5ab",
+  "data": {
+   "actor_kind": "human",
+   "alert_id": null,
+   "assessment_id": "00000000-0000-0000-0000-000000000011",
+   "comparison": null,
+   "current_support": "available",
+   "limitations": [
+    "baseline_missing"
+   ],
+   "method": "volume",
+   "method_document": {
+    "configuration": {
+     "minimum_baseline_posts": 1,
+     "minimum_increase_posts": 3,
+     "minimum_ratio": 3
+    },
+    "metric": "metric_distinct_posts",
+    "name": "distinct_native_post_volume",
+    "significance": "configured_threshold_signal",
+    "uncertainty": "uncertainty_volume_live_page",
+    "version": "distinct-post-volume-live-page-v1"
+   },
+   "notification_id": null,
+   "outcome": "not_assessable",
+   "recorded_at": "2026-10-28T08:00:40+00:00",
+   "recorded_by": "monitoring-operator",
+   "result_statement": {
+    "decision": {
+     "code": "not_assessable",
+     "data": {
+      "outcome": "not_assessable"
+     }
+    },
+    "evidence": {
+     "code": "counts_unavailable",
+     "data": {
+      "baseline_posts": null,
+      "detection_posts": null,
+      "increase_posts": null,
+      "ratio": null
+     }
+    },
+    "freshness": {
+     "code": "receipt_not_recorded",
+     "data": {
+      "metrics_retrieved_at": null,
+      "recorded_at": "2026-10-28T08:00:40+00:00",
+      "retrieval_bound_seconds": null
+     }
+    },
+    "limits": {
+     "code": "listed",
+     "data": {
+      "limitations": [
+       "baseline_missing"
+      ]
+     }
+    },
+    "market_coverage": {
+     "code": "unknown",
+     "data": {}
+    },
+    "method_versions": {
+     "code": "registered",
+     "data": {
+      "version": "distinct-post-volume-live-page-v1"
+     }
+    },
+    "population": {
+     "code": "distinct_x_posts",
+     "data": {
+      "topic_key": "cushion"
+     }
+    },
+    "source_coverage": {
+     "code": "not_live",
+     "data": {
+      "baseline_sample_class": null,
+      "collection_status": "complete",
+      "sample_kind": "synthetic_sample"
+     }
+    },
+    "time_window": {
+     "code": "detection_only",
+     "data": {
+      "baseline_end": null,
+      "baseline_start": null,
+      "end": "2026-10-28T07:00:00+00:00",
+      "start": "2026-10-28T06:00:00+00:00"
+     }
+    },
+    "uncertainty": {
+     "code": "uncertainty_volume_live_page",
+     "data": {}
+    }
+   },
+   "windows": {
+    "baseline": null,
+    "detection": {
+     "acquisition": {
+      "bytes_read": 1725,
+      "declared_coverage": "complete",
+      "fixture_sha256": "f3d858182176acd58549f22521a431e0aa39e5d5c2a3490c97dd66b9c26c28e1",
+      "max_records": 10,
+      "policy_context_id": "offline-x",
+      "policy_version": 1,
+      "requests": 1,
+      "route": "offline-x-json",
+      "sampling": {
+       "file_byte_limit": 262144,
+       "file_record_limit": 200,
+       "method": "literal-query-capture-order-v1",
+       "record_schema": "offline-x-record-v1"
+      },
+      "synthetic": true,
+      "version": "offline-x-v1"
+     },
+     "collected_by": "monitoring-operator",
+     "collection_saturated": null,
+     "configuration": {
+      "cadence_minutes": 60,
+      "max_records": 10,
+      "query": "cushion",
+      "retention_hours": 24,
+      "source_policy_id": "offline-x",
+      "window_minutes": 60
+     },
+     "coverage": {
+      "baseline": null,
+      "collection_status": "complete",
+      "duplicate_records": 0,
+      "field_coverage": "partial",
+      "limits": "limits_offline_fixture",
+      "market_coverage": "unknown",
+      "publication_before": "2026-10-28T07:00:00+00:00",
+      "publication_from": "2026-10-28T06:00:00+00:00",
+      "query": "cushion",
+      "record_limit_reached": false,
+      "scanned_records": 8,
+      "selected_records": 8,
+      "unassessable_records": 0,
+      "withdrawn_records": 0
+     },
+     "current_permissions": {
+      "display": true,
+      "process": true,
+      "retain": true
+     },
+     "imported_at": "2026-10-28T07:00:40+00:00",
+     "member_count": 8,
+     "metrics_retrieved_at": null,
+     "retrieval_bound_seconds": null,
+     "sample_class": "not_live",
+     "sample_kind": "synthetic_sample",
+     "support_permitted": true,
+     "topic_key": "cushion",
+     "topic_version": 1,
+     "window_end": "2026-10-28T07:00:00+00:00",
+     "window_id": "00000000-0000-0000-0000-000000000006",
+     "window_start": "2026-10-28T06:00:00+00:00"
+    }
+   }
+  },
+  "display_valid_until": "2026-10-28T08:01:10+00:00",
+  "frontier": {
+   "recent_x": "1713a63ca0f82b8af12a7f95d4224a7fb4d948a23b6e5273c201eb336d4bcbd3"
+  },
+  "kind": "read"
+ }
+}
