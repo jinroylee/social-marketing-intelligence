@@ -211,7 +211,7 @@ To prepare again explicitly after evidence permissions recover, or when another 
 
 `KnowledgeStore.reconcile(dataset_id, actor)` removes retained `value` and `excerpt` copies when their observation no longer permits retention. This includes expiry and revocation. Reads and preparation start reconciliation automatically.
 
-`KnowledgeStore.reconcile_support_runs(actor, include_synthetic=False, limit=None)` does the same for the copies of task-built runs, which have no dataset. It reads the current policy of each supported observation in pages of 500 observations, with one transaction for each page. It purges at most `limit` copies and returns the number of purged copies. A second call returns 0. The run, its support IDs and the publication membership stay.
+`KnowledgeStore.reconcile_support_runs(actor, include_synthetic=False, limit=None)` does the same for the copies of task-built runs, which have no dataset. It reads the current policy of each supported observation in pages of 500 observations, with one transaction for each page. It returns the number of purged copies. Without `limit`, one call purges each copy that is due, so a second call returns 0. With `limit`, one call purges at most that number and can leave copies. Repeat the call until it returns fewer than `limit`. The run, its support IDs and the publication membership stay.
 
 Operators can reconcile explicitly after policy changes. Permitted dependency and audit metadata stays. A restoration of permission or a retry of the same request does not reconstruct purged values. Explicitly new work uses a new preparation request ID and checks the current permissions again.
 

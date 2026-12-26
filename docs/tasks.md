@@ -606,7 +606,7 @@ A read-only startup reopens the persisted history and reads no source manifests.
 
 ## Acquisition plans
 
-Each keyword task has one finite acquisition plan (S27). `smi_tasks.plans.AcquisitionPlan` owns it. A supplied-reference task (`fixture-json`) has no plan. The plan is a record inside the approved scope of the task. It gives no new authority. See [ADR 0028](adr/0028-finite-acquisition-plans.md).
+A keyword task gets one finite acquisition plan at its first run (S27). `smi_tasks.plans.AcquisitionPlan` owns it. A supplied-reference task (`fixture-json`) has no plan. The plan is a record inside the approved scope of the task. It gives no new authority. See [ADR 0028](adr/0028-finite-acquisition-plans.md).
 
 A plan has one or two steps:
 
@@ -615,7 +615,7 @@ A plan has one or two steps:
 | 1 | `broad` | `discover_scope`: collect the bounded sample of the approved query. | Always. |
 | 2 | `detail` | `fill_missing_field`: fill one missing nickname. | The task is live and its scope pins a `supplementation_policy`. |
 
-The worker writes the plan at its first run, before the first request, in the transaction of the discovery decision. A task that waits in the queue has no plan rows.
+The worker writes the plan at its first run, before the first request, in the transaction of the discovery decision. A task that waits in the queue has no plan rows. A task from before S27 whose attempt already has prepared publication support gets no plan and finishes without one. A task that ends before this transaction, for example with `source_capability_changed` or `task_configuration_changed`, also has no plan.
 
 ### Step states
 
@@ -665,12 +665,12 @@ Two tasks with one target that run at the same time can each pay for one profile
 | Plan state | Meaning |
 | --- | --- |
 | `recorded` | The plan rows exist. |
-| `not_started` | The task is not finished and has no plan. The plan starts at the next run of the worker. |
-| `legacy` | The task ran before S27. The read shows the old nickname document as step 2 and invents no broad step. |
-| `not_recorded` | The task ran before S27 and has no document. |
+| `not_started` | The task is not finished and has no plan. The plan starts at the next run of the worker. A task from before S27 whose attempt already has prepared publication support gets no plan. |
+| `legacy` | The task is finished, has no plan and has a nickname document from before S27. The read shows the old nickname document as step 2 and invents no broad step. |
+| `not_recorded` | The task is finished and has no plan and no document. It ran before S27, or it ended before the worker wrote a plan. |
 | `unreadable` | The stored plan is damaged. |
 
-One read uses one database snapshot. A damaged stored value reads as `{"state": "unreadable", "code": "task_value_unreadable"}` for the smallest member that holds it. The other members stay readable. A read writes no plan row.
+One read uses one database snapshot. A damaged stored value reads as `{"state": "unreadable", "code": "task_value_unreadable"}` for the smallest member that holds it. The other members stay readable. A saved support reference is readable only when the workspace has its observation, its derivation and each of its assertion and metric IDs in that derivation. A version text in TR2 has 1 to 200 characters. A read writes no plan row.
 
 When a task waits, the broad step shows the code that holds the task. `provider_pending` and `provider_retry_not_due` have no stop class. A code that is not known shows as `unclassified_wait`.
 
@@ -678,7 +678,7 @@ TR2 is source-free. It shows no profile URL, native ID, operation ID or support 
 
 ### Step comparison
 
-`AcquisitionPlan.check_steps(task_id, steps, actor)` compares one or two proposed steps with the approved scope. It writes nothing and starts nothing. The status `authorized` gives no new authority. The status `successor_required` names each difference. The path for a different step is a new proposal, a human approval of its exact digest and a new task. A list with a wrong shape raises `invalid_acquisition_plan_steps`. A task with no readable planned scope raises `acquisition_plan_not_available`.
+`AcquisitionPlan.check_steps(task_id, steps, actor)` compares one or two proposed steps with the approved scope. It writes nothing and starts nothing. The status `authorized` gives no new authority. The status `successor_required` names each difference. The path for a different step is a new proposal, a human approval of its exact digest and a new task. A list with a wrong shape raises `invalid_acquisition_plan_steps`. A task with no readable planned scope raises `acquisition_plan_not_available`. A stored scope is readable only when the admission validation accepts it. The publication times are compared as instants, in each spelling that the admission accepts (at most 100 characters).
 
 Simulated tests establish no live readiness and no quality for marketers.
 

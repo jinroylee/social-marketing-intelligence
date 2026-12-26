@@ -1636,7 +1636,7 @@ The `acquisition_tasks.scope`, `ingestion_runs.checkpoint` and rank-inputs reads
 
 The [plan schema](../src/smi_tasks/plans/schema.sql) owns three tables (S27). `AcquisitionPlan` writes them only through the fenced transaction of the task.
 
-- `acquisition_plans` holds one row for each task with a keyword scope that a worker ran. UNIQUE (`task_id`, `revision`) makes a repeat write nothing. S27 writes only revision 1. The row pins the scope digest, the capability, the selection policy and the value policy.
+- `acquisition_plans` holds one row for each keyword task for which a worker prepared a plan. These tasks have no row: a task that finished before S27, an old task whose attempt already had prepared publication support, and a task that ended before its plan, for example with `source_capability_changed` or `task_configuration_changed`. UNIQUE (`task_id`, `revision`) makes a repeat write nothing. S27 writes only revision 1. The row pins the scope digest, the capability, the selection policy and the value policy.
 - `acquisition_plan_steps` holds the present state of step 1 (`broad`) and step 2 (`detail`). `target` holds the approved profile URL and native ID of the detail step.
 - `acquisition_plan_decisions` holds one append-only row for each state that a step reached. The key (`plan_id`, `step_number`, `state`) makes the first writer win.
 

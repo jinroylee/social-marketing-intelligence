@@ -17,7 +17,7 @@ A keyword task collects a broad sample of posts. An optional second request can 
 - The value estimate comes from the points of the operator. It is not a measurement. Selection by trend stays deferred.
 - The worker compares retained support of the field by the exact native identity. A URL, a handle or an equal number in another namespace is not a match.
 
-The old document stays in the task row as history. The code reads it and never writes it. A task from before S27 that is not finished gets a plan at its next run.
+The old document stays in the task row as history. The code reads it and never writes it. A task from before S27 that is not finished gets a plan at its next run. The exception is a task whose attempt already has prepared publication support. It finishes with no plan row, and then its plan reads `legacy` or `not_recorded`.
 
 ## Consequences
 
