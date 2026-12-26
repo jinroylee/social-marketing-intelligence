@@ -647,6 +647,7 @@ class AcquisitionTasks:
             approval = connection.execute('SELECT proposal_id FROM enrichment_approvals WHERE id=%s', (row['approval_id'],)).fetchone() if row['approval_id'] else None
             publications = connection.execute('SELECT publication_id FROM acquisition_task_publications WHERE task_id=%s ORDER BY publication_id', (task_id,)).fetchall()
             running = execution_is_running(connection, row)
+            plan = AcquisitionPlan(self.db, self.workspace_id).read(task_id, actor, connection=connection)
         progress = (row['progress'] if isinstance(row['progress'], dict) else {}) or {'phase': row['status']}
         coverage = dict(row['coverage']) if isinstance(row['coverage'], dict) else {}
         publication_ids = [str(p['publication_id']) for p in publications]
@@ -669,7 +670,7 @@ class AcquisitionTasks:
         return {'task_id': task_id, 'workspace_id': self.workspace_id, 'request_id': row['request_id'],
                 'discovery_history': DiscoveryHistory(self.db, self.workspace_id).read(task_id, actor),
                 'selection': self._selection(row, attempts, actor) if scope_readable else {'status': 'unreadable'},
-                'plan': AcquisitionPlan(self.db, self.workspace_id).read(task_id, actor),
+                'plan': plan,
                 'daily_allowance': allowance, 'origin': row['origin'], 'initiator': {'actor_id': row['initiator_id'], 'kind': row['initiator_kind']},
                 'scope_version': row['scope_version'], 'scope': row['scope'], 'limits': row['limits'], 'attempt_limit': row['attempt_limit'],
                 'status': row['status'], 'progress': progress, 'outcome': row['outcome'], 'coverage': coverage,
