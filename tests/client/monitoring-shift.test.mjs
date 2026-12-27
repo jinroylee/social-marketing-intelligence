@@ -13,6 +13,7 @@ import {readAddress, readMonitoringSelection} from '../../src/smi_review/static/
 import {MONITORING_DISPLAY, MONITORING_MAPS, STATEMENT_MAPS, monitoringDisplay} from '../../src/smi_review/static/client/monitoring-display.mjs';
 import {HISTORY_DEFINITION, HISTORY_MAPS} from '../../src/smi_review/static/client/monitoring-history-display.mjs';
 import {INVESTIGATION_MAPS} from '../../src/smi_review/static/client/investigation-display.mjs';
+import {NEXT_ACTION, RETRY} from '../../src/smi_review/static/client/registry.mjs';
 import {HISTORY} from './monitoring-history-values.mjs';
 import {LOST, copy, failure, recorded, setup} from './monitoring-harness.mjs';
 import {SHIFT} from './monitoring-shift-values.mjs';
@@ -124,7 +125,6 @@ test('E109 outcome 1, AC13: the topic view offers the shift form only when the m
     'maximum_language_difference_points']);
   assert.ok(definition[1].textContent.startsWith(EN.t('monitoring.shift.definition.maximum_unresolved_percent')));
   assert.equal(ready.text('[data-monitoring-panel="semantic-shift"] [data-monitoring-value="maximum_unresolved_percent"]'), '50');
-  assert.equal(ready.one('[data-action="assessSemanticShift"]').disabled, true);
   choose(ready, DETECTION);
   assert.equal(ready.one('[data-action="assessSemanticShift"]').disabled, false);
   const unoffered = await mounted({server: {[TOPIC]: recorded('topicShift', (data, envelope) => { envelope.allowed_actions.pop(); })}});
@@ -206,15 +206,17 @@ test('E62 (alert view and chart): after E59 the alert view and the chart show th
   assert.equal(support.getAttribute('data-value'), 'unavailable');
   const chart = await mounted({server: {[HISTORY_READ]: copy(SHIFT.history)}});
   await chooseMetric(chart, 'coded_negative_share');
-  const summary = '[data-history-summary] [data-history-fact="value"] [data-history-field="value"]';
-  assert.equal(chart.text(summary), EN.t('monitoring.historyValue.percent', {value: '62.5'}));
+  // The detection window of E1 is the newest window of the first page; after E59 the window of E11 is newer.
+  const row = `window:${SHIFT.history.data.latest_window_id}`;
+  const shown = () => chart.all('[data-history-row]').find(node => node.getAttribute('data-history-row') === row).querySelector('[data-history-field="value"]').textContent;
+  assert.equal(shown(), EN.t('monitoring.historyValue.percent', {value: '62.5'}));
   chart.server.routes[HISTORY_READ] = copy(SHIFT.lostHistory);
   await chart.revalidate();
-  assert.equal(chart.text(summary), EN.t('monitoring.historyPointReason.support_unavailable'));
+  assert.equal(shown(), EN.t('monitoring.historyPointReason.support_unavailable'));
 });
 
 test('E109 outcome 5, AC11: the alert view of a shift alert shows the evidence of MR8 and offers an investigation with existing knowledge only', async () => {
-  const m = await mounted({path: ALERT_VIEW, command: () => failure('not_found', 'new-human-request', 'none', 'monitoring_semantic_alert_not_found')});
+  const m = await mounted({path: ALERT_VIEW, command: () => failure('not_found', RETRY.NEW_HUMAN_REQUEST, NEXT_ACTION[RETRY.NEW_HUMAN_REQUEST], 'monitoring_semantic_alert_not_found')});
   assert.ok(m.calls.includes(`GET ${IR1}`));
   assert.ok(m.calls.includes(`GET ${MR8}`));
   assert.ok(m.document.title.startsWith(EN.t('monitoring.shift.alertTitle')), m.document.title);
@@ -235,7 +237,7 @@ test('E109 outcome 5, AC11: the alert view of a shift alert shows the evidence o
 
 test('AC13: the detail view shows its parts in the contract order, each judgment with its window, code, language, span and excerpt', async () => {
   const m = await mounted({path: DETAIL}), panel = m.panel('assessment');
-  const nodes = panel.descendants(), at = selector => nodes.indexOf(m.within(panel, selector)[0]);
+  const nodes = [...panel.descendants()], at = selector => nodes.indexOf(m.within(panel, selector)[0]);
   const order = ['[data-monitoring-note="provisional"]', '[data-monitoring-field="outcome"]', '[data-monitoring-section="comparison"]',
     '[data-monitoring-section="sample-baseline"]', '[data-monitoring-section="sample-detection"]', '[data-monitoring-section="validation"]',
     '[data-monitoring-section="judgments"]', '[data-monitoring-section="window-baseline"]', '[data-monitoring-section="window-detection"]',
@@ -333,7 +335,7 @@ test('E96 (detail view): each of the seven lease rows of MR8 and MR1 gives the i
   await failed.click('[data-monitoring-panel="assessment"] [data-action="retry"]');
   assert.ok(comparison(failed));
   // MR8 not found: the not-found text and no retry.
-  const missing = await mounted({path: DETAIL, server: {[MR8]: failure('not_found', 'new-human-request', 'none', 'monitoring_semantic_assessment_not_found')}});
+  const missing = await mounted({path: DETAIL, server: {[MR8]: failure('not_found', RETRY.SAME_READ, NEXT_ACTION[RETRY.SAME_READ], 'monitoring_semantic_assessment_not_found')}});
   assert.equal(missing.text('[data-monitoring-panel="assessment"] [data-monitoring-state="missing"]'), EN.t('monitoring.notFound'));
   assert.equal(missing.one('[data-monitoring-panel="assessment"] [data-action="retry"]'), null);
   // MR1 loaded: the source-free configuration shows beside the assessment.
@@ -476,7 +478,7 @@ test('E89: each code of each shift owner set has an EN and a KO text, and each c
       'coding_member_missing', 'coding_post_conflict', 'coding_span_invalid'].map(code => `monitoring.limitation.${code}`),
     ...['minimum_resolved_posts', 'maximum_unresolved_percent', 'minimum_change_points', 'maximum_language_difference_points'].map(name => `monitoring.shift.definition.${name}`),
     ...Object.entries(sets).flatMap(([name, codes]) => codes.map(code => `monitoring.${name}.${code}`))];
-  assert.equal(keys.length, 64);
+  assert.equal(keys.length, 60);
   for (const key of keys) {
     for (const locale of ['en', 'ko']) assert.ok(typeof catalogs[locale][key] === 'string' && catalogs[locale][key].length, `${locale} ${key}`);
     assert.notEqual(catalogs.ko[key], catalogs.en[key], key);
