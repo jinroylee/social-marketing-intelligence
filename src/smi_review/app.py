@@ -57,6 +57,7 @@ from .learning_reads import LearningReads
 from .quality import OperationalReviews
 from .schedule_reads import ScheduleReads
 from .research_reads import ResearchReads
+from .inbox_reads import InboxReads
 from .task_reads import TaskReads
 from .graph_routes import graph_page_routes, graph_search_routes
 from .preferences import LocalePreferences
@@ -142,7 +143,6 @@ class ReviewApp:
         self.notifications = Notifications(db, workspace_id, channel=notification_channel, operator=notification_operator, owners={
             notification_codes.TASK_COMPLETION: self.inbox, notification_codes.VOLUME: self.alerts, notification_codes.CONTROVERSY: self.semantic_alerts,
             notification_codes.ENGAGEMENT: self.engagement_alerts, notification_codes.SEMANTIC_SHIFT: self.semantic_shift})
-        self.notification_sender = notification_sender
         self.lineage = TaskLineage(db, workspace_id)
         self.costs = UsageAccounting(db, workspace_id, task_attribution=self.tasks.resolve_cost_attribution)
         self.csrf = secrets.token_urlsafe(32)
@@ -164,7 +164,8 @@ class ReviewApp:
                     *InvestigationReads(self.recent, self.alert_investigations, self.promotions, lambda: self.actor, monitoring_operator=monitoring_operator).routes(),
                     *SpendingReads(self.costs, self.tasks, lambda: self.actor, cost_scopes=cost_scopes,
                                    spending_operator=spending_operator).routes(),
-                    *LearningReads(self.planning, self.reviews, lambda: self.actor).routes()),
+                    *LearningReads(self.planning, self.reviews, lambda: self.actor).routes(),
+                    *InboxReads(self.notifications, lambda: self.actor, sender_configured=notification_sender).routes()),
             preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
                 ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator),

@@ -515,6 +515,11 @@ class Notifications:
             connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
             yield connection
 
+    def checked_at(self) -> datetime:
+        """The database time, for the freshness metadata of a governed reply; it needs no table of this owner."""
+        with self.db.connect() as connection:
+            return connection.execute('SELECT now() AS now').fetchone()['now']
+
     def states(self, event_ids: Iterable[str]) -> dict[str, dict[str, Any]]:
         """Return ``{owner event ID: {kind, attention, email}}`` for the registered events of the given IDs."""
         with self._snapshot() as connection:
