@@ -22,6 +22,7 @@ from smi_monitoring.recent.codes import RECENT_X_CODES
 from smi_monitoring.recent.sample import SAMPLE_CLASSES
 from smi_monitoring.semantic import codes as controversy_codes
 from smi_monitoring.semantic import method as controversy_method
+from smi_monitoring.semantic.shift import codes as shift_codes
 from smi_review.monitoring_reads import M1_REASONS, POLLING_STATES, TEXT_CODES
 from smi_runtime.codes import COMPONENT_STATES, INSTANCE_STATES, STORED_REASONS
 
@@ -31,7 +32,8 @@ NODE = shutil.which('node') or 'node'
 
 OWNER_SETS = {
     'reason': set(M1_REASONS),
-    'limitation': set(volume_codes.VOLUME_LIMITATIONS | controversy_codes.CONTROVERSY_LIMITATIONS | engagement_codes.ENGAGEMENT_LIMITATIONS),
+    'limitation': set(volume_codes.VOLUME_LIMITATIONS | controversy_codes.CONTROVERSY_LIMITATIONS | engagement_codes.ENGAGEMENT_LIMITATIONS
+                      | shift_codes.SHIFT_LIMITATIONS),
     'position': set(controversy_method.POSITIONS),
     'captureState': {'available', 'source_withdrawn', 'retention_expired', 'source_retention_unavailable', 'permission_denied'},
     'pollingState': set(POLLING_STATES),
@@ -55,14 +57,14 @@ OWNER_SETS = {
     'samplingMethod': {'literal-query-capture-order-v1', 'literal-query-recent-page-v1'},
     'recordSchema': {'offline-x-record-v1', 'x-api-v2-recent-v1'},
     'baselineState': {'not_periodic', 'available', 'unavailable'},
-    'outcome': set(volume_codes.VOLUME_OUTCOMES | controversy_codes.CONTROVERSY_OUTCOMES),
+    'outcome': set(volume_codes.VOLUME_OUTCOMES | controversy_codes.CONTROVERSY_OUTCOMES | shift_codes.SHIFT_OUTCOMES),
     'status': set(controversy_codes.CONTROVERSY_STATUSES),
     'currentSupport': {'available', 'unavailable'},
     'changeStatus': {'not_assessed'},
     'actorKind': {'human', 'automation'},
-    'methodName': {'distinct_native_post_volume', 'possible_quality_controversy', 'matched_age_native_engagement'},
-    'methodVersion': {*volume_method.METHOD_VERSIONS, *controversy_method.METHOD_VERSIONS, *engagement.METHOD_VERSIONS},
-    'schemaVersion': {'exact-post-quality-position-v1'},
+    'methodName': {'distinct_native_post_volume', 'possible_quality_controversy', 'matched_age_native_engagement', shift_codes.METHOD_NAME},
+    'methodVersion': {*volume_method.METHOD_VERSIONS, *controversy_method.METHOD_VERSIONS, *engagement.METHOD_VERSIONS, *shift_codes.METHOD_VERSIONS},
+    'schemaVersion': {'exact-post-quality-position-v1', shift_codes.SCHEMA_VERSION},
     'significance': {'configured_threshold_signal', 'configured_mixed_position_sample_signal'},
     'executionMode': {'provider', 'simulated'},
     'execution': {'provider_enabled', 'simulated_only'},
@@ -74,16 +76,26 @@ OWNER_SETS = {
     'ageBasis': {'measured', 'receipt_upper_bound'},
     'engagementLabel': {'matched_age', 'young_age'},
     'definitionValue': {'x', 'like_count', 'likes', 'median', 'exclude', 'withhold'},
+    # S24 AC15: the owner sets of `smi_monitoring.semantic.shift.codes`.
+    'attitudeCode': set(shift_codes.ATTITUDE_CODES),
+    'postLanguage': set(shift_codes.POST_LANGUAGES),
+    'validationCheck': set(shift_codes.VALIDATION_CHECKS),
+    'checkState': set(shift_codes.CHECK_STATES),
+    'shiftState': set(shift_codes.SHIFT_STATES),
+    'shiftDirection': set(shift_codes.SHIFT_DIRECTIONS),
+    'windowRole': set(shift_codes.WINDOW_ROLES),
+    'definitionVersion': {shift_codes.VOCABULARY, shift_codes.PROMPT_VERSION, shift_codes.VALIDATOR_VERSION},
 }
 STATEMENT_CODES = {
-    'decision': {'significant_change', 'no_change', 'not_assessable', 'possible_controversy', 'no_signal', 'support_unavailable'},
-    'population': {'distinct_x_posts', 'distinct_x_posts_in_age_band'},
+    'decision': {'significant_change', 'no_change', 'not_assessable', 'possible_controversy', 'no_signal', 'support_unavailable', *shift_codes.SHIFT_OUTCOMES},
+    'population': {'distinct_x_posts', 'distinct_x_posts_in_age_band', 'distinct_x_posts_coded'},
     'market_coverage': {'unknown'},
     'source_coverage': {'complete_sample', 'saturated_sample', 'incomplete', 'not_live'},
     'time_window': {'baseline_and_detection', 'detection_only', 'single_window'},
     'method_versions': {'registered', 'method_version_unsupported'},
-    'evidence': {'counts_exact', 'counts_lower_bound', 'counts_unavailable'},
-    'uncertainty': {'uncertainty_volume_fixture', 'uncertainty_volume_live_page', 'uncertainty_controversy', 'sample_not_population'},
+    'evidence': {'counts_exact', 'counts_lower_bound', 'counts_unavailable', 'coded_counts'},
+    'uncertainty': {'uncertainty_volume_fixture', 'uncertainty_volume_live_page', 'uncertainty_controversy', 'sample_not_population',
+                    'provisional_coding_not_public_opinion'},
     'freshness': {'receipt_upper_bound', 'receipt_not_recorded', 'measured'},
     'limits': {'listed', 'none'},
 }
