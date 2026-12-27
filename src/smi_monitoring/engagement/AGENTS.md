@@ -31,3 +31,5 @@ Invariants:
 - A median, an increase, a ratio and a median age are a JSON integer when the value is whole, else a float.
 
 Antipatterns: a copy of the comparability rule or of the damage rule; a sample that has two captures of one post; a numeric compare of native IDs; a stored metric value or text; a comparison from a window with damage or with lost support; a read that creates a table; `int`, `sorted` or the statistic on a stored text value; a method version, metric or threshold that a form or a payload gives.
+
+S29 adds the two event ports `event_refs(actor, before=None, limit=...)` and `event_item(event_id, actor)` for the inbox. They call the shared functions of `../alert_events.py`; `event_refs` reads identity and time only, and `event_item` reads the assessment of the alert at one moment of the recent owner. The detection, the rows and `notifications(actor)` of this owner stay unchanged.

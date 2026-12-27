@@ -29,6 +29,7 @@ Tasks support exact human-approved assistant enrichment, automatic campaign cove
 - configured alerts on sample volume
 - provisional alerts about quality controversy (a public dispute about product quality)
 - provisional semantic shift alerts with a comparable baseline (S24)
+- one inbox for task completions and alerts, with a read state and an optional source-free email channel (S29)
 - context from the existing KB
 - selected promotion
 - graph traversal
@@ -45,6 +46,7 @@ These are bounded local implementations. Compose runs only PostgreSQL. The brows
 | **Model live readiness — unverified** | Explicit configuration of the model, credentials and runtime, and of the cost scope, rate and ceiling. Authorized bounded acceptance of the installed contract for input, output and usage. Real cost evidence and human review of relevance and language. Simulated schema validation proves neither semantic entailment nor usefulness. |
 | **TikTok keyword/profile live readiness — unverified** | Authorization for source use and live operation. Actual access to the account and credentials. The exact policy, the commercial bounds and rates, and shared cost configuration. After that, a separately authorized receipt of requests, returned and usable records, times, missingness and charges that the system can derive. A historical receipt for a supplied profile cannot prove readiness for keywords or nicknames. [Source contract](source-integrations.md) |
 | **Official X live readiness — unverified** | Approved access. Clearance for the intended analysis, storage, display and promotion. The applicable compliance procedure for current state, updates and deletions. Runtime and cost settings, and authorized bounded acceptance of parameters and responses. No automatic compliance feed and no refresh of the current display is installed. |
+| **Email channel delivery — unverified** | An authorized mail account, sender and recipient. A real message that a named person received, with its time and its sender check, and a real refusal. Software tests use a loopback server and the simulated mode only. |
 | **Commercial billing and production operation** | Verify the real reconciliation of usage against invoices (the bills that a provider sends), the lag and defensible charge bounds. Handle route binding, rotation of periods and recovery of missing responses under explicit contracts. Install and operate the services that a hosted service needs. Examples are a continuous scheduler or dispatcher, health and telemetry, backup and restore, and deletion reconciliation. Existing local controls do not prove deployment readiness. They do not prove zero overshoot (no spend above the ceiling) for delayed or unbounded charges. |
 
 Select or provision permitted saved records through the normal workflow before you do a review. The curated file sample is an available asset. It is not an imported review workspace, and it is not a receipt of human validation. [Evaluation](evaluation.md) defines the necessary procedure and the actual inputs from the reviewer.

@@ -23,6 +23,7 @@ Start with the [complete user and operator guide](user-guide.md). It gives the s
 | Catalog, interpretations, publication, queries, answers, saved conversations and graph | [Shared knowledge](knowledge.md) |
 | Campaign briefs, model criteria, comparisons of creators, shortlists, coverage and regeneration. A campaign brief is the input record that a marketer writes to start campaign planning. A creator is a person or group that makes social media content | [Campaigns](campaigns.md) |
 | Proposal approval, tasks, schedules, recovery, completion and lineage | [Tasks](tasks.md) |
+| Inbox, read state and the email channel | [Inbox and email channel](local-review.md#inbox-and-email-channel-n1) |
 | Usage, forecasts, admission, reconciliation and meter recovery | [Costs](costs.md) |
 | Snapshot investigations, recent X, alerts, context, promotion and polling | [Monitoring](monitoring.md) |
 | Proposed measurement (plans that describe how to measure the result of a campaign) and human learning | [Planning](planning.md) |
@@ -52,6 +53,7 @@ Start with the [complete user and operator guide](user-guide.md). It gives the s
 - [P1 packet preview without browser review records](adr/0027-p1-packet-preview-without-browser-review-records.md)
 - [finite acquisition plans](adr/0028-finite-acquisition-plans.md)
 - [jointly coded semantic shift](adr/0029-jointly-coded-semantic-shift.md)
+- [source-free external notifications](adr/0030-source-free-external-notifications.md) (proposed)
 
 For a specific decision, follow the links from the related feature contract.
 

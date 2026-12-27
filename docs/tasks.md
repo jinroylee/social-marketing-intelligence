@@ -448,11 +448,11 @@ Events store no retained source text, no source URL and no cached availability. 
 
 The task migration backfills tasks that are already terminal, with their original finish time. It uses the submission time only for legacy rows without a finish time. `reconcile(actor)` idempotently inserts missing events only for terminal tasks in its workspace and returns `created_events`. It also handles a writer from before the upgrade that finished after the migration.
 
-Concurrent reconciliation or delivery keeps the existing event identity and does not change queued or waiting work. The event history stays local. The bound of 100 events in the list is a display bound, and older identities stay directly readable.
+Concurrent reconciliation or delivery keeps the existing event identity and does not change queued or waiting work. The event history stays local. The bound of 100 events of `CompletionInbox.list` is a display bound, and older identities stay directly readable. The inbox screen N1 pages through each event with `event_refs`.
 
-The inbox also returns source-free links for automatic campaigns and an offer for explicit regeneration that is currently permitted. Regeneration is a new assessment that saves a successor shortlist. A shortlist is a saved list of candidate creator accounts for a campaign. The completion value `regeneration_href` is non-null while an offer is open. It is not a link to open. The offer screen is `/?view=offer&offer=EVENT_ID`. The execution belongs to [the campaign application composition](campaigns.md#explicit-regeneration-after-discovery). Read and unread flags, external transports and automatic campaign regeneration are outside this surface.
+The inbox also returns source-free links for automatic campaigns and an offer for explicit regeneration that is currently permitted. Regeneration is a new assessment that saves a successor shortlist. A shortlist is a saved list of candidate creator accounts for a campaign. The completion value `regeneration_href` is non-null while an offer is open. It is not a link to open. The offer screen is `/?view=offer&offer=EVENT_ID`. The execution belongs to [the campaign application composition](campaigns.md#explicit-regeneration-after-discovery). `event_refs(actor, before=None, limit=...)` gives pages of source-free event references, newest first, and `event_item(event_id, actor)` gives one event with its current availability (S29). The read state and the emails belong to [`smi_notifications`](local-review.md#inbox-and-email-channel-n1). Automatic campaign regeneration is outside this surface.
 
-The browser **Inbox** opens `/inbox` and `/inbox/EVENT_ID`, independently of the configured fixture input. It links to the existing task and publication pages. Local operator commands reopen the same public operations in separate processes:
+The browser **Inbox** opens the screen N1 at `/inbox` and `/inbox/EVENT_ID`, independently of the configured fixture input. N1 also lists the monitoring alerts, and it links to the existing task, publication and alert pages. Local operator commands reopen the same public operations in separate processes:
 
 ```bash
 uv run smi-ingest list-inbox
@@ -460,7 +460,7 @@ uv run smi-ingest inspect-completion EVENT_ID
 uv run smi-ingest reconcile-completions
 ```
 
-These commands accept `--actor` and `--workspace-id` (default `local`). The workspace selection is trusted operator configuration. No email, Slack or push transport is installed.
+These commands accept `--actor` and `--workspace-id` (default `local`). The workspace selection is trusted operator configuration. These commands send no email. The optional [email channel](user-guide.md#25-inbox-and-email-notifications) is a component of the local runtime. No Slack or push transport is installed.
 
 ## Local operation
 
@@ -957,7 +957,7 @@ The trusted `LiveDiscoveryConfig.profile_api_key` supplies the distinct profile 
 
 The separate `smi-runtime` process (owner [`smi_runtime`](../src/smi_runtime/AGENTS.md)) executes admitted tasks without a manual command for each task. It reads eligible work through `AcquisitionTasks.runnable(actor, cursor, limit)` and calls the existing `OfflineTaskWorker.run_one` for each returned ID. The task owner keeps its admission, scope, locks and SQL. The runtime never changes a task origin, broadens a saved scope or revives terminal work.
 
-Each tick runs the enabled components in the order of `smi_runtime.codes.COMPONENTS`: `schedule`, `tasks`, `polling`, `volume`, `engagement`, `maintenance`. This section describes the `tasks` component. The [monitoring contract](monitoring.md#gated-periodic-live-recent-x) describes `polling`, `volume` and `engagement`.
+Each tick runs the enabled components in the order of `smi_runtime.codes.COMPONENTS`: `schedule`, `tasks`, `polling`, `volume`, `engagement`, `notifications`, `maintenance`. This section describes the `tasks` component. The [monitoring contract](monitoring.md#gated-periodic-live-recent-x) describes `polling`, `volume` and `engagement`.
 
 `runnable` needs an automation actor that `TaskAuthority.runtime_automations` names. The installed workspace check comes first: an actor of another workspace gets `workspace_access_denied` and no task ID. Otherwise the refusal is `runtime_actor_required`. `limit` is 1–100, and other values give `invalid_runnable_limit`. A malformed cursor gives `invalid_runnable_cursor`. The result is `{"tasks": [{"task_id", "disposition"}], "cursor", "next_not_before"}`, in `(submitted_at, id)` order, strictly after the cursor. The cursor holds both values, so tasks with equal submission times come back once each, in ID order. `limit` counts eligible tasks only. Excluded tasks never fill the page or hide a later task. The read changes no row and no `recovery_count`.
 

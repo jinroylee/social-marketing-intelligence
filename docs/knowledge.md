@@ -197,7 +197,7 @@ The acknowledgment, the status and the completion notification show a successful
 - simulated waiting
 - a durable local completion inbox
 
-The [assistant enrichment journey](tasks.md#assistant-knowledge-gap-enrichment) composes those owners without a new acquisition provider or model provider. Broader autonomous research and external notification transports are still future work. The bounded free-form answer operation below reads only existing published knowledge.
+The [assistant enrichment journey](tasks.md#assistant-knowledge-gap-enrichment) composes those owners without a new acquisition provider or model provider. The optional [email channel](user-guide.md#25-inbox-and-email-notifications) can send a source-free message about a completion. Broader autonomous research is still future work. The bounded free-form answer operation below reads only existing published knowledge.
 
 ## Persistence and source policy
 

@@ -195,4 +195,15 @@ The screen reads through LR1 to LR5 and sends LC1 to LC3. The old form routes `P
 15. Open `/learning` with more than 20 campaigns. Expected: 20 campaigns, a **Show more** (KO: **더 보기**) control and the packets of the workspace. Proof: `E191: the index shows 20 campaigns and "more" for 5, a damaged field as its catalog text, one read for each open key` (`learning.test.mjs`).
 16. Review all texts of the three views in EN and KO with the intended user. Expected: no text shows revenue, conversion or lift as a measured value, no number shows outside versions, counts, times and user values, and no control contacts, publishes or buys. Proof: `E139, AC14: no view shows a number outside versions, counts, times and user values, and no control contacts, publishes or buys` (`learning.test.mjs`).
 
+## S29 inbox and email (N1)
+
+State: not run. These cases belong to S25/S35. They are not a build gate, and no agent executed them in S29. Do each case one time in EN and one time in KO. Use the N1 screen ([inbox and email channel](local-review.md#inbox-and-email-channel-n1)) with the mode `simulated` of the [operator guide](user-guide.md#25-inbox-and-email-notifications). An accepted email is not proof of receipt. Actual delivery validation belongs to S31.
+
+1. Open `/inbox` with one completion of each outcome and one alert of each kind. Expected: one list, newest first; the outcome, the history, the current availability, the read state and the email are separate parts. Proof: the parity rows of `tests/test_s29_parity.py`.
+2. Select **Mark as read** (KO: **읽음으로 표시**) with the keyboard. Expected: the read state changes, the email part does not change and the focus stays on the control. Proof: `inbox-screen.test.mjs`.
+3. Activate and disable the channel. Expected: the panel shows the two addresses, the version and the frontier, and its text tells the two states apart. Proof: the documented steps of `tests/test_s29_docs.py`.
+4. Open an event with an uncertain email. Expected: the text says that the result is not known, and it does not say that the email arrived. Proof: `inbox-screen.test.mjs`.
+5. Select **Show beside the list** (KO: **목록 옆에 보기**), then switch the language. Expected: the inspector keeps the event, all texts change and no code shows as a value. Proof: `inbox-screen.test.mjs`.
+6. Read the English and the Korean email text with the intended user. Expected: the text is clear, holds no post content and gives one link. Proof: the template digests of `tests/test_s29_notifications.py`.
+
 Each S10/S12/S14/S15/S18/S20/S21/S22/S26/S29/S30 consumer adds its own cases for interaction and governed copies. A missing owner port for expiry or frontier is a blocker for that response with source data. It is not permission to invent a lease. [Shared contract](local-review.md#shared-client-foundation).
