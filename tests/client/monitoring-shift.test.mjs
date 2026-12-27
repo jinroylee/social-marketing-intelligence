@@ -108,16 +108,29 @@ test('E98: the stubs of MR1, MR2, MR7, MR8, MR10, IR1 and MC8 are recorded real 
 });
 
 test('E109 outcome 1, AC13: the topic view offers the shift form only when the method is ready and MR2 offers assess_semantic_shift', async () => {
-  // With no definition the topic view shows no shift panel (the installed panels of S20 to S23 stay); with a definition and no ready
-  // model it shows the configuration text and no button.
+  // With no definition the topic view shows the shift panel with only the configuration text and no form control (S24-D5); with a
+  // definition and no ready model it shows the configuration text and no button.
+  const controls = m => inside(m, 'semantic-shift', 'input, select, button');
+  const notes = m => inside(m, 'semantic-shift', '[data-monitoring-note]').map(node => [node.getAttribute('data-monitoring-note'), node.textContent]);
   const unconfigured = await mounted({server: {'/monitoring/topics': recorded('topics'), [TOPIC]: recorded('topic')}});
-  assert.equal(unconfigured.panel('semantic-shift'), null);
+  assert.equal(unconfigured.text('[data-monitoring-panel="semantic-shift"] h2'), EN.t('monitoring.shift.title'));
+  assert.deepEqual(notes(unconfigured), [['configuration', EN.t('monitoring.shift.configurationRequired')]]);
+  assert.deepEqual(controls(unconfigured), []);
+  assert.deepEqual(inside(unconfigured, 'semantic-shift', '[data-monitoring-section]'), []);
   assert.equal(unconfigured.one('[data-action="assessSemanticShift"]'), null);
+  // A reader who is not the operator sees the same configuration text, not the operator note: the panel has no form.
+  const reader = await mounted({server: {'/monitoring/topics': recorded('topics', (data, envelope) => { data.monitoring_operator = false; envelope.allowed_actions = []; }),
+    [TOPIC]: recorded('topic', (_, envelope) => { envelope.allowed_actions = []; })}});
+  assert.deepEqual(notes(reader), [['configuration', EN.t('monitoring.shift.configurationRequired')]]);
+  assert.deepEqual(controls(reader), []);
+  const unconfiguredKo = await mounted({locale: 'ko', server: {'/monitoring/topics': recorded('topics'), [TOPIC]: recorded('topic')}});
+  assert.deepEqual(notes(unconfiguredKo), [['configuration', KO.t('monitoring.shift.configurationRequired')]]);
   // The topic view reads no shift history: the topic reads stay those of S20 and S21.
   assert.equal(unconfigured.calls.some(call => call.includes('method=semantic_shift')), false);
   const notReady = await mounted({server: {[TOPIC]: recorded('topicShift', data => { data.methods.semantic_shift.model_ready = false; })}});
   assert.equal(notReady.text('[data-monitoring-panel="semantic-shift"] [data-monitoring-note="configuration"]'), EN.t('monitoring.shift.configurationRequired'));
   assert.equal(notReady.one('[data-action="assessSemanticShift"]'), null);
+  assert.deepEqual(controls(notReady), []);
   const ready = await mounted();
   assert.equal(ready.text('[data-monitoring-panel="semantic-shift"] h2'), EN.t('monitoring.shift.title'));
   assert.equal(ready.text('[data-monitoring-panel="semantic-shift"] [data-monitoring-note="cost"]'), EN.t('monitoring.shift.costNote'));

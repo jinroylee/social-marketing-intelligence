@@ -59,7 +59,7 @@ test('AC11, AC13: the topic view opens exactly one read for each of its keys', a
     'GET /monitoring/topics', 'GET /monitoring/topics/cushion', 'GET /monitoring/topics/cushion/captures',
     'GET /monitoring/topics/cushion/history?metric=posts&limit=12', 'GET /monitoring/topics/cushion/windows', 'GET /runtime/health', 'GET /source-capabilities/x-recent-search']);
   const panels = m.all('[data-monitoring-panel]').map(node => node.getAttribute('data-monitoring-panel')).filter(name => !name.startsWith('status-') && !/-(denied|facts|policies)$/.test(name));
-  assert.deepEqual(panels, ['header', 'message', 'settings', 'polling', 'polling-state', 'attempts', 'stream', 'last-collection', 'collect', 'volume', 'controversy', 'windows',
+  assert.deepEqual(panels, ['header', 'message', 'settings', 'polling', 'polling-state', 'attempts', 'stream', 'last-collection', 'collect', 'volume', 'controversy', 'semantic-shift', 'windows',
     'captures', 'history-volume', 'history-controversy', 'policy', 'health', 'capability', 'revisions']);
   assert.equal(m.visible().includes(EN.t('monitoring.value.unreadable')), false);
   assert.equal(m.visible().includes(EN.t('monitoring.view.loading')), false);
