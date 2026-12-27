@@ -33,10 +33,11 @@ from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
 from smi_monitoring.engagement import LIVE_PAGE as ENGAGEMENT_LIVE
 from smi_monitoring.recent import RecentMonitoring
 from smi_monitoring.semantic.shift import LIVE_PAGE as SHIFT_LIVE
-from smi_notifications import ChannelSettings, Delivery, Notifications, channel_document
+from smi_notifications import ChannelSettings, Delivery, Notifications, channel_document, migrate
 from smi_notifications.transport import Endpoint, SendResult
 from smi_review import ReviewApp
 from smi_tasks import AcquisitionTasks, CompletionInbox, OfflineTaskWorker
+from decisions_support import Api
 from live_x_support import BASELINE_END, DETECTION_END, posts_in, save_live_window
 from s20_support import M1, copy_rows, live_topic
 from s23_support import D as ENGAGEMENT_D
@@ -623,3 +624,57 @@ def make_certificate(directory: Path, *, names: str = 'DNS:localhost,IP:127.0.0.
 def trusting(certificate: Path) -> ssl.SSLContext:
     """A client context that trusts the certificate of the stub and checks the host name."""
     return ssl.create_default_context(cafile=str(certificate))
+
+
+# The review application with a channel, and its `/api/v1` client.
+
+def inbox_app(app: ReviewApp, *, settings: ChannelSettings | None = None, operator: bool = True, sender: bool = True) -> ReviewApp:
+    """The application over the rows of `app` with an email channel; the tables of the notification owner are installed."""
+    migrate(app.inbox.db)
+    return ReviewApp(app.inbox.db, app.actor.actor_id, monitoring_operator=True, monitoring_clock=app.recent.clock,
+                     monitoring_engagement_definition=ENGAGEMENT_D, monitoring_semantic_shift_definition=SHIFT_D,
+                     notification_channel=settings or channel(), notification_operator=operator, notification_sender=sender)
+
+
+def registered(app: ReviewApp, *, limit: int = 100) -> dict[str, Any]:
+    """Register the events of an application as its runtime does."""
+    return notifications(app.inbox.db, ports=owners_of(app), settings=app.notifications.channel).sync(RUNTIME, limit=limit)
+
+
+def move_frontier(db, days: int = 1000) -> None:
+    """Move the frontier before each event of the fixtures. The producer of the time is `Notifications.configure_channel`."""
+    sql(db, 'UPDATE notification_preferences SET frontier_at=frontier_at-make_interval(days=>%s)', days)
+
+
+def sent(app: ReviewApp, *codes_of_results: str) -> list[bytes]:
+    """Activate the channel, register each event as planned and run one delivery turn with the scripted results."""
+    db = app.inbox.db
+    activate(notifications(db, settings=app.notifications.channel))
+    move_frontier(db)
+    registered(app)
+    transport = ScriptedTransport(*results(*(codes_of_results or ('accepted',))))
+    run_due(delivery(db, transport, settings=app.notifications.channel))
+    return transport.messages
+
+
+def read(app: ReviewApp, path: str) -> dict[str, Any]:
+    """The body of one successful read."""
+    status, body = Api(app).get(path)
+    assert status == 200, body
+    return body
+
+
+def listed(app: ReviewApp) -> list[dict[str, Any]]:
+    """The items of each page of NR1 in order."""
+    items, cursor = [], None
+    while True:
+        data = read(app, '/inbox' + (f'?cursor={cursor}' if cursor else ''))['data']
+        items += data['items']
+        cursor = data['next_cursor']
+        if cursor is None:
+            return items
+
+
+def command(app: ReviewApp, path: str, payload: Any, *, request_id: str | None = None) -> tuple[int, dict[str, Any]]:
+    """Send one command body with exactly the two envelope keys."""
+    return Api(app).post(path, {'request_id': request_id or str(uuid.uuid4()), 'payload': payload})
