@@ -122,10 +122,10 @@ def test_t9_no_module_of_the_plan_owner_writes_a_cost_code_as_a_literal(monkeypa
     assert [found for found in scan.python_literals() if found.path in modules] == []
 
 
-# The digests and counts of `tests/test_s26_client_display.py` at the S27 base.
-BASE = {'stored': ('e97aef67fc9629369aa804e300ba1f44c53f670faae1ebb2adb91a82e8af66d9', 208),
-        'discovery.runtimeReason.': ('29d3da401a9871471581d769229a7d7572e65b29de0858ab0ac19dddfd477a21', 416),
-        'monitoring.storedReason.': ('a9ad722fff8476e09bf8f2c74b0b4cbd077572c81e7856df77fa69f3b7e2be1f', 466)}
+# The digests and counts of `tests/test_s26_client_display.py` without S27: the S23 values, because the merged tree (I1) holds S23.
+BASE = {'stored': ('3e47ca3b0e635b61cd5ed5a3e3423f38a13bae26b176364731722d5da695c294', 210),
+        'discovery.runtimeReason.': ('084e3c1deda8f655eeac3ad07f881d6716aaabdcc058ff62175e21d106772221', 420),
+        'monitoring.storedReason.': ('6597d288fca7e251e8f214c5ec88d84440272144ff5ee9b7f065a0e05808319a', 470)}
 
 
 def test_t15_without_the_new_code_the_three_sets_equal_the_base():

@@ -99,7 +99,7 @@ def test_e145_no_active_text_states_a_retired_fact():
 
 def test_e146_the_data_model_counts_and_describes_the_three_tables():
     model = read('docs/data-model.md')
-    assert 'all 101 installed tables' in model and 'all 98 installed tables' not in model
+    assert 'all 104 installed tables' in model and 'all 98 installed tables' not in model
     schema = (PLANS / 'schema.sql').read_text()
     for table in TABLES:
         assert model.count(f'\n    {table} {{\n') == 1 and model.count(f'\n| `{table}` |') == 1, table
