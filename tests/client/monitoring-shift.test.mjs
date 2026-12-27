@@ -200,7 +200,9 @@ test('E109 outcome 4, E62 (detail): a withdrawn unresolved post removes every co
   assert.equal(m.text('[data-monitoring-field="outcome"] [data-monitoring-value="outcome"]'), EN.t('monitoring.outcome.possible_semantic_shift'));
   assert.ok(m.text('[data-monitoring-section="limitations"]').includes(EN.t('monitoring.limitation.semantic_input_support_unavailable')));
   assert.equal(m.one('[data-statement-item="evidence"] [data-statement-code]').getAttribute('data-value'), 'counts_unavailable');
-  for (const item of E1.judgments.filter(judgment => judgment.excerpt !== null)) assert.equal(m.root.textContent.includes(item.excerpt), item.excerpt === null, item.observation_id);
+  const excerpts = E1.judgments.filter(judgment => judgment.excerpt !== null);
+  assert.equal(excerpts.length, 14);
+  for (const item of excerpts) assert.equal(m.root.textContent.includes(item.excerpt), item.excerpt === null, item.observation_id);
   // The focus stays on its link; a later read of the same answer gives back no code.
   assert.equal(m.document.activeElement?.getAttribute('data-monitoring-link'), 'history');
   await m.revalidate();
@@ -227,6 +229,101 @@ test('E62 (alert view and chart): after E59 the alert view and the chart show th
   chart.server.routes[HISTORY_READ] = copy(SHIFT.lostHistory);
   await chart.revalidate();
   assert.equal(shown(), EN.t('monitoring.historyPointReason.support_unavailable'));
+});
+
+test('E62 (focus): a focus event of the window sends a new MR8 read, and the open detail view shows the withheld state with no page load', async () => {
+  const m = await mounted({path: DETAIL});
+  assert.equal(m.all('[data-judgment]').length, 20);
+  const before = m.calls.filter(call => call === `GET ${MR8}`).length;
+  assert.equal(before, 1);
+  m.server.routes[MR8] = copy(SHIFT.lost);
+  m.events.dispatchEvent(new Event('focus'));
+  await m.settle();
+  assert.equal(m.calls.filter(call => call === `GET ${MR8}`).length, 2);
+  assert.equal(m.place.pathname, DETAIL);
+  assert.equal(m.all('[data-judgment]').length, 0);
+  assert.equal(m.one('[data-monitoring-value="change_points"]'), null);
+  assert.equal(m.text('[data-monitoring-note="no-claim"]'), EN.t('monitoring.shift.withheld'));
+  assert.equal(m.text('[data-monitoring-section="comparison"] [data-monitoring-value="state"]'), EN.t('monitoring.shiftState.withheld'));
+});
+
+test('E62 (old response, detail): an MR8 answer made before E59 that arrives after the withdrawn answer restores no code', async () => {
+  // The stub server makes each answer when the request arrives, so the held answer is the answer of E1 from before the withdrawal.
+  // The freshness layer sends one read of a key at a time, so the newer read comes from the same view opened again.
+  const m = await mounted({path: DETAIL});
+  assert.equal(m.all('[data-judgment]').length, 20);
+  const late = m.hold(MR8);
+  await m.time.tick(15_000);
+  assert.equal(m.calls.filter(call => call === `GET ${MR8}`).length, 2);
+  m.server.routes[MR8] = copy(SHIFT.lost);
+  m.place.history.pushState(null, '', LIST);
+  m.events.dispatchEvent(new Event('popstate'));
+  await m.settle();
+  m.place.history.pushState(null, '', DETAIL);
+  m.events.dispatchEvent(new Event('popstate'));
+  await m.settle();
+  assert.equal(m.calls.filter(call => call === `GET ${MR8}`).length, 3);
+  const withdrawn = () => {
+    assert.equal(m.place.pathname, DETAIL);
+    assert.equal(m.all('[data-judgment]').length, 0);
+    assert.equal(m.one('[data-monitoring-value="change_points"]'), null);
+    for (const side of ['baseline', 'detection']) assert.equal(m.one(`[data-monitoring-section="sample-${side}"]`), null, side);
+    assert.equal(m.text('[data-monitoring-note="no-claim"]'), EN.t('monitoring.shift.withheld'));
+    assert.equal(m.text('[data-monitoring-section="comparison"] [data-monitoring-value="state"]'), EN.t('monitoring.shiftState.withheld'));
+  };
+  withdrawn();
+  const shown = m.root.textContent;
+  late.resolve();
+  await m.settle();
+  withdrawn();
+  assert.equal(m.root.textContent, shown);
+  const excerpts = E1.judgments.filter(item => item.excerpt !== null);
+  assert.equal(excerpts.length, 14);
+  for (const item of excerpts) assert.equal(m.root.textContent.includes(item.excerpt), false, item.observation_id);
+});
+
+test('E62 (old response, alert view and chart): an answer made before E59 that arrives late restores no code and no value', async () => {
+  const m = await mounted({path: ALERT_VIEW});
+  assert.equal(m.within(m.panel('investigation-evidence'), '[data-judgment]').length, 20);
+  const late = m.hold(MR8);
+  await m.time.tick(15_000);
+  m.server.routes[MR8] = copy(SHIFT.lost);
+  m.server.routes[IR1] = copy(SHIFT.lostInvestigations);
+  m.place.history.pushState(null, '', LIST);
+  m.events.dispatchEvent(new Event('popstate'));
+  await m.settle();
+  m.place.history.pushState(null, '', ALERT_VIEW);
+  m.events.dispatchEvent(new Event('popstate'));
+  await m.settle();
+  assert.equal(m.calls.filter(call => call === `GET ${MR8}`).length, 3);
+  const evidence = () => m.within(m.panel('investigation-evidence'), '[data-judgment]').length;
+  assert.equal(evidence(), 0);
+  const shown = m.root.textContent;
+  late.resolve();
+  await m.settle();
+  assert.equal(m.place.pathname, ALERT_VIEW);
+  assert.equal(evidence(), 0);
+  assert.equal(m.root.textContent, shown);
+  const chart = await mounted({server: {[HISTORY_READ]: copy(SHIFT.history)}});
+  await chooseMetric(chart, 'coded_negative_share');
+  const row = `window:${SHIFT.history.data.latest_window_id}`;
+  const value = () => chart.all('[data-history-row]').find(node => node.getAttribute('data-history-row') === row).querySelector('[data-history-field="value"]').textContent;
+  assert.equal(value(), EN.t('monitoring.historyValue.percent', {value: '62.5'}));
+  const old = chart.hold(HISTORY_READ);
+  await chart.time.tick(15_000);
+  chart.server.routes[HISTORY_READ] = copy(SHIFT.lostHistory);
+  chart.place.history.pushState(null, '', '/monitoring/topics');
+  chart.events.dispatchEvent(new Event('popstate'));
+  await chart.settle();
+  chart.place.history.pushState(null, '', TOPIC);
+  chart.events.dispatchEvent(new Event('popstate'));
+  await chart.settle();
+  await chooseMetric(chart, 'coded_negative_share');
+  assert.equal(chart.calls.filter(call => call === `GET ${HISTORY_READ}`).length, 3);
+  assert.equal(value(), EN.t('monitoring.historyPointReason.support_unavailable'));
+  old.resolve();
+  await chart.settle();
+  assert.equal(value(), EN.t('monitoring.historyPointReason.support_unavailable'));
 });
 
 test('E109 outcome 5, AC11: the alert view of a shift alert shows the evidence of MR8 and offers an investigation with existing knowledge only', async () => {
@@ -311,9 +408,10 @@ test('E117: each language count and each judgment language of the detail views o
         });
       }
       const judgments = m.all('[data-judgment]');
-      assert.equal(judgments.length, data.judgments.length);
+      assert.equal(judgments.length, 20);
+      assert.equal(data.judgments.length, 20);
       for (const node of judgments) assert.equal(m.within(node, '[data-monitoring-note="language"]')[0].textContent, tr.t('monitoring.shift.languageNote'));
-      assert.equal(m.all('[data-monitoring-note="language"]').length, 10 + data.judgments.length, `${path} ${locale}`);
+      assert.equal(m.all('[data-monitoring-note="language"]').length, 30, `${path} ${locale}`);
     }
   }
   const other = await mounted({path: `${LIST}/${OTHER}`});
@@ -561,6 +659,71 @@ test('AC13: every named text shows on its view, in EN and KO', async () => {
     assert.ok(list.visible().includes(tr.t('monitoring.shift.listTitle')), locale);
     const topics = await mounted({path: '/monitoring/topics', locale});
     assert.ok(topics.visible().includes(tr.t('monitoring.shift.listTitle')), locale);
+  }
+});
+
+test('Gate lesson 5: each other monitoring.shift text shows on its view, in EN and KO', async () => {
+  for (const [locale, tr] of [['en', EN], ['ko', KO]]) {
+    const detail = await mounted({path: DETAIL, locale}), text = detail.root.textContent;
+    for (const key of ['monitoring.shift.judgmentWindow', 'monitoring.shift.modelReady']) assert.ok(text.includes(tr.t(key)), `${locale} ${key}`);
+    const captures = detail.all('[data-monitoring-link="judgment-capture"]');
+    assert.equal(captures.length, 20);
+    assert.equal(captures[0].textContent, tr.t('monitoring.shift.sourceCapture', {id: E1.judgments[0].native_id}));
+    assert.equal(detail.one('[data-monitoring-note="truncated"]'), null);
+    const cut = await mounted({path: DETAIL, locale, server: {[MR8]: copy({...SHIFT.assessment, data: {...copy(E1), judgments: E1.judgments.slice(0, 3),
+      judgment_count: 20, judgments_truncated: true}})}});
+    assert.equal(cut.all('[data-judgment]').length, 3);
+    assert.equal(cut.text('[data-monitoring-note="truncated"]'), tr.t('monitoring.shift.judgmentsTruncated', {shown: 3, total: '20'}));
+    const none = await mounted({path: DETAIL, locale, server: {[MR8]: copy({...SHIFT.assessment, data: {...copy(E1), limitations: []}})}});
+    assert.ok(none.text('[data-monitoring-section="limitations"]').includes(tr.t('monitoring.shift.noLimitation')), locale);
+    const topic = await mounted({locale, command: answer('assessedSemanticShift')});
+    choose(topic, DETECTION, BASELINE);
+    await topic.click('[data-action="assessSemanticShift"]');
+    assert.equal(topic.text('[data-monitoring-panel="semantic-shift"] [data-monitoring-link="open-assessment"]'), tr.t('monitoring.shift.openAssessment'));
+  }
+});
+
+test('E111: each stored reason of CONTROVERSY_REASONS shows its text in the detail and list views; a cost code outside the set shows the fallback', async () => {
+  const reasons = ['awaiting_final_measurement', 'collection_incomplete', 'collection_saturated', 'cost_accounting_period_inactive',
+    'cost_admission_conflict', 'cost_allowance_exhausted', 'cost_ceiling_scope_mismatch', 'cost_control_missing', 'cost_coverage_unavailable',
+    'cost_currency_mismatch', 'cost_measurement_basis_mismatch', 'cost_measurement_conflict', 'cost_measurement_outside_period',
+    'cost_meter_failure_already_recovered', 'cost_meter_failure_unreconciled', 'cost_meter_recovery_conflict', 'cost_operation_already_executed',
+    'cost_operation_conflict', 'cost_operation_in_flight_or_uncertain', 'cost_operation_not_found', 'cost_rate_version_mismatch',
+    'cost_reconciliation_conflict', 'cost_reconciliation_target_not_outstanding', 'cost_route_conflict', 'cost_scope_conflict',
+    'cost_scope_not_found', 'cost_scope_not_metered', 'cost_scope_paused', 'cost_task_attempt_required', 'cost_task_attribution_not_found',
+    'cost_task_resolver_unconfigured', 'forecast_scope_has_meter', 'invalid_cost_assumptions', 'invalid_cost_classification',
+    'invalid_cost_currency', 'invalid_cost_decimal', 'invalid_cost_evidence_id', 'invalid_cost_final_outcome', 'invalid_cost_measurement_basis',
+    'invalid_cost_measurement_id', 'invalid_cost_method', 'invalid_cost_pause', 'invalid_cost_period', 'invalid_cost_provenance',
+    'invalid_cost_provider', 'invalid_cost_rate_version', 'invalid_cost_reason', 'invalid_cost_reconciliation_id',
+    'invalid_cost_reconciliation_targets', 'invalid_cost_reconciliation_time', 'invalid_cost_recovery_id', 'invalid_cost_recovery_targets',
+    'invalid_cost_recovery_time', 'invalid_cost_request_id', 'invalid_cost_scope_id', 'invalid_cost_service', 'invalid_cost_time',
+    'invalid_cost_uncertainty', 'invalid_cost_unit', 'invalid_dispatch_guard_reason', 'model_bounds_invalid', 'model_configuration_invalid',
+    'model_credential_unavailable', 'model_execution_mode_invalid', 'model_input_capture_limit_exceeded', 'model_live_disabled',
+    'model_measurement_policy_unavailable', 'model_output_invalid_or_unsupported', 'model_rate_classification_unavailable', 'model_rates_invalid',
+    'model_request_bound_exceeded', 'model_response_bound_exceeded', 'model_response_incomplete', 'model_route_unavailable',
+    'model_transport_classification_mismatch', 'model_transport_outcome_unknown', 'model_usage_invalid', 'model_verified_bounds_unavailable',
+    'no_recent_text', 'provider_report_required', 'provider_service_bound_or_meter_violated', 'semantic_context_bound_exceeded',
+    'semantic_input_support_changed', 'semantic_support_changed_before_dispatch', 'source_support_unavailable', 'synthetic_service_bound_violated',
+    'unsupported_cost_route_contract'];
+  assert.equal(reasons.length, 87);
+  assert.deepEqual(Object.keys(MONITORING_MAPS.storedReason).filter(code => reasons.includes(code)).sort(), reasons);
+  for (const reason of reasons) {
+    const m = await mounted({path: DETAIL, server: {[MR8]: copy({...SHIFT.assessment, data: {...copy(E1), reason}})}});
+    assert.equal(m.text('[data-monitoring-field="reason"] [data-monitoring-value="reason"]'), EN.t(`monitoring.storedReason.${reason}`), reason);
+    assert.notEqual(KO.t(`monitoring.storedReason.${reason}`), EN.t(`monitoring.storedReason.${reason}`), reason);
+  }
+  const list = await mounted({path: LIST, server: {'/monitoring/assessments?method=semantic_shift': (() => {
+    const value = recorded('historySemanticShift');
+    value.data.assessments = value.data.assessments.map(row => ({...row, reason: 'cost_scope_paused'}));
+    return value;
+  })()}});
+  const cells = list.all('[data-assessment-row] [data-monitoring-field="reason"] [data-monitoring-value="reason"]');
+  assert.equal(cells.length, 2);
+  for (const cell of cells) assert.equal(cell.textContent, EN.t('monitoring.storedReason.cost_scope_paused'));
+  for (const [locale, tr] of [['en', EN], ['ko', KO]]) {
+    const m = await mounted({path: DETAIL, locale, server: {[MR8]: copy({...SHIFT.assessment, data: {...copy(E1), reason: 'cost_code_outside_the_set'}})}});
+    assert.equal(m.text('[data-monitoring-field="reason"] [data-monitoring-value="reason"]'), tr.t('monitoring.value.unknown'), locale);
+    assert.equal(m.visible().includes('cost_code_outside_the_set'), false, locale);
   }
 });
 
