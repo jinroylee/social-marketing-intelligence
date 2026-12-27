@@ -108,9 +108,10 @@ test('E98: the stubs of MR1, MR2, MR7, MR8, MR10, IR1 and MC8 are recorded real 
 });
 
 test('E109 outcome 1, AC13: the topic view offers the shift form only when the method is ready and MR2 offers assess_semantic_shift', async () => {
+  // With no definition the topic view shows no shift panel (the installed panels of S20 to S23 stay); with a definition and no ready
+  // model it shows the configuration text and no button.
   const unconfigured = await mounted({server: {'/monitoring/topics': recorded('topics'), [TOPIC]: recorded('topic')}});
-  assert.ok(unconfigured.panel('semantic-shift'));
-  assert.equal(unconfigured.text('[data-monitoring-panel="semantic-shift"] [data-monitoring-note="configuration"]'), EN.t('monitoring.shift.configurationRequired'));
+  assert.equal(unconfigured.panel('semantic-shift'), null);
   assert.equal(unconfigured.one('[data-action="assessSemanticShift"]'), null);
   // The topic view reads no shift history: the topic reads stay those of S20 and S21.
   assert.equal(unconfigured.calls.some(call => call.includes('method=semantic_shift')), false);
