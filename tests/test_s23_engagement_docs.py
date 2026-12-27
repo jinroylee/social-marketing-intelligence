@@ -119,13 +119,13 @@ def test_e112_each_count_in_the_documents_names_the_s23_set():
     assert len(documents) > 50
     for path in documents:
         text = read(path)
-        assert all(found == '54' for found in re.findall(r'`M1_REASONS` (?:\(|stays at )(\d+) codes', text)), path
-        assert all(found == '16' for found in re.findall(r'serves the (\d+) routes below', text)), path
-        assert all(found == '104' for found in re.findall(r'all (\d+) installed tables', text)), path
+        assert all(found == '55' for found in re.findall(r'`M1_REASONS` (?:\(|stays at )(\d+) codes', text)), path
+        assert all(found == '17' for found in re.findall(r'serves the (\d+) routes below', text)), path
+        assert all(found == '107' for found in re.findall(r'all (\d+) installed tables', text)), path
         for listed in re.findall(r'`schedule`, `tasks`, `polling`, `volume`(?:,? (?:and |or )?`\w+`)*', text):
             names = re.findall(r'`(\w+)`', listed)
             assert names == NAMES or (names == [n for n in NAMES if n != 'engagement'] and 'Add `engagement`' in text), (path, listed)
-    assert 'all 104 installed tables' in read('docs/data-model.md')
+    assert 'all 107 installed tables' in read('docs/data-model.md')
 
 
 def test_e112_variant_each_runtime_component_list_has_engagement():
@@ -161,7 +161,7 @@ def test_e115_the_erd_shows_the_three_tables_with_their_keys():
     for relation in ('monitoring_windows ||--o{ monitoring_engagement_assessments', 'monitoring_windows |o--o{ monitoring_engagement_assessments',
                      'monitoring_engagement_assessments ||--|{ monitoring_engagement_requests', 'monitoring_engagement_assessments ||--o| monitoring_engagement_alerts'):
         assert relation in text, relation
-    assert '### Recent X evidence, alerts and context — 17 tables' in text
+    assert '### Recent X evidence, alerts and context — 20 tables' in text
     for table in NEW_TABLES:
         assert sum(line.startswith(f'| `{table}` |') for line in text.splitlines()) == 1, table
 
@@ -189,8 +189,8 @@ def test_e116_variant_the_example_names_every_key_once_and_no_platform():
 def test_ac14_each_document_states_the_sentence_of_its_row():
     for path, phrases in {
             'docs/local-review.md': ['| `POST /api/v1/monitoring/assessments/engagement` (MC7) |', '| `GET /monitoring/engagement-assessments` |',
-                                     '| `GET /monitoring/engagement-assessments/{id}` |', '`M1_REASONS` (54 codes)', '`methods.engagement`',
-                                     '`assess_engagement`', 'serves the 16 routes below', '"X engagement alert"'],
+                                     '| `GET /monitoring/engagement-assessments/{id}` |', '`M1_REASONS` (55 codes)', '`methods.engagement`',
+                                     '`assess_engagement`', 'serves the 17 routes below', '"X engagement alert"'],
             'docs/adr/0019-source-free-quantitative-alert-history.md': ['Amendment (S23, engagement versions):', '`matched-age-engagement-v1`',
                                                                         '`matched-age-engagement-live-page-v1`'],
             'docs/roadmap.md': ['The matched-age native engagement method (S23) is installed'],
@@ -201,7 +201,7 @@ def test_ac14_each_document_states_the_sentence_of_its_row():
             'src/smi_monitoring/engagement/AGENTS.md': ['`0000123` and `123` are two posts'],
             'src/smi_monitoring/AGENTS.md': ['The distinct `engagement/` owner'],
             'src/smi_monitoring/history/AGENTS.md': ['The installed registered series is `matched_age_likes` (S23)'],
-            'src/smi_review/AGENTS.md': ['S23 adds the engagement method to M1.', '`M1_REASONS` (54 codes)', '`EngagementAlerts`) beside the `CompletionInbox`'],
+            'src/smi_review/AGENTS.md': ['S23 adds the engagement method to M1.', '`M1_REASONS` (55 codes)', '`EngagementAlerts`) beside the `CompletionInbox`'],
             'src/smi_review/static/client/AGENTS.md': ['S23 adds the engagement method to M1. Reducer interface of `monitoring-form.mjs`'],
             'src/smi_runtime/AGENTS.md': ['`engagement.requested` (`NO_COUNT`) and `engagement.assess` (`ITEM`)', 'engagement_baseline_unavailable'],
     }.items():

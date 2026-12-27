@@ -31,7 +31,7 @@ READS = {'IR1': 'GET /api/v1/monitoring/alerts/{method}/{alert_id}/investigation
 COMMANDS = {'IC1': 'POST /api/v1/monitoring/alerts/{method}/{alert_id}/investigations',
             'IC2': 'POST /api/v1/monitoring/windows/{window_id}/promotions'}
 ADDRESSES = ['GET /monitoring/windows/{id}', 'GET /monitoring/alerts/{id}', 'GET /monitoring/semantic-alerts/{id}',
-             'GET /monitoring/alert-investigations/{id}', 'GET /monitoring/promotions/{id}']
+             'GET /monitoring/semantic-shift-alerts/{id}', 'GET /monitoring/alert-investigations/{id}', 'GET /monitoring/promotions/{id}']
 RETIRED = ['POST /monitoring/windows/{id}/promote', 'POST /monitoring/alerts/{id}/investigations',
            'POST /monitoring/semantic-alerts/{id}/investigations']
 # AC16: the documents that describe M2, and the four AGENTS.md files of "Interfaces touched".
@@ -100,7 +100,7 @@ def test_e36_each_count_in_the_documents_equals_the_code():
     # 104 installed tables (S23 and S27 add three each): S22 adds no table.
     installed = {name.lower() for path in (ROOT / 'src').rglob('*.sql')
                  for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+(\w+)', path.read_text(encoding='utf-8'), re.I)}
-    assert len(installed) == 104 and 'all 104 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
+    assert len(installed) == 107 and 'all 107 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
 
 
 # --- E37 --------------------------------------------------------------------------------------

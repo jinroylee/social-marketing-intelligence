@@ -93,12 +93,12 @@ def test_e105_the_data_model_shows_the_stop_time():
     assert columns[-1] == 'disabled_at' and all(re.search(rf'\b{name}\b', created + schema) for name in columns)
     [row] = [line for line in text.splitlines() if line.startswith('| `monitoring_poll_activations` |')]
     [changes] = [line for line in text.splitlines() if 'Only the next interval, the fair-visit time' in line]
-    assert '`disabled_at`' in row and '`disabled_at`' in changes and 'all 104 installed tables' in text
+    assert '`disabled_at`' in row and '`disabled_at`' in changes and 'all 107 installed tables' in text
 
 
 def test_e106_each_number_equals_its_constant():
     review, rules = section(REVIEW, HEADING), section(MONITORING, RULES)
-    assert (MAX_LIMIT, DEFAULT_LIMIT, MAX_SUPPORT_IDS, len(M1_REASONS)) == (50, 12, 200, 54)
+    assert (MAX_LIMIT, DEFAULT_LIMIT, MAX_SUPPORT_IDS, len(M1_REASONS)) == (50, 12, 200, 55)
     sizes = [int(size) for size in re.findall(r'\d+', re.search(r'SIZES = .*?\[([^]]*)\]', read('src/smi_review/static/client/monitoring-history.mjs'))[1])]
     assert sizes == [6, 12, 24]
     for phrase in (f'1–{MAX_LIMIT}, default {DEFAULT_LIMIT}', f'{sizes[0]}, {sizes[1]} or {sizes[2]} intervals', f'`M1_REASONS` stays at {len(M1_REASONS)} codes'):
