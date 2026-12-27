@@ -130,7 +130,7 @@ def test_e134_a_damaged_window_value_refuses_ic1(env, side, case):
     elif case == 'body':
         env.sql("UPDATE recent_x_observations SET body=jsonb_set(body,'{text}','{}') WHERE id=%s", member)
     else:
-        env.sql("UPDATE recent_x_observations SET source_reference='https://x.com/i/status/1' WHERE id=%s", member)
+        env.sql("UPDATE recent_x_observations SET source_reference='https://x.com/i/status/999999' WHERE id=%s", member)  # 999999 is the native ID of no fixture post.
     assert env.m2.refusal(f'/alerts/semantic_shift/{env.alert["alert_id"]}/investigations', {'include_synthetic': False})[:2] == (
         409, 'monitoring_state_unreadable')
     data = env.m2.investigation(saved['investigation_id'])

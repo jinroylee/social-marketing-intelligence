@@ -20,6 +20,7 @@ from s21_support import NO_COMPARISON, POINT_KEYS
 from s23_support import D as ENGAGEMENT_D, Engagement
 from s24_support import D, G_BASELINE, G_DETECTION, TABLES, Shift, coder, route, shift
 from smi_campaigns import CampaignStore
+from smi_costs import UsageAccounting
 from smi_knowledge import KnowledgeStore
 from smi_monitoring import MonitoringStore
 from smi_monitoring.semantic.shift import LIVE_PAGE, V1
@@ -77,9 +78,11 @@ def history(app, metric='coded_negative_share', **query):
     return read(app, '/monitoring/topics/cushion/history?' + urlencode({'metric': metric, **query}))['data']
 
 
-def points(app, **query):
-    """Return `{window_id: point}` of the newest page of MR10 `coded_negative_share`."""
-    return {row['window_id']: row['point'] for row in history(app, **query)['intervals'] if row['window_id']}
+def points(app, windows, **query):
+    """Return `{window_id: point}` of the newest page of MR10 `coded_negative_share`; the page has exactly `windows` window rows (E99)."""
+    found = {row['window_id']: row['point'] for row in history(app, **query)['intervals'] if row['window_id']}
+    assert len(found) == windows
+    return found
 
 
 def operations(env):
@@ -113,6 +116,37 @@ def test_ac1_ac10_review_app_passes_its_shift_owner(env):
     assert len(app.test_model.calls) == 1
 
 
+def test_e129_a_a_review_app_with_the_fixture_transport_gives_transport_uncertain_for_both_semantic_methods(env):
+    from smi_monitoring.semantic import ControversyThreshold
+    from smi_review.configuration.simulation import FixtureResponsesTransport
+    env.owner()  # The cost scope `shift-model` of the route and the shift tables.
+    transport = FixtureResponsesTransport(route(), ())
+    app = ReviewApp(env.db, OPERATOR.actor_id, monitoring_operator=True, monitoring_clock=env.clock, monitoring_semantic_shift_definition=D,
+                    monitoring_controversy_threshold=ControversyThreshold(1, 1), model_route=route(), model_transport=transport,
+                    model_credential='local-fixture-no-provider-credential')
+    app.semantic_alerts.migrate()  # The tables of the controversy owner.
+    methods = read(app, '/monitoring/topics')['data']['methods']
+    assert methods['semantic_shift'] == {'version': LIVE_PAGE, 'definition': D_FIELDS, 'model_ready': True}
+    assert methods['controversy']['model_ready'] is True
+    actions = read(app, '/monitoring/topics/cushion')['allowed_actions']
+    assert actions.count('assess_semantic_shift') == actions.count('assess_controversy') == 1
+    status, body = Api(app).post('/monitoring/assessments/semantic_shift', {
+        'request_id': str(uuid.uuid4()), 'payload': {'detection_window_id': env.w, 'baseline_window_id': env.b}})
+    assert status == 200, body['error']
+    receipt = body['data']
+    assert receipt['status'] == 'assessed'
+    data = read(app, f'/monitoring/assessments/semantic_shift/{receipt["assessment_id"]}')['data']
+    assert (data['status'], data['judgments'], data['alert_id']) == ('transport_uncertain', [], None)
+    # The held liability: the admission stays dispatched with no settlement.
+    costs = UsageAccounting(env.db)
+    assert costs.read(data['operation_id'], OPERATOR)['admission']['state'] == 'dispatched'
+    status, body = Api(app).post('/monitoring/assessments/controversy', {'request_id': str(uuid.uuid4()), 'payload': {'window_id': env.w}})
+    assert (status, body['data'].get('status')) == (200, 'assessed'), body['error']
+    controversy = read(app, f'/monitoring/assessments/controversy/{body["data"]["assessment_id"]}')['data']
+    assert controversy['status'] == 'transport_uncertain'
+    assert costs.read(controversy['operation_id'], OPERATOR)['admission']['state'] == 'dispatched'
+
+
 def test_e129_b_the_composed_simulated_pilot_has_no_model_route(env, tmp_path, stack):
     from smi_review.configuration import PilotConfig, compose
     from test_pilot_configuration import config_document, write_config
@@ -140,7 +174,7 @@ def test_e149_a_definition_with_the_model_off_keeps_the_series_and_refuses_mc8(e
     before = env.table_rows()
     assert mc8(app, env.w, None, status=503) == 'model_route_unavailable'
     assert env.table_rows() == before
-    point = points(app)[env.w]
+    point = points(app, 2)[env.w]
     assert (point['value'], point['assessment_id'], point['comparison']['state']) == (62.5, saved['assessment_id'], 'available')
     assert app.test_model.calls == []
 
@@ -152,7 +186,7 @@ def test_e82_the_series_after_e1(env):
     saved = mc8(app, env.w, env.b)
     data = history(app)
     assert {'metric_key': 'coded_negative_share', 'version': LIVE_PAGE, 'unit': 'percent', 'state': 'available', 'reason': None} in data['metrics']
-    found = points(app)
+    found = points(app, 2)
     w, b = found[env.w], found[env.b]
     assert set(w) == POINT_KEYS
     assert (w['value'], w['numerator'], w['denominator'], w['bound'], w['unit'], w['reason'], w['assessment_id'], w['method_version']) == (
@@ -167,7 +201,7 @@ def test_e108_the_coding_of_mr8_and_the_point_of_mr10_agree(env):
     app = app_of(env)
     saved = mc8(app, env.w, env.b)
     data = read(app, '/monitoring/assessments/semantic_shift/' + saved['assessment_id'])['data']
-    point = points(app)[env.w]
+    point = points(app, 2)[env.w]
     detection = data['coding']['detection']
     assert (point['numerator'], point['denominator'], point['value']) == (detection['negative'], detection['resolved'], detection['negative_share']) == (5, 8, 62.5)
 
@@ -180,17 +214,17 @@ def test_e83_the_points_of_e11_e8_and_e14(stack, tmp_path):
     app = app_of(env)
     saved = mc8(app, w, b)
     assert saved['outcome'] == 'not_assessable'
-    point = points(app)[w]
+    point = points(app, 2)[w]
     assert point['value'] == 62.5 and point['comparison']['state'] == 'not_assessable'
     # E8: 4 resolved posts of 5.
     small = env.coded('08:00', ('negative', 'negative', 'positive', 'neutral', 'unresolved'), first=201)
     mc8(app_of(env), small, None)
-    point = points(app_of(env))[small]
+    point = points(app_of(env), 3)[small]
     assert (point['value'], point['reason']) == (None, 'assessment_not_usable')
     # E14: a snapshot.
     alone = env.coded('09:00', G_DETECTION, first=301)
     mc8(app_of(env), alone, None)
-    point = points(app_of(env))[alone]
+    point = points(app_of(env), 4)[alone]
     assert point['value'] == 62.5 and (point['comparison']['state'], point['comparison']['outcome'], point['comparison']['baseline_window_id']) == (
         'not_assessed', None, None)
 
@@ -201,9 +235,9 @@ def test_e84_equal_recorded_times_name_the_greater_id_then_a_changed_definition(
     second = mc8(app, env.w, None)['assessment_id']
     # The producer of both rows is `SemanticShift.assess`; the test gives them one recorded time.
     env.sql('UPDATE monitoring_semantic_shift_assessments SET recorded_at=%s::timestamptz', '2026-10-28T08:00:00Z')
-    assert points(app)[env.w]['assessment_id'] == max(first, second)
+    assert points(app, 2)[env.w]['assessment_id'] == max(first, second)
     changed = app_of(env, definition=replace(D, minimum_change_points=21))
-    point = points(changed)[env.w]
+    point = points(changed, 2)[env.w]
     assert (point['value'], point['reason'], point['assessment_id']) == (None, 'not_assessed', None)
 
 
@@ -211,6 +245,8 @@ def test_e85_no_definition_leaves_the_series_not_installed(env):
     app = app_of(env, definition=None)
     data = history(app)
     assert {'metric_key': 'coded_negative_share', 'version': None, 'unit': 'percent', 'state': 'unavailable', 'reason': 'method_not_installed'} in data['metrics']
+    # MR10 gives one interval for each window of the topic: B and W of fixture G.
+    assert len(data['intervals']) == len([row for row in data['intervals'] if row['window_id']]) == 2
     assert all(row['point'] is None for row in data['intervals'])
     assert {row['metric_key']: row['state'] for row in data['metrics']}['posts'] == 'available'
 
@@ -221,7 +257,7 @@ def test_e60_e139_a_withdrawn_baseline_post_withholds_the_newer_point(env):
     env.clock.at += timedelta(seconds=5)  # A1 is newer than A0; with one time the greatest ID decides.
     newer = mc8(app, env.w, env.b)['assessment_id']
     env.recent.withdraw('1', OPERATOR)
-    point = points(app)[env.w]
+    point = points(app, 2)[env.w]
     assert (point['value'], point['reason'], point['assessment_id']) == (None, 'support_unavailable', newer)
 
 
@@ -230,10 +266,10 @@ def test_e140_each_point_comes_from_the_version_of_its_owner(env):
     model.output = env.output()
     v1.assess(env.w, env.b, OPERATOR, request_id='e140-v1')
     app = app_of(env)
-    point = points(app)[env.w]
+    point = points(app, 2)[env.w]
     assert (point['value'], point['reason']) == (None, 'not_assessed')
     saved = mc8(app, env.w, env.b)
-    point = points(app)[env.w]
+    point = points(app, 2)[env.w]
     assert (point['assessment_id'], point['method_version']) == (saved['assessment_id'], LIVE_PAGE)
 
 
@@ -248,7 +284,7 @@ def test_e141_a_damaged_or_other_stored_definition(env, statement, reason):
     mc8(app, env.w, env.b)
     # The producer of the method document is `SemanticShift.assess`.
     env.sql('UPDATE monitoring_semantic_shift_assessments SET ' + statement)  # noqa: S608 - fixed test statements
-    point = points(app)[env.w]
+    point = points(app, 2)[env.w]
     assert (point['value'], point['reason']) == (None, reason)
 
 
@@ -326,6 +362,47 @@ def test_e144_the_inbox_sentence_of_an_alert_that_is_not_usable(env, stack, case
     assert page.count('Semantic shift X alert ') == 1 and expected in page
 
 
+@pytest.mark.parametrize('case', ['null', 'far_seoul', 'far_new_york'])
+def test_e142_mr7_mr8_ir1_ir2_mr10_and_the_inbox_give_200_after_null_and_far_values(env, stack, case):
+    migrate_pages(stack, monitoring=True)
+    app = app_of(env)
+    saved = mc8(app, env.w, env.b)
+    status, body = Api(app).post(f'/monitoring/alerts/semantic_shift/{saved["alert_id"]}/investigations',
+                                 {'request_id': str(uuid.uuid4()), 'payload': {'include_synthetic': False}})
+    assert status == 200, body['error']
+    investigation_id = body['data']['investigation_id']
+    if case == 'null':
+        # Fault DDL only: the test drops the NOT NULL constraints so that the stored values can be NULL.
+        for column in ('input_digest', 'recorded_by', 'status'):
+            env.sql(f'ALTER TABLE monitoring_semantic_shift_assessments ALTER COLUMN {column} DROP NOT NULL')
+        # The producer of the row is `SemanticShift.assess`; the test writes each stored value.
+        env.sql("UPDATE monitoring_semantic_shift_assessments SET detection_input_ids='{}', input_digest=NULL, recorded_by=NULL, status=NULL")
+    else:
+        zone, value = {'far_seoul': ('Asia/Seoul', '0001-01-01T00:00:00+05:00'), 'far_new_york': ('America/New_York', '9999-12-31T23:59:59-05:00')}[case]
+        with env.db.connect() as connection:
+            connection.execute(f"SET TIME ZONE '{zone}'")
+            # The producer of the row is `SemanticShift.assess`; the test writes the stored time.
+            connection.execute('UPDATE monitoring_semantic_shift_assessments SET recorded_at=%s::timestamptz', (value,))
+    marker = {'state': 'unreadable', 'code': 'monitoring_value_unreadable'}
+    [row] = read(app, '/monitoring/assessments?method=semantic_shift')['data']['assessments']
+    data = read(app, f'/monitoring/assessments/semantic_shift/{saved["assessment_id"]}')['data']
+    listed = read(app, f'/monitoring/alerts/semantic_shift/{saved["alert_id"]}/investigations')['data']
+    investigation = read(app, f'/monitoring/alert-investigations/{investigation_id}')['data']
+    point = points(app, 2)[env.w]
+    if case == 'null':
+        assert (row['status'], row['recorded_by'], data['status'], data['recorded_by'], data['input_digest']) == (marker,) * 5
+        assert (data['input_observation_ids']['detection'], data['usable']) == ([], False)
+        assert (point['value'], point['reason']) == (None, 'assessment_not_usable')
+    else:
+        assert (data['recorded_at'], data['usable']) == (marker, True) and len(data['judgments']) == 20
+        assert row['recorded_at'] == marker and point['value'] == 62.5
+    assert listed['alert']['alert_id'] == investigation['alert']['alert_id'] == saved['alert_id']
+    with served(app) as client:
+        assert request(client.url, path='/inbox')[0] == 200
+    # The helper `env.stored` cannot decode a far time, so the test reads only the flag.
+    assert [item['support_purged'] for item in env.rows('SELECT support_purged FROM monitoring_semantic_shift_assessments')] == [False]
+
+
 # AC2 (E58): no read, page or investigation calls the model or starts a cost operation.
 
 def test_e58_reads_pages_and_the_inbox_make_no_call_and_no_operation(env, stack):
@@ -394,7 +471,7 @@ def test_e77_the_application_without_the_shift_tables(stack, tmp_path):
     listed = read(app, '/monitoring/assessments?method=semantic_shift')['data']
     assert (listed['assessments'], listed['assessment_count']) == ([], 0)
     assert Api(app).get('/monitoring/assessments/semantic_shift/' + MISSING)[1]['error']['reason'] == 'monitoring_semantic_assessment_not_found'
-    point = points(app)[w]
+    point = points(app, 2)[w]
     assert (point['value'], point['reason']) == (None, 'not_assessed')
     assert Api(app).get(f'/monitoring/alerts/semantic_shift/{MISSING}/investigations')[1]['error']['reason'] == 'monitoring_semantic_alert_not_found'
     assert 'Semantic shift X alert' not in inbox(app)

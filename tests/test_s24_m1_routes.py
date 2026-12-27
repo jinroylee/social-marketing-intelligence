@@ -14,7 +14,7 @@ from psycopg import sql
 
 from s20_support import M1, UNREADABLE
 from s23_support import D as ENGAGEMENT_D
-from s24_support import D, G_BASELINE, G_DETECTION, TABLES, Post, Shift, digest_tables, seed_assessments
+from s24_support import D, G_BASELINE, G_DETECTION, TABLES, Post, Shift, controversy, digest_tables, seed_assessments, seed_requests
 from smi_monitoring.engagement import LIVE_PAGE as ENGAGEMENT_LIVE_PAGE, EngagementAlerts
 from smi_monitoring.semantic import codes as controversy_codes
 from smi_monitoring.semantic.shift import LIVE_PAGE, PRODUCT_METHOD_VERSION, V1, SemanticShift
@@ -179,7 +179,7 @@ def test_e71_each_malformed_body_gives_the_reason_of_mc5(env):
     for payload in bodies:
         expected = m1.post('/assessments/volume', payload)
         got = refused(m1, env, payload)
-        assert got == (expected[0], expected[1]['error']['reason']) and got[0] in (400, 404), payload
+        assert got == (expected[0], expected[1]['error']['reason']) and got[0] == 400, payload
     zero = m1.post('/assessments/volume', pair(env.w, env.b), request_id='a\x00b')
     assert refused(m1, env, pair(env.w, env.b), request_id='a\x00b') == (zero[0], zero[1]['error']['reason']) and zero[0] == 400
     assert m1.shift_model.calls == []
@@ -233,6 +233,26 @@ def test_e146_a_saved_request_without_a_definition_is_unconfigured_and_not_dupli
     assert env.table_rows() == {TABLES[0]: 1, TABLES[1]: 1, TABLES[2]: 1}
 
 
+@pytest.mark.parametrize('case', ['withdrawn', 'damaged', 'no_model'])
+def test_e52_mc8_replays_a_saved_request_as_duplicate_and_not_503(env, case):
+    m1 = m1_of(env)
+    request = str(uuid.uuid4())
+    receipt = assess(m1, env.w, env.b, request_id=request)
+    if case == 'withdrawn':
+        env.recent.withdraw('101', OPERATOR)
+    elif case == 'damaged':
+        # The producer of the capture is `RecentMonitoring.poll`.
+        env.sql("UPDATE recent_x_observations SET native_id='abc' WHERE id=%s", env.members(env.b)[0]['observation_id'])
+    else:
+        # The same route with no transport: the model is not ready, and the configuration digest stays.
+        m1.semantic_shift.model_transport = None
+        assert m1.semantic_shift.model_ready is False
+    before = env.table_rows()
+    assert assess(m1, env.w, env.b, request_id=request) == {**receipt, 'status': 'duplicate'}
+    assert env.table_rows() == before == {TABLES[0]: 1, TABLES[1]: 1, TABLES[2]: 1}
+    assert len(m1.shift_model.calls) == 1
+
+
 def test_e149_a_definition_with_no_model_route(env):
     m1 = m1_of(env)
     saved = assess(m1, env.w, env.b)
@@ -272,6 +292,34 @@ def test_ac10_no_action_without_a_definition_or_at_the_limit(env):
     seed_assessments(env.db, 4999)
     assert 'assess_semantic_shift' not in m1.get('/topics/cushion')['allowed_actions']
     assert refused(m1, env, pair(env.b, None)) == (409, 'monitoring_semantic_assessment_limit')
+
+
+@pytest.mark.parametrize('limit', ['assessments', 'requests'])
+def test_e55_a_new_pair_at_each_limit_through_mr2_and_mc8(env, limit):
+    m1 = m1_of(env)
+    assess(m1, env.w, env.b)
+    b2, w2 = env.fixture_g(ends=('09:00', '10:00'))
+    if limit == 'assessments':
+        seed_assessments(env.db, 4999)  # 4,999 copies make 5,000 assessment rows.
+    else:
+        seed_requests(env.db, 19999)  # 19,999 copies make 20,000 request rows.
+    assert 'assess_semantic_shift' not in m1.get('/topics/cushion')['allowed_actions']
+    reason = 'monitoring_semantic_assessment_limit' if limit == 'assessments' else 'monitoring_semantic_request_limit'
+    assert refused(m1, env, pair(w2, b2)) == (409, reason)
+    assert len(m1.shift_model.calls) == 1
+
+
+def test_e55_the_request_rows_of_the_controversy_owner_do_not_count(env):
+    m1 = m1_of(env)
+    assess(m1, env.w, env.b)
+    seed_requests(env.db, 19998)  # 19,998 copies make 19,999 request rows of the shift owner.
+    controversy(env.recent).detect(env.w, OPERATOR, request_id='controversy')
+    assert env.rows('SELECT count(*) AS n FROM monitoring_semantic_requests')[0]['n'] == 1
+    assert 'assess_semantic_shift' in m1.get('/topics/cushion')['allowed_actions']
+    b2, w2 = env.fixture_g(ends=('09:00', '10:00'))
+    assert assess(m1, w2, b2)['status'] == 'assessed'
+    assert env.table_rows()['monitoring_semantic_shift_requests'] == 20000
+    assert 'assess_semantic_shift' not in m1.get('/topics/cushion')['allowed_actions']
 
 
 # MR7 (E74, E112) and MR8 (E73, E75, E76, E100).
@@ -352,12 +400,18 @@ def test_e100_each_key_of_the_owner_document_in_mr8(env):
         assert data[key] == document[key], key
     assert data['judgments'] == document['judgments'] and data['judgment_count'] == len(document['judgments']) == 20
     assert data['method_document'] == document['method'] == method_document(D, V1)
-    assert {role: data['windows'][role]['window_id'] for role in ('baseline', 'detection')} == {
-        role: document['windows'][role]['window_id'] for role in ('baseline', 'detection')} == {'baseline': env.b, 'detection': env.w}
+    # MR8 gives the window projection of MR3 for each role (`window_data`), so the two reads agree in the window IDs.
+    assert {role: data['windows'][role]['window_id'] for role in ('baseline', 'detection')} == {'baseline': env.b, 'detection': env.w}
     # The read is governed with the frontier key `recent_x` and the selection kind `monitoring_alert`.
     status, body = m1._send('GET', f'{PATH}/{saved["assessment_id"]}')
     assert status == 200 and body['content_state'] == 'governed' and 'recent_x' in json.dumps(body['frontier'])
+    # After a loss the two reads still agree in each key.
     env.recent.withdraw('101', OPERATOR)
+    lost = detail(m1, saved['assessment_id'])
+    document = env.read(m1.semantic_shift, saved['assessment_id'])
+    for key in same:
+        assert lost[key] == document[key], key
+    assert (lost['usable'], lost['judgments'], lost['support_purged']) == (False, [], True)
 
 
 # The result statement (E92) and the stored reasons (E111).
@@ -365,8 +419,19 @@ def test_e100_each_key_of_the_owner_document_in_mr8(env):
 def test_e92_the_statement_of_e1(env):
     m1 = m1_of(env)
     saved = assess(m1, env.w, env.b)
-    statement = detail(m1, saved['assessment_id'])['result_statement']
+    data = detail(m1, saved['assessment_id'])
+    statement, windows = data['result_statement'], data['windows']
     assert tuple(statement) == STATEMENT_KEYS
+    # `source_coverage` and `freshness` are as installed (the receipt time of the detection window; no rule of the method reads it).
+    assert statement['source_coverage'] == {'code': 'not_live', 'data': {'sample_kind': 'synthetic_sample', 'collection_status': 'complete',
+                                                                         'baseline_sample_class': 'not_live'}}
+    detection = windows['detection']
+    assert statement['freshness'] == {'code': 'receipt_not_recorded' if detection['metrics_retrieved_at'] is None else 'receipt_upper_bound', 'data': {
+        'metrics_retrieved_at': detection['metrics_retrieved_at'], 'retrieval_bound_seconds': detection['retrieval_bound_seconds'],
+        'recorded_at': data['recorded_at']}}
+    assert statement['time_window']['data'] == {'baseline_start': windows['baseline']['window_start'], 'baseline_end': windows['baseline']['window_end'],
+                                                'start': detection['window_start'], 'end': detection['window_end']}
+    assert statement['limits']['data'] == {'limitations': data['limitations']} and len(data['limitations']) == 5
     assert statement['decision'] == {'code': 'possible_semantic_shift', 'data': {'outcome': 'possible_semantic_shift'}}
     assert statement['population'] == {'code': 'distinct_x_posts_coded', 'data': {'topic_key': 'cushion'}}
     assert statement['market_coverage'] == {'code': 'unknown', 'data': {}}
@@ -388,7 +453,9 @@ def test_e92_the_statement_of_e8_e14_and_e59(env):
     assert e8['result_statement']['evidence']['code'] == 'coded_counts' and e8['result_statement']['evidence']['data']['detection_resolved'] == 4
     # E14: a snapshot.
     e14 = detail(m1, assess(m1, env.w, None)['assessment_id'])['result_statement']
+    assert e14['decision'] == {'code': 'snapshot_only', 'data': {'outcome': 'snapshot_only'}}
     assert e14['time_window']['code'] == 'detection_only'
+    assert (e14['time_window']['data']['baseline_start'], e14['source_coverage']['data']['baseline_sample_class']) == (None, None)
     assert e14['evidence'] == {'code': 'coded_counts', 'data': {
         'baseline_negative': None, 'baseline_resolved': None, 'baseline_coded': None, 'detection_negative': 5, 'detection_resolved': 8, 'detection_coded': 10}}
     # E59: a withdrawn W post.
@@ -437,8 +504,8 @@ def test_e47_e132_a_failed_finalization_is_503_unavailable_and_stays_in_progress
 
 # Damage through the routes (E63 to E66, E134, E142).
 
-@pytest.mark.parametrize('column,value', [('method', 'true'), ('configuration', '"x"'), ('validation', '1e400'), ('usage', '9' * 5000),
-                                          ('method', '[' * 5000 + ']' * 5000)], ids=['method_true', 'configuration_text', 'validation_1e400', 'usage_5000_digits', 'method_depth_5000'])
+@pytest.mark.parametrize('column', ['method', 'configuration', 'validation', 'limitations', 'usage'])
+@pytest.mark.parametrize('value', ['true', '"x"', '1e400', '9' * 5000, '[' * 5000 + ']' * 5000], ids=['true', 'text', '1e400', 'digits_5000', 'depth_5000'])
 def test_e64_a_damaged_stored_document_is_unreadable_in_its_key(env, column, value):
     m1 = m1_of(env)
     saved = assess(m1, env.w, env.b)
@@ -447,7 +514,12 @@ def test_e64_a_damaged_stored_document_is_unreadable_in_its_key(env, column, val
     key = {'method': 'method_document'}.get(column, column)
     data = detail(m1, saved['assessment_id'])
     assert data[key] == UNREADABLE
-    assert m1.data('/assessments?method=semantic_shift')['assessments'][0]['assessment_id'] == saved['assessment_id']
+    # AC8: a damaged method makes the assessment not usable; each other damaged document stays in its own key.
+    assert data['usable'] is (column != 'method')
+    [row] = m1.data('/assessments?method=semantic_shift')['assessments']
+    assert row['assessment_id'] == saved['assessment_id']
+    if column == 'limitations':
+        assert row['limitations'] == UNREADABLE
     assert purged(env) == [False]
 
 
@@ -461,19 +533,28 @@ def test_e64_damaged_limitations_in_mr7_and_mr8(env):
     assert data['limitations'] == UNREADABLE and data['result_statement']['limits']['data']['limitations'] == UNREADABLE
 
 
-@pytest.mark.parametrize('stored', ['7', '{}', '[true]'])
+@pytest.mark.parametrize('stored', ['7', '{}', '[true]', 'angry', 'digits_5000', 'depth_5000'])
 def test_e63_damaged_judgments_are_the_marker(env, stored):
     m1 = m1_of(env)
     saved = assess(m1, env.w, env.b)
+    judgments = env.stored(saved['assessment_id'])['judgments']
+    assert len(judgments) == 20
+    value = {'angry': json.dumps([{**judgments[0], 'code': 'angry'}, *judgments[1:]]),
+             'digits_5000': json.dumps([{**judgments[0], 'end': 0}, *judgments[1:]]).replace('"end": 0', '"end": ' + '9' * 5000, 1),
+             'depth_5000': '[' * 5000 + ']' * 5000}.get(stored, stored)
     # The producer of the row is `SemanticShift.assess`; the test writes the stored judgments.
-    env.sql('UPDATE monitoring_semantic_shift_assessments SET judgments=%s::jsonb', stored)
+    env.sql('UPDATE monitoring_semantic_shift_assessments SET judgments=%s::jsonb', value)
     data = detail(m1, saved['assessment_id'])
-    assert data['coding'] == {'baseline': None, 'detection': None} and data['comparison']['state'] == 'withheld'
+    assert data['coding'] == {'baseline': None, 'detection': None} and data['comparison']['state'] == 'withheld' and data['usable'] is False
     if stored == '[true]':
         assert data['judgments'] == [UNREADABLE] and data['judgment_count'] == 1
+    elif stored == 'angry':
+        assert len(data['judgments']) == data['judgment_count'] == 20
+        assert data['judgments'][0] == UNREADABLE and UNREADABLE not in data['judgments'][1:]
     else:
+        # A 5,000-digit integer fails the decoding of the whole stored value, so the marker takes the place of the list.
         assert data['judgments'] == UNREADABLE and data['judgment_count'] == 0
-    assert env.stored(saved['assessment_id'])['support_purged'] is False
+    assert purged(env) == [False]
 
 
 def test_e65_damaged_time_outcome_version_and_definition(env):
@@ -528,7 +609,7 @@ def test_e134_a_damaged_window_value_through_mc8_and_mr8(env, side, case):
     elif case == 'body':
         env.sql("UPDATE recent_x_observations SET body=jsonb_set(body,'{text}','{}') WHERE id=%s", member)
     else:
-        env.sql("UPDATE recent_x_observations SET source_reference='https://x.com/i/status/1' WHERE id=%s", member)
+        env.sql("UPDATE recent_x_observations SET source_reference='https://x.com/i/status/999999' WHERE id=%s", member)  # 999999 is the native ID of no fixture post.
     data = detail(m1, saved['assessment_id'])
     assert data['usable'] is False and env.stored(saved['assessment_id'])['support_purged'] is False
     assert len(m1.shift_model.calls) == 1
