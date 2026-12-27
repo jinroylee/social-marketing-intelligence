@@ -397,7 +397,7 @@ def test_e47_each_channel_state(expected, db):
 
 
 @pytest.mark.parametrize(('options', 'reasons'), [
-    ({'enabled': False, 'mode': None}, ['channel_route_disabled']), ({'authorized': False}, ['channel_operation_unauthorized']),
+    ({'enabled': False}, ['channel_route_disabled']), ({'authorized': False}, ['channel_operation_unauthorized']),
     ({'credential': False}, ['channel_credential_missing']), ({'cost_scope': True}, ['channel_cost_accounting_uninstalled']),
     ({'enabled': False, 'credential': False}, ['channel_route_disabled', 'channel_credential_missing']),
     ({'enabled': False, 'authorized': False, 'credential': False, 'cost_scope': True},

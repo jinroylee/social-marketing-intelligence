@@ -378,7 +378,7 @@ CHANNEL = {'sender': 'alerts@sender.example.invalid', 'recipient': 'Reader.One@E
            'retry_base_seconds': 60, 'retry_max_seconds': 200, 'max_reissues': 2, 'batch_size': 10, 'retention_days': 30}
 
 
-def channel(*, mode: str | None = 'provider', enabled: bool = True, authorized: bool = True, credential: bool = True, cost_scope: bool = False,
+def channel(*, mode: str = 'provider', enabled: bool = True, authorized: bool = True, credential: bool = True, cost_scope: bool = False,
             **changes: Any) -> ChannelSettings:
     """The running channel of a test, complete when no option says other."""
     return ChannelSettings(channel_document({**CHANNEL, **changes}, mode), enabled, authorized, credential, cost_scope)
