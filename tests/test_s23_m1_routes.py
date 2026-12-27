@@ -199,7 +199,7 @@ def test_e71_mr1_and_mr2_with_the_configured_definition(env):
     assert topic['data']['methods']['engagement'] == expected
     actions = topic['allowed_actions']
     assert actions[actions.index('assess_volume') + 1] == 'assess_engagement'
-    assert list(m1.data('/topics')['methods']) == ['volume', 'controversy', 'engagement']
+    assert list(m1.data('/topics')['methods']) == ['volume', 'controversy', 'engagement', 'semantic_shift']
     # The owner version shows as configured.
     assert m1_of(env, version=V1).data('/topics')['methods']['engagement']['version'] == V1
 
