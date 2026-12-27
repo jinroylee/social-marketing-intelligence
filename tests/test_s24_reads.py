@@ -573,3 +573,55 @@ def test_the_shift_factory_reuses_one_cost_scope(env):
     first = shift(env.recent)
     second = shift(env.recent)
     assert first[0].model_ready and second[0].model_ready
+
+
+# S24-r1 C1: judgment damage of a pair gives `withheld` for every stored outcome (AC8, S24-G30).
+
+NOT_ASSESSABLE_PAIRS = {
+    'language_mix_incomparable': {'w_languages': ['ko'] * 8 + ['en'] * 2},
+    'coded_sample_below_minimum': {'detection': ('negative', 'negative', 'positive', 'neutral', 'ambiguous')},
+    'coding_unresolved_limit_exceeded': {'detection': ('negative',) * 5 + ('positive', 'neutral', 'ambiguous', 'unresolved', 'unresolved')},
+}
+
+
+def damaged_judgments(stored):
+    """Each AC8 judgment damage of one stored list: one item missing, one ID two times, one code outside the set, and an object."""
+    return {'missing': stored[1:], 'twice': [stored[0], stored[0], *stored[2:]], 'angry': [{**stored[0], 'code': 'angry'}, *stored[1:]], 'object': {}}
+
+
+@pytest.mark.parametrize('limitation', list(NOT_ASSESSABLE_PAIRS))
+def test_e143_damaged_judgments_of_a_not_assessable_pair_are_withheld(env, limitation):
+    b, w = env.fixture_g(**NOT_ASSESSABLE_PAIRS[limitation])
+    owner, _, model = env.owner()
+    model.output = env.output()
+    pair = owner.assess(w, b, OPERATOR, request_id='pair')
+    assert (pair['status'], pair['outcome'], pair['usable']) == ('succeeded', 'not_assessable', True)
+    assert limitation in pair['limitations'] and pair['comparison']['state'] == 'not_assessable'
+    identity = pair['assessment_id']
+    stored = env.stored(identity)['judgments']
+    assert len(stored) == (15 if limitation == 'coded_sample_below_minimum' else 20)
+    damages = damaged_judgments(stored)
+    assert len(damages) == 4
+    for name, value in damages.items():
+        # The producer of the `judgments` value is `SemanticShift` finalization.
+        env.sql('UPDATE monitoring_semantic_shift_assessments SET judgments=%s::jsonb WHERE id=%s', json.dumps(value), identity)
+        read = env.read(owner, identity)
+        assert (read['usable'], read['coding'], read['support_purged'], read['outcome'], read['status']) == (
+            False, {'baseline': None, 'detection': None}, False, 'not_assessable', 'succeeded'), name
+        assert read['comparison'] == {'state': 'withheld', 'baseline_window_id': b, 'change_points': None, 'direction': None}, name
+        point = env.points(owner, [w])[w]
+        assert (point['value'], point['reason']) == (None, 'assessment_not_usable'), name
+        assert point['comparison'] == {'state': 'withheld', 'outcome': None, 'assessment_id': identity, 'baseline_window_id': b}, name
+        assert owner.notifications(READER) == [], name
+    # Control: the intact pair stays `not_assessable` (AC7).
+    env.sql('UPDATE monitoring_semantic_shift_assessments SET judgments=%s::jsonb WHERE id=%s', json.dumps(stored), identity)
+    read = env.read(owner, identity)
+    assert (read['usable'], read['comparison']['state']) == (True, 'not_assessable')
+    assert env.points(owner, [w])[w]['comparison'] == {'state': 'not_assessable', 'outcome': 'not_assessable', 'assessment_id': identity, 'baseline_window_id': b}
+    # Control: an assessment with no baseline stays `not_assessed`, also with damaged judgments.
+    snapshot = owner.assess(w, None, OPERATOR, request_id='snapshot')
+    for value in damaged_judgments(env.stored(snapshot['assessment_id'])['judgments']).values():
+        # The producer of the `judgments` value is `SemanticShift` finalization.
+        env.sql('UPDATE monitoring_semantic_shift_assessments SET judgments=%s::jsonb WHERE id=%s', json.dumps(value), snapshot['assessment_id'])
+        read = env.read(owner, snapshot['assessment_id'])
+        assert (read['usable'], read['comparison']) == (False, {'state': 'not_assessed', 'baseline_window_id': None, 'change_points': None, 'direction': None})
