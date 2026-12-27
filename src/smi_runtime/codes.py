@@ -11,6 +11,7 @@ from smi_monitoring.alerts import codes as volume_codes
 from smi_monitoring.engagement import codes as engagement_codes
 from smi_monitoring.polling import codes as polling_codes
 from smi_monitoring.recent import codes as recent_codes
+from smi_notifications import codes as notification_codes
 from smi_tasks import runnable as eligibility
 from smi_tasks.lineage import TASK_FAILURE_CODES
 
@@ -20,8 +21,9 @@ TASKS = 'tasks'
 POLLING = 'polling'
 VOLUME = 'volume'
 ENGAGEMENT = 'engagement'
+NOTIFICATIONS = 'notifications'
 MAINTENANCE = 'maintenance'
-COMPONENTS = (SCHEDULE, TASKS, POLLING, VOLUME, ENGAGEMENT, MAINTENANCE)
+COMPONENTS = (SCHEDULE, TASKS, POLLING, VOLUME, ENGAGEMENT, NOTIFICATIONS, MAINTENANCE)
 
 # Restart policies of the documented service definitions.
 RESTART_POLICIES = ('on-failure', 'always', 'never')
@@ -119,8 +121,10 @@ ALERT_DETECT_REFUSAL_CODES = frozenset({
 })
 # EngagementAlerts.assess refusal codes, from the registry of the engagement owner (S23 AC8, G24).
 ENGAGEMENT_ASSESS_REFUSAL_CODES = engagement_codes.ENGAGEMENT_ASSESS_REFUSAL_CODES
+# Channel states, block reasons and results of the notification owner, from its registry (S29 AC12).
+NOTIFICATION_REASONS = frozenset(notification_codes.RUNTIME_REASONS)
 
 # Every string a stored component reason may hold; anything else reads as UNRECOGNIZED.
 STORED_REASONS = (RUNTIME_CODES | RETRYABLE_WAIT_CODES | NEVER_RETRIED_WAIT_CODES | OWNER_REFUSAL_CODES
-                  | ALERT_DETECT_REFUSAL_CODES | ENGAGEMENT_ASSESS_REFUSAL_CODES | TASK_FAILURE_CODES
+                  | ALERT_DETECT_REFUSAL_CODES | ENGAGEMENT_ASSESS_REFUSAL_CODES | NOTIFICATION_REASONS | TASK_FAILURE_CODES
                   | cost_codes.COST_CODES | polling_codes.POLLING_CODES | recent_codes.RECENT_X_CODES)

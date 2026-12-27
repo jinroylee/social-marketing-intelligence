@@ -169,6 +169,10 @@ class RuntimeStore:
         stored = {r['component']: r for r in connection.execute(_COMPONENTS_SQL, (row['id'],)).fetchall()}
         for name in codes.COMPONENTS:
             item = stored.get(name)
+            if item is None and name == codes.NOTIFICATIONS and name not in row['components']:
+                # S29 AC12: an instance that an older version started has no row of this component.
+                components[name] = {'enabled': False, 'state': codes.DISABLED, 'last_attempt_at': None, 'last_success_at': None, 'reason': None, 'next_due': None}
+                continue
             if item is None:
                 components[name] = {'enabled': name in row['components'], 'state': codes.UNRECOGNIZED,
                                     'last_attempt_at': None, 'last_success_at': None, 'reason': codes.RUNTIME_REASON_UNRECOGNIZED, 'next_due': None}

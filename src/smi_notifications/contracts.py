@@ -131,8 +131,8 @@ def check_channel(table: Mapping[str, Any]) -> dict[str, Any]:
     return {key: table[key] for key in EMAIL_KEYS}
 
 
-def channel_document(table: Mapping[str, Any], mode: str | None) -> dict[str, Any]:
-    """The channel document: the checked table with the mode of the email route (None without that route)."""
+def channel_document(table: Mapping[str, Any], mode: str) -> dict[str, Any]:
+    """The channel document: the checked table with the mode of the email route."""
     return {**check_channel(table), 'mode': mode}
 
 

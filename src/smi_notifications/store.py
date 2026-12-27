@@ -28,7 +28,7 @@ from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.stored_json import DAMAGED, bounded, marked_cursor
 
 from . import codes
-from .contracts import ChannelSettings, delivery_key, digest, digest_bytes, message_id, normal_address, pinned_document, reissue_key
+from .contracts import UNCONFIGURED_PAGE, ChannelSettings, delivery_key, digest, digest_bytes, message_id, normal_address, pinned_document, reissue_key
 from .template import TEMPLATE_VERSION, MessageFacts, render
 
 ACCESS_DENIED = 'workspace_access_denied'
@@ -120,6 +120,11 @@ class Notifications:
         self.owners = {kind: given[kind] for kind in codes.OWNER_KINDS if kind in given}
         self.channel = channel or ChannelSettings()
         self.operator, self.automations = operator, frozenset(automations)
+
+    @property
+    def batch_size(self) -> int:
+        """The rows of one runtime turn: the configured value, or 25 without `[notifications.email]`."""
+        return self.channel.document['batch_size'] if self.channel.document is not None else UNCONFIGURED_PAGE
 
     # Authority.
 

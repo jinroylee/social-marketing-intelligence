@@ -223,6 +223,8 @@ def main(argv: list[str] | None = None) -> int:
             app.preferences.migrate()
             from smi_runtime import migrate as migrate_runtime
             migrate_runtime(db)
+            from smi_notifications import migrate as migrate_notifications
+            migrate_notifications(db)
             result: Any = {"status": "migrated"}
         elif args.command in {"save-proposal", "inspect-proposal", "approve-proposal", "submit-approved-task"}:
             route = config.offline_route if args.command == "save-proposal" else None

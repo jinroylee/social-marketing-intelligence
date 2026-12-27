@@ -25,6 +25,7 @@ from smi_monitoring.semantic.shift import SemanticShiftDefinition
 from smi_monitoring.semantic.shift import codes as shift_codes
 from smi_monitoring.semantic.shift.method import DEFINITION_BOUNDS
 from smi_ingestion.adapters import capabilities
+from smi_notifications.contracts import EMAIL_KEYS, InvalidChannel, channel_document
 from smi_tasks import OfflineRoute
 from smi_tasks.discovery import SelectionPolicy
 from smi_tasks.supplementation import SupplementationPolicy
@@ -198,6 +199,22 @@ def _conversations(document):
     return ConversationSettings(enabled, retention, draft, turns, size)
 
 
+def _notifications(document, mode):
+    """Parse `[notifications]` (S29 AC4) into the channel document; None without the table `[notifications.email]`.
+
+    Each of the 15 keys is required. The rules and the order of the first failure belong to the notification owner. No error
+    holds a value or an unknown key.
+    """
+    section = table(document, ('email',), 'notifications')
+    if 'email' not in section:
+        return None
+    email = table(section['email'], EMAIL_KEYS, 'notifications.email')
+    try:
+        return channel_document(email, mode)
+    except InvalidChannel as error:
+        raise ConfigurationError(error.code, 'notifications.email.' + error.key) from None
+
+
 def _runtime(document, actor):
     """Validate the optional `[runtime]` table; every key is required and has no default."""
     section = table(document, ('automation_id', 'components', 'restart_policy', 'max_backoff_seconds', 'tick', 'maintenance'), 'runtime')
@@ -264,6 +281,8 @@ class PilotConfig:
     spending_operator: bool = False
     engagement_definition: EngagementDefinition | None = None
     semantic_shift_definition: SemanticShiftDefinition | None = None
+    notification_channel: dict[str, Any] | None = None
+    notification_operator: bool = False
 
     def __repr__(self):
         return f'PilotConfig(digest={self.digest!r})'
@@ -292,7 +311,7 @@ class PilotConfig:
     @classmethod
     def from_document(cls, document: dict, *, base: Path | None = None) -> PilotConfig:
         """Validate the same effective contract for files and legacy CLI adapters."""
-        doc = table(document, ('version', 'local', 'database', 'review', 'routes', 'offline', 'monitoring', 'defaults', 'cost_scopes', 'runtime', 'sources', 'conversations'), 'configuration')
+        doc = table(document, ('version', 'local', 'database', 'review', 'routes', 'offline', 'monitoring', 'defaults', 'cost_scopes', 'runtime', 'sources', 'conversations', 'notifications'), 'configuration')
         if type(doc.get('version')) is not int or doc['version'] != 1:
             raise ConfigurationError('unsupported_version')
         base = (base or Path.cwd()).resolve()
@@ -304,7 +323,7 @@ class PilotConfig:
         database = table(doc.get('database', {}), ('url_env', 'schema'), 'database')
         env = reference(database.get('url_env'), 'database.url_env')
         schema = text(database.get('schema'), 'database.schema', optional=True)
-        review = table(doc.get('review', {}), ('port', 'schedule_operator', 'monitoring_operator', 'spending_operator', 'display_max_age_seconds', 'revalidation_interval_seconds'), 'review')
+        review = table(doc.get('review', {}), ('port', 'schedule_operator', 'monitoring_operator', 'spending_operator', 'notification_operator', 'display_max_age_seconds', 'revalidation_interval_seconds'), 'review')
         port = integer(review.get('port', 8765), 'review.port', 0, 65535)
         display_age = integer(review.get('display_max_age_seconds', 30), 'review.display_max_age_seconds', 1, 300)
         revalidation = integer(review.get('revalidation_interval_seconds', 15), 'review.revalidation_interval_seconds', 1, 300)
@@ -313,6 +332,7 @@ class PilotConfig:
         schedule = boolean(review.get('schedule_operator', False), 'review.schedule_operator')
         monitoring = boolean(review.get('monitoring_operator', False), 'review.monitoring_operator')
         spending = boolean(review.get('spending_operator', False), 'review.spending_operator')
+        notifying = boolean(review.get('notification_operator', False), 'review.notification_operator')
         routes = table(doc.get('routes', {}), ('model', 'x_recent', 'brightdata_keyword', 'brightdata_profile', 'email'), 'routes')
         parsed = []
         model_route: Any = None
@@ -403,6 +423,7 @@ class PilotConfig:
             # S23 AC8: the engagement component needs the configured definition.
             raise ConfigurationError(engagement_codes.ENGAGEMENT_DEFINITION_UNCONFIGURED, 'runtime.components')
         conversations = _conversations(doc['conversations']) if 'conversations' in doc else None
+        channel = _notifications(doc['notifications'], dict(parsed)['email'].mode) if 'notifications' in doc else None
         canonical = json.dumps(doc, sort_keys=True, separators=(',', ':'))
         effective = {'actor': actor, 'workspace': workspace, 'database_url_env': env, 'schema': schema,
             'catalog': catalog, 'evidence_dir': str((base / evidence).resolve()), 'port': port,
@@ -431,11 +452,17 @@ class PilotConfig:
         if semantic_shift is not None:
             # S24 AC1: the key joins the digest only with the table, so a file without it keeps its digest.
             effective['semantic_shift'] = asdict(semantic_shift)
+        if channel is not None:
+            # S29 AC4: the key joins the digest only with the table, so a file without it keeps its digest.
+            effective['notifications'] = channel
+        if notifying:
+            # S29 AC4: the key joins the digest only when true, as `spending_operator`.
+            effective['notification_operator'] = True
         digest = hashlib.sha256(json.dumps(effective, sort_keys=True, default=str, separators=(',', ':')).encode()).hexdigest()
         return cls(digest, actor, workspace, env, schema, (base / evidence).resolve(), port, display_age, revalidation, schedule, monitoring, catalog,
                    tuple(parsed), tuple(scopes), model_route, criteria, offline_route, limits, volume, controversy, topic, interval, canonical, base,
                    runtime=runtime, conversations=conversations, spending_operator=spending, engagement_definition=engagement,
-                   semantic_shift_definition=semantic_shift)
+                   semantic_shift_definition=semantic_shift, notification_channel=channel, notification_operator=notifying)
 
     def override(self, updates: dict[str, dict], *, database_identity=()) -> PilotConfig:
         """Apply explicit CLI fields through the same validator and refresh the effective digest."""

@@ -63,20 +63,22 @@ def readiness(config, *, environ=None, database=None):
                 missing.append(str(errors[reference]))
         if database_reason and setting.enabled:
             missing.append(database_reason)
-        installed = name != 'email'
         if name == 'model' and setting.enabled:
             missing.extend([catalog_reason] if catalog_reason else [])
             if config.model_route is None:
                 missing.append('model_contract_required')
         if name == 'brightdata_keyword' and setting.enabled and setting.mode == 'simulated' and config.offline_route is None:
             missing.append('offline_keyword_fixture_required')
-        if name == 'email':
-            missing.append('email_transport_uninstalled')
+        if name == 'email' and setting.enabled:
+            if config.notification_channel is None:
+                missing.append('email_configuration_required')
+            if setting.scope_id is not None:
+                missing.append('email_cost_accounting_uninstalled')
         if setting.enabled and setting.mode == 'provider':
             for key, reason in (('credential_env', 'credential_reference_required'),
                                 ('operation_authorized', 'operation_authorization_required'),
                                 ('source_use_authorized', 'source_use_authorization_required')):
-                if name == 'model' and key != 'credential_env':
+                if (name == 'model' and key != 'credential_env') or (name == 'email' and key == 'source_use_authorized'):
                     continue
                 if not getattr(setting, key):
                     missing.append(reason)
@@ -125,8 +127,8 @@ def readiness(config, *, environ=None, database=None):
                 missing.append('cost_scope_missing')
             except (psycopg.Error, ValueError):
                 missing.append('database_unavailable_or_unmigrated')
-        rows[name] = {'mode': setting.mode, 'enabled': setting.enabled, 'installed': installed,
-            'state': 'disabled' if not setting.enabled else 'uninstalled' if not installed else 'blocked' if missing else 'local_prerequisites_satisfied',
+        rows[name] = {'mode': setting.mode, 'enabled': setting.enabled, 'installed': True,
+            'state': 'disabled' if not setting.enabled else 'blocked' if missing else 'local_prerequisites_satisfied',
             'missing_prerequisites': sorted(set(missing)),
             'live_acceptance': 'unverified' if setting.mode == 'provider' else 'not_applicable'}
         if name in ('x_recent', 'brightdata_keyword'):

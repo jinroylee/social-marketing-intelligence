@@ -37,6 +37,8 @@ from smi_monitoring.engagement import EngagementAlerts, EngagementDefinition
 from smi_monitoring.semantic import ControversyThreshold, SemanticAlerts
 from smi_monitoring.semantic import shift
 from smi_monitoring.semantic.shift import SemanticShift, SemanticShiftDefinition
+from smi_notifications import ChannelSettings, Notifications
+from smi_notifications import codes as notification_codes
 from smi_runtime import RuntimeStore
 from smi_tasks.schedules import ScheduledDiscovery
 from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, CompletionInbox, EnrichmentProposal, OfflineRoute, TaskAuthority, ProfileSupplement
@@ -81,7 +83,8 @@ class ReviewApp:
                  display_max_age_seconds: int = 30, revalidation_interval_seconds: int = 15, conversations: ConversationSettings | None = None,
                  runtime_interval_seconds: int = 60, spending_operator: bool = False, cost_scopes: tuple[tuple[str, CostScope], ...] = (),
                  monitoring_engagement_definition: EngagementDefinition | None = None,
-                 monitoring_semantic_shift_definition: SemanticShiftDefinition | None = None):
+                 monitoring_semantic_shift_definition: SemanticShiftDefinition | None = None,
+                 notification_channel: ChannelSettings | None = None, notification_operator: bool = False, notification_sender: bool = False):
         # S16 AC9: the D1 shell gives the client the configured runtime tick interval (1 to 3,600 s, as `LocalRuntime`) and the
         # revalidation interval, so the screen stale bound of the runtime health panel is 3 x runtime + revalidation.
         if type(runtime_interval_seconds) is not int or not 1 <= runtime_interval_seconds <= 3600:
@@ -135,6 +138,11 @@ class ReviewApp:
         self.schedule_operator = schedule_operator
         self.recommendations = CampaignRecommendations(self.campaigns, self.tasks)
         self.inbox = CompletionInbox(db, workspace_id)
+        # S29 AC2: the composition gives the event owners as ports. The channel holds no credential value (AC15).
+        self.notifications = Notifications(db, workspace_id, channel=notification_channel, operator=notification_operator, owners={
+            notification_codes.TASK_COMPLETION: self.inbox, notification_codes.VOLUME: self.alerts, notification_codes.CONTROVERSY: self.semantic_alerts,
+            notification_codes.ENGAGEMENT: self.engagement_alerts, notification_codes.SEMANTIC_SHIFT: self.semantic_shift})
+        self.notification_sender = notification_sender
         self.lineage = TaskLineage(db, workspace_id)
         self.costs = UsageAccounting(db, workspace_id, task_attribution=self.tasks.resolve_cost_attribution)
         self.csrf = secrets.token_urlsafe(32)
@@ -160,7 +168,7 @@ class ReviewApp:
             preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
                 ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator),
-                ('spending_operator', spending_operator)) if enabled),
+                ('spending_operator', spending_operator), ('notification_operator', notification_operator)) if enabled),
             presentation=PresentationSettings(display_max_age_seconds, revalidation_interval_seconds))
 
     def page(self, title: str, content: str, status: int = 200, *, translated: bool = False) -> Response:

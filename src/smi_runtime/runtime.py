@@ -21,6 +21,7 @@ import psycopg
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_monitoring.polling import codes as polling_codes
+from smi_notifications import codes as notification_codes
 from smi_tasks import runnable as eligibility
 
 from . import codes
@@ -48,6 +49,9 @@ CALL_RULES = {
     'engagement.assess': ITEM,               # S23 AC8 item (G24)
     'store.last_maintenance': NO_COUNT,      # no contract count rule (record read)
     'maintenance.lock': NO_COUNT,            # no contract count rule (lock)
+    'notifications.sync': ITEM,              # S29 AC12
+    'notifications.run_due': COUNTS,         # S29 AC12: the one call that can block the component or set its backoff
+    'notifications.purge': ITEM,             # S29 AC12
     'evidence.expire': COUNTS,               # AC5 maintenance stage (S09-R1-C4)
     'evidence.reconcile_orphans': COUNTS,    # AC5 maintenance stage
     'evidence_sets.list_sets': COUNTS,       # AC5 maintenance stage (inside the knowledge stage)
@@ -113,7 +117,8 @@ class LocalRuntime:
     def __init__(self, db, workspace_id: str, settings: RuntimeSettings, *, interval_seconds: int, configuration_digest: str,
                  tasks, worker_factory: Callable[[], object] | None = None, schedule=None, polling=None, recent=None, alerts=None,
                  evidence=None, knowledge=None, evidence_sets=None, clock: Callable[[], datetime] | None = None,
-                 monotonic: Callable[[], float] | None = None, engagement=None):
+                 monotonic: Callable[[], float] | None = None, engagement=None, notifications=None,
+                 notification_limit: int = 25):
         if not isinstance(settings, RuntimeSettings) or type(interval_seconds) is not int or not 1 <= interval_seconds <= 3600:
             raise EvidenceError(codes.INVALID_TICK_BOUNDS)
         self.db, self.workspace_id, self.settings = db, workspace_id, settings
@@ -121,6 +126,8 @@ class LocalRuntime:
         self.tasks, self.worker_factory, self.schedule, self.polling = tasks, worker_factory, schedule, polling
         self.recent, self.alerts, self.evidence, self.knowledge, self.evidence_sets = recent, alerts, evidence, knowledge, evidence_sets
         self.engagement = engagement
+        # S29 AC12: one owner object with `sync`, `run_due` and `purge`, and the row limit of `sync` and `purge` in one turn.
+        self.notifications, self.notification_limit = notifications, notification_limit
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.monotonic = monotonic or time.monotonic
         self.actor = ActorContext(workspace_id, settings.automation_id, 'automation')
@@ -529,6 +536,30 @@ class LocalRuntime:
             if after is None:
                 return
             late = late or self.monotonic() >= deadline
+
+    def _notifications(self, turn, bounds, deadline, now):
+        """Register new events, send due emails and delete old attempts, in this order (S29 AC12).
+
+        A raise of ``sync`` or ``purge`` is one failed item. Only ``run_due`` can block the component or set its backoff, and
+        ``purge`` runs also then. A channel that is not active gives ``waiting`` with its state or block reason.
+        """
+        limit = self.notification_limit
+        registered = self._call(turn, 'notifications.sync', self.notifications.sync, self.actor, limit=limit)
+        for owner in registered['owners'].values() if registered is not _ITEM_FAILED else ():
+            if owner['reason'] is not None:
+                turn.fail(owner['reason'])
+        try:
+            sent = self._call(turn, 'notifications.run_due', self.notifications.run_due, self.actor, deadline=deadline, now=self.monotonic)
+        finally:
+            self._call(turn, 'notifications.purge', self.notifications.purge, self.actor, limit=limit)
+        turn.attempted, reason = sent['attempted'], sent['reason']
+        turn.next_due = datetime.fromisoformat(sent['next_due']) if sent['next_due'] else None
+        if reason == notification_codes.DELIVERY_BUSY:
+            turn.busy, turn.busy_reason = 1, reason
+        elif reason in (notification_codes.AUTHENTICATION_REFUSED, notification_codes.PROTOCOL_UNSUPPORTED):
+            turn.note = reason
+        elif reason is not None:
+            turn.wait(reason)
 
     def _maintenance(self, turn, bounds, deadline, now):
         cadence = self.settings.maintenance.cadence_seconds
