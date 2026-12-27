@@ -63,6 +63,7 @@ def readiness(config, *, environ=None, database=None):
                 missing.append(str(errors[reference]))
         if database_reason and setting.enabled:
             missing.append(database_reason)
+        installed = True  # Each route has a transport since S29. The state set keeps `uninstalled` for a route that has none.
         if name == 'model' and setting.enabled:
             missing.extend([catalog_reason] if catalog_reason else [])
             if config.model_route is None:
@@ -127,8 +128,8 @@ def readiness(config, *, environ=None, database=None):
                 missing.append('cost_scope_missing')
             except (psycopg.Error, ValueError):
                 missing.append('database_unavailable_or_unmigrated')
-        rows[name] = {'mode': setting.mode, 'enabled': setting.enabled, 'installed': True,
-            'state': 'disabled' if not setting.enabled else 'blocked' if missing else 'local_prerequisites_satisfied',
+        rows[name] = {'mode': setting.mode, 'enabled': setting.enabled, 'installed': installed,
+            'state': 'disabled' if not setting.enabled else 'uninstalled' if not installed else 'blocked' if missing else 'local_prerequisites_satisfied',
             'missing_prerequisites': sorted(set(missing)),
             'live_acceptance': 'unverified' if setting.mode == 'provider' else 'not_applicable'}
         if name in ('x_recent', 'brightdata_keyword'):
