@@ -61,10 +61,23 @@ def eligible(window, version=METHOD_VERSION):
     live window must be a complete or saturated sample. Saturation is never a
     no-call limitation; see `saturation`.
     """
+    return window_limitations(window, live_page=version == LIVE_PAGE_VERSION)
+
+
+def window_limitations(window, *, live_page: bool) -> list[str]:
+    """Return the no-call limitations of one recorded window, in this order (the window rule of both semantic methods).
+
+    `source_support_unavailable`: a denied purpose (process, display or retain) or a member
+    with no body. `collection_incomplete`: without `live_page`, a collection status that is
+    not `complete`; with `live_page`, an offline window by the same rule, or a live window
+    that `live_page_sample` classifies `incomplete`. `no_recent_text`: no member.
+    `model_input_capture_limit_exceeded`: more than 20 members, with no selection of a subset.
+    A saturated sample gives no limitation here; each owner decides about it.
+    """
     limits = []
     if not all(window['current_permissions'].values()) or any(o['body'] is None for o in window['observations']):
         limits.append(codes.SOURCE_SUPPORT_UNAVAILABLE)
-    sample = live_page_sample(window) if version == LIVE_PAGE_VERSION else 'not_live'
+    sample = live_page_sample(window) if live_page else 'not_live'
     if sample == 'incomplete' or (sample == 'not_live' and window['coverage']['collection_status'] != 'complete'):
         limits.append(codes.COLLECTION_INCOMPLETE)
     if not window['observations']:
