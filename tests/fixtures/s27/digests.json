@@ -1,0 +1,56 @@
+{
+ "base": "2f598bf80b807cba5cd3233719a988787ff4701a",
+ "execution_digest": "17b70992bf3309be9234643b3182f413a51e36e02b91981f084cebc04207945f",
+ "limits": {
+  "max_bytes": 1048576,
+  "max_pages": 10,
+  "max_records": 10,
+  "max_requests": 10
+ },
+ "scope": {
+  "capability": {
+   "entry_digest": "b616c9b39f800d53097f3510cfe7fc1b5e93544d87962c7f886b0606d7f6e982",
+   "registry_version": "source-capabilities-v1",
+   "route": "brightdata-tiktok-keyword"
+  },
+  "discovery": {
+   "published_before": "2026-10-10T00:00:00Z",
+   "published_from": "2026-10-01T00:00:00Z",
+   "query": "sunscreen review",
+   "subject_ids": [
+    "product:sunscreen"
+   ]
+  },
+  "discovery_context": {
+   "format_version": "tiktok-posts-2026-10-23",
+   "provider_id": "brightdata",
+   "response_sha256": null
+  },
+  "intent": "expansion",
+  "manifest_hash": "cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2",
+  "profile_supplement": {
+   "native_id": "9876",
+   "profile_url": "https://www.tiktok.com/@example"
+  },
+  "published_before": "2026-10-10T00:00:00Z",
+  "published_from": "2026-10-01T00:00:00Z",
+  "purpose": "Find sunscreen evidence",
+  "references": [],
+  "route": "brightdata-tiktok-keyword",
+  "route_version": "offline-fixture-v1",
+  "search_queries": [
+   "sunscreen review"
+  ],
+  "subject_ids": [
+   "product:sunscreen"
+  ],
+  "supplementation_policy": {
+   "expected_information_value": 1,
+   "field": "nickname",
+   "max_capture_age_seconds": 86400,
+   "minimum_information_value": 1,
+   "route": "brightdata-tiktok-profile",
+   "version": "missing-nickname-v1"
+  }
+ }
+}

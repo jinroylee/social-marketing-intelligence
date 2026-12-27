@@ -194,7 +194,7 @@ def test_ac4_status_of_a_completed_task_names_every_fact(stack, tmp_path):
     assert status['head'] == 8
     assert status['progress'] == {'phase': 'completed'}
     assert status['interpretation']['status'] == 'prepared' and status['interpretation']['published_claims'] >= 0
-    assert (status['discovery_history'], status['daily_allowance'], status['supplementation']) == (None, None, None)
+    assert (status['discovery_history'], status['daily_allowance'], status['plan']) == (None, None, None)
     listed = tasks.page(HUMAN)['tasks'][0]
     assert {key: listed[key] for key in ITEM_KEYS} == {key: status[key] for key in ITEM_KEYS}
 
@@ -542,6 +542,14 @@ def test_e71_a_wrong_type_interpretation_status_of_a_prepared_task_keeps_the_rea
 # S13-R1-C5 (S13-R1-C56): the shared task reader reads the wrong-type shapes as unreadable or empty --------------------
 
 UNREADABLE = {'state': 'unreadable', 'code': 'task_value_unreadable'}
+
+
+def references(*pairs):
+    """An old document with well-formed references `(observation number, derivation number)` that the workspace does not have."""
+    keys = ('observation_id', 'derivation_id')
+    return json.dumps({'support': [{key: f'00000000-0000-4000-8000-{n:012x}' for key, n in zip(keys, pair, strict=True)} for pair in pairs]})
+
+
 SCOPE = 'UPDATE acquisition_tasks SET scope=%s::jsonb WHERE id=%s'
 SCHEDULE = "UPDATE acquisition_tasks SET scope=jsonb_set(scope,'{schedule}',%s::jsonb) WHERE id=%s"
 DAY = "UPDATE acquisition_tasks SET scope=jsonb_set(scope,'{schedule,accounting_day}',%s::jsonb) WHERE id=%s"
@@ -549,7 +557,18 @@ SUPPLEMENTATION = 'UPDATE acquisition_tasks SET supplementation=%s::jsonb WHERE 
 PROGRESS = 'UPDATE acquisition_tasks SET progress=%s::jsonb WHERE id=%s'
 ROW_TAMPERS = [(SCOPE, '"text"'), (SCOPE, '12'), (SCHEDULE, '4'), (SUPPLEMENTATION, '"x"'), (SUPPLEMENTATION, '{"support": 1}'),
                (SUPPLEMENTATION, '{"support": [null]}'), (SUPPLEMENTATION, '{"support": [{"observation_id": 1}]}'),
+               (SUPPLEMENTATION, references(*((n, n) for n in range(101)))), (SUPPLEMENTATION, references((1, 1), (1, 2))),
                (SUPPLEMENTATION, '9' * 5001), (SUPPLEMENTATION, DEEP), (PROGRESS, '{"phase": []}')]
+
+
+def legacy_task(stack, tmp_path):
+    """A finished keyword task from before S27: it has no plan rows and its old document decides the plan read."""
+    from test_task_parity import built
+
+    tasks, task_id = built('discovery', stack, tmp_path)
+    for table in ('acquisition_plan_decisions', 'acquisition_plan_steps', 'acquisition_plans'):
+        sql(tasks, f'DELETE FROM {table}')  # noqa: S608 - a literal of this function
+    return tasks, None, None, task_id
 
 
 def reads_answer(tasks, task_id):
@@ -566,15 +585,17 @@ def reads_answer(tasks, task_id):
 
 @pytest.mark.parametrize(('statement', 'value'), ROW_TAMPERS, ids=lambda v: short(v)[:30])
 def test_e71_wrong_type_task_row_values_keep_the_reads_at_200(stack, tmp_path, statement, value):
-    tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
-    if statement != PROGRESS:
+    # A keyword task from before S27 reads its document as a legacy plan; the other values are those of a campaign task.
+    tasks, _, evidence, task_id = legacy_task(stack, tmp_path) if statement == SUPPLEMENTATION else campaign_task(stack, tmp_path)
+    if statement not in (PROGRESS, SUPPLEMENTATION):
         run(tasks, evidence, task_id)
     sql(tasks, statement, (value, task_id))
     data = reads_answer(tasks, task_id)
     if statement == SCOPE:
         assert data['scope'] == UNREADABLE and tasks.read(task_id, HUMAN)['selection'] == {'status': 'unreadable'}
     if statement == SUPPLEMENTATION:
-        assert data['supplementation'] is None or data['supplementation']['current_support_count'] == 0
+        assert data['plan'] == UNREADABLE or [(s['state'], s['support_count'], s['available_count']) for s in data['plan']['steps']] in (
+            [(UNREADABLE, 0, 0)], [(UNREADABLE, UNREADABLE, UNREADABLE)])
     if statement == PROGRESS:
         assert data['progress'] == {'phase': 'unknown'}
 
@@ -600,11 +621,12 @@ def test_e71_a_schedule_task_with_a_wrong_type_schedule_has_no_allowance_and_rea
 
 
 @pytest.mark.parametrize(('reply', 'expected'), [
-    (None, {'state': 'completed', 'decision': 'retrieve', 'reason': 'field_observed', 'current_support_count': 1, 'available_count': 1}),
-    ({'id': '5555'}, {'state': 'stopped', 'decision': 'retrieve', 'reason': 'source_failure', 'current_support_count': 0, 'available_count': 0}),
+    (None, {'state': 'completed', 'decision': 'retrieve', 'reason': 'field_observed', 'support_count': 1, 'available_count': 1}),
+    # A stopped step has the decision `stop`; with no collected or matched support, the counts are those of its broad basis (S27 AC11).
+    ({'id': '5555'}, {'state': 'stopped', 'decision': 'stop', 'reason': 'source_failure', 'support_count': 1, 'available_count': 1}),
 ], ids=['completed', 'stopped'])
-def test_e53_supplementation_projects_the_owner_state(stack, tmp_path, monkeypatch, reply, expected):
-    """C7 (AC12, E53): TR2 `supplementation` carries the owner `state` and `decision`, and no provider operation ID (AC7)."""
+def test_e53_the_plan_projects_the_owner_state(stack, tmp_path, monkeypatch, reply, expected):
+    """C7 (AC12, E53): TR2 `plan` carries the owner `state` and `decision` of the detail step, and no provider operation ID (AC7)."""
     from dataclasses import replace
 
     from test_keyword_discovery import approved_task, proposal
@@ -615,13 +637,14 @@ def test_e53_supplementation_projects_the_owner_state(stack, tmp_path, monkeypat
     boundary(monkeypatch, [(200, [post()]), (200, [profile(**(reply or {}))])])
     task_id = approved_task(tasks, proposal(profile_supplement=target()))
     OfflineTaskWorker(tasks.db, evidence.root, live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
-    owner = tasks.read(task_id, HUMAN)['supplementation']
+    owner = tasks.read(task_id, HUMAN)['plan']['steps'][1]
     assert isinstance(owner['operation_id'], str) and owner['operation_id']
     with served_tasks(tasks) as client:
         status, tr2 = client.get(f'/tasks/{task_id}')
         lineage_status, tr4 = client.get(f'/tasks/{task_id}/lineage?synthetic=true')
     assert (status, lineage_status) == (200, 200)
-    assert tr2['data']['supplementation'] == expected
-    assert tr2['data']['supplementation']['state'] == owner['state']
+    detail = tr2['data']['plan']['steps'][1]
+    assert {key: detail[key] for key in expected} == expected
+    assert detail['state'] == owner['state'] and detail['decision'] == owner['decision']
     for body in (tr2, tr4):
         assert owner['operation_id'] not in json.dumps(body)

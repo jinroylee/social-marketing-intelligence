@@ -93,7 +93,7 @@ def test_e105_the_data_model_shows_the_stop_time():
     assert columns[-1] == 'disabled_at' and all(re.search(rf'\b{name}\b', created + schema) for name in columns)
     [row] = [line for line in text.splitlines() if line.startswith('| `monitoring_poll_activations` |')]
     [changes] = [line for line in text.splitlines() if 'Only the next interval, the fair-visit time' in line]
-    assert '`disabled_at`' in row and '`disabled_at`' in changes and 'all 101 installed tables' in text
+    assert '`disabled_at`' in row and '`disabled_at`' in changes and 'all 104 installed tables' in text
 
 
 def test_e106_each_number_equals_its_constant():

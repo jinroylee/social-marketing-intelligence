@@ -192,9 +192,9 @@ It never calls the posts dataset. `BrightDataProfileFieldCollector` keeps the ac
 
 The transport requests the provider output filter, but it does not assume that the filter is always correct. The original capture time and the source as-of time stay unknown. Source-specific identities and the existing primary metric definitions stay separate. The equivalence of accounts is not established.
 
-These items control this operation: the optional policy that the task owns, the exact approval, the runtime profile authorization, the shared deferred cost binding and the original run limits. See [the complete task contract](tasks.md#one-missing-profile-nickname). If the response is 202, the operation stops as pending and not resumed. It does not poll.
+This operation is the detail step of an [acquisition plan](tasks.md#acquisition-plans). These items control it: the optional policy that the task owns, the exact approval, the runtime profile authorization, the shared deferred cost binding and the original run limits. See [the complete task contract](tasks.md#one-missing-profile-nickname). If the response is 202, the operation stops as pending and not resumed. It does not poll.
 
-If the identity or the schema is not valid, the response reaches the byte bound, HTTP fails or the transport is ambiguous, the operation stops. It does not use a fallback and does not issue the request again. The final billing stays unknown. The oEmbed adapter stays reference-only. It is not a retained profile capability. This document claims no actual receipt from a supplementary source and no validation of quality by marketers.
+If the identity or the schema is not valid, the response reaches the byte bound, HTTP fails, the payload cannot be saved or the transport is ambiguous, the operation stops. It does not use a fallback and does not issue the request again. The final billing stays unknown. The oEmbed adapter stays reference-only. It is not a retained profile capability. This document claims no actual receipt from a supplementary source and no validation of quality by marketers.
 
 ## Gated official X recent search
 

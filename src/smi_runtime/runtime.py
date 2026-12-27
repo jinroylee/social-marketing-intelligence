@@ -2,7 +2,7 @@
 
 ``LocalRuntime`` composes public owners only: the schedule tick, task eligibility
 and the worker's ``run_one``, recent polling, volume detection, engagement assessment and the existing
-expire/reconcile/reconcile-knowledge operations. Owners keep their locks and SQL;
+expire/reconcile/reconcile-knowledge operations, the latter for datasets and for task-built runs. Owners keep their locks and SQL;
 the runtime records only source-free heartbeats, component states and maintenance
 counts. Each tick runs the enabled components in a fixed order and starts nothing
 new after its monotonic time budget.
@@ -52,6 +52,7 @@ CALL_RULES = {
     'evidence.reconcile_orphans': COUNTS,    # AC5 maintenance stage
     'evidence_sets.list_sets': COUNTS,       # AC5 maintenance stage (inside the knowledge stage)
     'knowledge.reconcile': COUNTS,           # AC5 maintenance stage
+    'knowledge.reconcile_support_runs': COUNTS,  # AC5 maintenance stage (S27)
     'store.record_maintenance': NO_COUNT,    # no contract count rule (record write)
 }
 _ITEM_FAILED = object()
@@ -573,7 +574,10 @@ class LocalRuntime:
             self.store.record_maintenance(connection, **values)
 
     def _maintain(self, turn, now, cursor):
-        """Run the three stages; each stage call counts its own failure at the call boundary (``COUNTS``)."""
+        """Run the four stages, each with its own bound of ``max_items``.
+
+        The stages are expiry, orphan files, dataset knowledge and task-built knowledge runs. Each stage call counts its
+        own failure at the call boundary (``COUNTS``). ``remaining`` is true when a stage used its whole bound."""
         bound = self.settings.maintenance.max_items
         started = _utc(self.clock())
         counts = {'expired': 0, 'removed_orphan_files': 0, 'purged_interpretations': 0, 'datasets_reconciled': 0}
@@ -596,7 +600,10 @@ class LocalRuntime:
                     next_cursor = None if dataset == datasets[-1] else dataset
                     break
             cursor = next_cursor
-            remaining = any(counts[key] == bound for key in ('expired', 'removed_orphan_files', 'purged_interpretations'))
+            supported = self._call(turn, 'knowledge.reconcile_support_runs', self.knowledge.reconcile_support_runs, self.actor,
+                                   include_synthetic=True, limit=bound)
+            counts['purged_interpretations'] += supported
+            remaining = bound in (counts['expired'], counts['removed_orphan_files'], bound - left, supported)
             succeeded = True
             turn.attempted = 1
         finally:

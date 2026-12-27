@@ -31,7 +31,7 @@ SCRIPT = ROOT / 'tests/client/tasks-http.mjs'
 LIST_FACTS = ('task_id', 'status', 'outcome', 'origin', 'submitted_at')
 DETAIL_FACTS = ('status', 'outcome', 'workspace', 'origin', 'proposal_approval', 'initiator', 'submitted', 'scope_version', 'scope', 'limits',
                 'attempt_limit', 'execution', 'progress', 'coverage', 'failure', 'attempts', 'publication_links', 'discovery_history',
-                'daily_allowance', 'supplementation')
+                'daily_allowance', 'plan')
 LINEAGE_FACTS = ('stages', 'authority', 'submitted', 'finished', 'execution', 'progress', 'failure', 'coverage', 'resource_limits',
                  'attempts', 'publications', 'cost_links')
 # The [data-fact] keys of T1 (TR2) and of the inspector (TR4).
@@ -183,7 +183,8 @@ def test_e53_e82_parity_of_the_retired_task_page(stack, tmp_path, kind):
         'discovery_history': (status['discovery_history'], {k: read['discovery_history'][k] for k in status['discovery_history']}
                               if read['discovery_history'] else None),
         'daily_allowance': (_allowance_core(status['daily_allowance']), _allowance_core(read['daily_allowance'])),
-        'supplementation': (status['supplementation'] is None, read['supplementation'] is None),
+        # The plan of TR2 is the source-free projection of the owner plan: the same state, method and steps.
+        'plan': (_plan_core(status['plan']), _plan_core(read['plan'])),
     }
     assert set(expected) == set(DETAIL_FACTS)
     for fact, (new, old) in expected.items():
@@ -210,6 +211,13 @@ def test_e53_e82_parity_of_the_retired_task_page(stack, tmp_path, kind):
         assert status['discovery_history']['decision'] == 'skip' and having(report, 'data-link', 'prior-task')
     if kind == 'schedule':
         assert status['daily_allowance']['used'] == 1 and 'Used: 1' in report['text']
+
+
+def _plan_core(value):
+    if value is None:
+        return None
+    keys = ('number', 'kind', 'route', 'state', 'reason', 'stop_class', 'support_count', 'available_count')
+    return value['state'], value['method_version'], value['revision'], [{key: step[key] for key in keys} for step in value['steps']]
 
 
 def _allowance_core(value):
@@ -281,45 +289,24 @@ def test_e24_the_client_maps_equal_the_owner_lists():
     assert {f'task.state.{s}' for s in progress.STATES} <= set(maps['en'])
 
 
-def _owner_literals(key):
-    """The string literals that the supplementation owner writes under ``key`` (and, for ``reason``, the codes it passes to ``_stop``)."""
-    import ast
+def test_c7_the_plan_maps_equal_the_owner_values():
+    """C7 and C5.1: the client maps have one entry for each state, decision, reason and class of the plan owner, with EN and KO text."""
+    from smi_tasks.plans import codes
 
-    tree = ast.parse((ROOT / 'src/smi_tasks/supplementation/__init__.py').read_text())
-    found = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Dict):
-            found |= {v.value for k, v in zip(node.keys, node.values, strict=True)
-                      if isinstance(k, ast.Constant) and k.value == key and isinstance(v, ast.Constant) and isinstance(v.value, str)}
-            found |= {c.value for k, v in zip(node.keys, node.values, strict=True) if isinstance(k, ast.Constant) and k.value == key and isinstance(v, ast.IfExp)
-                      for c in (v.body, v.orelse) if isinstance(c, ast.Constant)}
-        if key == 'reason' and isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == '_stop' and node.args:
-            first = node.args[0]
-            # `_stop(limit or 'primary_source_failure')`: the literal of an `or` is the last operand.
-            options = [first.values[-1]] if isinstance(first, ast.BoolOp) else [first]
-            found |= {c.value for c in options if isinstance(c, ast.Constant) and isinstance(c.value, str)}
-    return found
-
-
-def test_c7_the_supplementation_maps_equal_the_owner_values():
-    """C7 and C5.1: the TR2 closed sets and the client maps have one entry for each state, decision and static reason of the owner."""
-    from smi_tasks import status as task_status
-
-    states, decisions, reasons = _owner_literals('state'), _owner_literals('decision'), _owner_literals('reason')
-    assert states == {'selected', 'stopped', 'returned', 'completed'}
-    assert decisions == {'retrieve', 'stop'}
-    assert len(reasons) == 18 and {'field_observed', 'field_still_unknown', 'source_failure', 'primary_source_failure'} <= reasons
-    assert set(task_status.SUPPLEMENTATION_STATES) == states and set(task_status.SUPPLEMENTATION_DECISIONS) == decisions
-    code = ("import('./src/smi_review/static/client/catalogs.mjs').then(c => console.log(JSON.stringify({"
-            "state: Object.keys(c.TASK_SUPPLEMENTATION_STATE_TEXT), decision: Object.keys(c.TASK_SUPPLEMENTATION_DECISION_TEXT),"
-            "reason: Object.keys(c.TASK_SUPPLEMENTATION_REASON_TEXT), en: Object.keys(c.catalogs.en), ko: Object.keys(c.catalogs.ko)})))")
-    process = subprocess.run([NODE, '--input-type=module', '-e', code], capture_output=True, text=True, timeout=60, cwd=ROOT)
-    assert process.returncode == 0, process.stderr
-    maps = json.loads(process.stdout)
-    assert (set(maps['state']), set(maps['decision']), set(maps['reason'])) == (states, decisions, reasons)
-    for prefix, values in (('task.supplementationState.', states), ('task.supplementationDecision.', decisions),
-                           ('task.supplementationReason.', reasons)):
-        assert {prefix + value for value in values} <= set(maps['en']) & set(maps['ko'])
+    maps = node_json('{state: Object.keys(c.TASK_PLAN_STEP_STATE_TEXT), decision: Object.keys(c.TASK_PLAN_DECISION_TEXT),'
+                     'reason: Object.keys(c.TASK_PLAN_REASON_TEXT), shared: Object.keys(c.TASK_CODE_TEXT), stop: Object.keys(c.TASK_PLAN_STOP_CLASS_TEXT),'
+                     'plan: Object.keys(c.TASK_PLAN_STATE_TEXT), en: Object.keys(c.catalogs.en), ko: Object.keys(c.catalogs.ko)}')
+    assert set(codes.STEP_STATES) == {'planned', 'selected', 'stopped', 'returned', 'completed'} and set(codes.DECISIONS) == {'retrieve', 'stop'}
+    reasons = codes.OWNER_REASONS
+    assert len(reasons) == 22 and {'field_observed', 'field_still_unknown', 'source_failure', 'primary_source_failure'} <= reasons
+    assert (set(maps['state']), set(maps['decision']), set(maps['stop']), set(maps['plan'])) == (
+        set(codes.STEP_STATES), set(codes.DECISIONS), set(codes.STOP_CLASSES), set(codes.PLAN_STATES))
+    # Each owner reason has its own text; each shared reason has one in this map or in the shared code map.
+    assert reasons <= set(maps['reason']) <= codes.PLAN_REASONS <= set(maps['reason']) | set(maps['shared'])
+    assert not set(maps['reason']) & set(maps['shared'])
+    for prefix, name in (('task.planStepState.', 'state'), ('task.planDecision.', 'decision'), ('task.planReason.', 'reason'),
+                         ('task.planStopClass.', 'stop'), ('task.planState.', 'plan')):
+        assert {prefix + value for value in maps[name]} <= set(maps['en']) & set(maps['ko'])
 
 
 def test_c12_the_value_maps_equal_the_owner_lists():
@@ -366,6 +353,7 @@ def test_r3_c1_the_display_schema_equals_the_wire_and_the_owner_sets():
     from smi_tasks import progress
     from smi_tasks import status as task_status
     from smi_tasks.lineage import current
+    from smi_tasks.plans import codes as plan_codes
     from smi_tasks.schedules.allowance import ScheduledPostAllowance
 
     task, lineage, row, event = _schema('task'), _schema('lineage'), _schema('list'), _schema('event')
@@ -380,7 +368,13 @@ def test_r3_c1_the_display_schema_equals_the_wire_and_the_owner_sets():
     assert fields(task['fields']['discovery_history']) == set(task_status.HISTORY_KEYS)
     assert fields(task['fields']['daily_allowance']) == set(task_status.ALLOWANCE_KEYS) | {'counts', 'occurrence_counts'}
     assert fields(task['fields']['interpretation']) == {'status', 'catalog_count', 'published_claims', *task_status.INTERPRETATION_COUNTS}
-    assert fields(task['fields']['supplementation']) == {'state', 'decision', 'reason', 'current_support_count', 'available_count'}
+    plan = task['fields']['plan']
+    step = plan['fields']['steps']['item']
+    assert fields(plan) == {'state', 'method_version', 'revision', 'value_policy_version', 'steps', 'result_statement'}
+    assert fields(step) == set(task_status.PLAN_STEP_KEYS) == {
+        'number', 'kind', 'route', 'purpose', 'field', 'namespace', 'state', 'decision', 'reason', 'stop_class', 'source_outcome', 'estimate',
+        'bounds', 'avoidance', 'support_count', 'available_count', 'decided_at'}
+    assert fields(plan['fields']['result_statement']) == set(plan_codes.STATEMENT_CODES)
     attempt = lineage['fields']['attempts']['item']
     assert fields(attempt['fields']['run']) == set(current.RUN_KEYS) | {'sources'}
     assert fields(lineage['fields']['authority']) == {'origin', 'initiator', 'scope_version', 'approval', *current.AUTHORITY_SCOPE_KEYS}
@@ -388,10 +382,11 @@ def test_r3_c1_the_display_schema_equals_the_wire_and_the_owner_sets():
     codes = set(progress.EVENT_CODES) | {'unknown'}
     writers = _writer_sets(ROOT)
     discovery = writers['reason']
-    supplementation = (_owner_literals('reason') | {'live_discovery_disabled', 'live_discovery_credentials_required', 'live_operation_authorization_required',
-                       'live_source_use_authorization_required', 'record_limit_reached', 'request_limit_reached', 'byte_limit_reached',
-                       'cost_operation_already_executed', 'cost_operation_in_flight_or_uncertain', 'cost_accounting_period_inactive',
-                       'cost_control_missing', 'cost_scope_paused', 'cost_coverage_unavailable', 'cost_allowance_exhausted'})
+    # The codes of other owners that a step stores: 32 codes with the 18 reasons of the nickname fill were installed before S27.
+    installed = {'live_discovery_disabled', 'live_discovery_credentials_required', 'live_operation_authorization_required',
+                 'live_source_use_authorization_required', 'record_limit_reached', 'request_limit_reached', 'byte_limit_reached',
+                 'cost_operation_already_executed', 'cost_operation_in_flight_or_uncertain', 'cost_accounting_period_inactive',
+                 'cost_control_missing', 'cost_scope_paused', 'cost_coverage_unavailable', 'cost_allowance_exhausted'}
     expected = [
         (row, ('state',), set(progress.STATES)), (row, ('status',), set(task_status.STATUSES)), (row, ('outcome',), set(task_status.OUTCOMES)),
         (row, ('origin',), set(task_status.ORIGINS)),
@@ -405,8 +400,14 @@ def test_r3_c1_the_display_schema_equals_the_wire_and_the_owner_sets():
         (task, ('discovery_history', 'decision'), writers['decision']), (task, ('discovery_history', 'reason'), discovery),
         (task, ('discovery_history', 'outcome'), set(task_status.OUTCOMES)),
         (task, ('daily_allowance', 'enforcement'), writers['enforcement']),
-        (task, ('supplementation', 'state'), set(task_status.SUPPLEMENTATION_STATES)),
-        (task, ('supplementation', 'decision'), set(task_status.SUPPLEMENTATION_DECISIONS)),
+        (plan, ('state',), set(plan_codes.PLAN_STATES)), (step, ('state',), set(plan_codes.STEP_STATES)),
+        (step, ('decision',), set(plan_codes.DECISIONS)), (step, ('stop_class',), set(plan_codes.STOP_CLASSES)),
+        (step, ('kind',), set(plan_codes.STEP_KINDS)), (step, ('purpose',), set(plan_codes.STEP_PURPOSES.values())),
+        (step, ('field',), {plan_codes.FIELD}), (step, ('namespace',), {plan_codes.NAMESPACE}),
+        (step, ('route',), set(task_status.TASK_ROUTES) - {'fixture-json'} | {plan_codes.PROFILE_ROUTE}), (step, ('source_outcome',), set(plan_codes.SOURCE_OUTCOMES)),
+        (step, ('estimate', 'basis'), set(plan_codes.ESTIMATE_BASES.values())), (step, ('bounds', 'basis'), set(plan_codes.BOUND_BASES)),
+        (step, ('bounds', 'charge_basis'), {plan_codes.CHARGE_BASIS}), (step, ('avoidance', 'reason'), set(plan_codes.AVOIDANCE_REASONS)),
+        *((plan['fields']['result_statement'], (item, 'code'), set().union(*plan_codes.STATEMENT_CODES.values())) for item in plan_codes.STATEMENT_CODES),
         (event, ('phase',), set(progress.PHASES) | {'unknown'}), (event, ('code',), codes),
         (lineage, ('authority', 'origin'), set(task_status.ORIGINS)), (lineage, ('authority', 'route'), set(task_status.TASK_ROUTES)),
         # `evidence.finish` callers, the SQL writers and the column default write the run statuses (ingestion_runs.status is free text).
@@ -420,8 +421,9 @@ def test_r3_c1_the_display_schema_equals_the_wire_and_the_owner_sets():
         for key in path:
             kind = kind['fields'][key]
         assert set(kind['code']) == values, path
-    reasons = set(task['fields']['supplementation']['fields']['reason']['code'])
-    assert len(supplementation) == 32 and supplementation <= reasons, supplementation - reasons
+    reasons = set(step['fields']['reason']['code'])
+    assert len(plan_codes.OWNER_REASONS) == 22 and len(installed) == 14 and installed <= plan_codes.SHARED_REASONS
+    assert reasons >= plan_codes.PLAN_REASONS, plan_codes.PLAN_REASONS - reasons
     for name in ('counts', 'occurrence_counts'):
         assert set(task['fields']['daily_allowance']['fields'][name]['counts']) == set(ScheduledPostAllowance.dispositions)
     # The observation statuses of source_observations: the insert default and the `mark` and `SET status=` writers (R4-C10).

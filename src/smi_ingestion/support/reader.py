@@ -11,6 +11,7 @@ from datetime import datetime, UTC
 from decimal import Decimal
 from typing import Any, Literal
 
+from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ..adapters import selection as ranking
@@ -266,6 +267,49 @@ class IngestedEvidence:
                 metrics = connection.execute('SELECT count(*) AS n FROM metric_observations WHERE derivation_id=%s AND id=ANY(%s::uuid[])',
                                              (reference.derivation_id, list(reference.metric_ids))).fetchone()['n']
                 if fields != len(reference.assertion_ids) or metrics != len(reference.metric_ids):
+                    raise EvidenceError('invalid_support_reference')
+
+    def known_pairs(self, references, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> tuple[tuple[str, str], ...]:
+        """Return the ``(observation_id, derivation_id)`` pairs that the workspace has, in the given order.
+
+        A maintenance caller drops the other pairs, and without ``include_synthetic`` the synthetic pairs, before
+        ``validity``, which refuses its whole selection for one such pair. No source value or policy is read. A text that
+        is not a canonical UUID is not a known pair.
+        """
+        actor.require_workspace(self.workspace_id)
+        pairs = []
+        for observation_id, derivation_id in references:
+            try:
+                if str(uuid.UUID(observation_id)) == observation_id and str(uuid.UUID(derivation_id)) == derivation_id:
+                    pairs.append((observation_id, derivation_id))
+            except (ValueError, TypeError, AttributeError):
+                continue
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            rows = connection.execute(
+                'SELECT o.id,d.id AS derivation_id FROM jsonb_to_recordset(%s) AS x(observation_id uuid,derivation_id uuid) '
+                'JOIN source_observations o ON o.id=x.observation_id JOIN derivations d ON d.id=x.derivation_id AND d.observation_id=o.id '
+                'JOIN ingestion_runs r ON r.id=o.run_id WHERE r.workspace_id=%s AND (NOT o.synthetic OR %s)',
+                (Jsonb([{'observation_id': o, 'derivation_id': d} for o, d in pairs]), self.workspace_id, include_synthetic)).fetchall()
+        known = {(str(row['id']), str(row['derivation_id'])) for row in rows}
+        return tuple(pair for pair in pairs if pair in known)
+
+    def require_exact(self, references: tuple[SupportReference, ...], actor: ActorContext, *, connection=None) -> None:
+        """Raise ``invalid_support_reference`` unless each assertion and metric ID belongs to its nominated derivation.
+
+        This is a content-free existence check in the workspace, also for synthetic, withdrawn and superseded support. It reads
+        no source value or policy, purges nothing and gives no permission. ``validity`` checks only the observation and the
+        derivation, so a caller that shows a count of saved references uses both.
+        """
+        actor.require_workspace(self.workspace_id)
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            for table, member in (('field_assertions', 'assertion_ids'), ('metric_observations', 'metric_ids')):
+                named = {(r.observation_id, r.derivation_id, identity) for r in references for identity in getattr(r, member)}
+                owned = connection.execute(
+                    sql.SQL('SELECT d.observation_id,d.id AS derivation_id,x.id FROM {} x JOIN derivations d ON d.id=x.derivation_id '
+                            'JOIN source_observations o ON o.id=d.observation_id JOIN ingestion_runs r ON r.id=o.run_id '
+                            'WHERE x.id=ANY(%s::uuid[]) AND r.workspace_id=%s').format(sql.Identifier(table)),
+                    (sorted({identity for _, _, identity in named}), self.workspace_id)).fetchall() if named else []
+                if named - {(str(row['observation_id']), str(row['derivation_id']), str(row['id'])) for row in owned}:
                     raise EvidenceError('invalid_support_reference')
 
     def validity(self, references, actor: ActorContext, *, include_synthetic: bool = False, connection=None,

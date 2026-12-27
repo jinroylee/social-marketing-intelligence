@@ -301,7 +301,7 @@ def test_ac8_supplemented_live_task_keeps_its_checkpoint_selection(stack, tmp_pa
     boundary(monkeypatch, [(200, [post()]), (200, [profile()])])
     task_id = approved_task(tasks, proposal(profile_supplement=target()))
     done = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
-    assert done['supplementation']['reason'] == 'field_observed'
+    assert done['plan']['steps'][1]['reason'] == 'field_observed'
     assert (done['selection']['status'], done['selection']['ranked_count'], done['selection']['omissions']) == ('recorded', 1, [])
     assert IngestedEvidence(tasks.db).run_selection(done['attempts'][0]['run_id'], HUMAN)['ranked'] == [1]
 
@@ -314,7 +314,7 @@ def test_ac8_supplemented_out_of_window_live_task_keeps_its_omission(stack, tmp_
     boundary(monkeypatch, [(200, [post(create_time='2026-11-20T00:00:00Z')])])
     task_id = approved_task(tasks, proposal(profile_supplement=target()))
     done = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
-    assert done['supplementation']['decision'] == 'stop'
+    assert done['plan']['steps'][1]['decision'] == 'stop'
     assert (done['selection']['status'], done['selection']['ranked_count'], done['selection']['omissions']) == (
         'recorded', 0, [{'source_position': 1, 'reason': 'outside_query_scope'}])
 

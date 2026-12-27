@@ -128,7 +128,7 @@ Each tick runs the enabled components in the order `schedule`, `tasks`, `polling
 
 The runtime authority is the configured automation, not the browser human. The runtime can tick schedules, list and resume eligible tasks, call `run_due`, call volume detection and call engagement assessment. It cannot configure schedules, activate or deactivate topics, approve scope or change policies. To pause a topic, deactivate it. To pause a schedule, save it with zero keywords. Both stop future admission only. Work that is already admitted keeps its original day, activation and scope. A change to the configuration file takes effect when the process starts again. Each instance records its configuration digest.
 
-The maintenance component calls the existing expire, orphan-file reconcile and reconcile-knowledge operations on its cadence. Each stage changes at most `max_items` items in one run, so one run changes at most 3 × `max_items` items. `health` shows the counts of the latest run and `remaining`, which is true when a stage used its full bound.
+The maintenance component has four stages on its cadence: expire, orphan-file reconcile, reconcile-knowledge for datasets, and reconcile-knowledge for task-built runs. Each stage changes at most `max_items` items in one run, so one run changes at most 4 × `max_items` items. `health` shows the counts of the latest run and `remaining`, which is true when a stage used its full bound.
 
 Health lists each running instance with its own components, then the newest stopped and stale instances, up to 20. An instance is `running` while it holds its session lock and its heartbeat is newer than 3 × the interval. It is `stopped` after a clean stop and `stale` after a process death or a long pause. The top-level `next_due` is the earliest next due time of the running instances.
 
@@ -351,9 +351,10 @@ uv run --locked smi-ingest revoke OBSERVATION_ID
 uv run --locked smi-ingest expire
 uv run --locked smi-ingest reconcile
 uv run --locked smi-ingest reconcile-knowledge jp-kbeauty-tiktok-public-video-sample-2026-10-05 --actor local-marketer
+uv run --locked smi-ingest reconcile-knowledge --task-runs --actor local-marketer
 ```
 
-Revoke makes that observation unavailable. `expire` removes retained payloads that are due. `reconcile` removes old unreferenced evidence files after interrupted writes. Knowledge reconciliation clears derived copies that the system can no longer retain. Public readers apply the current permission and supersession. Downstream owners hide or purge dependent wording synchronously under their contracts.
+Revoke makes that observation unavailable. `expire` removes retained payloads that are due. `reconcile` removes old unreferenced evidence files after interrupted writes. Knowledge reconciliation clears derived copies that the system can no longer retain. With a dataset ID it clears the copies of that dataset. With `--task-runs` it clears the copies that acquisition tasks built. `--limit` bounds the number of copies of one `--task-runs` call. Public readers apply the current permission and supersession. Downstream owners hide or purge dependent wording synchronously under their contracts.
 
 If a permission comes back, the system does not recreate purged text. There is no universal background deletion service. Exports and input files that an operator saves need their own handling. A pinned manifest gives no permanent right to display.
 
@@ -1482,6 +1483,8 @@ The optional **one missing nickname** extension has no CLI enablement flag. Trus
 - `LiveDiscoveryConfig(..., profile_supplementation_authorized=True)` on `OfflineTaskWorker(..., live_discovery=config)`
 
 The target must be a canonical TikTok profile URL and numeric ID that primary support corroborates. The extension fills only the provider `nickname`. It stops when a supported field exists, or when the configured information value is not sufficient. It also stops for capability, permission, limits or cost. It does not refresh a supported field that is stale.
+
+The task screen shows this request as step 2 of the [acquisition plan](tasks.md#acquisition-plans), with the reason and the stop class. The information value is an operator estimate and not a measurement.
 
 The profile `tiktok:public` and keyword `brightdata:tiktok-posts` identities and provenance stay separate. There is no inferred equivalence, and there are no profile metrics. Bind the profile route to the primary declared provider scope. The original task limits stay cumulative. A 202 is pending and not resumed. Ambiguous or lost work never gets a paid reissue. [Source details and remaining gates](source-integrations.md), [task nickname contract](tasks.md#one-missing-profile-nickname).
 

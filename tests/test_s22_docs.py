@@ -97,10 +97,10 @@ def test_e36_each_count_in_the_documents_equals_the_code():
     for path in (*DOCS, *AGENTS):
         for found in re.findall(r'([\d,]+) (?:investigations|promotions|promotion requests) (?:for each|per) workspace', read(path)):
             assert found == '5,000', path
-    # 101 installed tables (S23 adds three): S22 adds no table.
+    # 104 installed tables (S23 and S27 add three each): S22 adds no table.
     installed = {name.lower() for path in (ROOT / 'src').rglob('*.sql')
                  for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+(\w+)', path.read_text(encoding='utf-8'), re.I)}
-    assert len(installed) == 101 and 'all 101 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
+    assert len(installed) == 104 and 'all 104 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
 
 
 # --- E37 --------------------------------------------------------------------------------------
@@ -231,6 +231,9 @@ S23_DEVELOPMENT_INSERTIONS = (
      '`minimum_counterposition_posts`. The existing'),
     ('`volume`, `engagement`, `maintenance`; `engagement` needs the table `monitoring.engagement`, else `engagement_definition_unconfigured`)',
      '`volume`, `maintenance`)'))
+# The two texts that S27 changes in the row `runtime.maintenance` of the same document (I1), in the same form.
+S27_DEVELOPMENT_CHANGES = (('Each of the four maintenance stages has', 'Each of the three maintenance stages has'),
+                           ('up to 4 × `max_items` items', 'up to 3 × `max_items` items'))
 
 
 # --- AC16 -------------------------------------------------------------------------------------
@@ -258,9 +261,10 @@ def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
     pinned = ('docs/adr/0021-pinned-local-alert-context.md', 'docs/adr/0022-promoted-source-lifecycle-inheritance.md',
               'src/smi_monitoring/recent/AGENTS.md', 'src/smi_monitoring/alerts/AGENTS.md', 'src/smi_monitoring/semantic/AGENTS.md')
     assert git('diff', '--name-only', BASE, '--', *pinned) == ''
-    # S23-D9: docs/development.md stays pinned. Only the two S23 insertions of the engagement component may differ.
+    # S23-D9: docs/development.md stays pinned. Only the two S23 insertions of the engagement component and the two S27 texts
+    # of the maintenance row may differ.
     development = read('docs/development.md')
-    for inserted, base_text in S23_DEVELOPMENT_INSERTIONS:
+    for inserted, base_text in (*S23_DEVELOPMENT_INSERTIONS, *S27_DEVELOPMENT_CHANGES):
         assert development.count(inserted) == 1, inserted
         development = development.replace(inserted, base_text)
     assert development == git('show', f'{BASE}:docs/development.md')

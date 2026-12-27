@@ -32,7 +32,7 @@ from smi_knowledge import InterpretationFailure, KnowledgePublications, Knowledg
 
 from . import progress as task_events
 from .store import AcquisitionTasks
-from .supplementation import ProfileSupplementation
+from .plans import AcquisitionPlan
 from smi_ingestion.adapters.bright_data import BrightDataNicknameMapper
 from .discovery import DiscoveryHistory
 from .contracts import OfflineRoute, execution_configuration_digest
@@ -66,7 +66,9 @@ class _ControlledCollector:
         identity = hashlib.sha256(json.dumps(checkpoint, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         live = manifest['adapter'] == LIVE_ROUTE
         if live:
-            self.collector.require_available(manifest, checkpoint)
+            self.collector.require_available(manifest)
+            self.collector.check_checkpoint(checkpoint)
+            self.collector.require_due(checkpoint)
             if self.schedule_context and checkpoint.get('phase', 'start') == 'start':
                 # A pending snapshot already has a paid dispatch identity. Its GET
                 # recovery remains metered; only new POST work stops at this cap.
@@ -120,6 +122,16 @@ def _capability_refusal(row) -> str | None:
     return None
 
 
+class _PlannedCollector:
+    """The runner port of the task plan: each collection call executes the next plan step."""
+
+    def __init__(self, plan: AcquisitionPlan):
+        self.plan = plan
+
+    def collect(self, manifest, checkpoint, limits):
+        return self.plan.execute_next(manifest, checkpoint, limits)
+
+
 class OfflineTaskWorker:
     """Execute/resume one admitted task using configured offline capabilities or the explicitly gated live query route.
 
@@ -146,6 +158,9 @@ class OfflineTaskWorker:
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.history = DiscoveryHistory(db, workspace_id)
         self.costs = UsageAccounting(db, workspace_id, task_attribution=self.tasks.resolve_cost_attribution)
+
+    def _controlled(self, collector, control, attempt, execution, scope):
+        return _ControlledCollector(collector, self.costs, control, attempt, execution, scope.get('schedule')) if control else collector
 
     def _notify(self, execution, *, phase=None, publication_id=None):
         if self.on_progress:
@@ -201,11 +216,14 @@ class OfflineTaskWorker:
                            (Jsonb({'phase': 'completed'}), Jsonb(coverage), code, row['id']))
         connection.execute('INSERT INTO task_completion_events(task_id,created_at) SELECT id,finished_at FROM acquisition_tasks WHERE id=%s ON CONFLICT (task_id) DO NOTHING', (row['id'],))
         task_events.record(connection, execution.task_id, 'completed', 'completed', execution_id=execution.execution_id, code=code)
+        AcquisitionPlan(self.db, self.workspace_id).fail(execution.task_id, connection)
         # run_one reopens the committed terminal row after the ownership session is released.
         return {'outcome': None}
 
     def _finish(self, execution, attempt_id, coverage, *, outcome, failure_phase=None, failure_code=None, publication_id=None):
         with execution.transaction('completion') as connection:
+            if outcome == 'failure':
+                AcquisitionPlan(self.db, self.workspace_id).fail(execution.task_id, connection)
             self.history.complete(execution.task_id, execution.actor, outcome=outcome,
                 failure={'phase': failure_phase, 'code': failure_code} if failure_code else None,
                 publication_id=publication_id, coverage=coverage, connection=connection)
@@ -316,6 +334,7 @@ class OfflineTaskWorker:
                                        'requested_inputs': requested_inputs, 'remaining_inputs': requested_inputs,
                                        'scope': 'bounded_query_discovery' if discovery else 'bounded_requested_input', 'market_coverage': 'unknown'}
         failed_phase, code = row['failure_phase'], row['failure_code']
+        plan = None
         try:
             OfflineRoute(Path(row['manifest_path']), row['scope']['route_version'], RunLimits(**row['limits'])).validate()
             control = self.costs.route_control(row['scope']['route'], actor)
@@ -342,9 +361,14 @@ class OfflineTaskWorker:
                     selection=scope.get('selection_policy')) if live else self.collector or KeywordFixtureCollector(scope['discovery'], scope['route_version'],
                     scope.get('selection_policy'))
                 mapper = TikTokKeywordMapper() if live else KeywordFixtureMapper()
+                collector = self._controlled(base_collector, control, attempt, execution, row['scope'])
+                plan = AcquisitionPlan(self.db, self.workspace_id, primary=collector, evidence=self.evidence, costs=self.costs,
+                    config=self.live_discovery, clock=self.clock, inspect=lambda: runner.inspect(run_id))
+                collector = _PlannedCollector(plan)
                 with execution.transaction('discovery_decision') as connection:
                     decision = self.history.decide(task_id, row['scope'], row['limits'], f'{scope['route']}:{mapper.version}',
                         actor, now=self.clock(), connection=connection)
+                    plan.prepare(execution, attempt, now=self.clock(), connection=connection)
                 if decision == 'skip':
                     coverage.update(collected_observations=0, ingested_observations=0, published_members=0,
                         remaining_inputs=0, requests_used=0, bytes_used=0, retrieval_skipped=True)
@@ -354,18 +378,11 @@ class OfflineTaskWorker:
                     self._finish(execution, attempt_id, coverage, outcome='no_usable_update')
                     return self.tasks.read(task_id, actor)
             else:
-                base_collector, mapper = self.collector or LocalFileCollector('fixture-json'), JsonFixtureMapper()
+                mapper = JsonFixtureMapper()
+                collector = self._controlled(self.collector or LocalFileCollector('fixture-json'), control, attempt, execution, row['scope'])
             registry = AdapterRegistry()
-            collector = _ControlledCollector(base_collector, self.costs, control, attempt, execution, row['scope'].get('schedule')) if control else base_collector
-            supplement = None
-            if live and row['scope'].get('supplementation_policy'):
-                supplement = ProfileSupplementation(collector, row, attempt, execution, self.evidence, self.costs, self.live_discovery, self.clock)
-                if scope.get('profile_supplement'):
-                    collector = supplement
-                    registry.register('brightdata-tiktok-profile', collector, BrightDataNicknameMapper())
-                else:
-                    supplement.record_unapproved_target()
-                    supplement = None
+            if live and row['scope'].get('supplementation_policy') and row['scope'].get('profile_supplement'):
+                registry.register('brightdata-tiktok-profile', collector, BrightDataNicknameMapper())
             registry.register(row['scope']['route'], collector, mapper)
             runner = IngestionRunner(self.evidence, CanonicalWriter(self.db), registry)
             publications = KnowledgePublications(self.db, self.workspace_id)
@@ -388,8 +405,14 @@ class OfflineTaskWorker:
                         self._checkpoint(execution, attempt_id, commit_phase, counts, observation_id=observation_id)
 
                     admission = partial(ScheduledPostAllowance(self.db, self.workspace_id).admit, row['scope']['schedule']['occurrence_id']) if row['origin'] == 'schedule' else None
-                    report = runner.resume(run_id, on_commit=committed, transaction=execution.transaction, admission=admission,
-                        policy_version=row['scope'].get('discovery_policy', {}).get('processing_revision', 'canonical-v1'))
+                    try:
+                        report = runner.resume(run_id, on_commit=committed, transaction=execution.transaction, admission=admission,
+                            policy_version=row['scope'].get('discovery_policy', {}).get('processing_revision', 'canonical-v1'))
+                    except OSError:
+                        # A failed save of the detail response stops only that step; the broad evidence still publishes.
+                        if plan is None or not plan.evidence_not_saved():
+                            raise
+                        report = runner.inspect(run_id)
                     phase = 'ingestion'
                     coverage = self._coverage(report, requested_inputs, discovery, live)
                     if report['waiting']:
@@ -401,13 +424,9 @@ class OfflineTaskWorker:
                         with execution.transaction('selection_omissions') as connection:
                             self.evidence.close_selection(run_id, selection.NOT_COLLECTED_RUN_LIMIT if limited
                                                           else selection.NOT_COLLECTED_RUN_FAILED, connection=connection)
-                    if supplement:
-                        supplement.complete(report)
                     failed_phase = code = None
-                    if supplement:
-                        supplementary_result = self.tasks.read(task_id, actor)['supplementation']
-                        if supplementary_result and supplementary_result['reason'] == 'source_failure':
-                            failed_phase, code = 'collection', 'supplementary_source_failure'
+                    if plan and plan.complete(report) == 'source_failure':
+                        failed_phase, code = 'collection', 'supplementary_source_failure'
                     if report['issues'] or report['status'] != 'completed':
                         code = report['issues'][0]['code'] if report['issues'] else 'incomplete_input'
                         failed_phase = 'collection' if code.startswith('provider_snapshot_') else 'ingestion' if report['quarantined'] or code == 'processing_not_permitted' else 'collection'

@@ -70,9 +70,9 @@ def test_exact_approved_missing_nickname_uses_one_profile_call_and_publishes_sep
     task_id = approved_task(tasks, proposal(profile_supplement=target()))
     completed = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
     assert completed['outcome'] == 'usable_update'
-    assert completed['supplementation']['reason'] == 'field_observed'
-    assert completed['supplementation']['decision'] == 'retrieve'
-    assert completed['supplementation']['checks']['missingness'] == 'missing'
+    assert completed['plan']['steps'][1]['reason'] == 'field_observed'
+    assert completed['plan']['steps'][1]['decision'] == 'retrieve'
+    assert completed['plan']['steps'][1]['avoidance']['matched'] == 0
     assert completed['coverage']['requests_used'] == 2
     assert len(calls) == 2
     assert parse_qs(urlsplit(calls[1].full_url).query)['dataset_id'] == ['gd_l1villgoiiidt09ci']
@@ -100,8 +100,8 @@ def test_profile_response_failure_stops_without_losing_primary_support_or_liabil
     completed = OfflineTaskWorker(tasks.db, evidence.root,
         live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
     assert completed['outcome'] == 'partial_update'
-    assert completed['supplementation']['state'] == 'stopped'
-    assert completed['supplementation']['reason'] == 'source_failure'
+    assert completed['plan']['steps'][1]['state'] == 'stopped'
+    assert completed['plan']['steps'][1]['reason'] == 'source_failure'
     assert completed['coverage']['published_members'] == 1
     assert costs.allowance('live-oct', HUMAN)['outstanding_amount'] == '2'
     OfflineTaskWorker(tasks.db, evidence.root,
@@ -139,7 +139,7 @@ def test_http_human_approves_exact_profile_target_and_reads_actual_support(stack
         live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_path.split('/')[-1], WORKER)
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id)) as url:
         page = task_page(url, task_path)[2]
-        assert 'Selective supplementation' in page and 'field_observed' in page
+        assert 'Acquisition plan' in page and 'field_observed' in page
         page = request(url, path=f'/knowledge/publications/{completed["publication_ids"][0]}')[2]
         assert 'Example creator' in page and 'nickname' in page and 'account_equivalence_unestablished' in page
     assert len(calls) == 2
@@ -170,8 +170,8 @@ def test_pre_dispatch_stops_reopen_with_no_secondary_http(stack, tmp_path, monke
         live_discovery=replace(enabled(), profile_supplementation_authorized=authorized))
     completed = worker.run_one(task_id, WORKER)
     assert completed['outcome'] == 'usable_update'
-    assert completed['supplementation']['state'] == 'stopped'
-    assert completed['supplementation']['reason'] == reason
+    assert completed['plan']['steps'][1]['state'] == 'stopped'
+    assert completed['plan']['steps'][1]['reason'] == reason
     assert completed['coverage']['requests_used'] == 1
     assert len(calls) == 1
     assert costs.allowance('live-oct', HUMAN)['outstanding_amount'] == '1'
@@ -195,7 +195,7 @@ def test_supplement_does_not_reset_original_request_record_or_page_limits(stack,
     task_id = approved_task(tasks, proposal(profile_supplement=target()))
     completed = OfflineTaskWorker(tasks.db, evidence.root,
         live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
-    assert completed['supplementation']['reason'] == reason
+    assert completed['plan']['steps'][1]['reason'] == reason
     assert completed['coverage']['requests_used'] == 1
     assert len(calls) == 1
 
@@ -206,10 +206,10 @@ def test_unchanged_primary_evidence_stops_missing_field_retry_without_second_pro
     worker = OfflineTaskWorker(tasks.db, evidence.root,
         live_discovery=replace(enabled(), profile_supplementation_authorized=True))
     first = worker.run_one(approved_task(tasks, proposal(profile_supplement=target())), WORKER)
-    assert first['supplementation']['reason'] == 'source_failure'
+    assert first['plan']['steps'][1]['reason'] == 'source_failure'
     task_id = approved_task(tasks, proposal(profile_supplement=target()), request_id='second')
     completed = worker.run_one(task_id, WORKER)
-    assert completed['supplementation']['reason'] == 'unchanged_evidence'
+    assert completed['plan']['steps'][1]['reason'] == 'unchanged_evidence'
     assert completed['outcome'] == 'no_usable_update'
     assert completed['publication_ids'] == []
     assert len(calls) == 3
@@ -233,12 +233,12 @@ def test_selected_profile_resumes_only_with_current_runtime_permission(stack, tm
         OfflineTaskWorker(tasks.db, evidence.root,
             live_discovery=replace(enabled(), profile_supplementation_authorized=True),
             before_commit=stop_before_secondary_dispatch).run_one(task_id, WORKER)
-    assert tasks.read(task_id, HUMAN)['supplementation']['state'] == 'selected'
+    assert tasks.read(task_id, HUMAN)['plan']['steps'][1]['state'] == 'selected'
     if withdraw:
-        evidence.revoke(tasks.read(task_id, HUMAN)['supplementation']['basis'][0]['observation_id'])
+        evidence.revoke(tasks.read(task_id, HUMAN)['plan']['steps'][1]['support']['basis'][0]['observation_id'])
     completed = OfflineTaskWorker(tasks.db, evidence.root,
         live_discovery=replace(enabled(), profile_supplementation_authorized=withdraw)).run_one(task_id, WORKER)
-    assert completed['supplementation']['reason'] == ('source_support_unavailable' if withdraw else 'profile_supplementation_authorization_required')
+    assert completed['plan']['steps'][1]['reason'] == ('source_support_unavailable' if withdraw else 'profile_supplementation_authorization_required')
     assert completed['coverage']['requests_used'] == 1
     assert len(calls) == 1
     assert costs.allowance('live-oct', HUMAN)['outstanding_amount'] == '1'
@@ -254,7 +254,7 @@ def test_profile_http_consumption_stays_inside_original_remaining_byte_budget(st
     task_id = approved_task(tasks, proposal(profile_supplement=target()))
     completed = OfflineTaskWorker(tasks.db, evidence.root,
         live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
-    assert completed['supplementation']['reason'] == 'source_failure'
+    assert completed['plan']['steps'][1]['reason'] == 'source_failure'
     assert completed['coverage']['bytes_used'] == cap
     assert calls[1].response_read_limits == [64]
     assert completed['coverage']['requests_used'] == 2
@@ -272,7 +272,7 @@ def test_profile_counts_only_actual_returned_and_eligible_records(stack, tmp_pat
     assert completed['coverage']['selection_eligible_records'] == 1
     assert completed['coverage']['admitted_records'] == 1
     assert completed['coverage']['published_members'] == 1
-    assert completed['supplementation']['reason'] == 'source_failure'
+    assert completed['plan']['steps'][1]['reason'] == 'source_failure'
     assert len(calls) == 2
 
 
@@ -295,9 +295,9 @@ def test_current_published_ordinary_profile_nickname_stops_with_source_capture_f
     at = BASE + timedelta(days=age_days)
     completed = OfflineTaskWorker(tasks.db, evidence.root, clock=lambda: at,
         live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
-    assert completed['supplementation']['reason'] == 'field_already_supported'
-    assert completed['supplementation']['checks']['missingness'] == 'present'
-    assert completed['supplementation']['checks']['freshness'] == freshness
+    assert completed['plan']['steps'][1]['reason'] == 'field_already_supported'
+    assert completed['plan']['steps'][1]['avoidance']['matched'] == 1
+    assert completed['plan']['steps'][1]['avoidance']['reason'] == {'fresh': 'fresh_support', 'stale': 'capture_stale'}[freshness]
     assert len(calls) == 2
     assert completed['coverage']['requests_used'] == 1
     assert costs.allowance('live-oct', HUMAN)['outstanding_amount'] == '1'
@@ -311,11 +311,11 @@ def test_profile_support_withdrawal_is_visible_in_task_and_kb_without_refetch(st
     task_id = approved_task(tasks, proposal(profile_supplement=target()))
     completed = OfflineTaskWorker(tasks.db, evidence.root,
         live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
-    extra = completed['supplementation']['support'][0]['observation_id']
+    extra = completed['plan']['steps'][1]['support']['collected'][0]['observation_id']
     evidence.revoke(extra)
     reopened = tasks.read(task_id, HUMAN)
-    assert reopened['supplementation']['reason'] == 'field_observed'
-    assert reopened['supplementation']['current_support'][0]['availability'] != 'available'
+    assert reopened['plan']['steps'][1]['reason'] == 'field_observed'
+    assert reopened['plan']['steps'][1]['available_count'] == 0
     result = KnowledgeQueries(tasks.db).search(QueryScope(), HUMAN, request_id='withdrawn')
     assert all(a['field'] != 'nickname' for m in result['members'] for a in m['assertions'])
     assert len(calls) == 2
@@ -328,9 +328,9 @@ def test_pending_profile_stops_without_polling_or_erasing_unknown_billing(stack,
     worker = OfflineTaskWorker(tasks.db, evidence.root,
         live_discovery=replace(enabled(), profile_supplementation_authorized=True))
     completed = worker.run_one(task_id, WORKER)
-    assert completed['supplementation']['reason'] == 'source_failure'
-    assert completed['supplementation']['source_outcome'] == 'provider_pending_unresumed'
-    assert completed['supplementation']['resumable'] is False
+    assert completed['plan']['steps'][1]['reason'] == 'source_failure'
+    assert completed['plan']['steps'][1]['source_outcome'] == 'provider_pending_unresumed'
+    assert completed['plan']['steps'][1]['stop_class'] == 'response_unknown'
     assert completed['outcome'] == 'partial_update'
     assert 'opaque-profile-work' not in json.dumps(completed)
     assert costs.allowance('live-oct', HUMAN)['outstanding_amount'] == '2'
@@ -355,7 +355,7 @@ def test_lost_profile_evidence_commit_never_reissues_dispatched_work(stack, tmp_
             live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
     completed = OfflineTaskWorker(tasks.db, evidence.root,
         live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
-    assert completed['supplementation']['reason'] == 'cost_operation_in_flight_or_uncertain'
+    assert completed['plan']['steps'][1]['reason'] == 'cost_operation_in_flight_or_uncertain'
     assert completed['coverage']['published_members'] == 1
     assert costs.allowance('live-oct', HUMAN)['outstanding_amount'] == '2'
     assert len(calls) == 2
@@ -380,7 +380,7 @@ def test_recorded_live_schedule_keeps_primary_policy_without_inventing_profile_a
     completed = OfflineTaskWorker(tasks.db, evidence.root,
         live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
     assert completed['outcome'] == 'usable_update'
-    assert completed['supplementation']['reason'] == 'profile_target_not_approved'
+    assert completed['plan']['steps'][1]['reason'] == 'profile_target_not_approved'
     assert completed['coverage']['requests_used'] == 1
     assert completed['daily_allowance']['used'] == 1
     assert len(calls) == 1
@@ -395,5 +395,5 @@ def test_invalid_profile_envelope_retains_unknown_returned_count(stack, tmp_path
             approved_task(tasks, proposal(profile_supplement=target())), WORKER)
     assert completed['coverage']['returned_records'] is None
     assert completed['coverage']['admitted_records'] == 1
-    assert completed['supplementation']['reason'] == 'source_failure'
+    assert completed['plan']['steps'][1]['reason'] == 'source_failure'
     assert len(calls) == 2

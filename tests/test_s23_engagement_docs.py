@@ -121,11 +121,11 @@ def test_e112_each_count_in_the_documents_names_the_s23_set():
         text = read(path)
         assert all(found == '54' for found in re.findall(r'`M1_REASONS` (?:\(|stays at )(\d+) codes', text)), path
         assert all(found == '16' for found in re.findall(r'serves the (\d+) routes below', text)), path
-        assert all(found == '101' for found in re.findall(r'all (\d+) installed tables', text)), path
+        assert all(found == '104' for found in re.findall(r'all (\d+) installed tables', text)), path
         for listed in re.findall(r'`schedule`, `tasks`, `polling`, `volume`(?:,? (?:and |or )?`\w+`)*', text):
             names = re.findall(r'`(\w+)`', listed)
             assert names == NAMES or (names == [n for n in NAMES if n != 'engagement'] and 'Add `engagement`' in text), (path, listed)
-    assert 'all 101 installed tables' in read('docs/data-model.md')
+    assert 'all 104 installed tables' in read('docs/data-model.md')
 
 
 def test_e112_variant_each_runtime_component_list_has_engagement():

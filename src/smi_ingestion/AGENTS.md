@@ -29,3 +29,9 @@ The retrieval submodule owns retained bounded literal term arrays/core GIN on ca
 `EvidenceStore.expire(limit=None, workspace_id=None)` and `reconcile_orphans(minimum_age_seconds=60, limit=None)` take optional keyword-only bounds for the continuous runtime. Without them they keep their all-workspace, unbounded CLI behaviour; with them they change at most `limit` items (expiry in observation ID order, workspace by its ingestion run). The lifecycle effect of each item is unchanged.
 
 `stored_json.tolerant_loads` is the single tolerant decoder for stored JSON on owner read paths: oversized numbers stay text and too-deep values become a marker, so a tampered row never raises at the driver. `EvidenceStore.run` uses it for run rows. `IngestedEvidence.run_selection` returns only the source-free checkpoint selection, collected count, run status and issue codes; `IngestedEvidence.rank_inputs` returns recorded rank inputs under current display policy, `legacy_unrecorded` or `unavailable`.
+
+`IngestedEvidence.known_pairs(references, actor, include_synthetic=..., connection=...)` returns the exact observation and derivation pairs that the workspace has. It is a source-free existence read: it purges nothing and gives no permission. Callers use it before `validity`, which refuses a list with an unknown pair.
+
+`IngestedEvidence.require_exact(references, actor, connection=...)` raises `invalid_support_reference` when an assertion or metric ID of a `SupportReference` does not belong to its named derivation in the workspace. It is also a source-free existence check that purges nothing and gives no permission. Use it with `validity` when a saved reference decides a count.
+
+For S27, a failed payload save commits the known frontier of the run (`selection_omissions`) before the failure goes on, so each ranked candidate keeps its reason.

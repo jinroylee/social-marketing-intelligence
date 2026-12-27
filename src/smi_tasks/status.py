@@ -23,12 +23,14 @@ from smi_ingestion.stored_json import tolerant_loads
 
 from . import progress, runnable
 from .lineage import COVERAGE_KEYS
+from .plans import codes as plan_codes
 
 STATUSES = frozenset({'queued', 'collecting', 'ingesting', 'publishing', 'waiting', 'completed', 'failed'})
 OUTCOMES = frozenset({'usable_update', 'partial_update', 'no_usable_update', 'failure'})
 ORIGINS = frozenset({'campaign', 'assistant', 'schedule'})
 LIST_LIMIT = 100
 HEADER_LIMIT = 20
+VERSION_LENGTH = 200
 MAX_COUNT = 2**53 - 1
 LIMIT_KEYS = ('max_requests', 'max_pages', 'max_records', 'max_bytes')
 HISTORY_KEYS = ('decision', 'reason', 'decided_at', 'prior_task_id', 'prior_publication_id', 'publication_id', 'processing_complete', 'outcome')
@@ -36,9 +38,9 @@ ALLOWANCE_KEYS = ('accounting_day', 'accounting_timezone', 'limit', 'used', 'rem
 # The progress phases that a task stores, and the status fallback of an empty progress, as TR2 `progress.phase`.
 PROGRESS_PHASES = frozenset(progress.PHASES) | STATUSES
 INTERPRETATION_STATUSES = frozenset({'pending', 'prepared', 'no_catalogs', 'interpretation_failed'})
-# The `state` and `decision` values that the supplementation owner writes (supplementation/__init__.py).
-SUPPLEMENTATION_STATES = frozenset({'selected', 'stopped', 'returned', 'completed'})
-SUPPLEMENTATION_DECISIONS = frozenset({'retrieve', 'stop'})
+# TR2 shows these members of a plan step. The target, the operation ID and the support IDs stay with the plan owner.
+PLAN_STEP_KEYS = ('number', 'kind', 'route', 'purpose', 'field', 'namespace', 'state', 'decision', 'reason', 'stop_class', 'source_outcome',
+                  'estimate', 'bounds', 'avoidance', 'support_count', 'available_count', 'decided_at')
 INTERPRETATION_COUNTS = ('processed', 'missing_caption', 'zero_matches', 'not_retained')
 
 
@@ -243,17 +245,59 @@ def _allowance(value: Any) -> dict[str, Any] | None:
     return allowance
 
 
-def _supplementation(value: Any) -> dict[str, Any] | None:
-    """The owner `state` and `decision` as closed values, the reason and the current support counts; no operation ID (AC7)."""
-    if not isinstance(value, dict):
-        return None
-    support = value.get('current_support')
-    current: list[Any] = support if isinstance(support, list) else []
-    return {'state': _member(SUPPLEMENTATION_STATES)(value.get('state')),
-            'decision': _member(SUPPLEMENTATION_DECISIONS)(value.get('decision')),
-            'reason': value.get('reason') if isinstance(value.get('reason'), str) else None,
-            'current_support_count': len(current),
-            'available_count': sum(isinstance(m, dict) and m.get('availability') == 'available' for m in current)}
+def _version(value: Any) -> Any:
+    """A stored version text of 1 to 200 characters, else the unreadable value of that one member."""
+    return value if isinstance(value, str) and 1 <= len(value) <= VERSION_LENGTH else unreadable()
+
+
+def _plan(plan: Any, stored: dict[str, Any], coverage: Any, terminal: bool) -> Any:
+    """TR2 ``plan``: the source-free projection of ``AcquisitionPlan.read`` and, for a recorded plan of a terminal task, its statement."""
+    if plan is None or plan == unreadable():
+        return plan
+    steps = [{key: step[key] for key in PLAN_STEP_KEYS} for step in plan['steps']]
+    policy = plan['value_policy'] if any(step['kind'] == plan_codes.DETAIL for step in steps) else None
+    version = policy.get('version') if isinstance(policy, dict) and policy != unreadable() else policy
+    version = None if version is None else _version(version)
+    return {'state': plan['state'], 'method_version': plan['method_version'], 'revision': plan['revision'], 'value_policy_version': version,
+            'steps': steps, 'result_statement': _statement(plan, steps, version, stored, coverage)
+            if terminal and plan['state'] == 'recorded' else None}
+
+
+def _statement(plan: dict[str, Any], steps: list[dict[str, Any]], policy_version: Any, stored: dict[str, Any], coverage: Any) -> dict[str, Any]:
+    """The ten result items of a finished plan. Counts come from stored coverage and present support; no item claims a market fact."""
+    scope = stored['scope'] if isinstance(stored['scope'], dict) else {}
+    found = scope.get('discovery')
+    discovery: dict[str, Any] = found if isinstance(found, dict) else {}
+    subjects = discovery.get('subject_ids')
+    counts: dict[str, Any] = coverage if isinstance(coverage, dict) else {}
+
+    def pinned(value: Any, key: str) -> Any:
+        if value is None:
+            return None
+        return _version(value.get(key))
+
+    def total(key: str) -> Any:
+        values = [step[key] for step in steps]
+        return sum(values) if all(type(value) is int for value in values) else unreadable()
+
+    avoidance = next((step['avoidance'] for step in steps if step['kind'] == plan_codes.DETAIL), None)
+    compared = avoidance.get('reason') if isinstance(avoidance, dict) else None
+    completed = bool(steps) and all(step['state'] == 'completed' for step in steps)
+    items: dict[str, tuple[str, dict[str, Any]]] = {
+        'decision': ('plan_completed' if completed else 'plan_stopped',
+                     {'steps': [{key: step[key] for key in ('number', 'state', 'stop_class')} for step in steps]}),
+        'population': ('approved_query_sample', {'route': _member(TASK_ROUTES)(scope.get('route')),
+                                                 'subject_count': len(subjects) if isinstance(subjects, list) else None}),
+        'market_coverage': ('unknown', {}),
+        'source_coverage': ('bounded_sample', {key: _count(counts.get(key)) for key in ('requests_used', 'returned_records', 'published_members')}),
+        'time_window': ('publication_window', {key: _time(discovery.get(key)) for key in ('published_from', 'published_before')}),
+        'method_versions': ('registered', {'plan': plan['method_version'], 'capability_registry': pinned(plan['capability'], 'registry_version'),
+                                           'selection_policy': pinned(plan['selection_policy'], 'version'), 'value_policy': policy_version}),
+        'evidence': ('support_counts', {key: total(key) for key in ('support_count', 'available_count')}),
+        'uncertainty': ('estimate_not_measurement', {}),
+        'freshness': (compared if isinstance(compared, str) and compared in plan_codes.AGE_REASONS.values() else 'not_compared', {}),
+        'limits': ('hard_limits', {key: _count(stored['limits'].get(key)) if isinstance(stored['limits'], dict) else None for key in LIMIT_KEYS})}
+    return {name: {'code': code, 'data': data} for name, (code, data) in items.items()}
 
 
 def status(tasks, task_id: Any, actor) -> dict[str, Any]:
@@ -310,4 +354,4 @@ def status(tasks, task_id: Any, actor) -> dict[str, Any]:
             'head': head, 'progress': _progress(row['progress_type'], view['progress']),
             'interpretation': _interpretation(coverage),
             'discovery_history': _closed(view['discovery_history'], HISTORY_KEYS), 'daily_allowance': _allowance(view['daily_allowance']),
-            'supplementation': _supplementation(view['supplementation'])}
+            'plan': _plan(view['plan'], row, coverage, terminal)}

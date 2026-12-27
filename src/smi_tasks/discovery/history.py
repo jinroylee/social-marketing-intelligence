@@ -116,6 +116,13 @@ class DiscoveryHistory:
              prior['task_id'] if prior else None, (prior['usable_publication_ids'][0] if prior['usable_publication_ids'] else prior['publication_id']) if prior else None, now))
         return decision
 
+    def recorded_decision(self, task_id: str, actor: ActorContext, *, connection: Connection[Any]) -> tuple[str, str] | None:
+        """Return the saved decision and its reason for the plan of the task, or None before ``decide``."""
+        actor.require_workspace(self.workspace_id)
+        row = connection.execute('SELECT decision,reason FROM discovery_history WHERE task_id=%s AND workspace_id=%s',
+                                 (task_id, self.workspace_id)).fetchone()
+        return (row['decision'], row['reason']) if row else None
+
     def record_support(self, task_id: str, support: tuple[SupportReference, ...], actor: ActorContext, *, connection: Connection[Any]) -> None:
         """Retain exact source references before unchanged-publication filtering."""
         actor.require_workspace(self.workspace_id)

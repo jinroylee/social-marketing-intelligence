@@ -24,7 +24,7 @@ from .support import IngestedEvidence
 
 def main(argv: list[str] | None = None) -> int:
     from smi_review.configuration.entrypoints import effective_config
-    from smi_review.configuration.operator import OperatorArgumentParser, COMMANDS, add_commands, run
+    from smi_review.configuration.operator import OperatorArgumentParser, COMMANDS, add_commands, expiry_limit, run
     parser = OperatorArgumentParser(prog="smi-ingest")
     parser.add_argument("--config", type=Path, help="Validated pilot TOML; explicit flags override corresponding fields")
     parser.add_argument("--dsn", default=os.environ.get("SMI_DATABASE_URL", "postgresql://smi:local_only_change_me@127.0.0.1:6543/smi"))
@@ -117,8 +117,11 @@ def main(argv: list[str] | None = None) -> int:
     current_compare.add_argument("--actor", default="local-marketer")
     current_compare.add_argument("--include-synthetic", action="store_true")
     current_compare.add_argument("--max-age-seconds", type=int)
-    cleanup = commands.add_parser("reconcile-knowledge", help="Purge retained knowledge copies after source policy withdrawal")
-    cleanup.add_argument("dataset_id")
+    cleanup = commands.add_parser("reconcile-knowledge", allow_abbrev=False,
+                                  help="Purge retained knowledge copies of one dataset or of the task-built runs after source policy withdrawal")
+    cleanup.add_argument("dataset_id", nargs="?")
+    cleanup.add_argument("--task-runs", action="store_true", help="Purge the copies of the runs that tasks built; use it in place of a dataset ID")
+    cleanup.add_argument("--limit", type=expiry_limit, help="Purge at most this many copies, from 1 to 10000; only with --task-runs")
     cleanup.add_argument("--actor", default="local-builder")
     cleanup.add_argument("--include-synthetic", action="store_true")
     start_campaign = commands.add_parser("start-campaign", help="Create a human-authored campaign from a brief JSON file")
@@ -196,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
     proposal_submit.add_argument("--request-id", required=True)
     proposal_submit.add_argument("--actor", default="local-assistant")
     args = parser.parse_args(argv)
+    if args.command == "reconcile-knowledge" and ((args.dataset_id is None) != args.task_runs or args.limit is not None and not args.task_runs):
+        cleanup.error("give a dataset ID or --task-runs, and --limit only with --task-runs")
     if args.command in COMMANDS:
         return run(args)
     from smi_review.configuration import ConfigurationError, compose, readiness
@@ -330,8 +335,9 @@ def main(argv: list[str] | None = None) -> int:
             elif args.command == "review-packet":
                 result = knowledge_store.review_packet(args.run_id, actor, include_synthetic=args.include_synthetic)
             else:
-                result = {"status": "reconciled", "purged_interpretations": knowledge_store.reconcile(
-                    args.dataset_id, actor, include_synthetic=args.include_synthetic)}
+                purged = (knowledge_store.reconcile_support_runs(actor, include_synthetic=args.include_synthetic, limit=args.limit) if args.task_runs
+                          else knowledge_store.reconcile(args.dataset_id, actor, include_synthetic=args.include_synthetic))
+                result = {"status": "reconciled", "purged_interpretations": purged}
         else:
             if args.command == "import-snapshot":
                 result = SnapshotImporter(composed.evidence, config.workspace_id).import_snapshot(

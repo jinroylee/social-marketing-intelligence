@@ -13,3 +13,5 @@ The fill has a single profile-only operation. This operation shares the ingestio
 A matching native number establishes the target scope of this acquisition. It does not establish account equivalence between `brightdata:tiktok-posts` and `tiktok:public`. The support for the profile nickname keeps its own observation, its unknown original capture time and its provenance. Current KB support and source permissions constrain the initial selection. They also constrain dispatch after recovery.
 
 A durable decision to stop keeps the useful primary publication when more retrieval has no value, permission, capability or budget. Pending, failed and lost supplementary responses keep their cost liability. They get no automatic poll and no paid retry. The final billing reconciliation cannot recover missing source evidence. See [the implemented contract](../tasks.md#one-missing-profile-nickname).
+
+[ADR 0028](0028-finite-acquisition-plans.md) replaces the storage and the public path of this fill. Its request is now the detail step of an acquisition plan. The authority rules of this record stay.

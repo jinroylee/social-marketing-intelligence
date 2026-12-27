@@ -484,7 +484,7 @@ def test_configured_profile_without_reference_never_falls_back_to_keyword_secret
     calls = boundary(monkeypatch, [(200, [post()])])
     composed = compose(PilotConfig.load(write_config(tmp_path, doc)))
     result = composed.task_worker(live=True).run_one(task_id, WORKER)
-    assert result['supplementation']['reason'] == 'profile_supplementation_authorization_required'
+    assert result['plan']['steps'][1]['reason'] == 'profile_supplementation_authorization_required'
     assert len(calls) == 1 and calls[0].get_header('Authorization') == 'Bearer keyword-only-sentinel'
     assert 'credential_reference_required' in composed.readiness()['routes']['brightdata_profile']['missing_prerequisites']
 
