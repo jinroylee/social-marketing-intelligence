@@ -22,6 +22,7 @@ from test_review import running
 FIXTURES = Path(__file__).parent / 'fixtures' / 's29'
 UNKNOWN = '00000000-0000-4000-8000-000000000029'
 SEEN: set[str] = set()
+pytestmark = pytest.mark.xdist_group('s29_parity')  # the last test compares what the cases of this process checked
 KINDS = {'X volume alert': 'volume', 'Semantic X alert': 'controversy', 'X engagement alert': 'engagement', 'Semantic shift X alert': 'semantic_shift'}
 
 
@@ -211,10 +212,10 @@ def english_texts() -> set[str]:
 
 
 def test_each_parity_row_was_checked(request):
-    """Runs after the cases of this file; a run of a part of the file has nothing to compare."""
-    if len([item for item in request.session.items if item.name.startswith('test_e153_')]) != len(CASES):
-        pytest.skip('this run does not have each case')
-    assert {f'P{index}' for index in range(1, 35)} == SEEN
+    """Runs after the cases of this file, in one worker; a run of a part of the file can only show rows of the table."""
+    table = {f'P{index}' for index in range(1, 35)}
+    part = len([item for item in request.session.items if item.name.startswith('test_e153_')]) != len(CASES)
+    assert table >= SEEN if part else table == SEEN
 
 
 def test_e157_the_recorded_pages_are_the_files_of_the_manifest():

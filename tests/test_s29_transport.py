@@ -255,10 +255,9 @@ def test_e184_a_name_lookup_that_does_not_return_ends_in_the_time_limit(monkeypa
 def test_e187_no_text_form_of_the_transport_holds_a_value(certificate):
     endpoint = Endpoint('mail.example.invalid', 587, 'starttls', CHANNEL['username'], 5)
     texts = [repr(value) + str(value) for value in (endpoint, MESSAGE, SmtpTransport(), SimulatedTransport())]
-    try:
-        transport._Submission(endpoint, None)._authenticate({}, 7)  # an error inside the adapter
-    except Exception:
-        texts.append(traceback.format_exc())
+    with pytest.raises(transport._Refused) as inside:  # an error inside the adapter
+        transport._Submission(endpoint, None)._authenticate({}, 7)
+    texts.append(''.join(traceback.format_exception(inside.value)))
     assert len(texts) == 5
     for secret in (CHANNEL['sender'], CHANNEL['recipient'], 'mail.example.invalid', CHANNEL['username'], CREDENTIAL):
         assert all(secret not in text for text in texts)

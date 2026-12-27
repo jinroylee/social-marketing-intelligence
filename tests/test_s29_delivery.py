@@ -194,7 +194,7 @@ class Blocking:
     """A transport that waits for the test at its dispatch."""
 
     def __init__(self, result, *, before: bool = False):
-        self.entered, self.release, self.result, self.before, self.error = threading.Event(), threading.Event(), result, before, None
+        self.entered, self.release, self.result, self.before, self.refused = threading.Event(), threading.Event(), result, before, False
 
     def send(self, message, *, endpoint, credential, on_dispatch):
         if not self.before:
@@ -202,11 +202,9 @@ class Blocking:
         self.entered.set()
         assert self.release.wait(30)
         if self.before:
-            try:
-                on_dispatch()
-            except Exception as error:
-                self.error = error
-                raise
+            self.refused = True  # stays when the dispatch raises
+            on_dispatch()
+            self.refused = False
         return self.result
 
 
@@ -253,7 +251,7 @@ def test_e79_a_process_without_the_lock_sends_no_message(resolved, one):
         assert one.run(ScriptedTransport(*results('accepted')))['retried'] == 1
     transport.release.set()
     result = first.join()
-    assert transport.error is not None and (result['attempted'], result['accepted'], result['uncertain']) == (1, 0, 0)
+    assert transport.refused and (result['attempted'], result['accepted'], result['uncertain']) == (1, 0, 0)
     assert (one.only()['state'], one.only()['reason']) == ('waiting', 'interrupted_before_dispatch' if resolved else 'connection_failed')
 
 
