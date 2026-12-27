@@ -138,7 +138,7 @@ def test_e52_each_number_in_the_changed_docs_equals_the_code():
         assert phrase in text, phrase
     installed = {name.lower() for path in (ROOT / 'src').rglob('*.sql')
                  for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+(\w+)', path.read_text(encoding='utf-8'), re.I)}
-    assert len(installed) == 107 and f'all {len(installed)} installed tables' in read('docs/data-model.md')
+    assert len(installed) == 114 and f'all {len(installed)} installed tables' in read('docs/data-model.md')
 
 
 # --- Review round 1 (S20-R1) -----------------------------------------------------------------

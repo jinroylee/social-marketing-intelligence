@@ -14,7 +14,7 @@ import psycopg
 import pytest
 
 from s29_support import (ALERT_TABLES, CHANNEL, CREDENTIAL, EVENT_IDS, EVENT_TABLES, NOTIFICATION_TABLES, OWNER_KINDS, RUNTIME, Api, ChannelSettings, activate, build_case,
-                         channel, command, delivery, disable, finished_task, inbox_app, listed, make_due, migrate_pages, move_frontier, notifications,
+                         channel, command, database_now, delivery, disable, finished_task, inbox_app, listed, make_due, migrate_pages, move_frontier, notifications,
                          one_alert_of_each_kind, owners_of, read, registered, results, rows, run_due, ScriptedTransport, seed_alerts, seed_completions, sent, sql,
                          table_texts, task_app, withdraw_captures, withdraw_publications)
 from smi_ingestion.event_pages import position_order
@@ -363,7 +363,7 @@ def test_e117_e226_only_the_channel_read_holds_an_address(app, caplog):
         found = outputs(app)
     assert '"status": "recorded"' in found['NC1'] and '"status": "recorded"' in found['NC3'] and '"status": "recorded"' in found['NC2']
     from smi_runtime import RuntimeStore
-    found['health'] = json.dumps(RuntimeStore(app.inbox.db).health(datetime.now(UTC)))
+    found['health'] = json.dumps(RuntimeStore(app.inbox.db).health(database_now(app.inbox.db)))
     found['log'] = caplog.text
     addresses = [CHANNEL['sender'], CHANNEL['recipient'], CHANNEL['sender'].split('@')[0] + '@', CHANNEL['recipient'].split('@')[0] + '@']
     for name, text in found.items():

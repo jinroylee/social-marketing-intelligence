@@ -100,7 +100,7 @@ def test_e36_each_count_in_the_documents_equals_the_code():
     # 104 installed tables (S23 and S27 add three each): S22 adds no table.
     installed = {name.lower() for path in (ROOT / 'src').rglob('*.sql')
                  for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+(\w+)', path.read_text(encoding='utf-8'), re.I)}
-    assert len(installed) == 107 and 'all 107 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
+    assert len(installed) == 114 and 'all 114 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
 
 
 # --- E37 --------------------------------------------------------------------------------------
@@ -244,6 +244,22 @@ S24_SEMANTIC_AGENTS_PARAGRAPH = (
     '`window_limitations` of `method.py` and `model_refusal` and `refusal_status` of `store.py` and copies none; it uses the controversy sets '
     '`CONTROVERSY_STATUSES` and `CONTROVERSY_REASONS`, and its two version literals are `SHIFT_METHOD_VERSION` and `SHIFT_LIVE_PAGE_VERSION` in '
     '`codes.py`. This owner keeps its method, tables, rows and model input unchanged. Read [the shift guidance](shift/AGENTS.md).\n')
+# The S29 changes of the same document (AC21, S29-D2), in the same form: the operator flag, the email route, the runtime component,
+# the row of the `notifications` table and the section with its keys.
+S29_DEVELOPMENT_CHANGES = (
+    ('`notification_operator = false` (S29: the email channel commands; the flag `--notification-operator` sets it, and the key joins the digest only when it is true), ', ''),
+    ('| `routes.email` | The email route (S29). An enabled route needs the table `[notifications.email]`, else readiness reports `email_configuration_required`. The mode `provider` also needs `credential_env` and `operation_authorized = true`. The mode `simulated` opens no connection. `source_use_authorized` and `fixture` have no effect. A `scope_id` gives `email_cost_accounting_uninstalled` |',
+     '| `routes.email` | Only the classification and an optional secret reference. Readiness reports `email_transport_uninstalled`. S02 sends no email |'),
+    ('`engagement`, `notifications`, `maintenance`; `engagement` needs', '`engagement`, `maintenance`; `engagement` needs'),
+    ('| `notifications` | Optional. Only the table `[notifications.email]`, with exactly the 15 keys of the [email channel](#email-channel-keys), each necessary |\n', ''),
+    ("### Email channel keys\n\nThe optional table `[notifications.email]` configures the email channel (S29). A present table needs each key, and no key has a default. The seven operational keys are an operator value: the product gives no recommended number. The [operator guide](user-guide.md#25-inbox-and-email-notifications) gives the activation steps.\n\n| Key of `[notifications.email]` | Rule |\n| --- | --- |\n| `sender` | One ASCII address `local@domain`, at most 254 characters |\n| `recipient` | One ASCII address, with the same rule |\n| `link_base` | `http://127.0.0.1:<port>`, `http://localhost:<port>`, `http://[::1]:<port>` or `https://<host>` with an optional port; no path and no slash at the end |\n| `language` | `en` or `ko`, the language of the email |\n| `host` | One ASCII host name or IP address of the mail server, with no scheme |\n| `port` | 1–65535 |\n| `security` | `starttls` or `implicit_tls` |\n| `username` | 1–254 printable ASCII characters, with no space at the start or end |\n| `timeout_seconds` | operator value, 1–300: the longest time of one submission |\n| `max_attempts` | operator value, 1–10: attempts of one delivery |\n| `retry_base_seconds` | operator value, 1–86400: the wait after the first attempt; it doubles after each attempt |\n| `retry_max_seconds` | operator value, `retry_base_seconds`–604800: the longest wait |\n| `max_reissues` | operator value, 0–10: how many times a person can send the email of one event again |\n| `batch_size` | operator value, 1–100: attempts in one turn, and the row limit of the registration and of the deletion |\n| `retention_days` | operator value, 1–3650: how long the attempt details of an ended delivery stay |\n\nAn absent key, or a text that breaks its rule, stops loading with `ConfigurationError('invalid_notification_configuration', 'notifications.email.<key>')`. An integer outside its range stops loading with `invalid_bound`. An unknown key stops loading with `unknown_key`. The error names the key and holds no value. The document joins the configuration digest only when the table is present.\n\nThe credential is the value of `routes.email.credential_env`. It is not in the document, a digest, a table, a log or a response. The review application gets only the fact that a credential is present. A `scope_id` on `routes.email` blocks the channel, because cost accounting for email is not installed.\n\n", ''))
+# The S29 paragraph of `alerts/AGENTS.md` and of `semantic/AGENTS.md` (S29-D6): each file equals its base without it.
+S29_PORTS_PARAGRAPH = (
+    '\n'
+    'S29 adds the two event ports `event_refs(actor, before=None, limit=...)` and `event_item(event_id, actor)` for the inbox. They call the shared '
+    'functions of `../alert_events.py`; `event_refs` reads identity and time only, and `event_item` reads the assessment of the alert at one moment of the '
+    'recent owner. The detection, the rows and `notifications(actor)` of this owner stay unchanged.'
+    '\n')
 # The two texts that S27 changes in the row `runtime.maintenance` of the same document (I1), in the same form.
 S27_DEVELOPMENT_CHANGES = (('Each of the four maintenance stages has', 'Each of the three maintenance stages has'),
                            ('up to 4 × `max_items` items', 'up to 3 × `max_items` items'))
@@ -272,16 +288,20 @@ def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
     for name in ('recent_views', 'alert_views', 'semantic_views', 'context_views'):
         assert name not in read('src/smi_review/AGENTS.md'), name
     pinned = ('docs/adr/0021-pinned-local-alert-context.md', 'docs/adr/0022-promoted-source-lifecycle-inheritance.md',
-              'src/smi_monitoring/recent/AGENTS.md', 'src/smi_monitoring/alerts/AGENTS.md')
+              'src/smi_monitoring/recent/AGENTS.md')
     assert git('diff', '--name-only', BASE, '--', *pinned) == ''
-    # S24-D6: src/smi_monitoring/semantic/AGENTS.md stays pinned. Only the one S24 paragraph may differ.
+    # S29-D6: src/smi_monitoring/alerts/AGENTS.md stays pinned. Only the one S29 paragraph may differ.
+    alerts = read('src/smi_monitoring/alerts/AGENTS.md')
+    assert alerts.count(S29_PORTS_PARAGRAPH) == 1
+    assert alerts.replace(S29_PORTS_PARAGRAPH, '') == git('show', f'{BASE}:src/smi_monitoring/alerts/AGENTS.md')
+    # S24-D6, S29-D6: src/smi_monitoring/semantic/AGENTS.md stays pinned. Only the one S24 and the one S29 paragraph may differ.
     semantic = read('src/smi_monitoring/semantic/AGENTS.md')
-    assert semantic.count(S24_SEMANTIC_AGENTS_PARAGRAPH) == 1
-    assert semantic.replace(S24_SEMANTIC_AGENTS_PARAGRAPH, '') == git('show', f'{BASE}:src/smi_monitoring/semantic/AGENTS.md')
+    assert semantic.count(S24_SEMANTIC_AGENTS_PARAGRAPH) == 1 and semantic.count(S29_PORTS_PARAGRAPH) == 1
+    assert semantic.replace(S29_PORTS_PARAGRAPH, '').replace(S24_SEMANTIC_AGENTS_PARAGRAPH, '') == git('show', f'{BASE}:src/smi_monitoring/semantic/AGENTS.md')
     # S23-D9: docs/development.md stays pinned. Only the two S23 insertions of the engagement component and the two S27 texts
-    # of the maintenance row may differ.
+    # of the maintenance row and the S29 changes of the email channel may differ.
     development = read('docs/development.md')
-    for inserted, base_text in (*S24_DEVELOPMENT_INSERTIONS, *S23_DEVELOPMENT_INSERTIONS, *S27_DEVELOPMENT_CHANGES):
+    for inserted, base_text in (*S29_DEVELOPMENT_CHANGES, *S24_DEVELOPMENT_INSERTIONS, *S23_DEVELOPMENT_INSERTIONS, *S27_DEVELOPMENT_CHANGES):
         assert development.count(inserted) == 1, inserted
         development = development.replace(inserted, base_text)
     assert development == git('show', f'{BASE}:docs/development.md')

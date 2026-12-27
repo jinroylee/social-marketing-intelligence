@@ -139,4 +139,4 @@ def test_no_active_doc_says_the_continuous_runtime_is_absent():
              'docs/user-guide.md': 'this guide supplies no continuous process'}
     for path, phrase in stale.items():
         assert phrase not in (ROOT / path).read_text(), path
-    assert 'Email transport stays uninstalled.' in (ROOT / 'docs/architecture.md').read_text()
+    assert 'Email transport stays uninstalled.' not in (ROOT / 'docs/architecture.md').read_text()

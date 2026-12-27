@@ -13,8 +13,8 @@ from smi_review.configuration import PilotConfig
 
 ROOT = Path(__file__).parents[1]
 MONITORING = 'docs/monitoring.md'
-COMPONENTS = '`schedule`, `tasks`, `polling`, `volume`, `engagement`, `maintenance`'
-NAMES = ['schedule', 'tasks', 'polling', 'volume', 'engagement', 'maintenance']
+COMPONENTS = '`schedule`, `tasks`, `polling`, `volume`, `engagement`, `notifications`, `maintenance`'
+NAMES = ['schedule', 'tasks', 'polling', 'volume', 'engagement', 'notifications', 'maintenance']
 DEFINITION = {'platform': 'x', 'metric': 'like_count', 'unit': 'likes', 'statistic': 'median', 'reference_age_seconds': 3600,
               'age_tolerance_seconds': 900, 'indexing_delay_seconds': 600, 'minimum_sample_posts': 3, 'minimum_increase': 5,
               'minimum_ratio': 2, 'missing_value_policy': 'exclude'}
@@ -121,18 +121,19 @@ def test_e112_each_count_in_the_documents_names_the_s23_set():
         text = read(path)
         assert all(found == '55' for found in re.findall(r'`M1_REASONS` (?:\(|stays at )(\d+) codes', text)), path
         assert all(found == '17' for found in re.findall(r'serves the (\d+) routes below', text)), path
-        assert all(found == '107' for found in re.findall(r'all (\d+) installed tables', text)), path
+        assert all(found == '114' for found in re.findall(r'all (\d+) installed tables', text)), path
         for listed in re.findall(r'`schedule`, `tasks`, `polling`, `volume`(?:,? (?:and |or )?`\w+`)*', text):
             names = re.findall(r'`(\w+)`', listed)
-            assert names == NAMES or (names == [n for n in NAMES if n != 'engagement'] and 'Add `engagement`' in text), (path, listed)
-    assert 'all 107 installed tables' in read('docs/data-model.md')
+            assert names == NAMES or (names == [n for n in NAMES if n not in ('engagement', 'notifications')] and 'Add `engagement`' in text
+                                      and 'Add `notifications`' in text), (path, listed)
+    assert 'all 114 installed tables' in read('docs/data-model.md')
 
 
 def test_e112_variant_each_runtime_component_list_has_engagement():
     for path in ('docs/user-guide.md', 'docs/development.md', 'docs/tasks.md', 'docs/architecture.md', 'src/smi_runtime/AGENTS.md'):
         assert COMPONENTS in read(path), path
-    for path, phrase in (('docs/data-model.md', '`polling`, `volume`, `engagement` and `maintenance`'),
-                         ('docs/data-model.md', '`polling`, `volume`, `engagement` or `maintenance`')):
+    for path, phrase in (('docs/data-model.md', '`polling`, `volume`, `engagement`, `notifications` and `maintenance`'),
+                         ('docs/data-model.md', '`polling`, `volume`, `engagement`, `notifications` or `maintenance`')):
         assert phrase in read(path), (path, phrase)
     # The guide example enables a valid subset and says so.
     assert 'This example enables `schedule`, `tasks`, `polling`, `volume`, `maintenance`. Add `engagement`' in read('docs/user-guide.md')
