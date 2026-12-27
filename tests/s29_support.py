@@ -7,8 +7,14 @@ live provider; each address uses the domain `example.invalid`.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
+import shutil
+import socket
+import ssl
+import subprocess
+import threading
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -17,12 +23,18 @@ from pathlib import Path
 from typing import Any
 
 from smi_campaigns import CampaignStore
+from smi_ingestion.event_pages import parse_position, position_order
+from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.evidence_sets import ActorContext
+from smi_ingestion.stored_json import marked_cursor
 from smi_knowledge import KnowledgeStore
 from smi_monitoring import MonitoringStore
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
 from smi_monitoring.engagement import LIVE_PAGE as ENGAGEMENT_LIVE
 from smi_monitoring.recent import RecentMonitoring
 from smi_monitoring.semantic.shift import LIVE_PAGE as SHIFT_LIVE
+from smi_notifications import ChannelSettings, Delivery, Notifications, channel_document
+from smi_notifications.transport import Endpoint, SendResult
 from smi_review import ReviewApp
 from smi_tasks import AcquisitionTasks, CompletionInbox, OfflineTaskWorker
 from live_x_support import BASELINE_END, DETECTION_END, posts_in, save_live_window
@@ -49,8 +61,9 @@ def sql(db, statement: str, *values: Any) -> int:
 
 
 def rows(db, statement: str, *values: Any) -> list[dict]:
+    """Read rows; a value that a test damaged reads as `DAMAGED`."""
     with db.connect() as connection:
-        return connection.execute(statement, values).fetchall()
+        return marked_cursor(connection).execute(statement, values).fetchall()
 
 
 @dataclass
@@ -354,3 +367,259 @@ def seed_alerts(db, kind: str, count: int, *, first: datetime, step: timedelta =
     copy_rows(db, assessments, count, f"jsonb_build_object('id',gen_random_uuid(),{keys[kind]})", where=f'id IN (SELECT assessment_id FROM {alerts})')  # noqa: S608
     sql(db, f'INSERT INTO {alerts}(id,assessment_id,notification_id,created_at) SELECT gen_random_uuid(),id,gen_random_uuid(),'  # noqa: S608
             f'%s::timestamptz+(row_number() OVER (ORDER BY id)-1)*%s FROM {assessments} WHERE NOT id::text=ANY(%s)', first, step, list(known))
+
+
+# Notification owner: scripted event ports, the channel, the scripted transport and the stub mail server.
+
+RUNTIME = ActorContext('local', 'local-runtime', 'automation')
+CREDENTIAL = 'Fake-Credential-29'
+CHANNEL = {'sender': 'alerts@sender.example.invalid', 'recipient': 'Reader.One@Example.invalid', 'link_base': 'http://127.0.0.1:8000', 'language': 'en',
+           'host': 'mail.example.invalid', 'port': 587, 'security': 'starttls', 'username': 'mail-user-29', 'timeout_seconds': 10, 'max_attempts': 3,
+           'retry_base_seconds': 60, 'retry_max_seconds': 200, 'max_reissues': 2, 'batch_size': 10, 'retention_days': 30}
+
+
+def channel(*, mode: str | None = 'provider', enabled: bool = True, authorized: bool = True, credential: bool = True, cost_scope: bool = False,
+            **changes: Any) -> ChannelSettings:
+    """The running channel of a test, complete when no option says other."""
+    return ChannelSettings(channel_document({**CHANNEL, **changes}, mode), enabled, authorized, credential, cost_scope)
+
+
+def reference(created_at: Any, outcome: str = 'usable_update', *, event_id: str | None = None, subject_id: str | None = None) -> dict[str, Any]:
+    """An event reference of a scripted port with its position."""
+    identity = event_id or str(uuid.uuid4())
+    text = created_at.astimezone(UTC).isoformat() if isinstance(created_at, datetime) else created_at
+    delta = created_at - datetime(1970, 1, 1, tzinfo=UTC) if isinstance(created_at, datetime) else timedelta(0)
+    return {'event_id': identity, 'created_at': text, 'outcome': outcome, 'subject_id': subject_id or str(uuid.uuid4()),
+            'position': f'{delta // timedelta(microseconds=1)}|{identity}'}
+
+
+class ScriptedPort:
+    """An event owner over a list of references, newest first; it refuses a position of no event as the installed owners do."""
+
+    def __init__(self, *refs: dict[str, Any]):
+        self.refs, self.calls, self.error = list(refs), [], None
+
+    def event_refs(self, actor, *, before=None, limit):
+        self.calls.append((before, limit))
+        if self.error:
+            raise self.error
+        assert before is None or parse_position(before)  # AC3: the owner never gets a value that is not a position
+        ordered = sorted(self.refs, key=lambda ref: position_order(ref['position']), reverse=True)
+        start = 0
+        if before is not None:
+            places = [index for index, ref in enumerate(ordered) if ref['position'] == before]
+            if not places:
+                raise EvidenceError('invalid_event_page')
+            start = places[0] + 1
+        page = ordered[start:start + limit]
+        return {'refs': page, 'next_before': page[-1]['position'] if start + limit < len(ordered) else None}
+
+    def event_item(self, event_id, actor):
+        if self.error:
+            raise self.error
+        return next((ref for ref in self.refs if ref['event_id'] == event_id), None)
+
+
+def database_now(db) -> datetime:
+    return rows(db, 'SELECT clock_timestamp() AS now')[0]['now']
+
+
+def notifications(db, *, ports: dict[str, Any] | None = None, settings: ChannelSettings | None = None, operator: bool = True) -> Notifications:
+    return Notifications(db, owners=ports or {}, channel=settings or channel(), operator=operator, automations=['local-runtime'])
+
+
+def activate(owner: Notifications, *, version: int = 0, request_id: str | None = None) -> dict[str, Any]:
+    return owner.configure_channel(HUMAN, action='activate', configuration_digest=owner.channel.configuration_digest, expected_version=version,
+                                   request_id=request_id or str(uuid.uuid4()))
+
+
+def disable(owner: Notifications, *, version: int) -> dict[str, Any]:
+    return owner.configure_channel(HUMAN, action='disable', configuration_digest='0' * 64, expected_version=version, request_id=str(uuid.uuid4()))
+
+
+def results(*names: str) -> list[SendResult]:
+    """Scripted results by their code: `accepted`, a retry code, a final code or `acceptance_unknown`."""
+    classes = {'accepted': 'accepted', 'connection_failed': 'retry', 'tls_failed': 'retry', 'authentication_refused': 'retry', 'server_deferred': 'retry',
+               'protocol_unsupported': 'final', 'sender_refused': 'final', 'recipient_refused': 'final', 'message_refused': 'final',
+               'acceptance_unknown': 'uncertain'}
+    return [SendResult(name, classes[name], {'point': 'content', 'reply_code': 250 if name == 'accepted' else None, 'simulated': False}) for name in names]
+
+
+class ScriptedTransport:
+    """Give one scripted result for each call and record each message; the last result repeats.
+
+    A script entry is a `SendResult`, an exception to raise, or a function of `on_dispatch` that returns one of them. A
+    `SendResult` calls `on_dispatch` first when `dispatches` is true.
+    """
+
+    def __init__(self, *script: Any, dispatches: bool = True):
+        self.script, self.dispatches, self.calls = list(script), dispatches, []
+
+    @property
+    def messages(self) -> list[bytes]:
+        return [call['message'].content for call in self.calls]
+
+    def send(self, message, *, endpoint, credential, on_dispatch):
+        self.calls.append({'message': message, 'endpoint': endpoint, 'credential': credential})
+        entry = self.script.pop(0) if len(self.script) > 1 else self.script[0]
+        if callable(entry) and not isinstance(entry, type):
+            entry = entry(on_dispatch)
+        elif self.dispatches:
+            on_dispatch()
+        if isinstance(entry, BaseException):
+            raise entry
+        return entry
+
+
+def delivery(db, transport: Any, *, settings: ChannelSettings | None = None, credential: str | None = CREDENTIAL) -> Delivery:
+    return Delivery(db, channel=settings or channel(), credential=credential, transport=transport, automations=['local-runtime'])
+
+
+def run_due(sender: Delivery, *, seconds: float = 3600.0) -> dict[str, Any]:
+    return sender.run_due(RUNTIME, deadline=seconds, now=lambda: 0.0)
+
+
+def make_due(db) -> None:
+    """Move each waiting delivery to the present. The producer of the time is `Delivery.run_due`; the test does not wait for it."""
+    sql(db, "UPDATE notification_deliveries SET next_attempt_at=now()-interval '1 second' WHERE state='waiting'")
+
+
+NOTIFICATION_TABLES = ('notification_preferences', 'notification_sources', 'notification_events', 'notification_attention', 'notification_deliveries',
+                       'notification_attempts', 'notification_requests')
+
+
+def table_texts(db, *tables: str) -> dict[str, list[str]]:
+    """Each row of the named tables as sorted text."""
+    return {table: sorted(row['row'] for row in rows(db, f'SELECT t::text AS row FROM {table} t')) for table in tables}  # noqa: S608 - fixed table names
+
+
+CLOSE, SILENT = object(), object()
+
+
+@dataclass(frozen=True)
+class Drip:
+    """A reply that leaves one byte each `seconds`."""
+
+    text: bytes
+    seconds: float
+
+
+class StubSmtpServer:
+    """A mail server on 127.0.0.1 with one scripted reply for each step of a submission.
+
+    `replies` maps `greeting`, `EHLO`, `STARTTLS`, `AUTH`, `response` (each later authentication line), `MAIL`, `RCPT`, `DATA`,
+    `content` and `QUIT` to bytes, `Drip`, `CLOSE` or `SILENT`; a list gives one entry for each use. `lines` holds each command
+    line that arrived, and `contents` the bytes of each message.
+    """
+
+    def __init__(self, *, security: str = 'starttls', certificate: Path | None = None, extensions: tuple[bytes, ...] | None = None, **replies: Any):
+        self.security = security
+        self.context = None
+        if certificate is not None:
+            self.context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            self.context.load_cert_chain(certificate)
+        offered = extensions if extensions is not None else ((b'STARTTLS',) if security == 'starttls' else ()) + (b'AUTH PLAIN LOGIN',)
+        ehlo = b'250-stub\r\n' + b''.join(b'250-' + line + b'\r\n' for line in offered) + b'250 8BITMIME\r\n'
+        self.replies = {'greeting': b'220 stub\r\n', 'EHLO': ehlo, 'STARTTLS': b'220 go\r\n', 'AUTH': b'235 ok\r\n', 'response': b'235 ok\r\n',
+                        'MAIL': b'250 ok\r\n', 'RCPT': b'250 ok\r\n', 'DATA': b'354 go\r\n', 'content': b'250 queued as secret-queue\r\n',
+                        'QUIT': b'221 bye\r\n', **replies}
+        self.lines: list[bytes] = []
+        self.contents: list[bytes] = []
+        self.connections = 0
+        self._stopping = threading.Event()
+
+    def __enter__(self):
+        self._listener = socket.create_server(('127.0.0.1', 0))
+        self._listener.settimeout(0.1)
+        self.port = self._listener.getsockname()[1]
+        self._thread = threading.Thread(target=self._serve, daemon=True)
+        self._thread.start()
+        return self
+
+    def __exit__(self, *_):
+        self._stopping.set()
+        self._thread.join(5)
+        self._listener.close()
+
+    def endpoint(self, *, host: str = '127.0.0.1', timeout_seconds: int = 5) -> Endpoint:
+        return Endpoint(host, self.port, self.security, CHANNEL['username'], timeout_seconds)
+
+    @property
+    def commands(self) -> list[bytes]:
+        return [line.split()[0].upper() if line.split() else b'' for line in self.lines]
+
+    def _serve(self) -> None:
+        while not self._stopping.is_set():
+            try:
+                connection, _ = self._listener.accept()
+            except TimeoutError:
+                continue
+            self.connections += 1
+            connection.settimeout(20)
+            with contextlib.suppress(OSError, ssl.SSLError, EOFError):
+                self._talk(connection)
+            with contextlib.suppress(OSError):
+                connection.close()
+
+    def _answer(self, connection, step: str) -> None:
+        reply = self.replies[step]
+        if isinstance(reply, list):
+            reply = reply.pop(0) if len(reply) > 1 else reply[0]
+        if reply is CLOSE:
+            raise EOFError
+        if reply is SILENT:
+            self._stopping.wait(20)
+            raise EOFError
+        if isinstance(reply, Drip):
+            for index in range(len(reply.text)):
+                connection.sendall(reply.text[index:index + 1])
+                if self._stopping.wait(reply.seconds):
+                    raise EOFError
+        else:
+            connection.sendall(reply)
+
+    def _talk(self, connection) -> None:
+        if self.security == 'implicit_tls' and self.context:
+            connection = self.context.wrap_socket(connection, server_side=True)
+        stream = connection.makefile('rb')
+        self._answer(connection, 'greeting')
+        while line := stream.readline():
+            self.lines.append(line.rstrip(b'\r\n'))
+            command = self.commands[-1].decode('ascii', 'replace')
+            step = command if command in self.replies else 'response'
+            self._answer(connection, step)
+            if step == 'STARTTLS' and self.context:
+                connection = self.context.wrap_socket(connection, server_side=True)
+                stream = connection.makefile('rb')
+            elif step == 'DATA':
+                content = b''
+                while not content.endswith(b'\r\n.\r\n'):
+                    content += stream.readline() or self._end()
+                self.contents.append(content[:-3])
+                self._answer(connection, 'content')
+            elif step == 'QUIT':
+                return
+
+    @staticmethod
+    def _end() -> bytes:
+        raise EOFError
+
+
+def make_certificate(directory: Path, *, names: str = 'DNS:localhost,IP:127.0.0.1') -> Path:
+    """Make a self-signed certificate with its key in one file of a temporary directory, with the `openssl` program."""
+    directory.mkdir(parents=True, exist_ok=True)
+    config, key, certificate = directory / 'openssl.cnf', directory / 'key.pem', directory / 'certificate.pem'
+    config.write_text('[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=stub\n[ext]\n'
+                      f'subjectAltName={names}\nbasicConstraints=critical,CA:true\nkeyUsage=critical,digitalSignature,keyCertSign\n')
+    program = shutil.which('openssl')
+    assert program, 'the TLS cases need the openssl program'
+    subprocess.run([program, 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '30', '-config', str(config), '-keyout', str(key),
+                    '-out', str(certificate)], check=True, capture_output=True)
+    joined = directory / 'stub.pem'
+    joined.write_text(key.read_text() + certificate.read_text())
+    return joined
+
+
+def trusting(certificate: Path) -> ssl.SSLContext:
+    """A client context that trusts the certificate of the stub and checks the host name."""
+    return ssl.create_default_context(cafile=str(certificate))
