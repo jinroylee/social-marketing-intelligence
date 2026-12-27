@@ -82,7 +82,15 @@ def test_e101_the_monitoring_section_states_each_part_of_the_method():
                  '`snapshot_only`', '`coded-negative-share-shift-v1`', '`coded-negative-share-shift-live-page-v1`',
                  'The fixture transport has two cases (S24-D1):', '`max_output_tokens` 4,000', '`max_response_bytes` 200,000',
                  'A passed validation says that the output is complete and that its quotations are exact.', W02_SENTENCE,
-                 '[ADR 0029](adr/0029-jointly-coded-semantic-shift.md)'):
+                 '[ADR 0029](adr/0029-jointly-coded-semantic-shift.md)',
+                 # The validator checks, the input bound, the change and language rules, the statuses, the method limitations and the loss rule.
+                 '- `bounds` (`coding_output_bounds_invalid`)', '- `membership` (`coding_member_unknown`)',
+                 '- `coverage` (`coding_member_missing`, `coding_post_conflict`)', '- `spans` (`coding_span_invalid`)', 'The owner adds the check `baseline`',
+                 'Each window accepts at most 20 captures.', 'at most 131,072 UTF-8 bytes', '**Change rule, language rule and outcomes.**',
+                 'The change rule: let n and r be the negative and resolved counts', 'the pair does not obey the language rule',
+                 '- `transport_uncertain`: `model_transport_outcome_unknown`.', '- `invalid`: `model_output_invalid_or_unsupported`.',
+                 '- `stale`: `semantic_input_support_changed`.', 'the method limitations `provisional_automated_interpretation`, `semantic_entailment_not_verified`',
+                 'it permanently stores an empty judgment list and `support_purged` true'):
         assert fact in text, fact
 
 
@@ -101,12 +109,15 @@ def test_e101_the_named_lines_of_the_monitoring_contract_name_the_shift_method()
 def test_e101_each_document_states_the_sentence_of_its_row():
     for path, phrases in {
             DECISION: [DECISION_SENTENCE],
-            'docs/adr/0029-jointly-coded-semantic-shift.md': ['Joint blind coding', 'validator', 'language'],
+            'docs/adr/0029-jointly-coded-semantic-shift.md': ['- **Joint blind coding.**', '- **Model-coded language.**', '- **Deterministic validator.**',
+                                                               '- **Computed numbers.**', 'The tables store no text, quote, count, share or change value.'],
             'docs/adr/0020-bounded-semantic-positions-full-input-policy.md': ['[ADR 0029](0029-jointly-coded-semantic-shift.md)'],
             'docs/adr/0004-lightweight-monitoring-evidence.md': ['One provisional semantic shift method with a comparable baseline is implemented'],
             'docs/README.md': ['(adr/0029-jointly-coded-semantic-shift.md)'],
             'docs/evaluation.md': ['## Semantic shift evaluation case design', 'Korean', 'Japanese', 'English', 'Sarcasm', 'Negation',
-                                   'Off-topic'],
+                                   'Off-topic', 'with at least two posts for each code in each language', '- Mixed attitude:',
+                                   '- Equal language mixes, and unequal mixes on each side of the configured maximum difference.',
+                                   'The evaluation needs these human labels for each post', '**No named evaluation of the codes, the languages or the usefulness has run.**'],
             'docs/local-review.md': ['| `POST /api/v1/monitoring/assessments/semantic_shift` (MC8) |',
                                      '| `GET /monitoring/semantic-shift-assessments` |', '| `GET /monitoring/semantic-shift-assessments/{id}` |',
                                      '`GET /monitoring/semantic-shift-alerts/{id}`', '`M1_REASONS` (55 codes)', 'serves the 17 routes below',
@@ -184,7 +195,8 @@ def test_e148_the_checklist_section_maps_each_outcome_to_its_test():
 def test_e102_each_hit_states_the_installed_method_or_is_a_snapshot():
     hits = git('grep', '-n', '-i', '-e', 'semantic shift', '-e', 'sentiment shift', '--', '*.md', '*.json', '*.tmpl', ':!.scratch').splitlines()
     assert len(hits) > 40
-    stale = re.compile(r'(semantic|sentiment)[ -]shift[^.|]*\b(absent|future|not installed|not implemented)\b', re.I)
+    stale = re.compile(r'(semantic|sentiment)[ -]shift[^.|]*\b(absent|future|not installed|not implemented|planned|not available|not yet|deferred|'
+                       r'will be)\b', re.I)
     for hit in hits:
         path = hit.split(':', 1)[0]
         if path in SNAPSHOTS:
@@ -197,13 +209,57 @@ def test_e102_each_hit_states_the_installed_method_or_is_a_snapshot():
 # --- E103 ------------------------------------------------------------------------------------
 
 def test_e103_each_no_baseline_sentence_names_the_controversy_method():
-    for path in (MONITORING, 'docs/architecture.md', 'docs/user-guide.md', 'docs/local-review.md', 'docs/data-model.md', 'GLOSSARY.md',
-                 'docs/functional-requirements.md'):
-        found = [sentence for sentence in sentences(read(path))
+    whole = (MONITORING, 'docs/architecture.md', 'docs/user-guide.md', 'docs/local-review.md', 'docs/data-model.md', 'GLOSSARY.md',
+             'docs/functional-requirements.md')
+    # Of the other touched documents only the lines that S24 adds are the touched sections; an older ADR sentence names its own method.
+    added = ('docs/costs.md', 'docs/roadmap.md', 'docs/source-integrations.md', 'docs/evaluation.md',
+             *(str(path.relative_to(ROOT)) for name in ('0004-', '0020-', '0029-') for path in sorted((ROOT / 'docs/adr').glob(name + '*.md'))))
+    assert len(whole) + len(added) == 14
+    texts = {path: read(path) for path in whole}
+    texts.update({path: '\n'.join(line[1:] for line in git('diff', '-U0', BASE, '--', path).splitlines()
+                                   if line.startswith('+') and not line.startswith('+++')) for path in added})
+    assert all(texts[path] for path in added)
+    for path, text in texts.items():
+        found = [sentence for sentence in sentences(text)
                  if re.search(r'(has|keeps) (\*\*)?no baseline|never semantic shift', sentence, re.I)]
         for sentence in found:
             assert 'controversy' in sentence, (path, sentence)
     assert 'The controversy method has **no baseline**' in read(MONITORING)
+
+
+# --- E106 ------------------------------------------------------------------------------------
+
+# Each sentence with "every", "never" or "both" about an alert method, a notification or the model, by file and first 50 characters.
+# Each one holds with the four alert methods (volume, controversy, engagement, semantic shift). A new such sentence fails this test
+# until a person reads it against the four methods and adds it here.
+E106_SENTENCES = [
+    ('docs/monitoring.md', 'If the result meets both thresholds, the module sa'),
+    ('docs/local-review.md', 'MR2 `allowed_actions` offers `assess_semantic_shif'),
+    ('docs/local-review.md', 'A payload never sets a clock, an actor, a source r'),
+    ('docs/local-review.md', 'The server owns the actor, purpose, policy, method'),
+    ('docs/architecture.md', 'The [data model](data-model.md) contains every phy'),
+    ('docs/architecture.md', 'Every actual model input governs reopening, and th'),
+    ('docs/user-guide.md', 'It does not use the objective or model prose, or e'),
+    ('docs/user-guide.md', 'If distinct native posts meet both configured posi'),
+    ('docs/user-guide.md', '**Path/boundaries.** `SemanticShift` codes the pos'),
+    ('src/smi_monitoring/semantic/AGENTS.md', 'The model input (`context`) is identical for both '),
+]
+
+
+def test_e106_each_every_never_or_both_sentence_holds_with_four_methods():
+    files = (MONITORING, 'docs/local-review.md', 'docs/architecture.md', 'docs/user-guide.md', 'GLOSSARY.md', 'src/smi_monitoring/AGENTS.md',
+             'src/smi_monitoring/semantic/AGENTS.md', 'src/smi_monitoring/context/AGENTS.md')
+    found, counted = [], []
+    for path in files:
+        for sentence in re.split(r'(?<=[.!?])\s+', read(path)):
+            if not re.search(r'\b(every|never|both)\b', sentence, re.I):
+                continue
+            if re.search(r'\bmodel\b|alert method|alert owner|alert kind|notification', sentence, re.I):
+                found.append((path, sentence[:50]))
+            # No such sentence gives the alert methods or the alert kinds a count below four.
+            counted.extend(re.findall(r'\b(?:two|three) (?:alert )?(?:methods|alert owners|alert kinds)\b', sentence, re.I))
+    assert found == E106_SENTENCES
+    assert len(found) == 10 and counted == []
 
 
 # --- E104 ------------------------------------------------------------------------------------
@@ -300,6 +356,7 @@ def test_e133_the_shift_guidance_states_the_exact_string_rule():
 def test_e133_each_changed_guidance_names_s24():
     for path, phrase in {
             'src/smi_monitoring/AGENTS.md': 'The distinct `semantic/shift/` owner',
+            'src/smi_monitoring/semantic/AGENTS.md': 'S24 adds the sibling owner `shift/` (`SemanticShift`)',
             'src/smi_monitoring/context/AGENTS.md': 'S24 adds the third alert kind `semantic_shift`',
             'src/smi_monitoring/history/AGENTS.md': 'S24 adds the registered series `coded_negative_share`',
             'src/smi_review/AGENTS.md': 'S24 adds the semantic shift method to M1 and M2.',
