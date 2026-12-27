@@ -99,6 +99,23 @@ The P1 measurement and learning screen shows proposed plans, human notes and pac
 
 The [shared acceptance scenarios](implementation-spec.md#acceptance-scenarios) cover authority, eligibility, publication, recovery, costs and policy independently. The technical verification and the four quality dimensions below stay separate.
 
+## Semantic shift evaluation case design
+
+The [semantic shift method](monitoring.md#provisional-semantic-shift-with-a-baseline) (S24) codes the attitude of each post to the literal topic and gives a provisional language label. Its tests use simulated model output only. **No named evaluation of the codes, the languages or the usefulness has run.** No accuracy number exists. A later named evaluation (S32, S35) uses this case design.
+
+The cases are pairs of a baseline window and a detection window, with at most 20 captures in each window:
+
+- Posts in Korean, Japanese and English, and posts with two languages.
+- Each code: `negative`, `positive`, `neutral`, `ambiguous` and `unresolved`, with at least two posts for each code in each language.
+- Sarcasm: a favorable surface text with an unfavorable attitude.
+- Negation: for example "not bad" and "not good", and a double negation.
+- Mixed attitude: one post with a favorable and an unfavorable attitude to the topic.
+- Off-topic text: a post that names the topic word but is about another subject, and a post with no text basis.
+- Equal language mixes, and unequal mixes on each side of the configured maximum difference.
+- Pairs that cross the configured minimum change in each direction, pairs below it, and snapshots with no baseline.
+
+The evaluation needs these human labels for each post: the attitude code to the topic, the language, and the shortest exact quote that supports a `negative`, `positive` or `ambiguous` code. Two qualified reviewers label each post without the model output and without the window role. A third qualified reviewer adjudicates each difference. Japanese and Korean posts need reviewers who read the original language. The evaluation also needs a marketer judgment of the usefulness of each pair result. Record the agreement of the reviewers, the agreement of the model with the adjudicated labels, and the full denominators. A passed validator check is not a human label.
+
 ## Operational result-review packets
 
 `OperationalReviews` in [`smi_review.quality`](../src/smi_review/quality/__init__.py) supplies a small public Python contract to export, record and reopen a review. The contract applies to a saved generated current-KB recommendation, a bounded KB answer or a retained X semantic alert. [`tools/operational_quality.py`](../tools/operational_quality.py) gives the same local journey. The existing `local-marketer-review-v1` same-corpus records and `tools/pilot_evaluation.py` stay unchanged. An operational packet does not replace the procedure that records the manual answer before the assisted answer.

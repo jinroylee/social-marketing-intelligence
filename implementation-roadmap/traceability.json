@@ -378,7 +378,7 @@
   {
     "id": "FR-C03",
     "target": "Semantic anomalies including sentiment shifts/emerging controversies",
-    "foundation": "Partial target. Provisional sample product-quality positions installed, with no baseline/change claim. S19 added a live-page controversy method version. The product uses it from S20, under the W02 acceptance of 2026-12-02. Sentiment/semantic shift future.",
+    "foundation": "Partial target. Provisional sample product-quality positions of the controversy method installed, with no baseline/change claim. S19 added a live-page controversy method version. The product uses it from S20, under the W02 acceptance of 2026-12-02. S24 installs the provisional semantic shift method with a comparable baseline (coded-negative-share-shift-live-page-v1 in the product): one metered call codes the posts of both windows with no window role, an independent validator checks the output, and a deterministic comparison gives the coded negative shares and the change.",
     "capability_gap": "Live X windows state their saturation and receipt-time bounds truthfully and, under an accepted W02, produce honest live volume and controversy outcomes inside ADR 0023's one-page rule.",
     "ui_gap": "Method selector: semantic shift and controversy success; original evidence and uncertainty; R2-STREAM SVG recent windows, red latest, selected-window summary/evidence",
     "readiness_gap": "Actual live/provider or named human acceptance remains independent of build.",

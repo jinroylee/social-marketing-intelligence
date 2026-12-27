@@ -322,7 +322,7 @@ The installed assistant accepts free-form KB questions, as the sections below de
 
 Show the acknowledgment, the status and the completion notifications. Answers use published knowledge, not raw tool responses that the system fetched recently. Pauses at the spending ceiling and partial or failed ingestion are visible, independently of the approval state.
 
-The installed surfaces for bounded X volume alerts and provisional quality-controversy alerts (alerts about a possible public dispute about product quality) show the original window support, the method and model configuration, the history and the uncertainty. Bounded investigations of existing KB context are installed for both methods. Semantic shift and richer explanations stay future work. A graph explorer searches, filters and traverses permitted entities and relationships, with source details.
+The installed surfaces for bounded X volume alerts and provisional quality-controversy alerts (alerts about a possible public dispute about product quality) show the original window support, the method and model configuration, the history and the uncertainty. Bounded investigations of existing KB context are installed for these two methods. The provisional semantic shift alerts (S24) have the same surfaces and the same investigation. Richer explanations stay future work. A graph explorer searches, filters and traverses permitted entities and relationships, with source details.
 
 A pipeline and lineage view connects tasks, attempts, runs, failures, observations, transformations, KB publications and attributable cost information. The bounded graph, the task screen T1 with its event timeline and the task lineage inspector are installed. Broader exploration stays target behavior.
 
@@ -615,19 +615,19 @@ The later-question link (`/knowledge/questions`) opens the conversation screen, 
 
 ## Monitoring workspace and the M1 screen
 
-S20 replaces the topic, capture and assessment pages with the monitoring workspace M1. In M1, a marketer configures a topic, starts and pauses its periodic collection, and examines its windows, captures and assessments. M1 needs no campaign and no populated KB. The server serves the shell (`views.monitoring_shell`), and the client module `monitoring.mjs` mounts on `[data-monitoring]`. The form and command state is the pure reducer of `monitoring-form.mjs`, and `monitoring-display.mjs` renders each value in EN and KO. `smi_review.monitoring_reads.MonitoringReads` serves the 16 routes below. It calls only the public monitoring owners and holds no SQL.
+S20 replaces the topic, capture and assessment pages with the monitoring workspace M1. In M1, a marketer configures a topic, starts and pauses its periodic collection, and examines its windows, captures and assessments. M1 needs no campaign and no populated KB. The server serves the shell (`views.monitoring_shell`), and the client module `monitoring.mjs` mounts on `[data-monitoring]`. The form and command state is the pure reducer of `monitoring-form.mjs`, and `monitoring-display.mjs` renders each value in EN and KO. `smi_review.monitoring_reads.MonitoringReads` serves the 17 routes below. It calls only the public monitoring owners and holds no SQL.
 
 ### M1 reads
 
 | Route | Data |
 | --- | --- |
-| `GET /api/v1/monitoring/topics` (MR1) | At most 50 topics with the version, query, polling state and last collection of each topic. At most 50 source policies, the suggested settings, the method versions with their thresholds and `methods.engagement`, `model_ready`, `monitoring_operator`, `offline_route` and `campaign_required` (always `false`) |
+| `GET /api/v1/monitoring/topics` (MR1) | At most 50 topics with the version, query, polling state and last collection of each topic. At most 50 source policies, the suggested settings, the method versions with their thresholds, `methods.engagement` and `methods.semantic_shift`, `model_ready`, `monitoring_operator`, `offline_route` and `campaign_required` (always `false`) |
 | `GET /api/v1/monitoring/topics/{topic_key}` (MR2) | One topic: the current settings, the revisions (at most 100), the current policy, the methods, the polling state, the newest 100 activations, the newest 100 attempts, the attempt that blocks the next interval (`blocking_attempt`, also when it is older than the newest 100, or null), the last collection, the suggested end of the first interval and the activation blockers. `allowed_actions` holds each action that the operator can start now |
 | `GET /api/v1/monitoring/topics/{topic_key}/windows` (MR3) | One page of windows, newest end first, with the sample kind, the saturation, the receipt times and the baseline state. Query keys `cursor` and `limit` (1–100, default 25) |
 | `GET /api/v1/monitoring/topics/{topic_key}/captures` (MR4) | One page of retained captures. Query keys `cursor` and `limit` (1–100, default 25). Governed |
 | `GET /api/v1/monitoring/windows/{window_id}` (MR5) | One window and one page of its members. Query keys `cursor` and `limit` (1–100, default 25). Governed |
 | `GET /api/v1/monitoring/captures/{observation_id}` (MR6) | One capture. Governed |
-| `GET /api/v1/monitoring/assessments` (MR7) | One page of the history of one method. Query keys `method` (`volume`, `controversy` or `engagement`, required), `topic`, `cursor` and `limit` (1–50, default 25) |
+| `GET /api/v1/monitoring/assessments` (MR7) | One page of the history of one method. Query keys `method` (`volume`, `controversy` or `engagement`, required), `topic`, `cursor` and `limit` (1–50, default 25). S24 adds the `method` value `semantic_shift` |
 | `GET /api/v1/monitoring/assessments/{method}/{assessment_id}` (MR8) | One assessment with its windows, its numbers or positions, and the ten items of `result_statement`. Governed |
 | `GET /api/v1/monitoring/snapshots` (MR9) | The newest 50 snapshot investigations. The question and the market context are cut at 500 characters, and `truncated_fields` names each cut field |
 
@@ -638,6 +638,8 @@ A stored value that the reader cannot read is `{state: "unreadable", code: "moni
 A sentence that a producer stored does not go into a reply. The reply has a code, for example `uncertainty_volume_live_page`, and the client shows the catalog text of the code.
 
 MR1 and MR2 give `methods.engagement` with `version`, `definition` (the eleven fields of the definition, or null), `state` (`ready` or `unconfigured`) and `reason` (null or `engagement_definition_unconfigured`). MR2 `allowed_actions` offers `assess_engagement` after `assess_volume` only when `methods.engagement.state` is `ready` and the engagement owner accepts an assessment. MR8 of an engagement assessment gives `method_document`, `comparison` (or null) and the ten items of `result_statement`. The population item is `distinct_x_posts_in_age_band`, and the uncertainty item is `sample_not_population`. The freshness item gives the age basis: `measured`, or `receipt_upper_bound` for a live window. A live window has the label `young_age`.
+
+MR1 and MR2 give `methods.semantic_shift` with `version`, `definition` (the four fields of the definition, or null) and `model_ready`. With no shift owner it is `{version: "coded-negative-share-shift-live-page-v1", definition: null, model_ready: false}`. MR2 `allowed_actions` offers `assess_semantic_shift` only when the shift owner accepts an assessment: a definition, a ready model and both row limits. MR8 of a semantic shift assessment gives the shared keys and `status`, `reason`, `usable`, `support_purged`, `validation`, `judgments`, `judgment_count`, `judgments_truncated`, `coding`, `comparison`, `configuration`, `input_observation_ids`, `input_digest`, `generated_by`, `operation_id`, `usage` and `finished_at`. `method_document` is the method document of the [semantic shift method](monitoring.md#provisional-semantic-shift-with-a-baseline). A judgment has its window, code, language, span and governed excerpt. The population item is `distinct_x_posts_coded`, the time window item is `baseline_and_detection` or `detection_only`, the evidence item is `coded_counts` (or `counts_unavailable`), and the uncertainty item is `provisional_coding_not_public_opinion`. The read computes `coding` and `comparison` again from the stored judgments and the pinned definition. MR8 is governed with the frontier key `recent_x`.
 
 This local check needs a migrated database ([run the application](#run-the-application)) and no operator role:
 
@@ -661,6 +663,7 @@ Each command body has exactly `request_id` (a canonical lowercase UUID), `payloa
 | `POST /api/v1/monitoring/assessments/volume` (MC5) | `detection_window_id` and `baseline_window_id` (or null) | `assessed` or `duplicate` |
 | `POST /api/v1/monitoring/assessments/controversy` (MC6) | `window_id` | `assessed` or `duplicate` |
 | `POST /api/v1/monitoring/assessments/engagement` (MC7) | `detection_window_id` and `baseline_window_id` (or null) | `assessed` or `duplicate` |
+| `POST /api/v1/monitoring/assessments/semantic_shift` (MC8) | `detection_window_id` and `baseline_window_id` (or null) | `assessed` or `duplicate` |
 
 A receipt has exactly `status`, `topic_key`, `version`, `activation_id`, `window_id`, `assessment_id`, `alert_id` and `outcome`. It holds no query text and no source value.
 
@@ -671,20 +674,21 @@ A receipt has exactly `status`, `topic_key`, `version`, `activation_id`, `window
 - MC5 compares two saved windows and makes no source or model call. The [volume contract](monitoring.md#configured-quantitative-volume-assessments) gives the rules.
 - MC6 makes at most one model call for one window, method and configuration. When the model is not ready, MC6 writes no row.
 - MC7 compares the median likes of two saved windows at one post age and makes no source or model call. The owner request ID is `m1:engagement:` followed by the request ID. Without a `[monitoring.engagement]` table, MC7 answers 503 `engagement_definition_unconfigured` and writes no row. The [engagement contract](monitoring.md#matched-age-native-engagement) gives the rules.
+- MC8 assesses a provisional semantic shift of two saved windows, or a snapshot of the detection window when `baseline_window_id` is null. It makes at most one paid model call in the name of the operator, and no source call. The owner request ID is `m1:semantic_shift:` followed by the request ID. Without a `[monitoring.semantic_shift]` table, MC8 answers 503 `semantic_shift_definition_unconfigured` and writes no row. When the model is not ready, MC8 answers 503 with the model code and writes no row. A completed claim gives `assessed` with its outcome for each status. A database failure in the finalization gives 503 `unavailable` with no reason, and the claim stays `in_progress`. The [semantic shift contract](monitoring.md#provisional-semantic-shift-with-a-baseline) gives the rules.
 
 A payload never sets a clock, an actor, a source route, a policy, a method version, a threshold or a model. A refused command writes no row. No M1 command creates a task, a proposal, a campaign or a KB record.
 
-MC1, MC2, MC5, MC6 and MC7 keep their request ID. An exact replay gives `duplicate` with the saved values. MC3 is idempotent by `activation_id`, and MC4 by topic and window end; the server does not store their request ID.
+MC1, MC2, MC5, MC6, MC7 and MC8 keep their request ID. An exact replay gives `duplicate` with the saved values. MC3 is idempotent by `activation_id`, and MC4 by topic and window end; the server does not store their request ID.
 
 ### M1 reasons
 
-The `error.reason` of an M1 route is one code of `M1_REASONS` (54 codes) or null.
+The `error.reason` of an M1 route is one code of `M1_REASONS` (55 codes) or null.
 
 - 404 `not_found`: `monitoring_topic_not_found`, `monitoring_window_not_found`, `recent_x_observation_not_found`, `monitoring_assessment_not_found`, `monitoring_semantic_assessment_not_found`, `monitoring_poll_activation_not_found`.
 - 409 `conflict`, retry `new-human-request`: `monitoring_topic_version_conflict` (with `expected_head` and `current_head`), `monitoring_topic_request_conflict`, `monitoring_poll_activation_conflict`, `monitoring_poll_already_active`, `monitoring_poll_interval_attempted`, `detection_request_conflict`, `semantic_request_conflict`, `recent_x_capture_conflict`, `recent_x_collection_not_permitted`, `monitoring_topic_limit`, `monitoring_topic_revision_limit`, `monitoring_poll_activation_limit`, `monitoring_poll_occurrence_limit`, `recent_x_window_limit`, `recent_x_observation_limit`, `monitoring_assessment_limit`, `monitoring_detection_request_limit`, `monitoring_semantic_assessment_limit`, `monitoring_semantic_request_limit`.
 - 409 `conflict`, retry `operator-reconciliation`: `monitoring_state_unreadable`.
 - 400 `invalid_request`: `invalid_monitoring_request`, `invalid_monitoring_head`, `invalid_monitoring_topic_key`, `invalid_monitoring_topic`, `invalid_monitoring_topic_query`, `invalid_monitoring_topic_cadence_minutes`, `invalid_monitoring_topic_window_minutes`, `invalid_monitoring_topic_max_records`, `invalid_monitoring_topic_retention_hours`, `monitoring_source_policy_not_found`, `invalid_recent_x_window`, `invalid_recent_x_time`, `recent_x_timezone_required`, `monitoring_activation_confirmation_required`, `live_x_literal_query_required`, `live_x_recent_time_limit`, `live_x_request_byte_limit`, `invalid_monitoring_window_id`, `invalid_monitoring_cursor`.
-- 503 `configuration_required`: `monitoring_operator_required`, `recent_x_fixture_unavailable`, `volume_threshold_unconfigured`, `controversy_threshold_unconfigured`, `model_route_unavailable`, `model_credential_unavailable`, `model_transport_classification_mismatch`, `model_live_disabled`, `engagement_definition_unconfigured`.
+- 503 `configuration_required`: `monitoring_operator_required`, `recent_x_fixture_unavailable`, `volume_threshold_unconfigured`, `controversy_threshold_unconfigured`, `model_route_unavailable`, `model_credential_unavailable`, `model_transport_classification_mismatch`, `model_live_disabled`, `engagement_definition_unconfigured`, `semantic_shift_definition_unconfigured`.
 
 The listed codes map first. MC4 maps `recent_x_route_unavailable`, `invalid_recent_x_source_time` and each code that the offline file read raises to 503 `recent_x_fixture_unavailable`. Then another owner code that ends in `not_found` is 404 with reason null, and another code that starts with `invalid_` is 400 with reason null. Every other failure is 503 `unavailable` with reason null.
 
@@ -699,10 +703,13 @@ The listed codes map first. MC4 maps `recent_x_route_unavailable`, `invalid_rece
 | `GET /monitoring/assessments/{id}`, `GET /monitoring/semantic-assessments/{id}` | One assessment |
 | `GET /monitoring/engagement-assessments` | The history of the engagement method (MR7 with `method=engagement`). The query key `topic` filters it |
 | `GET /monitoring/engagement-assessments/{id}` | One engagement assessment (MR8): the outcome, the two windows and their samples (value, sample, missing, out of band and median age), the label, the limitations and the result statement. It has no investigation section |
+| `GET /monitoring/semantic-shift-assessments` | The history of the semantic shift method (MR7 with `method=semantic_shift`). The query key `topic` filters it |
+| `GET /monitoring/semantic-shift-assessments/{id}` | One semantic shift assessment (MR8), in this order: the provisional note, the outcome, the comparison (both shares, both denominators, the change and the direction), both samples with the language mix, the missing baseline text, the validation checks, each judgment with its window, code, language, span and governed excerpt, both windows, the limitations, the method, the usage with the cost link and the result statement. An assessment with an alert links to `/monitoring/semantic-shift-alerts/{alert_id}` |
 
-The nine addresses serve the shell for each ID. An unknown or malformed ID shows the not-found text, and a malformed ID starts no request. On these addresses, the query keys `window=<window_id>` and `assessment=<method>:<assessment_id>` select a value in the inspector.
+The eleven addresses serve the shell for each ID. An unknown or malformed ID shows the not-found text, and a malformed ID starts no request. On these addresses, the query keys `window=<window_id>` and `assessment=<method>:<assessment_id>` select a value in the inspector.
 
 - **Sample text.** Each window shows its sample kind (synthetic sample or live page), its saturation, its receipt time as "not later than", its declared coverage and that market coverage is unknown. A count of a saturated window shows as "at least N", also the increase, the ratio and each position count.
+- **Semantic shift form.** The topic view offers the shift form only when MR2 offers `assess_semantic_shift`. The form has a detection window and a baseline window (or no baseline). It says that a submit starts one paid model call in the name of the operator, and that no baseline gives a snapshot only. With no definition the panel shows only the configuration text and no form control. With a definition and no ready model it shows the configuration text and no button. Each language count and each judgment language has a note that the language is a provisional model label.
 - **Periodic collection.** The panel shows one state: not activated, paused, reactivation required, interval blocked, stalled or active. For each state it shows the steps that the operator can do. It shows at most the newest 100 attempts; the saved identity of an older attempt still stops a second dispatch of its topic and end.
 - **Confirmation.** An activation needs a second step that shows the topic version and the end of the first interval. Escape closes it and sends nothing.
 - **Unknown result.** When a response is lost, the screen keeps the request and offers to check the result or to send the same request again. It never sends a command again by itself.
@@ -734,7 +741,7 @@ S21 adds one governed read and one panel to the topic view of M1. No route is re
 | --- | --- |
 | `GET /api/v1/monitoring/topics/{topic_key}/history` (MR10) | One page of intervals of one topic, newest first, with one metric. `metrics` lists the metrics, `latest_window_id` names the newest window of the topic, and `loaded_from` and `loaded_to` give the range of the page. Governed |
 
-The query keys are `metric` (default `posts`), `from` and `to` (times with a UTC offset, `from` earlier than `to`), `cursor` and `limit` (1–50, default 12). Each key occurs at most one time. A key or a value that is not valid gives 400 `invalid_request`. A cursor that is no longer valid gives the reason `invalid_monitoring_cursor`. `M1_REASONS` stays at 54 codes. The read needs no operator role, and it writes no row of its own.
+The query keys are `metric` (default `posts`), `from` and `to` (times with a UTC offset, `from` earlier than `to`), `cursor` and `limit` (1–50, default 12). Each key occurs at most one time. A key or a value that is not valid gives 400 `invalid_request`. A cursor that is no longer valid gives the reason `invalid_monitoring_cursor`. `M1_REASONS` stays at 55 codes. The read needs no operator role, and it writes no row of its own.
 
 This local check needs a migrated database and the topic `cushion`:
 
@@ -756,13 +763,13 @@ The state is the pure reducer of `monitoring-history.mjs`. `tests/client/monitor
 
 ## Alert investigation and promotion (M2)
 
-S22 adds the views M2 to the monitoring shell. In M2, a marketer investigates a retained alert with the existing KB only, and a monitoring operator promotes selected captures of a window into the KB through normal ingestion. The five addresses below serve the shell (`views.monitoring_shell`), and the client module `investigation.mjs` shows the four views in it. The selection and command state is the pure reducer of `investigation-form.mjs`, and `investigation-display.mjs` renders each value in EN and KO. `smi_review.investigation_reads.InvestigationReads` serves the six routes below. It calls only `RecentMonitoring`, `AlertInvestigations`, `MonitoringPromotion` and the validity ports of ingestion and knowledge, and it holds no SQL.
+S22 adds the views M2 to the monitoring shell. In M2, a marketer investigates a retained alert with the existing KB only, and a monitoring operator promotes selected captures of a window into the KB through normal ingestion. The six addresses below serve the shell (`views.monitoring_shell`), and the client module `investigation.mjs` shows the four views in it. The selection and command state is the pure reducer of `investigation-form.mjs`, and `investigation-display.mjs` renders each value in EN and KO. `smi_review.investigation_reads.InvestigationReads` serves the six routes below. It calls only `RecentMonitoring`, `AlertInvestigations`, `MonitoringPromotion` and the validity ports of ingestion and knowledge, and it holds no SQL.
 
 ### M2 reads
 
 | Route | Data |
 | --- | --- |
-| `GET /api/v1/monitoring/alerts/{method}/{alert_id}/investigations` (IR1) | The alert summary and one page of the saved investigations of the alert, newest first. `method` is `volume` or `controversy`. Query keys `cursor` and `limit` (1–50, default 25). Governed |
+| `GET /api/v1/monitoring/alerts/{method}/{alert_id}/investigations` (IR1) | The alert summary and one page of the saved investigations of the alert, newest first. `method` is `volume`, `controversy` or `semantic_shift`. Query keys `cursor` and `limit` (1–50, default 25). Governed |
 | `GET /api/v1/monitoring/alert-investigations/{investigation_id}` (IR2) | One investigation: the alert summary, the original window and capture IDs, the explanation state, the explanation, the gaps and the pinned KB result with its members, support, assertions, metrics and claims. Query key `synthetic` (`true` or `false`, default `false`). Governed |
 | `GET /api/v1/monitoring/windows/{window_id}/promotions` (IR3) | One page of the saved promotions of one window, newest first. Query keys `cursor` and `limit` (1–50, default 25). Governed |
 | `GET /api/v1/monitoring/promotions/{promotion_id}` (IR4) | One promotion: its status and one item for each selected capture, in the selection order. Source-free |
@@ -813,18 +820,18 @@ The `error.reason` of an M2 route is one code of `M2_REASONS` (17 codes) or null
 - 400 `invalid_request`: `invalid_monitoring_request`, `invalid_monitoring_cursor`, `invalid_promotion_selection`.
 - 503 `configuration_required`: `monitoring_operator_required`.
 
-A malformed path ID gives 404 with the not-found reason of the record, and a method other than `volume` and `controversy` gives 404 `monitoring_alert_not_found`. A wrong payload shape or type gives `invalid_monitoring_request`. A selection of 0 or more than 20 IDs, a repeated ID or an ID that is not canonical gives `invalid_promotion_selection`. The listed codes map first. Then another owner code that ends in `not_found` is 404 with reason null, and another code that starts with `invalid_` is 400 with reason null. A database failure of a read is 503 with reason null. A database failure of a command is 503 with the retry kind `unknown-external-response`, because the command can have written.
+A malformed path ID gives 404 with the not-found reason of the record, and a method other than `volume`, `controversy` and `semantic_shift` gives 404 `monitoring_alert_not_found`. An unknown semantic shift alert gives 404 `monitoring_semantic_alert_not_found`. A wrong payload shape or type gives `invalid_monitoring_request`. A selection of 0 or more than 20 IDs, a repeated ID or an ID that is not canonical gives `invalid_promotion_selection`. The listed codes map first. Then another owner code that ends in `not_found` is 404 with reason null, and another code that starts with `invalid_` is 400 with reason null. A database failure of a read is 503 with reason null. A database failure of a command is 503 with the retry kind `unknown-external-response`, because the command can have written.
 
 ### M2 screen
 
 | Address | View |
 | --- | --- |
 | `GET /monitoring/windows/{id}` | Window view: one MR5 page with a checkbox for each promotable capture, the list **Selected captures**, the promote control and one IR3 page |
-| `GET /monitoring/alerts/{id}`, `GET /monitoring/semantic-alerts/{id}` | Alert view of a volume or a controversy alert: IR1, the MR8 assessment of the alert, the investigate control and one IR1 page of saved investigations |
+| `GET /monitoring/alerts/{id}`, `GET /monitoring/semantic-alerts/{id}`, `GET /monitoring/semantic-shift-alerts/{id}` | Alert view of a volume, a controversy or a semantic shift alert: IR1, the MR8 assessment of the alert, the investigate control and one IR1 page of saved investigations |
 | `GET /monitoring/alert-investigations/{id}` | Investigation view: IR2 and the MR8 assessment of the alert, in the separate sections **Original alert**, **Recent monitoring evidence**, **Existing knowledge** and **Derived explanation** |
 | `GET /monitoring/promotions/{id}` | Promotion view: IR4 |
 
-The five addresses serve the shell for each ID. An unknown or malformed ID shows the not-found text, and a malformed ID starts no read. The S20 query keys `window=<window_id>` and `assessment=<method>:<assessment_id>` select a value in the inspector on these addresses. In the inspector, a window has the link **Select captures for promotion** to the window view, and an alert has the link **Investigate with existing knowledge** to the alert view. Both links open in the shell with no page load.
+The six addresses serve the shell for each ID. An unknown or malformed ID shows the not-found text, and a malformed ID starts no read. The S20 query keys `window=<window_id>` and `assessment=<method>:<assessment_id>` select a value in the inspector on these addresses. In the inspector, a window has the link **Select captures for promotion** to the window view, and an alert has the link **Investigate with existing knowledge** to the alert view. Both links open in the shell with no page load.
 
 - **Selection.** Nothing is selected at the start. The operator selects at most 20 captures, also across MR5 pages, and **Selected captures** lists them in the selection order. When an applied page shows a selected capture as not promotable, the capture leaves the selection, and the screen names it.
 - **Synthetic input.** The investigation view sends `synthetic=true` only when its address has exactly one `include_synthetic=yes`. The other views ignore the parameter. On `synthetic_evidence_excluded`, the view shows the reason and a link with the parameter.
@@ -899,7 +906,7 @@ The topic view of M1 links to `/monitoring/semantic-assessments`, independently 
 
 The payload of MC6 is only `window_id`. The current server actor, topic, threshold, model and rates, policy, tools and research authority cannot come from a command body. When the threshold or the model is not configured, the screen shows a configuration text in place of the form. A read reopens the policy-aware history and makes no model or collection request. Identical retries and new requests for the same configured window never cause a reissue. This is also true after a lost response or a failed final alert commit.
 
-The page labels all positions as **provisional automated interpretations**. It shows exact source spans with the original governed excerpts. Without a baseline, it records `change_status=not_assessed`. It separates a possible controversy from a quantitative measurement and from an independently verified sentiment (the positive or negative opinion in a text). Labels and quotations do not show semantic entailment, and they do not show Japanese-original or human usefulness.
+The page labels all positions as **provisional automated interpretations**. It shows exact source spans with the original governed excerpts. The controversy method has no baseline, so it records `change_status=not_assessed`. It separates a possible controversy from a quantitative measurement and from an independently verified sentiment (the positive or negative opinion in a text). Labels and quotations do not show semantic entailment, and they do not show Japanese-original or human usefulness.
 
 The original configuration, collection bounds, source times, incomplete or unknown market coverage, unresolved inputs and all method limitations stay available for inspection. The page never hides a missing comparison behind a change claim.
 
@@ -907,13 +914,15 @@ If any actual input is lost, also unresolved text, the public reader withholds a
 
 These local operations do not submit research or tasks, create campaigns, expand topics or promote recent evidence into the KB.
 
+The separate semantic shift method (S24) has its own M1 addresses `/monitoring/semantic-shift-assessments` and `/monitoring/semantic-shift-assessments/{id}`, its command MC8, the action `assess_semantic_shift` and its M2 alert view `/monitoring/semantic-shift-alerts/{id}`. `/inbox` lists its notifications after the engagement notifications, with the label "Semantic shift X alert". See [M1](#monitoring-workspace-and-the-m1-screen) and the [semantic shift contract](monitoring.md#provisional-semantic-shift-with-a-baseline).
+
 ## Existing-KB alert investigations
 
-The [M2](#alert-investigation-and-promotion-m2) alert view of a volume alert and of a controversy alert has the action **Save existing knowledge investigation** (IC1). The server uses the frozen topic wording of the alert for one bounded literal query of committed permitted publications. This local read needs no enrichment approval and no operator role. The payload has only `include_synthetic`. A body cannot set the query, topic, actor, campaign, enrichment or model, and the same-origin, Host and CSRF checks apply.
+The [M2](#alert-investigation-and-promotion-m2) alert view of a volume alert, of a controversy alert and of a semantic shift alert has the action **Save existing knowledge investigation** (IC1). The server uses the frozen topic wording of the alert for one bounded literal query of committed permitted publications. This local read needs no enrichment approval and no operator role. The payload has only `include_synthetic`. A body cannot set the query, topic, actor, campaign, enrichment or model, and the same-origin, Host and CSRF checks apply.
 
 | Route | Behavior |
 | --- | --- |
-| `GET /monitoring/alerts/{id}`, `GET /monitoring/semantic-alerts/{id}` | The alert view with the saved investigations of the alert (IR1) and the investigate control (IC1) |
+| `GET /monitoring/alerts/{id}`, `GET /monitoring/semantic-alerts/{id}`, `GET /monitoring/semantic-shift-alerts/{id}` | The alert view with the saved investigations of the alert (IR1) and the investigate control (IC1) |
 | `GET /monitoring/alert-investigations/{id}` | Reopen one investigation after a restart (IR2). Explicit synthetic KB visibility needs `?include_synthetic=yes` |
 
 The investigation view separates **Original alert**, **Recent monitoring evidence**, **Existing knowledge** and **Derived explanation**. It shows the original window, capture and source dates, the acquisition, publication and query coverage, the exact memberships, the uncertainty and the gaps. Literal matches do not show causation or entity equivalence. New publications affect only new investigations.

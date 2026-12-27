@@ -146,7 +146,19 @@ A recent source observation for timely monitoring and anomaly detection. It can 
 A recorded comparison of market activity within explicit observation and baseline windows. A baseline window is the earlier period that the assessment compares against. The comparison uses a configured quantitative method and stated comparability and coverage limits. An inadequate or unavailable baseline is a limitation, not evidence of change.
 
 **Semantic monitoring assessment**:
-A provisional automated interpretation of meaning or positions (the opinions that authors state) in an explicit sample of recent evidence. It keeps its method, actual inputs, uncertainty and comparison limits. A possible controversy signal does not show verified sentiment (the positive or negative attitude of authors), a shared disputed claim or change over time.
+A provisional automated interpretation of meaning or positions (the opinions that authors state) in an explicit sample of recent evidence. Two semantic methods exist: the quality-controversy method codes the positions in one window, and the semantic shift method codes the attitude of the posts of a detection window and of a comparable baseline window. Each assessment keeps its method, actual inputs, uncertainty and comparison limits. A possible controversy signal has no baseline, and it does not show verified sentiment (the positive or negative attitude of authors), a shared disputed claim or change over time. A possible semantic shift is a provisional change in a coded sample, not verified public opinion.
+
+**Resolved post**:
+A post that the semantic shift method coded as `negative`, `positive` or `neutral`. An `ambiguous` or `unresolved` post is coded but not resolved. Captures of one native post count as one post.
+
+**Coded negative share**:
+The percent of `negative` posts among the resolved posts of one window: 100 × negative / resolved, or no value when no post is resolved. It is a provisional value from model codes in a bounded sample. It is not public opinion or market sentiment.
+
+**Language mix**:
+The count of each provisional language label (`ko`, `ja`, `en`, `other`, `undetermined`) among the coded posts of one window. A pair of windows with a language mix difference above the configured maximum is not assessable for a semantic shift.
+
+**Semantic snapshot**:
+A semantic shift assessment of a detection window with no baseline window. It gives the codes and counts of one window, and it assesses no change.
 
 **Anomaly alert**:
 A retained notification of a significant quantitative or semantic anomaly, with its evidence, comparison context, method and uncertainty. The alert alone does not authorize more external research or campaign creation.
