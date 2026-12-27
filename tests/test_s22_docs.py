@@ -244,6 +244,11 @@ S24_SEMANTIC_AGENTS_PARAGRAPH = (
     '`window_limitations` of `method.py` and `model_refusal` and `refusal_status` of `store.py` and copies none; it uses the controversy sets '
     '`CONTROVERSY_STATUSES` and `CONTROVERSY_REASONS`, and its two version literals are `SHIFT_METHOD_VERSION` and `SHIFT_LIVE_PAGE_VERSION` in '
     '`codes.py`. This owner keeps its method, tables, rows and model input unchanged. Read [the shift guidance](shift/AGENTS.md).\n')
+# The S24 amendment of `docs/adr/0021-pinned-local-alert-context.md` (S24-D8, T23): the file equals the S22 base without it.
+S24_ADR_0021_AMENDMENT = (
+    '\nAmendment (S24, semantic shift): S24 adds the third retained alert method. An alert investigation now composes one of three '
+    'retained alert methods: volume, controversy and semantic shift. A semantic shift alert uses the same bounded literal query, the same '
+    'pinned dependencies and the same lifecycle rules. See [ADR 0029](0029-jointly-coded-semantic-shift.md).\n')
 # The two texts that S27 changes in the row `runtime.maintenance` of the same document (I1), in the same form.
 S27_DEVELOPMENT_CHANGES = (('Each of the four maintenance stages has', 'Each of the three maintenance stages has'),
                            ('up to 4 × `max_items` items', 'up to 3 × `max_items` items'))
@@ -271,9 +276,12 @@ def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
         assert sibling.is_symlink() and str(sibling.readlink()) == 'AGENTS.md', path
     for name in ('recent_views', 'alert_views', 'semantic_views', 'context_views'):
         assert name not in read('src/smi_review/AGENTS.md'), name
-    pinned = ('docs/adr/0021-pinned-local-alert-context.md', 'docs/adr/0022-promoted-source-lifecycle-inheritance.md',
-              'src/smi_monitoring/recent/AGENTS.md', 'src/smi_monitoring/alerts/AGENTS.md')
+    pinned = ('docs/adr/0022-promoted-source-lifecycle-inheritance.md', 'src/smi_monitoring/recent/AGENTS.md', 'src/smi_monitoring/alerts/AGENTS.md')
     assert git('diff', '--name-only', BASE, '--', *pinned) == ''
+    # S24-D8: docs/adr/0021-pinned-local-alert-context.md stays pinned. Only the one S24 amendment may differ.
+    adr = read('docs/adr/0021-pinned-local-alert-context.md')
+    assert adr.count(S24_ADR_0021_AMENDMENT) == 1
+    assert adr.replace(S24_ADR_0021_AMENDMENT, '') == git('show', f'{BASE}:docs/adr/0021-pinned-local-alert-context.md')
     # S24-D6: src/smi_monitoring/semantic/AGENTS.md stays pinned. Only the one S24 paragraph may differ.
     semantic = read('src/smi_monitoring/semantic/AGENTS.md')
     assert semantic.count(S24_SEMANTIC_AGENTS_PARAGRAPH) == 1
