@@ -128,8 +128,10 @@ def test_e101_each_document_states_the_sentence_of_its_row():
 
 
 def test_e101_the_development_guide_keeps_the_fixture_route_sentence():
-    # AC16: `docs/development.md` keeps the sentence that semantic detection is not available for the fixture route.
-    assert git('diff', BASE, '--', 'docs/development.md') == ''
+    # AC16: `docs/development.md` keeps the sentence that semantic detection is not available for the fixture route. S24-D6 adds only the
+    # `semantic_shift` insertion of the `monitoring` row; tests/test_s22_docs.py compares the rest with the S22 base.
+    assert read('docs/development.md').count('Semantic detection is not available for this fixture route.') == 1
+    assert '`invalid_semantic_shift_definition`. Without `semantic_shift`, the configuration digest does not change.' in read('docs/development.md')
 
 
 def test_e148_the_trace_notes_stay_and_the_s24_note_names_the_snapshots():
