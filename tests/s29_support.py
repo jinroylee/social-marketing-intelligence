@@ -26,7 +26,7 @@ from smi_monitoring.semantic.shift import LIVE_PAGE as SHIFT_LIVE
 from smi_review import ReviewApp
 from smi_tasks import AcquisitionTasks, CompletionInbox, OfflineTaskWorker
 from live_x_support import BASELINE_END, DETECTION_END, posts_in, save_live_window
-from s20_support import M1, live_topic
+from s20_support import M1, copy_rows, live_topic
 from s23_support import D as ENGAGEMENT_D
 from s23_support import Engagement
 from s24_support import D as SHIFT_D
@@ -320,3 +320,37 @@ def owner_results(case: Case) -> dict[str, Any]:
     # The worker computes this digest over random row IDs, so its value has no stable form; the key and the 64 characters stay.
     text = re.sub(r'("support_digest": ")[0-9a-f]{64}"', r'\1<64 hex characters>"', json.dumps(result, ensure_ascii=False))
     return json.loads(case.stable(text))
+
+
+ALERT_TABLES = {'volume': ('monitoring_alerts', 'monitoring_volume_assessments'), 'controversy': ('monitoring_semantic_alerts', 'monitoring_semantic_assessments'),
+                'engagement': ('monitoring_engagement_alerts', 'monitoring_engagement_assessments'),
+                'semantic_shift': ('monitoring_semantic_shift_alerts', 'monitoring_semantic_shift_assessments')}
+EVENT_TABLES = {'task_completion': 'task_completion_events', **{kind: tables[0] for kind, tables in ALERT_TABLES.items()}}
+EVENT_IDS = {kind: 'id' if kind == 'task_completion' else 'notification_id' for kind in OWNER_KINDS}
+
+
+def owners_of(app: ReviewApp) -> dict[str, Any]:
+    """The five event owners of an application in the order of the definition list."""
+    return {'task_completion': app.inbox, 'volume': app.alerts, 'controversy': app.semantic_alerts, 'engagement': app.engagement_alerts,
+            'semantic_shift': app.semantic_shift}
+
+
+def seed_completions(db, count: int, *, first: datetime, step: timedelta = timedelta(minutes=1)) -> None:
+    """Copy one finished task `count` times with one completion event each, `step` apart from `first`.
+
+    The producer of the copied rows is `OfflineTaskWorker`; the copies are made by this statement.
+    """
+    copy_rows(db, 'acquisition_tasks', count, "jsonb_build_object('id',gen_random_uuid(),'request_id','s29-'||gen_random_uuid()::text)", where='outcome IS NOT NULL')
+    sql(db, 'INSERT INTO task_completion_events(task_id,created_at) SELECT id,%s::timestamptz+(row_number() OVER (ORDER BY id)-1)*%s '
+            'FROM acquisition_tasks t WHERE outcome IS NOT NULL AND NOT EXISTS (SELECT 1 FROM task_completion_events e WHERE e.task_id=t.id)', first, step)
+
+
+def seed_alerts(db, kind: str, count: int, *, first: datetime, step: timedelta = timedelta(minutes=1)) -> None:
+    """Copy one saved alert and its assessment `count` times, `step` apart from `first`. The producer of the copied rows is the alert owner."""
+    alerts, assessments = ALERT_TABLES[kind]
+    keys = {'volume': "'pair_digest',gen_random_uuid()::text", 'controversy': "'assessment_digest',gen_random_uuid()::text,'operation_id',NULL",
+            'engagement': "'pair_digest',gen_random_uuid()::text", 'semantic_shift': "'assessment_digest',gen_random_uuid()::text,'operation_id',NULL"}
+    known = {row['id'] for row in rows(db, f'SELECT id::text AS id FROM {assessments}')}  # noqa: S608 - fixed table names
+    copy_rows(db, assessments, count, f"jsonb_build_object('id',gen_random_uuid(),{keys[kind]})", where=f'id IN (SELECT assessment_id FROM {alerts})')  # noqa: S608
+    sql(db, f'INSERT INTO {alerts}(id,assessment_id,notification_id,created_at) SELECT gen_random_uuid(),id,gen_random_uuid(),'  # noqa: S608
+            f'%s::timestamptz+(row_number() OVER (ORDER BY id)-1)*%s FROM {assessments} WHERE NOT id::text=ANY(%s)', first, step, list(known))
