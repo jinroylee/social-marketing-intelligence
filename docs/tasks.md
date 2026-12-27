@@ -957,6 +957,8 @@ The trusted `LiveDiscoveryConfig.profile_api_key` supplies the distinct profile 
 
 The separate `smi-runtime` process (owner [`smi_runtime`](../src/smi_runtime/AGENTS.md)) executes admitted tasks without a manual command for each task. It reads eligible work through `AcquisitionTasks.runnable(actor, cursor, limit)` and calls the existing `OfflineTaskWorker.run_one` for each returned ID. The task owner keeps its admission, scope, locks and SQL. The runtime never changes a task origin, broadens a saved scope or revives terminal work.
 
+Each tick runs the enabled components in the order of `smi_runtime.codes.COMPONENTS`: `schedule`, `tasks`, `polling`, `volume`, `engagement`, `maintenance`. This section describes the `tasks` component. The [monitoring contract](monitoring.md#gated-periodic-live-recent-x) describes `polling`, `volume` and `engagement`.
+
 `runnable` needs an automation actor that `TaskAuthority.runtime_automations` names. The installed workspace check comes first: an actor of another workspace gets `workspace_access_denied` and no task ID. Otherwise the refusal is `runtime_actor_required`. `limit` is 1–100, and other values give `invalid_runnable_limit`. A malformed cursor gives `invalid_runnable_cursor`. The result is `{"tasks": [{"task_id", "disposition"}], "cursor", "next_not_before"}`, in `(submitted_at, id)` order, strictly after the cursor. The cursor holds both values, so tasks with equal submission times come back once each, in ID order. `limit` counts eligible tasks only. Excluded tasks never fill the page or hide a later task. The read changes no row and no `recovery_count`.
 
 | Disposition | Condition |

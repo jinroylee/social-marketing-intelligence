@@ -476,6 +476,7 @@ STATIC_FILES = {
     'client/monitoring-history.mjs', 'client/monitoring-history-view.mjs', 'client/monitoring-history-display.mjs',
     'client/spending.mjs', 'client/spending-form.mjs', 'client/spending-display.mjs',
     'client/learning.mjs', 'client/learning-form.mjs', 'client/learning-display.mjs',
+    'client/investigation-form.mjs', 'client/investigation.mjs', 'client/investigation-display.mjs',
 }
 
 

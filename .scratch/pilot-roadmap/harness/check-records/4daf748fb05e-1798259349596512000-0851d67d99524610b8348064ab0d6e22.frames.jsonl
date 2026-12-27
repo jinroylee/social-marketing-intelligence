@@ -1,0 +1,19 @@
+{"offset": 0, "kind": "start", "stage": "guard"}
+{"offset": 85, "kind": "end", "stage": "guard", "exit_code": 0}
+{"offset": 85, "kind": "start", "stage": "lint"}
+{"offset": 104, "kind": "end", "stage": "lint", "exit_code": 0}
+{"offset": 104, "kind": "start", "stage": "types"}
+{"offset": 182, "kind": "end", "stage": "types", "exit_code": 0}
+{"offset": 182, "kind": "start", "stage": "imports"}
+{"offset": 1721, "kind": "end", "stage": "imports", "exit_code": 0}
+{"offset": 1721, "kind": "start", "stage": "docs"}
+{"offset": 1829, "kind": "end", "stage": "docs", "exit_code": 0}
+{"offset": 1829, "kind": "start", "stage": "client_catalog"}
+{"offset": 1898, "kind": "end", "stage": "client_catalog", "exit_code": 0}
+{"offset": 1898, "kind": "start", "stage": "node"}
+{"offset": 109757, "kind": "end", "stage": "node", "exit_code": 0}
+{"offset": 109757, "kind": "start", "stage": "database"}
+{"offset": 109757, "kind": "end", "stage": "database", "exit_code": 0}
+{"offset": 109757, "kind": "start", "stage": "python"}
+{"offset": 121400, "kind": "end", "stage": "python", "exit_code": 1}
+{"offset": 121400, "kind": "finish", "exit_code": 1}

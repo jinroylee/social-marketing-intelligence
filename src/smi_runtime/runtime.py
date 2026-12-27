@@ -1,7 +1,7 @@
 """Bounded local runtime: one process, one main loop and a bounded task thread pool.
 
 ``LocalRuntime`` composes public owners only: the schedule tick, task eligibility
-and the worker's ``run_one``, recent polling, volume detection and the existing
+and the worker's ``run_one``, recent polling, volume detection, engagement assessment and the existing
 expire/reconcile/reconcile-knowledge operations, the latter for datasets and for task-built runs. Owners keep their locks and SQL;
 the runtime records only source-free heartbeats, component states and maintenance
 counts. Each tick runs the enabled components in a fixed order and starts nothing
@@ -40,10 +40,12 @@ CALL_RULES = {
     'tasks.run_one': ITEM,                   # AC5 item
     'polling.run_due': COUNTS,               # AC5 (S09-R2-C1)
     'polling.next_due': NO_COUNT,            # no contract count rule
-    'polling.collected_windows': NO_COUNT,   # no contract count rule (volume candidate read)
-    'recent.read_topic': NO_COUNT,           # no contract count rule (volume candidate read)
+    'polling.collected_windows': NO_COUNT,   # no contract count rule (volume and engagement candidate read)
+    'recent.read_topic': NO_COUNT,           # no contract count rule (volume and engagement candidate read)
     'alerts.requested': NO_COUNT,            # no contract count rule (volume candidate read)
     'alerts.detect': ITEM,                   # AC5 item, AC8
+    'engagement.requested': NO_COUNT,        # S23 AC8: no contract count rule (engagement candidate read)
+    'engagement.assess': ITEM,               # S23 AC8 item (G24)
     'store.last_maintenance': NO_COUNT,      # no contract count rule (record read)
     'maintenance.lock': NO_COUNT,            # no contract count rule (lock)
     'evidence.expire': COUNTS,               # AC5 maintenance stage (S09-R1-C4)
@@ -55,6 +57,8 @@ CALL_RULES = {
 }
 _ITEM_FAILED = object()
 VOLUME_PAGE = 1000
+# S23 AC8: the engagement step pairs windows only for a stored cadence that is an integer 1 to 1,440 minutes.
+CADENCE_LIMITS = (1, 1440)
 _LOCAL_FAILURES = (psycopg.OperationalError, OSError)
 
 
@@ -66,6 +70,12 @@ def _utc(value: datetime) -> datetime:
 
 def _iso(value):
     return value.astimezone(timezone.utc).isoformat() if value else None
+
+
+def _cadence(document):
+    """Return the stored cadence in minutes of a topic revision document, or None when it is not an integer 1 to 1,440."""
+    value = document.get('cadence_minutes') if isinstance(document, dict) else None
+    return value if type(value) is int and CADENCE_LIMITS[0] <= value <= CADENCE_LIMITS[1] else None
 
 
 def _earliest(*values):
@@ -103,13 +113,14 @@ class LocalRuntime:
     def __init__(self, db, workspace_id: str, settings: RuntimeSettings, *, interval_seconds: int, configuration_digest: str,
                  tasks, worker_factory: Callable[[], object] | None = None, schedule=None, polling=None, recent=None, alerts=None,
                  evidence=None, knowledge=None, evidence_sets=None, clock: Callable[[], datetime] | None = None,
-                 monotonic: Callable[[], float] | None = None):
+                 monotonic: Callable[[], float] | None = None, engagement=None):
         if not isinstance(settings, RuntimeSettings) or type(interval_seconds) is not int or not 1 <= interval_seconds <= 3600:
             raise EvidenceError(codes.INVALID_TICK_BOUNDS)
         self.db, self.workspace_id, self.settings = db, workspace_id, settings
         self.interval_seconds, self.configuration_digest = interval_seconds, configuration_digest
         self.tasks, self.worker_factory, self.schedule, self.polling = tasks, worker_factory, schedule, polling
         self.recent, self.alerts, self.evidence, self.knowledge, self.evidence_sets = recent, alerts, evidence, knowledge, evidence_sets
+        self.engagement = engagement
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.monotonic = monotonic or time.monotonic
         self.actor = ActorContext(workspace_id, settings.automation_id, 'automation')
@@ -124,6 +135,7 @@ class LocalRuntime:
         self._component_backoff: dict[str, tuple[int, datetime]] = {}
         self._blocked: dict[str, str] = {}
         self._volume_failed: set[str] = set()
+        self._engagement_failed: set[str] = set()
         self._collected: list[str] = []
         self._candidates: list[str] = []
         self._started = 0
@@ -467,6 +479,56 @@ class LocalRuntime:
             after = page['next']
             if after is None or self.monotonic() >= deadline:
                 return
+
+    def _engagement(self, turn, bounds, deadline, now):
+        """Follow every page of collected windows; assess each unassessed same-activation pair in order (S23 AC8).
+
+        The step walks the windows itself, so it does not need the ``volume`` component (G25). A pair is a window and
+        its previous window when the previous end is the window end minus the cadence of the window revision. A
+        cadence that is not an integer 1 to 1,440 gives no pair. A new collected window with no pair waits on
+        ``engagement_baseline_unavailable``. A raised ``assess`` fails that window only (``ITEM``), and the window is
+        not called again in this instance. After the deadline no ``assess`` starts: the step reads the remaining pages
+        and counts each unassessed pair as waiting (S09 AC5), also when the deadline passes at a page boundary.
+        """
+        method, cadences, topics, after, late = self.engagement.method_version, {}, set(), None, False
+        while True:
+            page = self._call(turn, 'polling.collected_windows', self.polling.collected_windows, self.actor, after=after, limit=VOLUME_PAGE)
+            for topic in sorted({w['topic_key'] for w in page['windows']} - topics):
+                topics.add(topic)
+                try:
+                    revisions = self._call(turn, 'recent.read_topic', self.recent.read_topic, topic, self.actor)['revisions']
+                except ValueError:
+                    # A stored revision value that Python cannot decode (E120: an integer of more than 4,300 digits)
+                    # has no readable cadence, so the topic gives no pair. Other raises fail the component as before.
+                    revisions = []
+                for revision in revisions:
+                    cadences[(topic, revision['id'])] = _cadence(revision.get('document'))
+            pairs = []
+            for window in page['windows']:
+                cadence = cadences.get((window['topic_key'], window['topic_revision_id']))
+                expected = datetime.fromisoformat(window['window_end']) - timedelta(minutes=cadence) if cadence else None
+                previous = datetime.fromisoformat(window['previous_window_end']) if window['previous_window_end'] else None
+                if window['previous_window_id'] is None or expected is None or previous != expected:
+                    if window['window_id'] in self._collected:
+                        turn.wait(codes.ENGAGEMENT_BASELINE_UNAVAILABLE)
+                    continue
+                pairs.append((window['window_id'], window['previous_window_id'],
+                              f"runtime-engagement:{method}:{window['window_id']}:{window['previous_window_id']}"))
+            done = self._call(turn, 'engagement.requested', self.engagement.requested, [request for _, _, request in pairs], self.actor)
+            pending = [pair for pair in pairs if pair[2] not in done and pair[0] not in self._engagement_failed]
+            for index, (detection, baseline, request) in enumerate(pending):
+                if late or self.monotonic() >= deadline:
+                    late = True
+                    turn.wait(None, len(pending) - index)
+                    break
+                if self._call(turn, 'engagement.assess', self.engagement.assess, detection, baseline, self.actor, request_id=request) is _ITEM_FAILED:
+                    self._engagement_failed.add(detection)  # not called again in this instance
+                else:
+                    turn.attempted += 1
+            after = page['next']
+            if after is None:
+                return
+            late = late or self.monotonic() >= deadline
 
     def _maintenance(self, turn, bounds, deadline, now):
         cadence = self.settings.maintenance.cadence_seconds

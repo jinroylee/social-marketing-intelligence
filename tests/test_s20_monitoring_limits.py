@@ -187,7 +187,7 @@ def test_e158_each_owner_exception_and_code_gives_its_fault():
     assert fault(EvidenceError('some_record_not_found')) == (404, 'not_found', 'same-read', {'reason': None})
     assert fault(EvidenceError('invalid_other'))[:2] == (400, 'invalid_request') and fault(EvidenceError('other'))[:2] == (503, 'unavailable')
     statuses = [fault(EvidenceError(code))[0] for code in M1_REASONS if code not in ('monitoring_topic_version_conflict',)]
-    assert [statuses.count(status) for status in (404, 409, 400, 503)] == [6, 19, 19, 8]
+    assert [statuses.count(status) for status in (404, 409, 400, 503)] == [6, 19, 19, 9]
 
 
 # --- The composed application ----------------------------------------------------------------
@@ -200,7 +200,7 @@ def test_e64_the_application_starts_with_no_connection():
             raise AssertionError('a connection at start')
     database: Any = Unused()
     app = ReviewApp(database, OPERATOR.actor_id, monitoring_operator=True)
-    assert sum(route.pattern.startswith('/monitoring/') for route in app.api.routes) == 16
+    assert sum(route.pattern.startswith('/monitoring/') for route in app.api.routes) == 23
 
 
 def test_e79_the_app_serves_the_routes_and_refuses_a_foreign_request_before_the_body(stack, tmp_path):

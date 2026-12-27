@@ -16,7 +16,10 @@ const SVG = 'http://www.w3.org/2000/svg';
 const DATA = HISTORY_DISPLAY.fields, METRIC = DATA.metric.fields;
 const MOVES = Object.freeze({ArrowLeft: 'older', ArrowRight: 'newer', Home: 'oldest', End: 'newest'});
 /** The assessment method that a saved assessment of a metric belongs to; another metric has no assessment control. */
-const ASSESSED = Object.freeze({posts: 'volume', controversy_inputs: 'controversy'});
+const ASSESSED = Object.freeze({posts: 'volume', controversy_inputs: 'controversy', matched_age_likes: 'engagement'});
+/** S23 AC11: a `matched_age_likes` point of a live page sample has a measurement age that is an upper bound from the receipt time, so
+ * the owner labels it `young_age`. The point has no label of its own: the sample kind of its row gives it. */
+const youngAge = (key, row) => key === 'matched_age_likes' && row.number !== null && row.texts.sample.codes.includes('live_page_sample');
 const STATE_TEXT = Object.freeze({
   loading: tr => tr.t('monitoring.view.loading'),
   withheld: tr => tr.t('monitoring.view.withheld'),
@@ -280,7 +283,8 @@ export function mountHistoryPanel({document, api, translator, freshness, nav}) {
       method_versions: [value('metric', historyDisplay(METRIC.metric_key, key)), value('version', historyDisplay(METRIC.version, page.metric?.version)), text('definition', definition), value('method', texts.method)],
       evidence: [value('support', texts.support), evidence],
       uncertainty: [value('bound', texts.bound)],
-      freshness: [value('receipt', texts.receipt), value('age', texts.age)],
+      freshness: [value('receipt', texts.receipt), value('age', texts.age),
+        ...(youngAge(key, row) ? [summary.text('p', tr => tr.t('monitoring.historySummary.youngAge'), {'data-history-note': 'young-age'})] : [])],
       limits: [text('limits', tr => tr.t('monitoring.historySummary.limits'))],
     };
     nodes.push(summary.make('dl', {}, Object.entries(contents).flatMap(([name, children]) => [summary.text('dt', HISTORY_ITEM[name]), summary.make('dd', {'data-history-item': name}, children)])));

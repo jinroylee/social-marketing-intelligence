@@ -1,0 +1,14 @@
+== mutation 1: the M1 and M2 text sinks escape markup characters (double escape)
+ src/smi_review/static/client/investigation.mjs | 2 +-
+ src/smi_review/static/client/monitoring.mjs    | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+FAILED tests/test_s22_lost_checks.py::test_the_investigation_view_shows_a_native_id_with_markup_as_text
+FAILED tests/test_s22_lost_checks.py::test_the_window_view_shows_a_capture_text_with_markup_as_text
+2 failed, 1 passed in 0.35s
+== mutation 2: the EN uncertainty text no longer denies a cause
+ src/smi_review/static/client/catalogs.mjs | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FAILED tests/test_s22_lost_checks.py::test_the_uncertainty_text_denies_a_cause_in_both_languages
+1 failed, 2 passed in 0.30s
+== reverted
+3 passed in 0.29s

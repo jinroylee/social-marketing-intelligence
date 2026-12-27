@@ -13,10 +13,29 @@
  * Events: `readStarted {topic}` (the caller starts a read of its own; its number is `state.next_seq` after the event),
  * `loaded {topic, seq, read}` (`read` is `topicRead` or `newTopicRead`; null when the topic does not exist), `readFailed {topic, seq}`,
  * `edit {topic, field, value}` (a setting, an input of `INPUTS`, or `topic_key` of the new topic), the controls `save`, `keepMine`,
- * `confirmActivation`, `pause`, `collect`, `assessVolume` and `assessControversy` (each with `requestId`), `resend`, `checkSaved`,
+ * `confirmActivation`, `pause`, `collect`, `assessVolume`, `assessEngagement` and `assessControversy` (each with `requestId`), `resend`, `checkSaved`,
  * `discardUncertain`, `loadCurrent`, `reload`, `openExisting`, `openActivation`, `cancelActivation`, the answers `accepted {receipt}`,
  * `duplicate {receipt}`, `refused {reason}`, `conflict {reason, currentVersion}` and `uncertain` (each with `requestId`), and
  * `openTopic`, `leaveTopic` and `localeChanged`.
+ *
+ * Exports (call shapes): `initialMonitoring()` gives the first state; `reduceMonitoring(state, event)` gives `{state, effects}`;
+ * `offers(state, topic)` gives one boolean for each name of `CONTROLS`; `topicRead(data, allowed)` and `newTopicRead(data, allowed)` give the
+ * `read` of a `loaded` event from an MR2 or MR1 body and its `allowed_actions`; `settingValue(field, text)`, `isDirty(form, topic)`,
+ * `newerVersion(form, topic)` and `fieldErrors(form, topic)` read one topic state; `NEW_TOPIC`, `KINDS`, `CONTROLS`, `INPUTS`, `SETTINGS`,
+ * `INTEGER_SETTINGS`, `CONFLICT_EVENT` and `VERSION_CONFLICT` are constants.
+ *
+ * S23 adds the control `assessEngagement` (MC7, the action `assess_engagement`). It has the rules R1-R14 and the facts F1-F8 of
+ * `assessVolume`, with its own inputs `engagement_detection_window_id` and `engagement_baseline_window_id` and the payload
+ * `{detection_window_id, baseline_window_id}`. Its state facts:
+ *   - F3 `in_flight` of kind `assessEngagement` starts at `assessEngagement` (or at `resend` of its F4). It ends at the response
+ *     (`accepted`, `duplicate`, `refused` or `conflict` of its request ID) and at a lost response (`uncertain`, which starts F4). A page
+ *     leave (`leaveTopic`), a policy withdrawal (no reducer event: the server answers the command) and a language change (`localeChanged`)
+ *     do not end it.
+ *   - F4 `uncertain` of kind `assessEngagement` starts at `uncertain`. It ends at the response of its `resend` and at `discardUncertain`.
+ *     No read proves its effect. A page leave, a policy withdrawal and a language change do not end it.
+ *   - F5 `conflict` of kind `assessEngagement` starts at `conflict`. It offers `reload`, and it ends at an applied `loaded` with a version of at
+ *     least its current version (any version when the answer named none). A page leave, a policy withdrawal and a language change do not end it.
+ *   - The inputs (F2 `inputs`) start at `edit` and stay after `refused`, `conflict` and `uncertain` (R12).
  *
  * Rules R1-R14 and the facts F1-F8 are those of AC14. Three points need care:
  *   - An edit after the send of a save stays, also when it equals the older stored settings (R7). `untouched` compares the form with
@@ -29,24 +48,26 @@
  */
 
 export const NEW_TOPIC = '';
-export const KINDS = Object.freeze(['save', 'activate', 'pause', 'collect', 'assessVolume', 'assessControversy']);
+export const KINDS = Object.freeze(['save', 'activate', 'pause', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy']);
 /** AC14 names this event `conflict`; the spelling equals an API error code (`tools/registry_literal_exceptions.toml`). */
 export const CONFLICT_EVENT = 'conflict';
 export const VERSION_CONFLICT = 'monitoring_topic_version_conflict';
 export const CONTROLS = Object.freeze(['edit', 'save', 'loadCurrent', 'keepMine', 'reload', 'openExisting', 'openActivation', 'confirmActivation',
-  'cancelActivation', 'pause', 'collect', 'assessVolume', 'assessControversy', 'resend', 'checkSaved', 'discardUncertain']);
+  'cancelActivation', 'pause', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy', 'resend', 'checkSaved', 'discardUncertain']);
 /** The integer settings and their inclusive bounds (the owner rules). */
 export const INTEGER_SETTINGS = Object.freeze({cadence_minutes: [1, 1440], window_minutes: [1, 10080], max_records: [1, 100], retention_hours: [1, 720]});
 export const SETTINGS = Object.freeze(['query', 'cadence_minutes', 'window_minutes', 'max_records', 'retention_hours', 'source_policy_id']);
-/** The inputs of the collection form and of the two assessment forms; an empty baseline means no baseline. */
-export const INPUTS = Object.freeze(['window_end', 'detection_window_id', 'baseline_window_id', 'window_id']);
+/** The inputs of the collection form and of the three assessment forms; an empty baseline means no baseline. The engagement form (S23)
+ * has its own two window choices, so a choice in one assessment form does not change the other form. */
+export const INPUTS = Object.freeze(['window_end', 'detection_window_id', 'baseline_window_id', 'window_id', 'engagement_detection_window_id',
+  'engagement_baseline_window_id']);
 const ACTION = Object.freeze({save: 'configure_topic', openActivation: 'activate_topic', pause: 'pause_topic', collect: 'collect_offline',
-  assessVolume: 'assess_volume', assessControversy: 'assess_controversy'});
+  assessVolume: 'assess_volume', assessEngagement: 'assess_engagement', assessControversy: 'assess_controversy'});
 const PROVABLE = Object.freeze(['save', 'activate', 'pause']);
 const DIGITS = /^(0|[1-9][0-9]*)$/;
 const TOPIC_KEY = /^[a-z0-9_-]{1,80}$/;
 const IDLE = Object.freeze({state: 'idle', purpose: null, seq: null, requestId: null, key: null});
-const NO_INPUTS = Object.freeze({window_end: '', detection_window_id: '', baseline_window_id: '', window_id: ''});
+const NO_INPUTS = Object.freeze(Object.fromEntries(INPUTS.map(name => [name, ''])));
 
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const sameSettings = (a, b) => SETTINGS.every(name => a[name] === b[name]);
@@ -142,7 +163,7 @@ function offered(form, topic) {
   if (form.confirming !== null) return ['confirmActivation', 'cancelActivation'];
   const allowed = name => form.stored !== null && isVersion(form.stored.version) && form.allowed.includes(ACTION[name]);
   const dirty = isDirty(form, topic) && form.stored !== null;
-  const commands = topic === NEW_TOPIC ? [] : ['pause', 'collect', 'assessVolume', 'assessControversy'].filter(allowed);
+  const commands = topic === NEW_TOPIC ? [] : ['pause', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy'].filter(allowed);
   return ['edit', ...(dirty && allowed('save') ? ['save'] : []), ...(dirty && topic !== NEW_TOPIC ? ['loadCurrent'] : []),
     ...(topic !== NEW_TOPIC && allowed('openActivation') && typeof form.suggested === 'string' ? ['openActivation'] : []),
     ...commands.filter(name => name !== 'pause' || form.activation !== null)];
@@ -289,13 +310,16 @@ function startCheck(step, topic, purpose, {requestId = null, key = step.get(topi
   step.set(topic, {check: {state: 'pending', purpose, seq, requestId, key}, notice: null});
 }
 
-/** The payload of a command form, or null while a needed input is empty. */
-function commandPayload(form, kind) {
-  const {window_end: end, detection_window_id: detection, baseline_window_id: baseline, window_id: window} = form.inputs;
-  if (kind === 'collect') return end === '' ? null : {window_end: end};
-  if (kind === 'assessVolume') return detection === '' ? null : {detection_window_id: detection, baseline_window_id: baseline === '' ? null : baseline};
-  return window === '' ? null : {window_id: window};
-}
+/** The payload of a window pair from two inputs: null while the detection window is empty; an empty baseline is null. */
+const pair = (detection, baseline) => inputs => (inputs[detection] === '' ? null
+  : {detection_window_id: inputs[detection], baseline_window_id: inputs[baseline] === '' ? null : inputs[baseline]});
+/** The payload builder of each command form: the payload from the inputs, or null while a needed input is empty. */
+const PAYLOADS = Object.freeze({
+  collect: inputs => (inputs.window_end === '' ? null : {window_end: inputs.window_end}),
+  assessVolume: pair('detection_window_id', 'baseline_window_id'),
+  assessEngagement: pair('engagement_detection_window_id', 'engagement_baseline_window_id'),
+  assessControversy: inputs => (inputs.window_id === '' ? null : {window_id: inputs.window_id}),
+});
 
 const CONTROL_EVENTS = {
   edit(step, {topic, field, value}) {
@@ -337,9 +361,9 @@ const CONTROL_EVENTS = {
     step.effects.push({kind: 'command', topic, command: command.kind, requestId: command.request_id, key: command.topic_key, body: command.body});
   },
   discardUncertain(step, {topic}) { step.set(topic, {uncertain: null, check: IDLE}); }};
-for (const kind of ['collect', 'assessVolume', 'assessControversy']) {
+for (const kind of ['collect', 'assessVolume', 'assessEngagement', 'assessControversy']) {
   CONTROL_EVENTS[kind] = (step, {topic, requestId}) => {
-    const payload = commandPayload(step.get(topic), kind);
+    const payload = PAYLOADS[kind](step.get(topic).inputs);
     if (payload === null) step.set(topic, {notice: 'monitoring.form.inputRequired'});
     else send(step, topic, kind, requestId, payload, kind === 'collect' ? step.get(topic).stored.version : undefined);
   };

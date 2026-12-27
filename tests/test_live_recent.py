@@ -293,8 +293,12 @@ def test_periodic_status_and_window_reopen_over_http_without_live_credentials(st
         attempts = read['data']['attempts']
         assert [(attempt['window_id'], attempt['operation_id']) for attempt in attempts] == [(collected['window_id'], collected['operation_id'])]
         assert 'dummy-secret' not in json.dumps(read)
+        # S22 AC15: the window address serves the shell; MR5 reads the window.
         status, _, html = request(client.url, path='/monitoring/windows/' + collected['window_id'])
-        assert status == 200 and 'A cushion sample' in html
+        assert status == 200 and '<section data-monitoring ' in html
+        status, window = client.get('/monitoring/windows/' + collected['window_id'])
+        assert status == 200 and 'A cushion sample' in [member['body']['text'] for member in window['data']['members']]
+        assert 'dummy-secret' not in json.dumps(window)
 
 
 def test_encoded_request_bound_is_checked_before_admission(stack, tmp_path, monkeypatch):

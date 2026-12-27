@@ -1,0 +1,1861 @@
+comparison base=4e1fd3027f19a5752535dc59ecb6999ec661068b head=working-tree-and-index
+All checks passed!
+mypy 2.4.1: 15 changed Python files
+Success: no issues found in 15 source files
+import-linter 2.17
+
+╔══╗─────────▶╔╗ ╔╗      ╔╗◀───┐
+╚╣╠╝◀─────┐  ╔╝╚╗║║────▶╔╝╚╗   │
+ ║║   ╔══╦══╦╩╗╔╝║║  ╔╦═╩╗╔╝╔═╦══╗
+ ║║╔══╣╔╗║╔╗║╔╣║ ║║ ╔╬╣╔╗║║ ║│║╔═╝
+╔╣╠╣║║║╚╝║╚╝║║║╚╗║╚═╝║║║║║╚╗║═╣║
+╚══╩╩╩╣╔═╩══╩╝╚═╝╚═══╩╩╝╚╩═╩╩═╩╝
+  └──▶║║                    ▲ 
+      ╚╝────────────────────┘
+
+
+---------
+Contracts
+---------
+
+Analyzed 202 files, 963 dependencies.
+-------------------------------------
+
+I1 accounting imports no task code KEPT
+I2 campaign core imports no tasks KEPT
+I3 the answer owner imports no tasks KEPT
+I4 knowledge imports no tasks KEPT
+I5 monitoring has no campaign dependency except the shared Responses transport KEPT (2 ignored imports)
+I6 the runtime imports no review code except its CLI entry point's configurationKEPT (1 ignored import)
+I7 domain owners import no review code except the entry points' configuration KEPT (5 ignored imports)
+I8 configuration imports no entry point KEPT
+I9 lower-level ingestion imports no monitoring (direct imports) KEPT
+I10 ReviewApp imports no configuration parser or CLI adapters KEPT
+I11 schedules import no other task module at run time KEPT
+
+Contracts: 11 kept, 0 broken.
+Documentation links, physical ERD coverage and instruction symlinks passed.
+Documentation freshness passed.
+Client catalogs passed: 4230 keys in EN/KO; 1565 references checked.
+✔ read/governed/withheld envelopes and all retry kinds parse without displaying server text (22.309334ms)
+✔ malformed envelope rejected: {"api_version":2} (0.163708ms)
+✔ malformed envelope rejected: {"kind":"unknown"} (0.056584ms)
+✔ malformed envelope rejected: {"content_state":"source_free","frontier":{"x":1}} (0.052375ms)
+✔ malformed envelope rejected: {"content_state":"governed"} (0.053041ms)
+✔ malformed envelope rejected: {"checked_at":"yesterday"} (0.037042ms)
+✔ malformed envelope rejected: {"correlation_id":"secret-handle"} (0.035ms)
+✔ malformed envelope rejected: {"data":[]} (0.033083ms)
+✔ malformed envelope rejected: {"message":"server-secret"} (0.049833ms)
+✔ malformed envelope rejected: {"allowed_actions":["secret <script>"]} (0.118542ms)
+✔ malformed envelope rejected: {"request_id":"12345678-1234-1234-1234-123456789abc"} (0.061333ms)
+✔ malformed envelope rejected: {"receipt":{}} (0.042083ms)
+✔ new commands get independent IDs, exact retries retain frozen target/head/payload/ID (16.935833ms)
+✔ pre-dispatch command error can omit an unvalidated request ID (0.235166ms)
+✔ foreign destinations and redirects fail without raw text or an automatic retry (0.256541ms)
+✔ untrusted body becomes a fixed error (0.21575ms)
+✔ untrusted body becomes a fixed error (0.147625ms)
+✔ untrusted body becomes a fixed error (0.149083ms)
+✔ untrusted body becomes a fixed error (0.172667ms)
+✔ bounded response consumption cancels an oversized stream (0.423458ms)
+✔ timeout/lost command never reissues the operation (8.469834ms)
+✔ BLANK_CODE_POINTS: the frozen contract list; isBlank and utf8Bytes (1.574542ms)
+✔ initialComposer: the loaded draft is the saved text; an expired draft shows its message; no draft is empty (0.155209ms)
+✔ E70 IME: Enter with isComposing, keyCode 229 or an open composition never sends; compositionend then Enter sends (0.40825ms)
+✔ E70: Shift+Enter is a newline and sends nothing; a multi-line text sends exactly (0.115625ms)
+✔ E97 and E96: blank text (E97) and text over 4,000 bytes (E96) do not send; too long shows tooLong and saves nothing (0.268375ms)
+✔ E91: a send locks the box until the receipt; a second Enter does nothing; input while locked is refused (0.103917ms)
+✔ E89: an unknown outcome keeps the request ID and body for the same text; a changed text gets a new request ID (0.135833ms)
+✔ E92: a head conflict unlocks, keeps the text, reads the log and the next send uses the new head (0.093959ms)
+✔ E90: a send cancels the scheduled save; a send during a save waits and uses the new draft version (0.203125ms)
+✔ E71 and E94: one save after the last input, one save in flight, the newest text wins; no save of an unchanged text (E94) (0.168625ms)
+✔ E95: threadLeave and pageLeave save at once; pageLeave uses keepalive; none runs during a save or a conflict (0.094292ms)
+✔ E93: a draft conflict stops saves; keep mine reads the log and saves the local text with the server version (0.12275ms)
+✔ E93: load saved reads the log and replaces the local text with the server text (0.076833ms)
+✔ the reducer is pure: no request ID of its own, frozen state, unknown events change nothing (0.069834ms)
+✔ AC14: a leave during a draft save saves the newest text after draftSaved (0.142542ms)
+✔ E89 and E90: an exact resend waits for the draft save in flight and keeps its body (0.107917ms)
+✔ AC13, AC14, E89 and E90: each pair of a save in flight, a leave, a send, a retry, a conflict and a failed save (0.970042ms)
+✔ AC14: after sendAccepted a different stored draft gives the conflict state (0.108666ms)
+✔ AC14: a send before the stored draft is known carries no draft version (0.050375ms)
+✔ AC14 and S15-G18: no order of the events writes over the text of another tab or names a version that this tab did not observe (408.36175ms)
+✔ E89: with one lost request or response, a receipt ends a conflict of the same send, and the sent text is not the draft (476.544375ms)
+✔ AC14: a conflict choice uses only the CR2 read that it started (0.2135ms)
+✔ E93: load the stored draft together with a send starts no save of its own (0.228417ms)
+✔ E93: a draft loaded during a send stays when it equals the sent text (0.1645ms)
+✔ AC14: no order of the events with a conflict choice loses a text or lets the composer wait for nothing (2410.679792ms)
+✔ AC14: a late CR2 read does not move the head back (0.117125ms)
+✔ AC14: one receipt causes at most one extra CR2 read, also when each CR2 value is older than the receipt (0.154125ms)
+✔ mount contract: views, IDs and thread paths (1.132458ms)
+✔ not found: a malformed ID or view sends no request (42.544ms)
+✔ E38: every code of every leaf renders through the catalog in EN and KO; visited leaves equal the CONVERSATION_DISPLAY leaves (9484.833208ms)
+ℹ CONVERSATION_DISPLAY walk: 35 code leaves, 1154 renders in EN and KO
+✔ E38: no code token shows in any element text, and no catalog text equals its code (4030.511416ms)
+✔ E38: null, the unreadable value, a wrong type and an unknown code at each leaf give the value texts, never a raw value (1616.253417ms)
+✔ E35: unknown codes show the fallback text and no code token (53.737708ms)
+✔ K1_REASONS: CONVERSATION_REASON_TEXT has the 22 reasons in contract order, equal to the server list when it exists (149.694958ms)
+✔ E97: the JavaScript BLANK_CODE_POINTS equal the Python list when it exists (1.863709ms)
+✔ E61: the stubs have the wire keys of the build plan and a non-null value at every coded field, one stub per state (0.543417ms)
+✔ E100 and E107: answer reasons and missing information show EN and KO catalog text, or the fallback (125.33525ms)
+✔ rail and thread: CR1 rows, the CR2 log in ordinal order, the CR3 sources inline and the AR3 status (E75) (7.077584ms)
+✔ E86: a synthetic conversation reads AR3 and CR4 with synthetic=true and keeps include_synthetic=yes in its links (10.194042ms)
+✔ E78: storage off: the rail shows the storage text and hides the form; the answer page still shows CR4 (24.329209ms)
+✔ CC1: a new conversation sends the optional title and the synthetic choice, then opens the thread (14.825ms)
+✔ E70: IME and Enter on the screen: composition and keyCode 229 never send; Shift+Enter is a newline; a multi-line text sends exactly (10.693875ms)
+✔ E71: draft saves with a fake clock: inputs at 0, 400 and 900 ms save once at 1,900 ms; a later input saves after draftSaved (8.665542ms)
+✔ E72: an expired draft shows its message one time and an empty composer; an empty or missing draft shows no message (25.954042ms)
+✔ E89: an unknown CC2 outcome keeps the request ID; Enter again with the same text resends it exactly; then CC3 (7.184166ms)
+✔ E90: a send during a draft save waits, sends with the new draft version and cancels the scheduled save (11.112583ms)
+✔ E91: Enter two times sends one CC2; the box is read-only during the send and accepts input during CC3 (12.789459ms)
+✔ E92: a head conflict reads CR2 again and the next send uses the new head (7.770583ms)
+✔ E93: a draft conflict stops saves; keep mine saves with the CR2 version; load saved takes the CR2 text (20.740166ms)
+✔ E94: opening thread B without typing in A sends no CC5, also when A has an expired draft (13.0215ms)
+✔ E95: a leaving link click, pagehide and visibilitychange to hidden each send one CC5 with keepalive when the text changed (17.238084ms)
+✔ E96: 4,001 bytes stay in memory with the tooLong text; no CC2 and no CC5, also across thread switches (9.022084ms)
+✔ E97: blank inputs do not send; a plus U+FEFF sends (12.19725ms)
+✔ E62: text, caret and scroll stay per thread across A→B→A and EN→KO; each CR2 draft text is exact (11.869375ms)
+✔ E88: CC3 starts without a user action; CR2 every 3,000 ms while a turn is not final; the polling stops (8.575459ms)
+✔ E87: Prepare and Cancel show only for accepted; each click sends CC3 or CC4 (35.785834ms)
+✔ E54: each finding shows its label in the inline sources, the turn inspector and the standalone answer, in EN and KO (23.742ms)
+✔ E66 and E85(b): after the revalidation the turn label is the unavailable text and its findings leave the document and the inspector (12.27775ms)
+✔ E85(a): the standalone answer removes its findings at the next CR4 revalidation and on a withhold (17.591625ms)
+✔ withhold: inline sources clear their findings when the lease ends and show the unavailable text (10.336709ms)
+✔ E106: a thread deleted in another tab clears at the next revalidation; a send that finds it deleted clears it too (27.764834ms)
+✔ CC6: delete needs the explicit confirmation and sends {confirmed: true}; then the thread clears (7.331792ms)
+✔ E77: inspector precedence lineage, scope, turn, candidate; the turn key reads CR3 (37.489791ms)
+✔ E81: the turn inspector shows the not-found text for a 404 and for a malformed ID, without a request for the malformed ID (10.790625ms)
+✔ older turns: show older reads the next page with before and keeps every page current (7.5585ms)
+✔ close disposes every view, timer and listener; the screen uses no browser storage, markup API or JSON text (9.206917ms)
+✔ locale switch EN/KO/EN keeps element identity and the composer text, and starts no read (7.110708ms)
+✔ E75 and S15-H1: a journey row shows only its approval state, the journey link and the task link when the journey has a task ID (8.864625ms)
+✔ AC13: each leave event during a held CC5 sends the newest text when the CC5 returns (40.84675ms)
+✔ E90: after a lost send, an automatic save and an exact resend, the sent text is not the server draft (33.098708ms)
+✔ E93: a send does not let the next save replace a draft that another tab stored (39.854875ms)
+✔ E93: the next send does not empty a draft that another tab stored (12.501875ms)
+✔ E89: a conflict that the same lost send caused ends with its duplicate receipt (15.507291ms)
+✔ E93: a conflict choice does not use a CR2 read that started before it; a failed read gives the actions back (24.438667ms)
+✔ E93: load the stored draft together with a send keeps the draft of the other tab (70.018666ms)
+✔ E93: load the stored draft together with a send keeps an equal draft of the other tab (162.791333ms)
+✔ AC14: a leave after a receipt and before its CR2 result saves the new text after one CR2 read of its own (83.274542ms)
+✔ AC14: a page leave reaches a thread that is not active (89.687167ms)
+✔ AC13: the gap shows when an answer that was in progress ends (19.813708ms)
+✔ AC13: the standalone answer shows the gap when the answer ends (12.836791ms)
+✔ AC13: an older AR3 response does not replace a newer one, and a turn that comes back shows its research status (20.564583ms)
+✔ AC15: a finding name, a finding value and a question that hold markup show as text in the three answer views, never as elements (36.944209ms)
+✔ AC15: the three answer views show the external search limit, the cost link and the saved search link of the answer (30.393375ms)
+✔ AC15: the enrichment action of an answer with a gap has its visible text in the conversation and on the standalone answer (27.74975ms)
+✔ AC15: an answer without a finding says so in visible text in the three answer views (22.217625ms)
+✔ e34 each AC3 reason has one client map entry with its own EN and KO text (13.884416ms)
+✔ e35 an unknown or null reason shows the unavailable text (15.91275ms)
+✔ e34 the error parser accepts reason as a code or null and refuses other values (6.156209ms)
+✔ ac14 decisions keys: identical EN/KO keys and placeholders; one key per status, label, code and view state (4.873125ms)
+✔ ac14 every finite decisions map entry has EN and KO text and unknown codes fall back (8.187ms)
+✔ e36 check_client.mjs reads the reason map: removing one entry, or one KO decisions key, makes it fail (1541.95625ms)
+✔ ac15 campaign history links to the task form, the planning page and the frozen-dataset form in EN and KO (57.542334ms)
+✔ ac15 curation dialog starts from the saved selections and order of the source revision; reasons start empty (22.091ms)
+✔ ac15 curation prefill: seed keeps a later choice and drops withdrawn support (0.447ms)
+✔ ac15 an ID that starts with a digit is shown as a code; text that is not a code is not shown (8.256625ms)
+✔ ac13 query keys: canonical UUIDs and known views only; a bad value shows not found and sends no request (102.099875ms)
+✔ ac13 new brief: one R1 command with the exact brief document, then the interpretation view in one history entry (25.973667ms)
+✔ ac13 brief bounds (AC8) are hints only: the form shows them and still sends the value uncut (7.97775ms)
+✔ e60 KO draft with CJK and emoji survives the EN switch and a stale-head 409 with request ID and selection kept (9.669416ms)
+✔ ac13 a failure after a possible effect keeps the handle; only the person sends it again (18.881583ms)
+✔ ac13 interpretation view: explicit "use this interpretation", no preselected method, exact R4 and R5 bodies (17.3ms)
+✔ ac13 campaign history: R10 and R11 newest first with cursor paging and links to the screens (11.359667ms)
+✔ e59 shortlist view: after a support withdrawal the next successful revalidation removes reason, rationale, gaps and evidence (41.403959ms)
+✔ ac13 shortlist view: governed values only while the lease is valid; expiry clears them and an error restores nothing (15.249792ms)
+✔ ac13 shortlist view: method, producer, constraints, coverage, each disposition and the successor links (42.608666ms)
+✔ ac13 not_recorded disposition: the retry action sends one R7 command and reads the shortlist again (20.409875ms)
+✔ ac13 full unknown list: R13 unknowns plus criterion:<id> for each unknown judgment, in criteria order (1.447416ms)
+✔ ac13 comparison view: criteria at the top, judgments by criterion ID, paging and the curation dialog with confirmation (14.1525ms)
+✔ ac13 curation: a confirmed empty selection is sent; a 409 keeps the selection and shows the heads (19.017917ms)
+✔ ac13 offer view: accept sends R8 with the brief, both heads and the explicitly chosen interpretation (21.176ms)
+✔ ac13 screens build text nodes only and keep no value in browser storage (14.538083ms)
+✔ ac13 every module that entry.mjs loads is in the served bundled asset list of http.py (17.814417ms)
+✔ s12-r1-c8 shortlist view: labels come from the criteria at the top; next and previous load the selected pages (8.842417ms)
+✔ s12-r1-c8 the saved acknowledgements join the other codes and each acknowledged judgment, in criteria order (0.295958ms)
+✔ s12-r1-c8 readAllSelected reads every page of 23 in rank order and stops on the first failure (0.23975ms)
+✔ s12-r2-c2 readAllSelected follows pages that stop before 1 MiB with fewer than 23 items (0.257709ms)
+✔ s12-r1-c4 every malformed decision ID shows not found without a request, whichever screen the view selects (66.015792ms)
+✔ s12-r3-c4 readHeads uses the S12 history reads, not the S10 campaign read (12.702ms)
+✔ s12-p1 new brief: the default catalog is filled, the other catalogs are offered and the choice is sent (R18) (10.041334ms)
+✔ s12-p1 new brief without a catalog shows the setup guidance and no form (9.147708ms)
+✔ s12-p1 new brief keeps a typed catalog when the options read is refused (27.30575ms)
+✔ s12-parity new brief offers the catalog brands and products and starts with the old starting document (R18) (17.31925ms)
+✔ s12-parity new brief keeps typed entry beside the catalog choices (12.262ms)
+✔ s12-parity new brief says when a catalog list is truncated, and a catalog change reads the choices of that catalog (20.431959ms)
+✔ s12-parity a catalog change keeps a changed draft, and a brand-only catalog starts with a brand criterion (26.153333ms)
+✔ s12-parity the revise form offers the choices of the brief catalog and keeps the saved document (7.870541ms)
+✔ s12-p2 s12-p3 campaign screen: comparisons newest first with links and paging, and the ranking assessments (R19) (8.499541ms)
+✔ s12-gate8 campaign screen: a ranking configuration that the reply budget made unreadable shows the unreadable text (R19) (5.24175ms)
+✔ s12-parity interpretation screen: the route state (R9) and the model configuration, cost link and usage (R12) (21.485166ms)
+✔ s12-parity shortlist view: the discovery task state, outcome and reason (R14) (12.131208ms)
+✔ s12-parity offer view: a 409 keeps the request ID; reload reads the current context and the next accept is a new request (9.431417ms)
+✔ E41: the schema has leaves, and its code leaves are the literal list of this test (1.208875ms)
+✔ E41: every leaf shows null, unreadable, wrong type, unknown and each code through the catalog (en) (56.008833ms)
+✔ E41: no catalog text of a discovery map or label equals its code (en) (7.677667ms)
+✔ E41: every leaf shows null, unreadable, wrong type, unknown and each code through the catalog (ko) (20.866667ms)
+✔ E41: no catalog text of a discovery map or label equals its code (ko) (5.348292ms)
+✔ E39: an unknown code shows the fallback text, and its code stays only in the codes of the result (6.152625ms)
+✔ a record below an unreadable parent shows the unreadable text; a record shows only its declared fields (6.306792ms)
+✔ S16-G5: a time shows in the zone with its name; a zone that Intl refuses gives UTC (4.870375ms)
+✔ E72, P24-P26, P29: an unconfigured schedule shows the defaults, no allowance, no occurrence and no tick (77.588333ms)
+✔ AC10, E81: without the operator role the screen says so and enables no form control or action (21.734292ms)
+✔ AC10, E57, E73, E113: an occurrence links its task and opens the lineage inspector; revocation clears only the inspector (31.257667ms)
+✔ E109: times show in the accounting zone with its name; a zone that Intl refuses shows UTC with the note (19.01475ms)
+✔ E39: unknown codes show the fallback text and no code token in any element text (28.615166ms)
+✔ AC3, E31, E69: each route facet is its own labelled value; a missing prerequisite code:name shows the text and the name (23.680208ms)
+✔ E101: without the pilot composition the facet slot says so; without the live route it says the route is absent (16.585583ms)
+✔ E100, AC9: a stopped instance shows its values as last recorded with no next due; a running one is current (11.187792ms)
+✔ E56, AC12: each revalidation reads each open key once and shows the new DR3 state; there is no other poll (54.645417ms)
+✔ E88: a failed DR3 read, or the stale bound with no answer, shows the panel as not current with every value last recorded (325.656ms)
+✔ E55: another tab saves a new version; a clean form loads it, a dirty form keeps its edits and shows the newer version (41.177583ms)
+✔ E58: of two DR1 reads in flight, the newer stays shown when the older answers last (28.419833ms)
+✔ E62, P08, P27, E76: a save conflict keeps the edits and offers load current and keep mine; keep mine saves at the read version (28.538584ms)
+✔ E30, E92, E114: a request error with reason null shows the generic text and keeps the three edits (15.582708ms)
+✔ E91, E108: a lost activation offers only the check and the exact resend; a lost tick resends the same request (29.237375ms)
+✔ E90: another tab activates live; the dirty form sends nothing and shows the live block; after deactivation keep mine saves (51.54325ms)
+✔ E110: the tick result shows the created count or the no-occurrence text in EN and KO (127.185083ms)
+✔ E111: an out-of-date live authority shows the reason and the recovery, and offers only deactivation (11.624959ms)
+✔ E78, E107: beforeunload prevents leaving only while the form differs from the stored document (25.313334ms)
+✔ E89: pageshow, navigation, popstate and withhold keep the edits, the unknown command and the conflict; no command is sent (26.736583ms)
+✔ E96: an integer field keeps the typed text, shows the integer text and blocks the save (58.460417ms)
+✔ E97: stored values round-trip; a subject with a line break shows its note; only the edited query changes (25.820291ms)
+✔ P23, AC10: the history lists the newest versions with the count; a version opens its DR2 detail (11.405958ms)
+✔ R8: a locale switch relabels every text without a read and keeps the form (11.961834ms)
+✔ AC8: the selection basis shows the policy and the unknown trend; a null basis shows its empty text (15.987291ms)
+✔ P10, P11: the allowance panel shows used, remaining, each disposition count and the fewer-records note (14.948334ms)
+✔ E108b: after a save conflict, a lost command offers only the check and the resend (activate) (24.971625ms)
+✔ E108b: after a save conflict, a lost command offers only the check and the resend (deactivate) (44.815542ms)
+✔ E108b: after a save conflict, a lost command offers only the check and the resend (tick) (23.618708ms)
+✔ S16-R4-C4: in the state "version 0", each control is enabled only when the form offers it, and each offer shows (15.665834ms)
+✔ S16-R4-C4: in the state "no operator", each control is enabled only when the form offers it, and each offer shows (16.035042ms)
+✔ S16-R4-C4: in the state "unreadable mode", each control is enabled only when the form offers it, and each offer shows (9.947ms)
+✔ S16-R4-C4: in the state "live mode", each control is enabled only when the form offers it, and each offer shows (14.568208ms)
+✔ S16-R4-C4: in the state "an unreadable keyword list", each control is enabled only when the form offers it, and each offer shows (14.941167ms)
+✔ S16-R4-C4: in the state "a save in flight", each control is enabled only when the form offers it, and each offer shows (32.437583ms)
+✔ S16-R4-C4: in the state "a lost save", each control is enabled only when the form offers it, and each offer shows (27.8805ms)
+✔ S16-R4-C4: in the state "a save conflict", each control is enabled only when the form offers it, and each offer shows (20.730417ms)
+✔ S16-R4-C4: in the state "a save conflict with its read open", each control is enabled only when the form offers it, and each offer shows (18.399792ms)
+✔ S16-R4-C4: in the state "a save conflict and a tick in flight", each control is enabled only when the form offers it, and each offer shows (22.509584ms)
+✔ S16-R4-C4: in the state "a save conflict and a lost tick", each control is enabled only when the form offers it, and each offer shows (19.873833ms)
+✔ S16-R4-C4: in the state "an activation conflict", each control is enabled only when the form offers it, and each offer shows (20.86175ms)
+✔ S16-Q10 lost checks: an offline or unconfigured schedule says live activation is disabled; the allowance panel shows the atomic enforcement (25.82075ms)
+✔ deadline clears rendered values despite failed revalidation and preserves human context (1.710042ms)
+✔ earlier actual expiry wins over poll interval (0.19675ms)
+✔ healthy slower reads coalesce instead of being aborted by the timer (0.221875ms)
+✔ delayed responses cannot acquire a fresh maximum-age allowance (0.783208ms)
+✔ old checked time cannot grant a lease even with a future deadline (0.113916ms)
+✔ backward wall changes never extend a monotonic deadline (0.211167ms)
+✔ invalid governed metadata withholds: {"frontier":null} (0.113666ms)
+✔ invalid governed metadata withholds: {"frontier":[]} (0.080291ms)
+✔ invalid governed metadata withholds: {"frontier":{}} (0.088542ms)
+✔ invalid governed metadata withholds: {"display_valid_until":null} (0.1015ms)
+✔ invalid governed metadata withholds: {"display_valid_until":"bad"} (0.066458ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-02-30T00:00:00Z"} (0.055542ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-11-08T00:00:01.000Z"} (0.065709ms)
+✔ invalid governed metadata withholds: {"content_state":"unknown"} (0.048917ms)
+✔ a newer tombstone defeats an earlier completion, even across pending reads (0.146084ms)
+✔ invalidation clears immediately and older values cannot replace a new successful read (0.102708ms)
+✔ focus, navigation, explicit and timer triggers use the real read port (0.213917ms)
+✔ pending work is finite; key changes and close ignore completions and dispose timers (4.020791ms)
+✔ close before read scheduling dispatches nothing (0.086708ms)
+✔ source-free status remains usable through errors and backward clocks (0.157042ms)
+✔ persisted page suspension clears copies and restoration resumes without disposing controls (0.122959ms)
+✔ locale changes do not renew a display allowance or lose safe selection/drafts (60.1945ms)
+✔ shorten: an earlier deadline of an applied page ends the lease then; a later one never makes it longer (0.252792ms)
+✔ shorten: withheld clears with its metadata; invalid metadata and a past deadline clear at once (0.284041ms)
+✔ shorten during a pending read: the lease that read sets ends no later than the bounded deadline (0.1995ms)
+✔ E46 each code of each graph code map has an EN and a KO text, and no text equals its code (1.103458ms)
+✔ E47 an unknown PR status, entity kind and predicate show graph.code.unknown with no raw code (0.329541ms)
+✔ E33 an entity kind [] or {} is unreadable and "robot" is unknown; no TypeError (0.365084ms)
+✔ E34 a relationship basis null or 7 shows a text, never the value (0.060458ms)
+✔ E31 attributes nested 5,000 levels show the unreadable text; no exception (0.355125ms)
+✔ E32 a metric value of 5,000 digits as a number is unreadable; no exception (0.134209ms)
+✔ AC12 identity: a source and a catalog shape show labelled parts; another shape is unreadable (0.08275ms)
+✔ AC12 unknowns: a field state, a declared field, a metric field and a fixed code show catalog texts (0.141792ms)
+✔ AC12 an attribute field metric:<name> shows the metric text; another field the other-field text (0.077834ms)
+✔ S18-GF3 E34 a null coded field that the owner always writes shows graph.code.unreadable, not graph.value.none (0.621708ms)
+✔ C8 AC13 a missing required code in a record shows the unreadable text (15.81125ms)
+✔ C8 AC13 every record and field list: a missing required code shows its label and the unreadable text, a missing optional field is omitted (2.678166ms)
+✔ E127 relationship layers: sources in layer 0, breadth-first distance, unreached entities in one final layer, ID order inside a layer (0.919667ms)
+✔ E127 a seed entity with no edge is in layer 0; an entity that no source reaches is in the final layer (0.097084ms)
+✔ E127 compact layout: a square grid in entity ID order (0.109333ms)
+✔ E127 pins keep their coordinates in each layout (0.133208ms)
+✔ E127 expand A then B gives the coordinates of B then A; collapse A gives layers from the seed and the remaining root (9.604625ms)
+✔ E79 pages of A in the order 1, 2 give the coordinates of one page with the same IDs (4.82725ms)
+✔ E77 drag n (unpinned) then relayout moves n to its layout position (0.43725ms)
+✔ E78 pin n; relayout keeps it; reset positions clears the pin and moves n to the layout (0.531625ms)
+✔ E80 a wheel zoom at (300, 200) by deltaY -100 then +100 keeps the point under the pointer and returns to the start scale (0.137875ms)
+✔ E81 a pinch from distance 100 to 200 doubles the scale at the midpoint, clamped at 4 (0.116125ms)
+✔ E125 Fit: no entity gives (0, 0, 1); one entity is centred at scale 1; a pinned entity far away is centred at scale 1 (0.096208ms)
+✔ E125 Fit through the reducer: an empty seed gives the default camera (0.190208ms)
+✔ E126 zoom at scale 4 by 1.25 keeps scale 4 and the anchor; factor 0 and Infinity change nothing (0.064375ms)
+✔ E126 wheel deltaY -1e6 and 1e6 give no factor; deltaMode 1 deltaY 3 gives 1.1^(-0.48); a zoom never goes opposite to the wheel (0.054042ms)
+✔ E126 camera values stay finite for every event through the reducer (0.292583ms)
+✔ E83 arrow right from n with two candidates at equal distance goes to the lower ID (0.0955ms)
+✔ E130 arrow down with a candidate at dx 100, dy 1 does not move; no candidate gives null (0.055375ms)
+✔ AC10 keyboard order: by layout y, then x, then entity ID (0.066292ms)
+✔ S18-GF14 E127 expand A then B and B then A: existing unpinned positions stay before relayout; equal coordinates after relayout (5.857958ms)
+✔ S18-GF14 E65 collapse in the reverse order: n keeps its position before relayout; after relayout n has the E64 coordinates (2.044125ms)
+✔ AC15 the default profile explores depth 10 within the bounds and finds no broken rule (193220.338916ms)
+✔ AC15 one mutation for each rule R1-R15 makes the checker fail with that rule (2209.018667ms)
+✔ AC15 table: no search offers only newSearch; seed loading offers filters (0.374834ms)
+✔ AC15 table and E112: seed shown with a cursor, without it, empty, failed and restart (0.568958ms)
+✔ AC15 table: selected entity, branch states, selection unavailable, relationship selected, withheld, revalidating (0.612458ms)
+✔ E111 C7 400 offers reload; 404 not_found (same-read), 503 and a lost read offer retry (0.334542ms)
+✔ E76 each pair that offers does not hold changes nothing in a reached state (0.160167ms)
+✔ E64 E65 a shared entity stays visible with its selection and pin when one branch collapses, in both orders (0.523125ms)
+✔ E105 the root of an open branch stays visible with its branch root value after the branch that brought it collapses (0.172167ms)
+✔ E106 E09 E05 value precedence: the seed value wins in each arrival order; items merge by ID only (0.38475ms)
+✔ E70 a withdrawn selection stays selected with no substitute (0.178042ms)
+✔ E71 a language change keeps every fact and reads nothing (0.133167ms)
+✔ E119 select pushes; popstate applies with no push, also while withheld and for a collapsed item (0.114583ms)
+✔ E16 a pin keeps its coordinates across collapse, filters and revalidation (0.253708ms)
+✔ E17 E93 withdrawal hides a pinned entity and keeps its geometry record with the four keys only (0.121375ms)
+✔ E94 the geometry record constructor refuses any other key or type (0.273083ms)
+✔ E128 a drag of a pinned entity moves the pin; unpin and relayout return it to its layout position (0.236833ms)
+✔ E126 dragCancel puts the entity back at its start position and changes no fact (0.09925ms)
+✔ E15 three branch pages apply in order with no item twice (0.298458ms)
+✔ E19 E108 an expired cursor gives restart; Reload reads page 1 only and replaces the membership (0.302417ms)
+✔ E36 a page whose generation echo is a string or missing is ignored as stale (0.142625ms)
+✔ E62 S18-GF11 a revalidation while a branch page is pending supersedes it without an abort; the old page is ignored (0.140209ms)
+✔ E66 a late page 1 of A after a filter change is ignored (0.097667ms)
+✔ E67 a page 2 that arrives after the collapse of its branch is ignored (0.120625ms)
+✔ E68 a lost page 2 keeps the members of page 1; Retry sends the same cursor (0.1665ms)
+✔ E69 E107 restart removes n at once; a late older page with n is ignored; a late superseded restart only removes (0.282667ms)
+✔ E104 generations are per target (0.393875ms)
+✔ E114 a superseded GR1 and a GC1 answer after Back open nothing (0.140875ms)
+✔ E35 a branch page with unreadable memberships applies no item and fails its target (0.1815ms)
+✔ E37 stored_state_unreadable keeps the members and offers retry (0.118708ms)
+✔ E63 E74 E116 withhold clears every value and keeps IDs, memberships and geometry; old pages and filters do nothing (0.138792ms)
+✔ E75 E109 a replay with a failing page keeps the old membership, fails the envelope and keeps F9 (0.269583ms)
+✔ E109 the replay envelope has the earliest times and one frontier entry for each applied page (0.341875ms)
+✔ E110 a policy page inside a replay ends only its target; F9 ends when every target has ended (0.216459ms)
+✔ E132 failure and withheld are announced; an unchanged replay is silent; a replay that adds 2 and removes 1 is announced once (0.21225ms)
+✔ E135 one trigger reads at most 200 pages; a trigger during the replay reads nothing (163.641375ms)
+✔ E21 a page that brings held entities from 1,990 to 2,040 applies 10 and sets bound_reached (19.100375ms)
+✔ E115 relationships are held only with both endpoints held, up to 2,000 (26.634708ms)
+✔ E131 the list page index clamps to the last page after a withdrawal (1.031458ms)
+✔ E8 a relationship with a UUID ID (an author assertion) is held, shown and kept by popstate (0.2045ms)
+✔ S18-GF1 E61 a replay where the branch of m gives root_unavailable removes every item that only that branch held (0.467959ms)
+✔ S18-GF1 a restart page 2 inside a replay keeps only the replayed page 1 of its target; k leaves (0.215375ms)
+✔ S18-GF2 E20 24 open branches and 8 pages with a cursor are client bounds that stop an offer and have a notice (3.045666ms)
+✔ S18-GF2 a cut of a held set (bound_reached) is a client bound notice of its target (14.550542ms)
+✔ S18-GF4 a failed first seed read keeps the error state F4 under withhold; retry runs the replay; F9 starts only after values were shown (0.2325ms)
+✔ S18-GF4 E111 E37 the first seed read: 404 offers reload, stored_state_unreadable offers retry; a withhold before F11 keeps F4 (0.193708ms)
+✔ S18-GF7 each control event without its target changes nothing and throws nothing, in each state class (0.501125ms)
+✔ S18-GF11 a superseded page read is not aborted: filters and collapse supersede it, its late page only removes (0.36275ms)
+✔ S18-GF12 a second GC1 cannot start while the first has no answer; after a lost answer it can (0.076958ms)
+✔ S18-GF13 Back to a URL with no search closes the search, aborts the pending GR1 read and shows the empty form (0.15425ms)
+✔ S18 gatefix: one mutation of each gate fix makes the checker fail with the rule that holds it (4500.077041ms)
+✔ S18-GF15 a replay with no failed page ends the F4 of each target that it read, for each F4 kind, the seed and a branch (1.465208ms)
+✔ S18-GF15 a failed replay keeps the F4 of each target, also of a target whose pages it applied (0.897ms)
+✔ S18-GF15 a withhold before F11 sets F4 of the seed; the replay that ends with no failed page ends it (0.078375ms)
+✔ S18 gatefix2: the mutation of S18-GF15 makes the checker fail with R10 (22.465416ms)
+✔ C1 R10 a collapse during a replay ends the replay entry of that branch (0.313125ms)
+✔ C1 R10 R15 a filter change during a replay ends the replay entries of the replaced branch keys (0.203083ms)
+✔ C1 R10 every event that removes or replaces a target, in every replay entry state: the replay ends when the remaining entries end (2.697875ms)
+✔ C1 S18-G37 the replay announcement after a collapse counts only the changes of the replay (0.217542ms)
+✔ S18 round 1: the mutation of C1 makes the checker fail with R10 (178.697416ms)
+✔ C2 R9 a sibling page sent before a policy removal adds no removed ID (0.4285ms)
+✔ C2 R10 S18-GF1 buffered replay pages add no root that a sibling root_unavailable removed (0.510458ms)
+✔ C2 R9 every admission path and every removal: a page whose read was sent before the removal adds no removed ID (2.92875ms)
+✔ C2 R9 R10 a replay page answered before a sibling policy page adds no removed ID, for each policy status (0.510125ms)
+✔ C2 R9 open, close and popstate with no search end the barriers (0.225542ms)
+✔ S18 round 1: the mutation of C2 makes the checker fail with R9 (595.019083ms)
+✔ C7 R8 a not_found same-read error offers retry (0.387584ms)
+✔ C2 E105 R10 the root of a detached open branch is visible after F9 ends (0.631958ms)
+✔ C2 controls: a root_unavailable replay page removes the hidden root for good (0.32ms)
+✔ S18 round 2: each mutation of C1 and C2 makes the checker fail with its rule (36224.154708ms)
+✔ C1 AC7 an applied ordinary page gives one lease effect with its envelope; a replay, stale, failed or late page gives none (0.618291ms)
+✔ S18-R3-C1 E109 E110 a policy page in a replay is in the replay envelope (0.581958ms)
+✔ S18-R3-C1 control: a target that leaves the replay after its policy page takes its entry with it (0.165916ms)
+✔ S18 round 3: the mutation of C1 makes the checker fail with R10 (4203.418625ms)
+✔ AC2 E22 E25 E29 E30 E39 E118 the URL keys search and select; each invalid or repeated key is dropped (4.537167ms)
+✔ E39 E30 an invalid search key opens no search and sends no read; E118 the locale key stays (60.622583ms)
+✔ AC4 AC7 opening a search reads GR1, then the freshness replay reads seed page 1; the header shows GR1 values (9.3725ms)
+✔ AC4 E102 a GR1 include_synthetic true sends synthetic=true on every PR read and shows the synthetic note (6.61925ms)
+✔ E101 the search form converts fields as the base form and refuses out-of-range values before a send (0.462583ms)
+✔ E100 AC3 a lost GC1 response keeps the request ID for the same payload; an edit makes a new one; a double click sends one (17.957416ms)
+✔ P03 AC3 a 400 with a GC1 reason keeps the inputs and shows the reason text with graph.search.retry (6.681333ms)
+✔ E101 a form value out of range shows graph.search.range on its field and sends nothing (7.432166ms)
+✔ E14 E129 list-only traversal: Expand A sends root A; the root row has Collapse; c on a non-root says notRoot and changes nothing (17.004542ms)
+✔ E129 Retry after a failed branch read is on the root row; it sends the same query and the announcement says retried (26.157542ms)
+✔ E84 E131 the list shows 50 rows a page, entities in keyboard order then relationships by ID, and clamps the page (59.68025ms)
+✔ E02 E03 E06 E122 labels show exactly; names and rows of equal labels differ by identity text (15.933542ms)
+✔ E63 E116 a withheld replay clears every label, edge, shape and name at once; one status text; camera controls only (43.057916ms)
+✔ E61 E117 a withdrawal: one replay on focus removes n, its edges and its inspector values; the focus moves to the canvas (13.535458ms)
+✔ E117 collapse of the branch of the focused node moves the focus to the canvas; a deep link to an unshown item shows the placeholder (12.755ms)
+✔ E119 Back and Forward apply the select value with no push; Back while withheld changes the selection and shows the placeholder (15.161167ms)
+✔ E123 only an absolute http or https URL with a host and no user information is a source link (0.353292ms)
+✔ AC8 E123 E90 the entity and relationship inspectors show labelled values, conflicts, support dates and the safe source link (14.245542ms)
+✔ E133 a pinned, expanded node name has its label, identity text and state words; a derived relationship name has its parts (6.717167ms)
+✔ AC11 E33 E34 shapes by kind and lines by basis; an unknown or unreadable value has its code text and the plain line (12.433666ms)
+✔ E13 E134 the filter panel checks each field before a read; a blank panel sends the saved neighbor limit as the base default (8.608ms)
+✔ E80 E81 E126 E82 wheel and pinch zoom keep the anchor; Fit with reduced motion is one step and no animation frame (29.543917ms)
+✔ E126 E128 drag moves a node; pointercancel puts it back; a drag of a pinned node keeps the pin at the new place; pan moves the camera (11.794541ms)
+✔ E130 E83 arrows move the focus within 45 degrees; keys in a field or with Ctrl never act; Enter selects and p pins (16.48675ms)
+✔ E132 a failure and a withhold are announced; unchanged replays say nothing; a replay with changes says its net counts (29.128292ms)
+✔ E96 each graph module imports only ./<name>.mjs of a bundled module; workspace.mjs imports no graph module (1.205958ms)
+✔ E136 colours in the graph modules and the graph rules of review.css are only the four brand values (1.83125ms)
+✔ AC8 registerInspectorKind: a kind has one renderer; the workspace shows it only while no URL key of its own selects a kind (17.764333ms)
+✔ E72 two tabs of one search: a pin in tab 1 leaves tab 2 unchanged; no graph module uses browser storage (21.595875ms)
+✔ E73 two tabs with equal or different filters: each tab reads with its own generations; a filter change in one tab sends nothing in the other (15.367417ms)
+✔ E87 each PR status through the screen has one display state with its catalog text (35.411ms)
+✔ E88 a first branch page with no item and a cursor shows graph.branch.noItemsMore and Load more (6.449042ms)
+✔ E91 each every-item assertion of the graph tests also asserts that its set is not empty (1.260334ms)
+✔ S18-GF1 E61 a replay where the branch of m gives root_unavailable removes q and mq from the canvas and the list (9.517417ms)
+✔ S18-GF2 E20 at 24 open branches the screen shows graph.notice.clientBound and no Expand; at 8 pages no Load more and the notice (90.918ms)
+✔ S18-GF3 E34 a relationship whose basis is null shows graph.code.unreadable on the line, the name and the inspector, never None (6.180333ms)
+✔ S18-GF4 P72 E111 a failed first seed read shows the error state F4, not F9; Retry runs the replay and shows the seed (45.241542ms)
+✔ S18-GF4 after values were shown, the loss of the lease is F9 (the withheld status), not the error state (5.977958ms)
+✔ S18-GF5 E31 E32 a body that the transport refuses fails the whole read: members stay, Retry shows, nothing throws (23.470583ms)
+✔ S18-GF8 E134 a number field is trimmed first, then digits with no leading zero, in the form and in the filter panel (0.150209ms)
+✔ S18-GF12 E100 E114 Search is disabled and a second submit sends nothing while the first GC1 has no answer (5.995041ms)
+✔ S18-GF13 Back to a URL with no search closes the search, aborts the pending GR1 read and shows the empty form (9.971583ms)
+✔ S18-GF15 a good replay ends the F4 of a branch: its items show again and its Retry goes away (9.02275ms)
+✔ C1 R10 a collapse of a branch while its replay page is held ends the replay; the next focus reads again and Expand comes back (7.114875ms)
+✔ C3 E130 arrows act with focus on an entity list row; a relationship row has no arrow target (9.00275ms)
+✔ C4 AC2 S18-G23 workspace URL keys on a graph URL leave the graph inspector (63.437667ms)
+✔ C4 AC8 the workspace of a non-graph shell keeps its URL selection: ?candidate opens the candidate inspector (18.114834ms)
+✔ C6 S18-GF13 a history jump from a selection to no search clears the graph inspector (26.571333ms)
+✔ C8 AC13 the inspector shows a missing required attribute state as unreadable text with its label (13.260541ms)
+✔ C3 AC10 AC16 Enter on a list row button runs that button (138.522625ms)
+✔ C3 controls: Enter on an entity row or a relationship row selects its item; Enter on a node still selects (15.690542ms)
+✔ C4 P37 a branch with one neighbour shows no empty notice (23.325625ms)
+✔ C4 E88 a first page with one neighbour and a cursor shows no noItemsMore notice (15.552375ms)
+✔ C4 controls: an empty membership shows branch_empty with no cursor and no_items_more with a cursor, in EN and KO (34.194084ms)
+✔ C2 E105 AC7 after 45 s with no network, a good replay shows the detached root m, q and their edge again (29.621ms)
+✔ C1 AC7 an ordinary branch page with an earlier deadline ends the lease at that deadline (21.704ms)
+✔ C1 control: an ordinary page with a later deadline does not make the lease longer (7.713708ms)
+✔ C1 R15 filters during a held replay: the new first page with the earlier deadline still ends the lease after the replay (9.639166ms)
+✔ C1 E63 an ordinary page with content_state withheld clears every governed value through the freshness view (F9) (15.177458ms)
+✔ R9 a withheld screen keeps no label function of a governed row (7.741208ms)
+✔ C6 R9 after a policy removal, a collapse and the close of a search no label function writes a governed value (27.491542ms)
+✔ P31 P71 a reached entity is not listed as an entity match (13.576458ms)
+✔ S18-SO1 P35 a label with markup is its exact text in the row and the inspector, and makes no element (5.199625ms)
+✔ S18-SO2 P17 a refused filter keeps the typed values and the shown rows; a refused branch read names the bounds and filters (5.827083ms)
+✔ registry module values are frozen and match the consumer maps (0.712459ms)
+✔ each registered error code keeps its translation (R62) (13.806916ms)
+✔ an unknown error code or retry kind shows the error.unavailable text (R63, R142) (6.89025ms)
+✔ each retry kind and next action is accepted; unknown values are rejected (R64, R65, R142) (0.30675ms)
+✔ actual catalogs and all discovered production UI references are complete (74.805416ms)
+✔ missing KO, placeholders, missing-both used keys and empty values fail (16.997333ms)
+✔ placeholder sets permit natural repeated names and interpolation stays plain text (0.208541ms)
+✔ unknown/runtime catalog errors never render keys or raw server values (6.104542ms)
+✔ actual reference discovery accepts whitespace and rejects hidden dynamic calls (5.5465ms)
+✔ unknown keys in spaced attributes and literal marker assignments are discovered (8.83425ms)
+✔ E127: each code of each map has its EN and KO catalog text, never the code itself and never a code token (13.373584ms)
+✔ E128: an unknown reason, label and quality show the unknown texts and never the raw code (8.175875ms)
+✔ E129: the schema leaves equal the wire leaves of the recording, and each leaf shows null, the marker and a wrong type as catalog text (121.009125ms)
+✔ E129: each text and ID leaf shows a number, a flag and an object as the unreadable text, and a string of digits as it is (8.067292ms)
+✔ P37: a plan fact shows null and the empty text as learning.value.unknown and the marker as learning.value.unreadable (3.816209ms)
+default profile: 459482 states, 2117254 transitions, exhausted true, 76.2 s
+✔ AC17, E115, E153: the default profile explores each order of events to depth 8 with no broken rule (76156.80825ms)
+✔ AC17, E116: the deep profile (depth 12, `--deep` of the checker command) has a budget for each event of the alphabet (2.025917ms)
+✔ AC17, E115: each of the 32 mutations fails the checker (8082.802667ms)
+✔ AC17: the checker fails when one e3 reason is not a clearing reason (260.717917ms)
+✔ E97: edit, submit and receipt proposed end F1 and F2 and start one LR1 read and one LR2 first-page read (0.614042ms)
+✔ E98: an edit before the receipt keeps the draft (R7) and ends F5 (e14); an edit after the receipt starts a new draft (0.151709ms)
+✔ E99: a lost response keeps F3; submit is not offered; resend sends the same request ID and body (R2) (0.116667ms)
+✔ E100: a version conflict keeps the draft; the next submit has a new request ID (R3) (0.155833ms)
+✔ E101: a note support, reference or shortlist refusal removes the note text and keeps the shortlist choice (e3) (0.243792ms)
+✔ E102: an LR1 read sent before the receipt and answered after it keeps base_head and F6 (R5) (0.188125ms)
+✔ E103: an open plan draft keeps expected_head 0 after LR1 head 1 (F7) (0.098917ms)
+✔ E104: with no draft, LR1 head 1 gives base_head 1 (0.057083ms)
+✔ E105: a plan answer while a note command is in flight changes no note fact (R6) (0.109125ms)
+✔ E106: a locale switch keeps each draft, F3 and request ID (R8) (0.056333ms)
+✔ E107: an LR3 withhold keeps the note draft and every fact (R9) (0.043875ms)
+✔ E108: two tabs at head 0 with equal texts get one receipt and one version conflict (R10) (0.089417ms)
+✔ E109: two tabs at head 0 with different texts get one receipt and one version conflict (R10) (0.052625ms)
+✔ E110: discard is not offered while F2 holds and changes nothing (0.050083ms)
+✔ E111: each control that offers does not give changes nothing (the checker probes each reached state) (0.16525ms)
+✔ E112: export S1 uncertain and export S2 submit: S2 sends and S1 keeps F3 (R6) (0.086875ms)
+✔ E113: a resend after a lost response gets duplicate with the first plan_id, ends F3 (e8), starts the R4 reads; no checkSaved (0.0995ms)
+✔ E114: a duplicate receipt with a lower head sets F6 from its new R4 read; base_head follows R5 (0.125792ms)
+✔ E117: after a rebuild the focus goes to the same control, else to its form heading, else to the status (0.191292ms)
+✔ E152: an R4 receipt read answered after a newer LR1 read applied changes nothing (0.073292ms)
+✔ E157: a blank optional field is sent as null; the valid-draft rule accepts null and blank optional texts (0.27775ms)
+✔ E158: the client offers submit exactly when the server accepts the sent value (code points, trim of plan texts) (0.680708ms)
+✔ E174: a stored plan above the bounds prefills in full, shows tooLong with the count and offers no submit (0.444167ms)
+✔ E175: products join with ", " and gaps with "\n"; save splits, trims and drops blank items; duplicates offer no submit (0.136791ms)
+✔ E181: an export of a shortlist with a packet needs confirmExport; each tab confirms and sends its own LC3 (0.10275ms)
+✔ E187: an untouched default gap is stored in the shown locale; it follows a locale change until the gap edit (0.20425ms)
+✔ E192: learningEvent gives refused for definite refusals, conflict for 409 and uncertain for a possible effect (0.115041ms)
+✔ E193: a new brief and a gone shortlist keep the plan draft; an export form leaves without F2 and stays with F2 (R11) (0.20575ms)
+✔ E194: an LC1 receipt reads the LR2 first page again, with no cursor (R4, S30-G41) (0.071875ms)
+✔ E195: an export receipt ends F2 and F8 (e20) and starts one LR1 and one LR4 read; edit and discard are not offered (0.075167ms)
+✔ E196: one state per campaign keeps the draft and F3 across views and Back; a page load starts again (0.07125ms)
+✔ IMPLEM-015: export forms keyed by shortlist IDs that name Object.prototype members stay own entries (0.098709ms)
+✔ AC16: learningRead takes no head, offer or count from an unreadable value (0.116625ms)
+✔ E128: the error.reason leaf shows learning.reason.unknown for an unknown reason; the other code leaves keep learning.code.unknown (16.086791ms)
+✔ E172: with the current brief document damaged the screen shows learning.plan.briefUnreadable and offers no plan form (63.095084ms)
+✔ E174: a stored plan above the P1 bounds prefills the form, shows tooLong and tooMany with the counts, and offers no submit (19.423833ms)
+✔ the record: each fixture has its manifest hash, and the eight base states have their recorded status (1.489667ms)
+✔ P01-P04, P47-P48: the header, the title and the notice; the P1 view is translated (75.87975ms)
+✔ P05-P08, P52, P55-P57, P65, P72: the plan form, its hidden values as LC1 keys and the refused plan (104.6075ms)
+✔ P09-P25, P54, P66, P67, P74: the plan fields, their rule, defaults, gaps and the submit (90.586292ms)
+✔ P26-P32, P64: the empty plan state and the note form (50.843083ms)
+✔ P33-P46, P59: the plan and note histories (40.94975ms)
+✔ P49-P51, P53, P58, P60-P62, P68-P70: the protections, the answers and the recovery steps (123.857916ms)
+✔ P63: an unknown or malformed campaign shows learning.notFound; a malformed one sends no read (18.060125ms)
+✔ E126, E197: each item of the parity map has its test; the drop decisions P63, P64 and P65 assert their rows (0.2725ms)
+screen profile: 2213 runs, 34.0 s
+✔ E102, E124, E195: each order of reads and receipts to depth 4 shows the applied read and reads the list again (34012.357333ms)
+✔ AC17: each screen mutation fails the check (2104.675917ms)
+✔ AC1, E03, E04: a malformed ID shows learning.notFound with no read; an unknown campaign or packet shows it after a 404 (78.3005ms)
+✔ AC14, AC19: the campaign view shows the context, both forms, both histories, the packets and one key for each open read (31.269125ms)
+✔ E97, E124: a plan receipt ends the draft and sends exactly one LR1 and one LR2 read, by URL (18.7405ms)
+✔ E113, E99: a lost plan answer offers only resend and discard; the resend sends the same bytes and gets duplicate; no checkSaved (26.325375ms)
+✔ E100: a version conflict keeps the draft and the reason text; the next submit has a new request ID (26.114666ms)
+✔ E101, P69: a note refused for its support, reference or shortlist loses its text in the state and the DOM and keeps the shortlist (41.558667ms)
+✔ E106, R8: a locale change keeps the drafts, the uncertain command and the focus in the note text (26.399167ms)
+✔ E107, E118, R9: after a support withdrawal the next focus removes the note texts, keeps the attribution and the note draft (30.929083ms)
+✔ E119, AC19: each timer tick reads each open key one time and nothing else (24.472292ms)
+✔ E120, E121: the packet view removes original texts and review items after a withdrawal; an older answer never replaces a newer one (41.071333ms)
+✔ E122: a withheld packet view does not clear the note history of the campaign (20.42825ms)
+✔ E123: when the lease of note page 1 ends before page 2, the whole history is withheld (12.23775ms)
+✔ E152: an R4 receipt read that answers after a newer LR1 read changes nothing (103.179292ms)
+✔ E102, R5: an LR1 read below the receipt floor changes nothing on the screen (233.550125ms)
+✔ E124, E195, R4: a receipt reads the first page again while an older read of that page is pending (1164.218292ms)
+✔ E103, AC23: the conflict recovery of the user guide sends the current head (123.409833ms)
+✔ E187, S30-G33: untouched default gaps follow the locale and are stored as shown; an edited gap stays (30.506ms)
+✔ E191: the index shows 20 campaigns and "more" for 5, a damaged field as its catalog text, one read for each open key (32.1885ms)
+✔ E193, R11: a newer brief and a removed shortlist keep the plan draft and show both notes; an export form in flight stays (89.596208ms)
+✔ E194, R4: a receipt drops the later plan pages; "more" loads them again in order and no version is lost (69.230792ms)
+✔ E195: an export receipt ends the confirmation, reads LR1 and LR4 one time each, and offers no edit or discard (25.443708ms)
+✔ E196, S30-G43: the drafts and F3 stay across the packet view and Back and are gone after a page load (20.449292ms)
+✔ E117, AC18: after a rebuild the focus stays on the same control, else on the form heading, else on the status (122.816416ms)
+✔ E139, AC14: no view shows a number outside versions, counts, times and user values, and no control contacts, publishes or buys (34.062583ms)
+✔ AC19: the key of a list page (0.279791ms)
+✔ E60: each code of each code leaf has a text in EN and KO and no code token in it (39.406583ms)
+✔ E60: null, the unreadable value, a wrong type and an unknown code each have a text at each leaf (10.057209ms)
+✔ E56: an unknown attempt reason, outcome and limitation show the unknown text; the code is only in data-value (0.195917ms)
+✔ AC10: a count shows its bound, and an unknown bound is not a number (0.148333ms)
+✔ E92: each value of each recorded real body has its schema leaf, a text and no unknown or unreadable text (93.294209ms)
+✔ AC11: the health and capability values that M1 shows have their leaves (0.326291ms)
+✔ AC15, E87: the default profile explores each order of events to depth 8 with no broken rule (60615.614083ms)
+✔ AC15: each mutation of a rule or of an end event fails the checker (6775.16825ms)
+✔ S20-R2-C1: inherited topic keys have their own form state (0.473625ms)
+✔ S20-R2-C1: a topic with an inherited key is created, saved, activated and paused as each other topic (0.73125ms)
+✔ S20-GF4, R1: a read of a control that arrives after a newer read ends only its check, for each read purpose (0.79125ms)
+✔ S20-GF4: a control read that is older than the read of a receipt ends only its check (0.122792ms)
+✔ E88: a lost save of topic A stays unknown while topic B is saved, and nothing of A is sent again (0.119875ms)
+✔ E89, E146: a newer version closes the confirmation, and a confirmation sends exactly the two shown values (0.10325ms)
+✔ E90: keep mine saves the edits over the version of a second tab (0.105166ms)
+✔ R5: keep mine without the save action keeps the conflict and the edits (0.126208ms)
+✔ E130: the result of a pause names the activation of the tab, and the next read shows the new one (0.09675ms)
+✔ E141: only the request ID of the save proves it, not equal settings (0.11475ms)
+✔ S20-G18: a read proves an activation by its request and a pause by its disabled activation (0.149584ms)
+✔ E142: a lost collection offers the resend and the discard, and no check (0.116791ms)
+✔ E143: each accepted or duplicate result starts one read, a refusal starts none, and the next save uses the new version (0.353708ms)
+✔ E144, E145: an existing key offers only its topic, and the draft of the new topic stays (0.10775ms)
+✔ a new topic gives a later edit to its key and starts again (0.083333ms)
+✔ an integer setting takes only plain digits in its range, and an error stops the save and keeps the text (0.108417ms)
+✔ settings that cannot be read give empty fields and a save that repairs them (0.088625ms)
+✔ AC10: the panel holds its parts in order after the attempts, with a named SVG group and one read (86.74325ms)
+✔ E02, AC11: the table has the texts of each row, and its value is the value of the chart (46.798042ms)
+✔ E06, E90: a selection sets the address and the inspector, keeps "Latest", and reads MR10 no second time (124.393375ms)
+✔ E08, E09, E97: pages of the server show one at a time; the last page hides Older and gives its focus to the heading (56.610041ms)
+✔ E15, E20: a withdrawn window shows its reason; a revoked display right removes each value at the next timer read (96.014333ms)
+✔ E21, E166, FR4: a failed read keeps a page with a lease and shows no failure; with no lease it shows the failure state with a retry (683.471875ms)
+✔ E79, E80, E165, FR1 to FR3: a refused read restarts one time, and posts with no cursor gives the failure state (138.695333ms)
+✔ E78, E85, E88: a late answer of another metric, of an old revalidation or of a topic that closed changes nothing (71.160041ms)
+✔ E89: each content state of the envelope has its panel state (69.897583ms)
+✔ AC10, S21-GF6: each data attribute in the panel starts with data-history, except data-value (157.76825ms)
+✔ E91: after the entry ends, no element, detached element, state or event holds a value or a support ID of it (417.044417ms)
+✔ E81, E82, E163, E164: the address selects; Back and Forward move the selection only (210.459458ms)
+✔ E163: the assessment control of the summary selects the assessment and ends the window selection (51.512208ms)
+✔ E92, E93, E94, E95, E167: the keys of a chart point (51.497209ms)
+✔ E96: a selector, a page button, the disclosure and a table button keep their own keys (45.109ms)
+✔ E162: a click on the marker of a window selects it; a click on another marker, the band or a line does nothing (46.802875ms)
+✔ E83, E98: a new page keeps the focus on the same item; a lost item gives it to the heading; a field outside keeps it (324.997291ms)
+✔ E84, AC11: the disclosure stays open, and a language change changes texts only (88.518334ms)
+✔ E156, E168: in KO each text of the chart comes from the KO catalog, with the same numbers and UTC times (201.654083ms)
+✔ E18, E120: the ten result items, and a metric with no method (43.620542ms)
+✔ E66, S21-R1-C5: a row with an unknown status shows no number in the chart, the summary, the table and the accessible names (32.353ms)
+✔ E101: a window that is latest and selected has both marks, also in the status lane (33.648959ms)
+✔ E131, AC15: a window with no start has no marker: the keys pass over it, the chart keeps one tab stop, and the table selects it (138.459959ms)
+✔ E121: an accepted collection starts no read of the history before the timer (61.892958ms)
+✔ E161: 49 windows on one page: the newest is on top, the keys reach the oldest, and the table has 49 buttons (93.26ms)
+✔ AC9, AC14: a closed screen holds no page and starts no read (68.131833ms)
+✔ AC16, E87: each order of the events to the default depth keeps each rule (11428.642333ms)
+ℹ interval history checker: {"states":146654,"transitions":1439943,"depth":9,"seconds":11.427412959,"controls":{"metric":146206,"size":146206,"table":146206,"older":49948,"rows":50144,"points":50144,"retry":60081,"newest":39290}}
+✔ AC16, S21-R1-C2: the run writes the controls offered for each class of state (0.25175ms)
+ℹ closed: none: 448 states
+ℹ failure: metric, size, table, newest, retry: 16468 states
+ℹ failure: metric, size, table, retry: 43613 states
+ℹ loading: metric, size, table, newest: 12998 states
+ℹ loading: metric, size, table: 21969 states
+ℹ page: metric, size, table, newest, rows, points: 196 states
+ℹ page: metric, size, table, newest: 1014 states
+ℹ page: metric, size, table, older, newest, rows, points: 8614 states
+ℹ page: metric, size, table, older, rows, points: 41334 states
+✔ AC16, E87: the checker finds each mutation and names its rule (3563.531542ms)
+✔ AC16, S21-GF3: the checker finds a reducer that does not ignore an unknown event type (1.899333ms)
+✔ E77, E78: another metric clears the cursor and reads its newest page; only the answer of the current key shows (0.561625ms)
+✔ AC13, S21-GF3: an unknown event type gives the same state object and no effect in each kind of state (1.359917ms)
+✔ AC13, S21-GF2: each reason of `ended` sets the failure state with a retry; `failed` with a page shown changes nothing (0.56775ms)
+✔ E79, E80: a refused page restarts at the newest page with the notice; a refused metric goes to posts, and a second refusal does not loop (0.435833ms)
+✔ E85, E86: a new topic starts with the initial facts; a late answer and a control that is not offered change nothing (0.343625ms)
+✔ E02, E19: the rows of H1 have the value texts of the contract and a reason in place of each missing number (3.252583ms)
+✔ E18: a metric with no method gives its reason in each row, and no tick, line or number (0.429834ms)
+✔ E66, AC11: a damaged or an unknown value has its text and is never a number (1.420667ms)
+✔ E66, S21-R1-C5: an unknown status alone draws no number (1.055833ms)
+✔ E101, E113: latest and selected are facts of the window ID and not of the order (0.180667ms)
+✔ E03, E04, E05: the lines, the points, the ticks and the labels of H1 (0.199333ms)
+✔ E08: the first page of three rows has no line and no point of an older row (0.069542ms)
+✔ E113: a line needs a value at both ends and `joins_previous` of the newer row (0.183416ms)
+✔ E41, E129, E130: one row fills the range; a row with no start has no point, and no start at all gives no chart (0.089ms)
+✔ E99, E157: the ticks of the value axis (0.293458ms)
+✔ E100, E160: at most six time labels, each a multiple of its step in UTC, else the start and the end (2.690625ms)
+✔ E158, E159: the number and age texts are equal in EN and KO (0.535ms)
+✔ E65, E112: each code of each map has an EN and a KO text, and no text holds a code (0.254209ms)
+✔ E68: each leaf of the real answers has one kind in the schema, and each kind is total (5.421958ms)
+✔ AC11: an unknown metric key and an unknown version show the unknown text with the code (0.067ms)
+✔ E102: the modules and the styles of the panel use four colours, no markup, no inline style and no network host (2.293583ms)
+✔ T: the topics page (113.954083ms)
+✔ D: the topic page (386.564792ms)
+✔ O: the capture page (42.22625ms)
+✔ V: the volume history page and its form (196.0375ms)
+✔ S: the controversy history page and its form (166.232625ms)
+✔ W: the volume assessment page (157.729708ms)
+✔ C: the controversy assessment page (112.89275ms)
+✔ page 8: the topics page after a refused save (16.785084ms)
+✔ page 9: the topic page after a refused save and a refused poll (82.223417ms)
+✔ E83: the nine tests cover each item P01-P114 (0.211959ms)
+✔ AC11: each address gives its view; a malformed key or ID gives null (1.059042ms)
+✔ E155: a malformed address shows the not-found text and sends no request (151.516625ms)
+✔ AC11, AC13: the topic view opens exactly one read for each of its keys (54.182ms)
+✔ S20-R2-C1: the topic view mounts and loads for the key constructor (60.693875ms)
+✔ S20-R2-C1: the topic view mounts and loads for the key __proto__ (50.69875ms)
+✔ AC10, AC16: each view shows no failure text in EN and KO, and each text of an element comes from the catalog of its language (297.23375ms)
+✔ AC10: a saturated window, a synthetic window and a lower-bound comparison are named in every place (68.4475ms)
+✔ AC10: an assessment with no baseline shows no comparison, and lost support withholds the counts and the excerpts (25.08675ms)
+✔ AC10: a withdrawn capture shows its state and no text or metric (16.528375ms)
+✔ AC11: a control shows only with its action; without the operator role no form control is enabled (109.187375ms)
+✔ AC11, S20-G11, S20-G14: no policy and no controversy configuration replace the form with their text (92.656292ms)
+✔ AC11: the polling states show their steps, the stalled reason and the attempt (277.790958ms)
+✔ AC11: a detection window pre-selects its available baseline; the marketer can remove it (58.755208ms)
+✔ AC14: a save sends the six settings and the stored version, shows one result and reads the topic one time (58.048666ms)
+✔ E84: one timer shows what a second writer changed, with one read for each key and no page load (96.160459ms)
+✔ E85: a governed view ends at the deadline of its own response; an error keeps it until then; a withheld envelope clears it (218.881208ms)
+✔ E86: a late answer of a closed or replaced key changes nothing (136.242625ms)
+✔ E88: an unknown save of topic A stays unknown while topic B is saved, and is not sent again without the resend (103.240917ms)
+✔ E89, E154: a newer version closes the confirmation, says so, sends nothing and moves the focus (94.157875ms)
+✔ E90: the second of two tabs gets the conflict, keeps its text and saves version 3 with keep mine (52.120917ms)
+✔ E107, E108: a revocation removes every governed value, and no language switch, page or late answer brings one back (251.847416ms)
+✔ E109: Escape closes the open confirmation from each focus and returns to the opening control; without one it does nothing (342.514917ms)
+✔ E110: Enter in a field or a select starts no command and loads no page (84.212625ms)
+✔ E111: markup in stored text stays text (54.037ms)
+✔ E112: each selection pushes one entry, the inspector follows the URL, and Back and Forward push nothing (103.297792ms)
+✔ E113: an invalid or repeated key selects nothing and sends no request; assessment and the workspace keys come first (184.594875ms)
+✔ E114: the inspector links the kept English pages only when they exist (152.10825ms)
+✔ E130: a pause of an activation that another tab replaced names the paused version one time; the next read shows the new one (58.194792ms)
+✔ E144, E145: an existing key keeps the draft and offers to open the topic; the key is read-only while its save is open (57.793167ms)
+✔ S20-GF2: the opened topic shows the settings of the newer of the two reads, and no command is sent (33.487916ms)
+✔ AC14: a new topic opens its topic view with one history entry (33.43025ms)
+✔ R13: an accepted or duplicate new-topic save makes exactly one MR2 read of the new key (34.779084ms)
+✔ R13: the one read of a new key is lost: the topic view shows the failure, and Retry reads again (16.821292ms)
+✔ E20: interval_blocked shows the state and the cost link of a blocking attempt older than the newest 100 (105.491875ms)
+✔ AC16: the KO topic view shows no English capability label (251.689166ms)
+✔ E146: the confirmation shows the version and the first interval as text and sends exactly them (51.135416ms)
+✔ E154: after each activation or pause result the focus is on the polling heading, and Escape goes there without the opening control (271.382417ms)
+✔ E148: a history has no form; its filter pushes one entry, starts one read and links the topic (20.381334ms)
+✔ AC13: a page control replaces the page with one read, and the first page returns (58.49575ms)
+✔ AC13: a collection result starts one topic read, and the result opens its window (59.617542ms)
+✔ AC11: the runtime health is current only inside its bound, then it shows as last recorded (82.76775ms)
+✔ AC14: a page unload asks only while a form differs from the stored settings (41.426833ms)
+✔ AC16: a language switch keeps the edit, the focus and the open confirmation, reads nothing and clears the live region (77.292084ms)
+✔ AC14: a wrong number stops the save, names its field and moves no text (43.559125ms)
+✔ sign-off: a stored unknown reason with markup makes no element and shows no raw text (32.823875ms)
+✔ sign-off: the controversy list names its results provisional, and lost support shows no position (25.85475ms)
+✔ sign-off: a refused assessment keeps the window IDs, shows its reason, and the next command has a new request ID (266.879666ms)
+✔ mount contract, approval state and subject parsing (1.094083ms)
+✔ E41 consumer part: each A1 reason, spending basis, uncertainty, allowed action and kind has a map entry and EN/KO text (118.861916ms)
+✔ S14-G1: the AR2 schema has a leaf for each scope review field; references and the profile supplement are data (0.178125ms)
+✔ E45: every code of every A1 leaf renders through the catalog in EN and KO; visited leaves equal the RESEARCH_DISPLAY leaves (3237.711333ms)
+ℹ RESEARCH_DISPLAY walk: 28 code leaves, 410 renders in EN and KO
+✔ E45: no code token shows in any element text, and no catalog text equals its code (2978.457542ms)
+✔ E46: null, the unreadable value, a number and an unknown code at each code leaf show the three value texts, never a raw value (1557.420084ms)
+✔ E62: the scope_review inspector clears on a known withhold, no stale response restores it, and only a governed read shows it again (14.498584ms)
+✔ scope_review inspector: the evidence button opens it; a supplied proposal shows the not-applicable text (13.664959ms)
+✔ AC2 then AC3: approval needs the explicit confirmation; each command has a fresh request ID; the controls follow allowed_actions (12.680208ms)
+✔ a result that is not known keeps the request ID for the retry; a 409 shows the A1 reason and offers no retry (33.328583ms)
+✔ AC1 form: the exact scope, the synthetic choice of the page, a kept draft and the exact-local-resume retry (29.315916ms)
+✔ AR1 list: rows link to the scope review and the task; next_cursor pages (15.925542ms)
+✔ AR4 follow-up: answer, later question, proposal, task and completion links; the pending scope note (12.844709ms)
+✔ the scope review shows the route description of its route and selection policy (90.957584ms)
+✔ not found: a malformed ID or view sends no request; 404 and 400 show the not-found text and the reason (41.547583ms)
+✔ locale switch EN/KO/EN keeps element identity and draft values and starts no read (10.230792ms)
+✔ close disposes the views; the screen uses no browser storage, markup API or JSON text (7.764459ms)
+✔ scope version from the owner shows as text (9.773333ms)
+✔ an account-key finding value shows its fields (12.773083ms)
+✔ every finding value shape of the owners shows as labelled text in EN and KO, never as JSON or a code (208.020917ms)
+✔ the proposal list revalidates through shared freshness (11.404917ms)
+✔ owner gap purpose is localized in EN and KO (252.72225ms)
+✔ a purpose that holds markup shows as text on the scope review, the list and the follow-up, never as elements (34.355125ms)
+schedule-form-check E90: 711949 states
+load current takes the rejected read: R1: a value of a rejected older DR1 read reached the form
+keep mine saves at the rejected read: R1: a value of a rejected older DR1 read reached the form
+schedule-form-check S16-R1-C1: 5567 states
+schedule-form-check: 5850736 states
+keep mine drops the conflict when it sends nothing: R5: the form dropped the conflict after keep mine before a read allowed the save
+the release keeps the old base: R5: the read that released keep mine did not move the base to its version
+R3: the resend is inert: R3: the resend did not send the retained command
+R7: a read forgets the edit made after the send: R7: a DR1 read replaced an edit made after the send
+send resets the fact: R7: a DR1 read replaced an edit made after the send
+a stale read ends the fact or lowers the base: R6: an older DR1 result replaced a newer one
+a recovery read ignores the receipt version: R6: an older DR1 result replaced a newer one
+load current is offered while a result is not known: R3: a control other than the check and the resend is offered while a result is not known
+the resend is not offered: R3: the check or the resend is not offered while a result is not known
+the check is offered while its read is open: R3: the check or the resend is offered with no unknown result, or the check while its read is open
+save is offered while a command is in flight: R2: a command is offered while a command or a read of the form is open
+reload is offered for a save conflict: R4: a recovery is offered that does not match the conflict
+keep mine is offered while its read is open: R4, R5: the recovery of a conflict is not offered, or is offered while its read is open
+save is offered without configure_schedule: R9: a command is offered without its allowed action
+tick is never offered: R2, R9: a command with its allowed action is not offered while no command or form read is open
+remove is offered with no row: AC11: a row control does not match the keyword list
+the reducer acts on load current and keep mine while a result is not known: R2, R3: a control that is not offered started a read or a command, or changed the form
+a load current read resolves the conflict while a result is not known: R3: a recovery read resolved the conflict while a result was not known
+✔ parseInteger accepts only plain ASCII decimal digits inside the bounds (1.318792ms)
+✔ the canonical text sorts object keys and keeps list order (0.143375ms)
+✔ an unconfigured schedule starts from the defaults and is not dirty (0.217666ms)
+✔ an integer field keeps the typed text and blocks the save while it has an error (0.328791ms)
+✔ a subject field keeps a stored line break until it is edited, then splits at U+000A without empty lines (0.138375ms)
+✔ the add control stops at ten keywords and remove takes one row (0.35425ms)
+✔ R1 and R6: an older read changes nothing and a dirty form keeps its edits and base (0.369625ms)
+✔ R2 and R3: one command at a time; an unknown result offers only the check and the exact resend (0.462834ms)
+✔ E74: after a failed check, a save of the same document resends its request; a later changed save gets a new ID (0.829833ms)
+✔ E77: while a save is in flight, activate, tick and a second save send nothing (0.160667ms)
+✔ R4 and R5: a save conflict keeps the edits; keep mine saves them at the version of its read with a new ID (0.194ms)
+✔ E90, R5: keep mine while the schedule is live keeps the conflict and sends nothing; the deactivation read releases it (0.3055ms)
+✔ E90: without a keep-mine choice a later read that allows the save keeps the conflict and the base (0.15375ms)
+✔ E90: the checker finds no broken rule in every order of the keep-mine events to depth 10 (227862.733458ms)
+✔ R1, R6, R9: an older recovery read never replaces the newest applied read (0.362083ms)
+✔ S16-R1-C1: keepMine, a newer read with all actions, timer first (0.219875ms)
+✔ S16-R1-C1: keepMine, a newer read with live actions, timer first (0.112708ms)
+✔ S16-R1-C1: keepMine, a newer read with all actions, recovery first (0.095166ms)
+✔ S16-R1-C1: keepMine, a newer read with live actions, recovery first (0.109542ms)
+✔ S16-R1-C1: loadCurrent, a newer read with all actions, timer first (0.116834ms)
+✔ S16-R1-C1: loadCurrent, a newer read with live actions, timer first (0.103375ms)
+✔ S16-R1-C1: loadCurrent, a newer read with all actions, recovery first (0.083709ms)
+✔ S16-R1-C1: loadCurrent, a newer read with live actions, recovery first (0.092375ms)
+✔ S16-R1-C1: reload, a newer read with all actions, timer first (0.129833ms)
+✔ S16-R1-C1: reload, a newer read with live actions, timer first (0.097ms)
+✔ S16-R1-C1: reload, a newer read with all actions, recovery first (0.072375ms)
+✔ S16-R1-C1: reload, a newer read with live actions, recovery first (0.071166ms)
+✔ S16-R1-C1: checkSaved, a newer read with all actions, timer first (0.108917ms)
+✔ S16-R1-C1: checkSaved, a newer read with live actions, timer first (0.103291ms)
+✔ S16-R1-C1: checkSaved, a newer read with all actions, recovery first (0.095667ms)
+✔ S16-R1-C1: checkSaved, a newer read with live actions, recovery first (0.080958ms)
+✔ S16-R1-C1: the checker finds the mutation: load current takes the rejected read (1182.069584ms)
+✔ S16-R1-C1: the checker finds the mutation: keep mine saves at the rejected read (1186.738417ms)
+✔ S16-R1-C1: the checker finds no broken rule in every order of the recovery events to depth 8 (1396.605375ms)
+✔ R4: load current takes the document of its read; another command offers one reload (0.268583ms)
+✔ E75, R7: a receipt ends the command at its version and keeps an edit made during it (0.103625ms)
+✔ R8: locale, withhold and navigation change no form field (0.098041ms)
+✔ R9: without configure_schedule a save and keep mine send nothing and show the live block (0.078666ms)
+✔ E79: the checker finds no broken rule in every order of the default budget and sees each event (1860677.238875ms)
+✔ E79: the checker finds the mutation of R1 (440.071542ms)
+✔ E79: the checker finds the mutation of R2 (15.647583ms)
+✔ E79: the checker finds the mutation of R3 (132.226791ms)
+✔ E79: the checker finds the mutation of R4 (1304.94725ms)
+✔ E79: the checker finds the mutation of R5 (18589.783958ms)
+✔ E79: the checker finds the mutation of R6 (6852.689084ms)
+✔ E79: the checker finds the mutation of R7 (127.982584ms)
+✔ E79: the checker finds the mutation of R8 (1.462291ms)
+✔ E79: the checker finds the mutation of R9 (15.788083ms)
+✔ E79: the checker finds the mutation of dirty (0.98125ms)
+✔ E90: the checker finds the mutation: keep mine drops the conflict when it sends nothing (1215.270709ms)
+✔ E90: the checker finds the mutation: the release keeps the old base (31504.1925ms)
+✔ R3, E108: an explicit resend after an edit sends the retained command and keeps the edit (the edit after the unknown result) (0.299292ms)
+✔ R3, E108: an explicit resend after an edit sends the retained command and keeps the edit (the edit while the save is in flight) (0.094166ms)
+✔ R3: the resend of every command kind sends the retained command, whatever the form document is (0.210583ms)
+✔ R9: the resend of an unknown save without configure_schedule sends nothing and shows the live block (0.106667ms)
+✔ E75, R7: an edit back to the stored value during a save stays after the next DR1 read (accepted) (0.101459ms)
+✔ E75, R7: an edit back to the stored value during a save stays after the next DR1 read (duplicate) (0.064667ms)
+✔ E75, R7: an edit back to the stored value stays after a DR1 read while the save is in flight (0.077959ms)
+✔ S16-R2-C3: timezone changed back during a save stays after the read of the saved version (0.092584ms)
+✔ S16-R2-C3: daily_at changed back during a save stays after the read of the saved version (0.086542ms)
+✔ S16-R2-C3: lookback_days changed back during a save stays after the read of the saved version (0.085125ms)
+✔ S16-R2-C3: daily_allowance changed back during a save stays after the read of the saved version (0.067708ms)
+✔ S16-R2-C3: keyword key changed back during a save stays after the read of the saved version (0.111667ms)
+✔ S16-R2-C3: keyword query changed back during a save stays after the read of the saved version (0.075041ms)
+✔ S16-R2-C3: keyword subject_ids changed back during a save stays after the read of the saved version (0.076958ms)
+✔ S16-R2-C3: a removed row changed back during a save stays after the read of the saved version (0.082792ms)
+✔ S16-R2-C3: an added row changed back during a save stays after the read of the saved version (0.0775ms)
+✔ R7: an edit that equals the saved version is clean after its read, and a later read takes a newer version (0.099042ms)
+✔ S16-R2: the checker finds the mutation: R3: the resend is inert (133.9785ms)
+✔ S16-R2: the checker finds the mutation: R7: a read forgets the edit made after the send (6079.132375ms)
+✔ R7, S16-R2-C3: an edit after the receipt stays when another command starts before the post-receipt read (tick) (0.204458ms)
+✔ R7, S16-R2-C3: an edit after the receipt stays when another command starts before the post-receipt read (activate) (0.077417ms)
+✔ R7, S16-R2-C3: an edit after the receipt stays when another command starts before the post-receipt read (deactivate) (0.068959ms)
+✔ R7, S16-R2-C3: an edit after the receipt stays when another command starts before the post-receipt read (save) (0.0745ms)
+✔ R7, S16-R2-C3: a conflict of the second command does not end the edit fact of the first receipt (0.105916ms)
+✔ R7, S16-R2-C3: a refusal of the second command does not end the edit fact of the first receipt (0.073834ms)
+✔ R7, S16-R2-C3: after a failed post-receipt read, an edit stays through the next command, its receipt and its read (0.0985ms)
+✔ R7, R6: a read that started before the receipt neither ends the edit fact nor lowers the base (accepted) (0.106959ms)
+✔ R7, R6: a read that started before the receipt neither ends the edit fact nor lowers the base (duplicate) (0.073625ms)
+✔ R7, R6: a read that started before the receipt neither ends the edit fact nor lowers the base (exact resend after an unknown result) (0.0875ms)
+✔ S16-R3-C1: the checker finds the mutation: send resets the fact (33213.49175ms)
+✔ S16-R3-C1: the checker finds the mutation: a stale read ends the fact or lowers the base (6882.725958ms)
+✔ R5, R6: a keepMine read below the version of a later receipt counts as a failed read (S16-R3-C1) (0.189041ms)
+✔ R5, R6: a loadCurrent read below the version of a later receipt counts as a failed read (S16-R3-C1) (0.077666ms)
+✔ S16-R3-C1: the checker finds the mutation: a recovery read ignores the receipt version (550.526ms)
+✔ S16-R4-C4: offers in the state "no command open, every action allowed" (0.128875ms)
+✔ S16-R4-C4: offers in the state "a save in flight" (0.050833ms)
+✔ S16-R4-C4: offers in the state "a save result unknown" (0.046708ms)
+✔ S16-R4-C4: offers in the state "a check read open" (0.049708ms)
+✔ S16-R4-C4: offers in the state "a save conflict" (0.086ms)
+✔ S16-R4-C4: offers in the state "a save conflict with its read open" (0.053ms)
+✔ S16-R4-C4: offers in the state "a save conflict and an activation in flight (R4, R5 unchanged)" (0.053708ms)
+✔ S16-R4-C4: offers in the state "a save conflict and an unknown activation (C4)" (0.057ms)
+✔ S16-R4-C4: offers in the state "a save conflict and an unknown deactivation (C4)" (0.069125ms)
+✔ S16-R4-C4: offers in the state "a save conflict and an unknown tick (C4)" (0.062ms)
+✔ S16-R4-C4: offers in the state "an activation conflict" (0.038125ms)
+✔ S16-R4-C4: offers in the state "live mode (no configure_schedule)" (0.030708ms)
+✔ S16-R4-C4: offers in the state "version 0" (0.035833ms)
+✔ S16-R4-C4: offers in the state "no operator (no allowed action)" (0.025958ms)
+✔ S16-R4-C4: offers in the state "unreadable mode (only change_activation)" (0.024458ms)
+✔ S16-R4-C4: offers in the state "an unreadable keyword list" (0.027292ms)
+✔ S16-R4-C4: offers in the state "ten keywords" (0.080416ms)
+✔ S16-R4-C4: in every state of the table, a control that is not offered starts nothing and changes no field (2.608125ms)
+✔ S16-R4-C4: after a save conflict, an unknown activate result ignores load current and keep mine; the check shows them again (0.174125ms)
+✔ S16-R4-C4: after a save conflict, an unknown deactivate result ignores load current and keep mine; the check shows them again (0.117459ms)
+✔ S16-R4-C4: after a save conflict, an unknown tick result ignores load current and keep mine; the check shows them again (0.111125ms)
+✔ S16-R4-C4: an unknown result also ignores reload of a command conflict (0.064ms)
+✔ S16-R4-C4: a loadCurrent read that resolves after the command result became unknown keeps the edits and the conflict (0.097417ms)
+✔ S16-R4-C4: a keepMine read that resolves after the command result became unknown keeps the edits and the conflict (0.074042ms)
+✔ S16-R4-C4: the checker finds the mutation: load current is offered while a result is not known (7043.898916ms)
+✔ S16-R4-C4: the checker finds the mutation: the resend is not offered (21.644875ms)
+✔ S16-R4-C4: the checker finds the mutation: the check is offered while its read is open (130.331292ms)
+✔ S16-R4-C4: the checker finds the mutation: save is offered while a command is in flight (2.392458ms)
+✔ S16-R4-C4: the checker finds the mutation: reload is offered for a save conflict (563.901291ms)
+✔ S16-R4-C4: the checker finds the mutation: keep mine is offered while its read is open (2167.333542ms)
+✔ S16-R4-C4: the checker finds the mutation: save is offered without configure_schedule (1112.211708ms)
+✔ S16-R4-C4: the checker finds the mutation: tick is never offered (0.916708ms)
+✔ S16-R4-C4: the checker finds the mutation: remove is offered with no row (6.405417ms)
+✔ S16-R4-C4: the checker finds the mutation: the reducer acts on load current and keep mine while a result is not known (18527.298416ms)
+✔ S16-R4-C4: the checker finds the mutation: a load current read resolves the conflict while a result is not known (260.300333ms)
+✔ S26-GF5: each COST_CODES text is a spending.code.* key in EN and KO; no spending.costCode.* key stays (1.872958ms)
+✔ E126: an entry reason that is a cost code shows its spending.code.* text; other text shows as stored (10.568917ms)
+✔ G17: GUARD_REASONS is exported and is the map SPENDING_MAPS.guardReason (one list) (0.326459ms)
+✔ E164 (S26-GF4): each trusted operation shows its catalog text in EN and KO; the text may name the CLI command and differs from the code (12.079917ms)
+✔ S26 post-review fix: the commercial charge of a synthetic operation shows No; null and the unreadable marker keep their texts (21.110292ms)
+✔ S26 post-review fix: each boolean of each recorded S1 read has a yes or no leaf (0.561167ms)
+✔ E162, S26-GF1: a read with a changed digest after the 409 cost_scope_conflict gives row C5 with acceptCurrent, and the draft stays (2.138958ms)
+✔ E162 control, S26-GF1: a read with the same digest after the 409 cost_scope_conflict keeps F5 and row C6 (0.13775ms)
+✔ E162, S26-GF1: a read with a changed digest after the 409 cost_scope_request_conflict gives row C5 with acceptCurrent, and the draft stays (0.104125ms)
+✔ E162 control, S26-GF1: a read with the same digest after the 409 cost_scope_request_conflict keeps F5 and row C6 (0.081208ms)
+✔ E162 control, S26-GF1: an F5 of cost_definition_changed (row C5) stays as it is after a read with another digest (0.105083ms)
+✔ AC17, S26-GF1: the default profile reaches the rule through the positive oracle and finds no broken rule (389.036125ms)
+✔ AC17, S26-GF1: the mutation M26 (F5 of row C6 stays after a changed digest) fails the checker (190.359125ms)
+✔ AC17, E86, E92: the default profile explores each order of events to depth 8 with no broken rule (356.561292ms)
+✔ AC17: each of the 25 mutations fails the checker (269.765792ms)
+✔ AC16: before the first read and without the role, no control is offered (0.306917ms)
+✔ AC16 R5, R6: submit sends the body once; a receipt starts exactly one SR1 read and the receipt ends at that read (0.161584ms)
+✔ AC16 R4, R8, e10: an uncertain result keeps the request; resend sends it unchanged; a late result changes nothing (0.116417ms)
+✔ AC16 R5, R10: a changed digest keeps the selection; acceptCurrent takes the newest read and sends nothing (0.107041ms)
+✔ AC16 F5: an applied read with another digest of the selected definition starts the conflict with CHANGED_READ (0.068584ms)
+✔ AC16 R1, R2: an older read changes nothing; a read without the selected definition shows it gone and offers no submit (0.083333ms)
+✔ AC16: spendingRead takes no digest or authority from an unreadable value (0.070333ms)
+✔ E87: tab B configured alpha; tab A submits alpha, gets unchanged with its own request ID, keeps F2 and starts one read (0.109541ms)
+✔ E88: two tabs with two definitions each keep their own receipt, ended by their own read floor (0.095ms)
+✔ E89, E148: the file changes while a result is not known; resend keeps the request and the digest change shows in row C2 (0.075791ms)
+✔ E90: a read sent before the receipt and answered after it keeps F6; the next read ends it (0.052083ms)
+✔ E91: a late accepted for a discarded request ID changes nothing (0.045166ms)
+✔ E149: no role, no definition to configure, before the first read and after a failed first read: rows C4, C9, C3, C3 (0.072875ms)
+✔ AC1, E147: a missing or malformed ID shows the not-found text and sends no read (38.046791ms)
+✔ AC1: SR3 404 shows spending.notFound; SR4 404 shows spending.task.notFound (36.893917ms)
+✔ AC14, AC15: each recorded read renders as text with no code of a code leaf, no field name and no JSON text (61.773334ms)
+✔ AC15: null, the unreadable marker, a wrong type and an unknown code each have a catalog text; codeOrText shows stored text (8.755417ms)
+✔ AC18, E159: one open overview, 5 intervals and 1 focus read each key 6 times and send no other fetch (133.281709ms)
+✔ AC14, AC16 R6, E150: select and submit send one SC1; the receipt starts one SR1 read and focus moves to the status (51.107292ms)
+✔ AC16 R5: a conflict keeps the selection and shows its reason; a csrf refusal shows the reload text (81.723917ms)
+✔ AC16 R4: a lost response keeps the request; resend sends the same request ID and body (50.732333ms)
+✔ AC14: without the role the form shows spending.operatorRequired and no control (18.01875ms)
+✔ S26-G20: each SC1 answer of the recording gives its event (0.26ms)
+✔ AC18, E140, E141 (S26-G30, G31): Load more opens the next page key; another first next_cursor reloads the later pages in order (58.891ms)
+✔ AC14: the task view opens the task_lineage inspector through history (13.976667ms)
+✔ AC14: a locale change renders the KO texts and keeps the selection (31.282292ms)
+✔ AC15, E98: each key of each recorded S1 body and SC1 answer has a leaf in SPENDING_DISPLAY (1.221709ms)
+✔ AC14, E150 (G40): a revalidation rebuilds the form and the focus stays on the rebuilt select control (31.450041ms)
+✔ AC18, E82: another process records a commitment; focus and then the timer show the new outstanding amount, one read each (58.672959ms)
+✔ AC10, AC18, E83: reconcile_usage settles the open operation; the timer shows the reconciliation with no page load (18.380042ms)
+✔ AC18, E84: SR1 read 1 sent, read 2 sent and answered, then read 1 answered: the overview keeps read 2 (66.602375ms)
+✔ AC18, E85: with the lineage inspector open, the S1 task view stays and S1 itself sends no TR4 read (18.974875ms)
+✔ AC14, E93: S1 has no key handler; a key on each control sends nothing and changes nothing (27.479833ms)
+✔ AC16, E130: a router refusal keeps F2 and the next submit has a new request ID; a 502 and a timeout are uncertain (111.699667ms)
+✔ sign-off: stored markup in an assumption or an admission reason shows as text and makes no element (22.525708ms)
+✔ E108: each value of each owner set shows its EN and KO text and no code (1711.34025ms)
+✔ E108: the visited leaves equal the coded leaves of the schema (0.326167ms)
+✔ E108: a statement shows its ten items in order, with the coded data in both languages (75.7025ms)
+✔ AC12: a step shows its members in the contract order, with the estimate, bounds and charge texts (7.315208ms)
+✔ E109: an unknown code shows the unknown text and a damaged value the unreadable text (167.600584ms)
+✔ E110: a revalidation shows the new state of a step in the open section (14.457625ms)
+✔ E111: a language change relabels the section and starts no read (6.934375ms)
+✔ E112 E214: each plan state shows its own text at the place after the daily allowance; a null plan shows no section (77.959083ms)
+✔ E222: the two failure reasons say that the step did not finish and not that the source failed (0.48275ms)
+✔ P1: the section has the title "Acquisition plan" in place of "Selective supplementation" (13.803542ms)
+✔ P2: the detail step shows each base state with its text and code (64.174708ms)
+✔ P3: the detail step shows each base decision with the same text (28.413792ms)
+✔ P4: each base reason keeps its text; a shared reason uses the shared text (127.348166ms)
+✔ P5: each step shows its current support count and its available count (11.763584ms)
+✔ P6: a null plan shows no section (4.568ms)
+✔ P7: an unreadable plan, step and member show the unreadable text (50.45575ms)
+✔ T8 sign-off: the codes "recorded" and "registered" show in no text of the plan section (151.942375ms)
+✔ path and query parsing: canonical task IDs, list filters and the lineage selection (0.981208ms)
+✔ E23 E24: every phase, state and code has EN and KO text; the maps equal the owner lists (11.407875ms)
+✔ element text contract: state, facts, events, route note and stored text as text only (40.255584ms)
+✔ E25: an unknown phase or code shows the unknown text and does not throw (5.310417ms)
+✔ E49: completion, offer, cost, publication and proposal links; no accept control (20.891791ms)
+✔ E50: a reset drops the rows, shows the reset text and rebuilds from the returned events (6.984417ms)
+✔ E79: one revalidation follows each cursor to the head; the next starts from the head (12.299167ms)
+✔ E80: acceptance from the submission time with the removed or not-recorded history note (17.650917ms)
+✔ not found: 404, 400 and a malformed ID show only the not-found text (21.465583ms)
+✔ interpretation, discovery history, daily allowance and acquisition plan panels (9.5585ms)
+✔ C7: the state, decision and reason of a plan step render through the catalog in EN and KO (20.64125ms)
+✔ E47: task lineage in the shared inspector; a left-out item goes on revalidation; withheld clears (16.666125ms)
+✔ the inspector links only a publication with current available support, with the synthetic query of the read (19.314ms)
+✔ task lineage without `synthetic=true` reads synthetic=false; a malformed lineage ID shows not found (21.330167ms)
+✔ list screen: filters in the URL query and next_cursor paging (17.580584ms)
+✔ T1 renders status, outcome and origin through the catalog in KO (10.180125ms)
+✔ C12: the T1 facts and the inspector stages render through the catalog in KO (14.954667ms)
+✔ C12 class: the waiting fact, discovery outcome, recorded phases, run wait and authority origin render through the catalog in KO (5.856166ms)
+✔ every coded leaf of T1 and the inspector renders through the catalog in EN and KO (TASK_DISPLAY walk) (9562.940125ms)
+ℹ TASK_DISPLAY walk: 73 code leaves, 1570 renders in EN and KO
+✔ R4-C9: no code token shows anywhere in T1 or the inspector, and no catalog text equals its code (6567.985667ms)
+✔ locale switch EN/KO/EN keeps element identity and relabels every task text (6.651166ms)
+✔ close disposes the task view and the popstate listener (6.01475ms)
+✔ T1 and the inspector use no browser storage and no markup API (1.818208ms)
+✔ every finite map entry has EN and KO text and unknown codes fall back (14.439291ms)
+✔ selection query: canonical UUIDs, invalid values and absence (0.299458ms)
+✔ index parity: heads, links, guidance, empty, no more, unreadable and literal markup (27.47ms)
+✔ detail: actions, candidates entry point, URL push, Back and not-found states (21.967542ms)
+✔ inspector loading, governed bases, separate dates and literal source text (4.651083ms)
+✔ revocation on the next revalidation removes the member values; old responses restore nothing (4.516ms)
+✔ withheld, synthetic, invalid metadata, stale, errors with a valid lease and unknown codes (23.860042ms)
+✔ empty, truncated, review-required states and navigation/invalidation text (15.85075ms)
+✔ locale switch relabels screens, keeps values and starts no read (5.88375ms)
+✔ shell saves the locale with the head, one save in flight, and shows unsaved on failure (13.514584ms)
+✔ an expiry 20 ms after the checked time clears at that instant; a database failure shows unsaved (11.009792ms)
+✔ a KO key removed from the new namespaces fails catalog validation (13.64175ms)
+✔ an older revalidation that completes after a newer partial response restores nothing (3.990875ms)
+✔ unknown availability shows the unavailable state (7.223375ms)
+✔ detail links to the campaign page that holds the comparison and recommendation actions (5.141333ms)
+✔ inspector: a caption has the translation-pending note beside the original source link (4.736334ms)
+ℹ tests 870
+ℹ suites 0
+ℹ pass 870
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2232760.342917
+........................................................................ [  0%]
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+........................................................................ [  3%]
+........................................................................ [  4%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+........................................................................ [  7%]
+........................................................................ [  8%]
+.....................................FE......EEEEEEE.................... [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 11%]
+.........................................FEEEE....E.....E............... [ 12%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+............................................................F........... [ 16%]
+...............F........................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+........................................................................ [ 25%]
+........................................................................ [ 26%]
+........................................................................ [ 26%]
+........................................................................ [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 29%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+...F.................................................................... [ 33%]
+........................................................................ [ 33%]
+........................................................................ [ 34%]
+........................................................................ [ 35%]
+........................................................................ [ 36%]
+........................................................................ [ 37%]
+........................................................................ [ 37%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 41%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 46%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+..............F......................................................... [ 54%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+........................................................................ [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 59%]
+........................................................................ [ 59%]
+........................................................................ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+........................................................................ [ 63%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+........................................................................ [ 66%]
+........................................................................ [ 67%]
+........................................................................ [ 67%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+........................................................................ [ 70%]
+........................................................................ [ 71%]
+........................................................................ [ 71%]
+........................................................................ [ 72%]
+........................................................................ [ 73%]
+........................................................................ [ 74%]
+........................................................................ [ 74%]
+........................................................................ [ 75%]
+...................FEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.. [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 78%]
+........................................................................ [ 79%]
+........................................................................ [ 80%]
+........................................................................ [ 81%]
+........................................................................ [ 82%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................................................................ [ 84%]
+........................................................................ [ 85%]
+........................................................................ [ 86%]
+........................................................................ [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 88%]
+........................................................................ [ 89%]
+........................................................................ [ 89%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+........................................................................ [ 92%]
+........................................................................ [ 93%]
+........................................................................ [ 93%]
+........................................................................ [ 94%]
+.............................................................F.....FFF.. [ 95%]
+........................................................................ [ 96%]
+........................................................................ [ 97%]
+........................................................................ [ 97%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+....................................................                     [100%]
+==================================== ERRORS ====================================
+_ ERROR at teardown of test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts _
+tests/conftest.py:71: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____ ERROR at setup of test_every_s12_reply_fits_for_every_admitted_input _____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_gf1_r5_same_request_with_a_changed_method_is_a_request_conflict[stale-heads-deterministic-ranked-ranking_request_conflict] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_gf1_r5_same_request_with_a_changed_method_is_a_request_conflict[stale-heads-ranked-deterministic-shortlist_request_conflict] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_gf1_r5_same_request_with_a_changed_method_is_a_request_conflict[current-heads-deterministic-ranked-ranking_request_conflict] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_gf1_r5_same_request_with_a_changed_method_is_a_request_conflict[current-heads-ranked-deterministic-shortlist_request_conflict] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_gf1_r5_same_request_and_same_method_stays_a_duplicate[deterministic] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_gf1_r5_same_request_and_same_method_stays_a_duplicate[ranked] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at teardown of test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads _
+tests/conftest.py:71: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e18_route_basis_and_the_live_pin_show_the_composed_selection_policy _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e42_dr1_mode_allowance_and_live_authority_follow_the_owner_predicates _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e68_a_successor_save_keeps_the_acknowledged_occurrence_and_moves_only_the_limit _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e80_authority_keys_in_a_payload_are_refused_and_dc1_saves_offline _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e70_dr3_follows_a_graceful_stop_a_kill_a_sigstop_and_a_restart _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at teardown of test_e53_e54_only_the_newest_100_earlier_tasks_are_read[101 tasks] _
+tests/conftest.py:71: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e53_e54_only_the_newest_100_earlier_tasks_are_read[100 tasks] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e53_e54_only_the_newest_100_earlier_tasks_are_read[match is number 100] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e53_e54_only_the_newest_100_earlier_tasks_are_read[match is number 101] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+________ ERROR at setup of test_e55_a_full_search_result_stops_the_step ________
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e189_to_e191_support_of_an_unfinished_task_is_not_matched[in progress] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e189_to_e191_support_of_an_unfinished_task_is_not_matched[failed] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e189_to_e191_support_of_an_unfinished_task_is_not_matched[no publication] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e192_a_new_handle_of_the_same_account_is_a_match[new] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e192_a_new_handle_of_the_same_account_is_a_match[Old] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e195_two_tasks_with_one_target_stay_inside_the_ceiling[4-2] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e195_two_tasks_with_one_target_stay_inside_the_ceiling[3-1] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+__ ERROR at setup of test_e195_e83_one_ceiling_bounds_the_steps_of_all_tasks ___
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+______ ERROR at setup of test_e84_two_scheduled_tasks_share_the_daily_cap ______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e134_a_failed_first_save_keeps_each_ranked_candidate __
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+___ ERROR at setup of test_e135_a_failed_second_save_keeps_the_first_record ____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+____ ERROR at setup of test_e136_a_failed_live_save_keeps_the_ranked_record ____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+____ ERROR at setup of test_e137_the_other_save_failures_keep_their_result _____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e137_a_failed_save_without_a_selection_policy_keeps_its_result _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e138_a_resume_after_the_kept_frontier_makes_no_second_request _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[null-progress] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[null-download] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[null-start] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[null-none] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[[]-progress] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[[]-download] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[[]-start] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[[]-none] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused["text"-progress] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused["text"-download] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused["text"-start] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused["text"-none] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[5-progress] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[5-download] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[5-start] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[5-none] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[{"policy_digest": "0000000000000000000000000000000000000000000000000000000000000000", "ranked": [1], "omitted": []}-progress] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[{"policy_digest": "0000000000000000000000000000000000000000000000000000000000000000", "ranked": [1], "omitted": []}-download] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[{"policy_digest": "0000000000000000000000000000000000000000000000000000000000000000", "ranked": [1], "omitted": []}-start] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[{"policy_digest": "0000000000000000000000000000000000000000000000000000000000000000", "ranked": [1], "omitted": []}-none] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e141_a_checkpoint_without_a_selection_resumes[replies0] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e141_a_checkpoint_without_a_selection_resumes[replies1] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+___ ERROR at setup of test_e142_the_runtime_gate_comes_before_the_checkpoint ___
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+____ ERROR at setup of test_e202_the_checkpoint_comes_before_the_retry_time ____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+____ ERROR at setup of test_e202_the_checkpoint_comes_before_the_daily_cap _____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_________ ERROR at setup of test_e203_a_retry_time_in_the_future_waits _________
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e203_a_retry_time_that_is_not_a_time_is_refused["not a time"] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e203_a_retry_time_that_is_not_a_time_is_refused["2026-10-01T00:00:00"] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+__ ERROR at setup of test_e203_a_retry_time_that_is_not_a_time_is_refused[5] ___
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e203_a_retry_time_that_is_not_a_time_is_refused[["x"]] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+=================================== FAILURES ===================================
+___ test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts ____
+tests/test_decisions_regeneration.py:271: in test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts
+    assert status == 200 and accepted['receipt']['status'] == 'generated', accepted
+E   AssertionError: {'api_version': 1, 'kind': 'error', 'correlation_id': '82216e4f-a766-44d7-839d-13a0e6b111b6', 'data': {}, ...}
+E   assert (503 == 200)
+_ test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads _
+tests/test_discovery_rows.py:172: in test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads
+    owner.configure(document(keywords=[keyword(i) for i in range(10)], daily_allowance=version + 1), HUMAN, expected_version=version)
+src/smi_tasks/schedules/__init__.py:260: in configure
+    return self.read(actor)
+           ^^^^^^^^^^^^^^^^
+src/smi_tasks/schedules/__init__.py:399: in read
+    'occurrences': [self._occurrence(row, actor) for row in occurrences], 'occurrence_count': occurrence_count}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/schedules/__init__.py:440: in _occurrence
+    'task': self.tasks.read(task_id, actor) if task_id else None}
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/store.py:628: in read
+    with self.db.connect() as connection:
+         ^^^^^^^^^^^^^^^^^
+src/smi_ingestion/db.py:16: in connect
+    connection = psycopg.connect(self.dsn, row_factory=dict_row)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+________ test_e16_undecodable_manifest_state_fails_closed[depth_10000] _________
+tests/test_graph_pages.py:712: in test_e16_undecodable_manifest_state_fails_closed
+    result = f1.page(root_id=f1.ids['A1'], traversal=GraphTraversal(max_hops=3, relationship_limit=1), cursor=first['cursor'])
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_graph_pages.py:162: in page
+    return self.graph.page(self.search_id, kwargs.pop('actor', HUMAN), **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_knowledge/graph/store.py:464: in page
+    return run_page(self, search_id, actor, root_id=root_id, traversal=traversal, cursor=cursor, generation=generation,
+src/smi_knowledge/graph/pages.py:229: in run_page
+    return _Page(graph, connection, actor, request).run()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_knowledge/graph/pages.py:339: in run
+    manifest = self._manifest() if request['cursor'] else None
+               ^^^^^^^^^^^^^^^^
+src/smi_knowledge/graph/pages.py:368: in _manifest
+    raise EvidenceError('invalid_graph_cursor')
+E   smi_ingestion.evidence.EvidenceError: invalid_graph_cursor
+_ test_e53_e57_unreadable_stored_json_fails_the_whole_page_closed[depth_10000-knowledge_query_results-coverage] _
+tests/test_graph_pages.py:925: in test_e53_e57_unreadable_stored_json_fails_the_whole_page_closed
+    assert set(result) == {'search_id', 'workspace_id', 'status', 'checked_at'}
+E   AssertionError: assert {'bounds', 'b...xpiries', ...} == {'checked_at'...workspace_id'}
+E     
+E     Extra items in the left set:
+E     'traversal'
+E     'method_version'
+E     'seed_ordinal'
+E     'repeated_entity_ids'
+E     'result_statement'...
+E     
+E     ...Full output truncated (23 lines hidden), use '-vv' to show
+_ test_r52_run_time_is_linear_in_document_size[Text `check_docs` and `tools/check.py` with `absent_name` and `Engine.read_window`.\n] _
+tests/test_h3_docs_freshness.py:946: in test_r52_run_time_is_linear_in_document_size
+    assert ratio <= 3
+E   assert 3.0570318508430625 <= 3
+______ test_composed_and_derived_long_paths_keep_unsupported_path[status] ______
+tests/test_role_worktrees_round3.py:89: in test_composed_and_derived_long_paths_keep_unsupported_path
+    code=cli.main(args);response=json.loads(capsys.readouterr().err)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Users/makinarocks/.local/share/uv/python/cpython-3.14.9-macos-aarch64-none/lib/python3.14/json/__init__.py:352: in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Users/makinarocks/.local/share/uv/python/cpython-3.14.9-macos-aarch64-none/lib/python3.14/json/decoder.py:345: in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Users/makinarocks/.local/share/uv/python/cpython-3.14.9-macos-aarch64-none/lib/python3.14/json/decoder.py:363: in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+E   json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+______ test_e53_e54_only_the_newest_100_earlier_tasks_are_read[101 tasks] ______
+tests/test_s27_avoidance.py:189: in test_e53_e54_only_the_newest_100_earlier_tasks_are_read
+    newer_tasks(owner, copies)
+tests/test_s27_avoidance.py:171: in newer_tasks
+    execute(owner, "INSERT INTO acquisition_attempts(id,task_id,number,run_id,producer_id,producer_kind) "
+tests/s27_support.py:46: in execute
+    with tasks.db.connect() as connection:
+         ^^^^^^^^^^^^^^^^^^
+src/smi_ingestion/db.py:16: in connect
+    connection = psycopg.connect(self.dsn, row_factory=dict_row)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ test_e71_a_coverage_value_of_a_wrong_type_is_unreadable_and_the_reads_return[nested-depth-10000] _
+tests/test_task_status.py:395: in test_e71_a_coverage_value_of_a_wrong_type_is_unreadable_and_the_reads_return
+    assert status['historical_coverage'] == {'state': 'unreadable', 'code': 'task_value_unreadable'}
+E   AssertionError: assert {'requested_inputs': None} == {'state': 'un...e_unreadable'}
+E     
+E     Left contains 1 more item:
+E     {'requested_inputs': None}
+E     Right contains 2 more items:
+E     {'code': 'task_value_unreadable', 'state': 'unreadable'}
+E     Use -v to get more diff
+_ test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty[depth-10000-publication_support] _
+tests/test_task_status.py:422: in test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty
+    assert read['attempts'][0][column] == expected
+E   assert [[[[[[[...]]]]]]] == None
+_ test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty[depth-10000-phases] _
+tests/test_task_status.py:422: in test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty
+    assert read['attempts'][0][column] == expected
+E   assert [[[[[[[...]]]]]]] == []
+E     
+E     Left contains one more item: [[[[[[[...]]]]]]]
+E     Use -v to get more diff
+_ test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty[depth-10000-resumed_by] _
+tests/test_task_status.py:422: in test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty
+    assert read['attempts'][0][column] == expected
+E   assert [[[[[[[...]]]]]]] == []
+E     
+E     Left contains one more item: [[[[[[[...]]]]]]]
+E     Use -v to get more diff
+================================ tests coverage ================================
+_______________ coverage: platform darwin, python 3.14.9-final-0 _______________
+
+Coverage XML written to file /var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/smi-check-oca6m87l/coverage.xml
+=========================== short test summary info ============================
+FAILED tests/test_decisions_regeneration.py::test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts
+FAILED tests/test_discovery_rows.py::test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads
+FAILED tests/test_graph_pages.py::test_e16_undecodable_manifest_state_fails_closed[depth_10000]
+FAILED tests/test_graph_pages.py::test_e53_e57_unreadable_stored_json_fails_the_whole_page_closed[depth_10000-knowledge_query_results-coverage]
+FAILED tests/test_h3_docs_freshness.py::test_r52_run_time_is_linear_in_document_size[Text `check_docs` and `tools/check.py` with `absent_name` and `Engine.read_window`.\n]
+FAILED tests/test_role_worktrees_round3.py::test_composed_and_derived_long_paths_keep_unsupported_path[status]
+FAILED tests/test_s27_avoidance.py::test_e53_e54_only_the_newest_100_earlier_tasks_are_read[101 tasks]
+FAILED tests/test_task_status.py::test_e71_a_coverage_value_of_a_wrong_type_is_unreadable_and_the_reads_return[nested-depth-10000]
+FAILED tests/test_task_status.py::test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty[depth-10000-publication_support]
+FAILED tests/test_task_status.py::test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty[depth-10000-phases]
+FAILED tests/test_task_status.py::test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty[depth-10000-resumed_by]
+ERROR tests/test_decisions_regeneration.py::test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts
+ERROR tests/test_decisions_reply_budget.py::test_every_s12_reply_fits_for_every_admitted_input
+ERROR tests/test_decisions_request_identity.py::test_gf1_r5_same_request_with_a_changed_method_is_a_request_conflict[stale-heads-deterministic-ranked-ranking_request_conflict]
+ERROR tests/test_decisions_request_identity.py::test_gf1_r5_same_request_with_a_changed_method_is_a_request_conflict[stale-heads-ranked-deterministic-shortlist_request_conflict]
+ERROR tests/test_decisions_request_identity.py::test_gf1_r5_same_request_with_a_changed_method_is_a_request_conflict[current-heads-deterministic-ranked-ranking_request_conflict]
+ERROR tests/test_decisions_request_identity.py::test_gf1_r5_same_request_with_a_changed_method_is_a_request_conflict[current-heads-ranked-deterministic-shortlist_request_conflict]
+ERROR tests/test_decisions_request_identity.py::test_gf1_r5_same_request_and_same_method_stays_a_duplicate[deterministic]
+ERROR tests/test_decisions_request_identity.py::test_gf1_r5_same_request_and_same_method_stays_a_duplicate[ranked]
+ERROR tests/test_discovery_rows.py::test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads
+ERROR tests/test_discovery_rows.py::test_e18_route_basis_and_the_live_pin_show_the_composed_selection_policy
+ERROR tests/test_discovery_rows.py::test_e42_dr1_mode_allowance_and_live_authority_follow_the_owner_predicates
+ERROR tests/test_discovery_rows.py::test_e68_a_successor_save_keeps_the_acknowledged_occurrence_and_moves_only_the_limit
+ERROR tests/test_discovery_rows.py::test_e80_authority_keys_in_a_payload_are_refused_and_dc1_saves_offline
+ERROR tests/test_discovery_rows.py::test_e70_dr3_follows_a_graceful_stop_a_kill_a_sigstop_and_a_restart
+ERROR tests/test_s27_avoidance.py::test_e53_e54_only_the_newest_100_earlier_tasks_are_read[101 tasks]
+ERROR tests/test_s27_avoidance.py::test_e53_e54_only_the_newest_100_earlier_tasks_are_read[100 tasks]
+ERROR tests/test_s27_avoidance.py::test_e53_e54_only_the_newest_100_earlier_tasks_are_read[match is number 100]
+ERROR tests/test_s27_avoidance.py::test_e53_e54_only_the_newest_100_earlier_tasks_are_read[match is number 101]
+ERROR tests/test_s27_avoidance.py::test_e55_a_full_search_result_stops_the_step
+ERROR tests/test_s27_avoidance.py::test_e189_to_e191_support_of_an_unfinished_task_is_not_matched[in progress]
+ERROR tests/test_s27_avoidance.py::test_e189_to_e191_support_of_an_unfinished_task_is_not_matched[failed]
+ERROR tests/test_s27_avoidance.py::test_e189_to_e191_support_of_an_unfinished_task_is_not_matched[no publication]
+ERROR tests/test_s27_avoidance.py::test_e192_a_new_handle_of_the_same_account_is_a_match[new]
+ERROR tests/test_s27_avoidance.py::test_e192_a_new_handle_of_the_same_account_is_a_match[Old]
+ERROR tests/test_s27_avoidance.py::test_e195_two_tasks_with_one_target_stay_inside_the_ceiling[4-2]
+ERROR tests/test_s27_avoidance.py::test_e195_two_tasks_with_one_target_stay_inside_the_ceiling[3-1]
+ERROR tests/test_s27_avoidance.py::test_e195_e83_one_ceiling_bounds_the_steps_of_all_tasks
+ERROR tests/test_s27_avoidance.py::test_e84_two_scheduled_tasks_share_the_daily_cap
+ERROR tests/test_s27_checkpoints.py::test_e134_a_failed_first_save_keeps_each_ranked_candidate
+ERROR tests/test_s27_checkpoints.py::test_e135_a_failed_second_save_keeps_the_first_record
+ERROR tests/test_s27_checkpoints.py::test_e136_a_failed_live_save_keeps_the_ranked_record
+ERROR tests/test_s27_checkpoints.py::test_e137_the_other_save_failures_keep_their_result
+ERROR tests/test_s27_checkpoints.py::test_e137_a_failed_save_without_a_selection_policy_keeps_its_result
+ERROR tests/test_s27_checkpoints.py::test_e138_a_resume_after_the_kept_frontier_makes_no_second_request
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[null-progress]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[null-download]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[null-start]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[null-none]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[[]-progress]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[[]-download]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[[]-start]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[[]-none]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused["text"-progress]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused["text"-download]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused["text"-start]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused["text"-none]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[5-progress]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[5-download]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[5-start]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[5-none]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[{"policy_digest": "0000000000000000000000000000000000000000000000000000000000000000", "ranked": [1], "omitted": []}-progress]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[{"policy_digest": "0000000000000000000000000000000000000000000000000000000000000000", "ranked": [1], "omitted": []}-download]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[{"policy_digest": "0000000000000000000000000000000000000000000000000000000000000000", "ranked": [1], "omitted": []}-start]
+ERROR tests/test_s27_checkpoints.py::test_e139_e140_a_live_checkpoint_with_a_selection_is_refused[{"policy_digest": "0000000000000000000000000000000000000000000000000000000000000000", "ranked": [1], "omitted": []}-none]
+ERROR tests/test_s27_checkpoints.py::test_e141_a_checkpoint_without_a_selection_resumes[replies0]
+ERROR tests/test_s27_checkpoints.py::test_e141_a_checkpoint_without_a_selection_resumes[replies1]
+ERROR tests/test_s27_checkpoints.py::test_e142_the_runtime_gate_comes_before_the_checkpoint
+ERROR tests/test_s27_checkpoints.py::test_e202_the_checkpoint_comes_before_the_retry_time
+ERROR tests/test_s27_checkpoints.py::test_e202_the_checkpoint_comes_before_the_daily_cap
+ERROR tests/test_s27_checkpoints.py::test_e203_a_retry_time_in_the_future_waits
+ERROR tests/test_s27_checkpoints.py::test_e203_a_retry_time_that_is_not_a_time_is_refused["not a time"]
+ERROR tests/test_s27_checkpoints.py::test_e203_a_retry_time_that_is_not_a_time_is_refused["2026-10-01T00:00:00"]
+ERROR tests/test_s27_checkpoints.py::test_e203_a_retry_time_that_is_not_a_time_is_refused[5]
+ERROR tests/test_s27_checkpoints.py::test_e203_a_retry_time_that_is_not_a_time_is_refused[["x"]]
+11 failed, 9049 passed, 64 errors in 8316.46s (2:18:36)

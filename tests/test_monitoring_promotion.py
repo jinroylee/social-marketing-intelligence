@@ -159,36 +159,60 @@ def test_partial_selection_retains_honest_lineage_and_new_requests_reuse_existin
 
 
 def test_http_explicit_selection_retry_protections_result_and_restart(stack, tmp_path):
+    import uuid
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from decisions_support import HttpApi
+    from s22_support import tables
+    from test_review import request, running
     recent, _, window = prepared(stack, tmp_path)
     app = ReviewApp(stack[0], OPERATOR.actor_id, monitoring_operator=True, monitoring_clock=recent.clock)
     path = '/monitoring/windows/' + window['window_id']
-    action = path + '/promote'
+    # S22 AC15: the window address serves the shell; MR5 reads the window, IC2 promotes, IR3 and IR4 read the promotions.
+    action = path + '/promotions'
+    selected, unselected = window['observations'][0]['observation_id'], window['observations'][1]['observation_id']
+    document = {'request_id': str(uuid.uuid4()), 'payload': {'observation_ids': [selected]}}
     with running(app) as url:
+        client = HttpApi(app, url)
         status, _, html = request(url, path=path)
-        assert status == 200
-        fields = form(html, action)
-        assert 'Promote selected' in html
-        assert fields.get('selected', []) == []
-        fields['selected'] = [window['observations'][0]['observation_id']]
+        assert status == 200 and '<section data-monitoring ' in html
+        status, members = client.get(path)
+        assert status == 200 and [row['observation_id'] for row in members['data']['members']] == [selected, unselected]
+        status, offer = client.get(action)
+        assert status == 200 and offer['allowed_actions'] == ['promote_captures'] and offer['data']['promotions'] == []
+        before = tables(recent.db)
         for authority in ('actor_id', 'source_policy', 'route', 'clock', 'campaign_id'):
-            assert request(url, 'POST', action, {**fields, authority: ['forged']})[0] == 422
-        assert request(url, 'POST', action, {**fields, 'csrf': ['invalid']})[0] == 422
-        assert request(url, 'POST', action, fields, headers={'Origin': 'https://external.invalid'})[0] == 403
-        status, headers, html = request(url, 'POST', action, fields)
-        assert status == 303, html
-        result_path = headers['Location']
-        assert request(url, 'POST', action, fields)[1]['Location'] == result_path
-        _, _, html = request(url, path=result_path)
-        assert 'published' in html and window['observations'][0]['observation_id'] in html
-        assert window['observations'][1]['observation_id'] not in html
-        assert 'A cushion' not in html
+            status, body = client.post(action, {**document, 'payload': {**document['payload'], authority: 'forged'}})
+            # The shared router refuses an actor key before the parser, with reason null.
+            assert (status, body['error']['reason']) == (400, None if authority == 'actor_id' else 'invalid_monitoring_request'), authority
+        assert client.post(action, document, headers={'X-CSRF-Token': 'invalid'})[0] == 403
+        assert client.post(action, document, csrf=False)[0] == 403
+        assert client.post(action, document, headers={'Origin': 'https://external.invalid'})[0] == 403
+        assert tables(recent.db) == before
+        status, body = client.post(action, document)
+        assert status == 200 and body['data']['status'] == 'recorded', body
+        promotion_id = body['data']['promotion_id']
+        status, retry = client.post(action, document)
+        assert status == 200 and retry['data'] == {**body['data'], 'status': 'duplicate'}
+        status, listed = client.get(action)
+        assert status == 200 and [row['promotion_id'] for row in listed['data']['promotions']] == [promotion_id]
+        status, result = client.get('/monitoring/promotions/' + promotion_id)
+        assert status == 200 and result['data']['status'] == 'published'
+        assert [item['monitoring_observation_id'] for item in result['data']['items']] == [selected]
+        text = json.dumps(result)
+        assert unselected not in text and 'A cushion' not in text
+        _, _, html = request(url, path='/monitoring/promotions/' + promotion_id)
+        assert 'A cushion' not in html and selected not in html
     restarted = ReviewApp(stack[0], OPERATOR.actor_id)
     with running(restarted) as url:
-        status, _, html = request(url, path=result_path)
-        assert status == 200 and 'Knowledge publication' in html
-        assert request(url, 'POST', action, {**fields, 'csrf': [restarted.csrf]})[0] == 422
+        client = HttpApi(restarted, url)
+        status, _, html = request(url, path='/monitoring/promotions/' + promotion_id)
+        assert status == 200 and '<section data-monitoring ' in html
+        status, result = client.get('/monitoring/promotions/' + promotion_id)
+        assert status == 200 and result['data']['items'][0]['state'] == 'published' and result['data']['items'][0]['publication_id']
+        # Without the trusted operator flag the restarted server refuses the promotion, and IR3 offers no promotion.
+        assert client.get(action)[1]['allowed_actions'] == []
+        status, body = client.post(action, {**document, 'request_id': str(uuid.uuid4())})
+        assert (status, body['error']['reason']) == (503, 'monitoring_operator_required')
 
 
 def test_source_change_while_promotion_waits_is_rechecked_before_any_canonical_effect(stack, tmp_path):
@@ -306,8 +330,10 @@ def test_unknown_capture_and_measurement_times_stay_unknown_in_published_support
 
 
 def test_promotion_cannot_collect_source_or_call_configured_model_transport(stack, tmp_path):
+    import uuid
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from decisions_support import HttpApi
+    from test_review import running
     recent, promotion, window = prepared(stack, tmp_path)
     calls = {'acquisition': 0, 'model': 0}
     class ForbiddenRoute:
@@ -322,10 +348,10 @@ def test_promotion_cannot_collect_source_or_call_configured_model_transport(stac
                     monitoring_clock=recent.clock, model_transport=forbidden_model)
     path = '/monitoring/windows/' + window['window_id']
     with running(app) as url:
-        _, _, html = request(url, path=path)
-        fields = form(html, path + '/promote')
-        fields['selected'] = [window['observations'][0]['observation_id']]
-        assert request(url, 'POST', path + '/promote', fields)[0] == 303
+        # S22 AC15: IC2 promotes the selected capture.
+        status, body = HttpApi(app, url).post(path + '/promotions', {'request_id': str(uuid.uuid4()),
+                                                                     'payload': {'observation_ids': [window['observations'][0]['observation_id']]}})
+        assert status == 200 and body['data']['status'] == 'recorded', body
     assert calls == {'acquisition': 0, 'model': 0}
 
 

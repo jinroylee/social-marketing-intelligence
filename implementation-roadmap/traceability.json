@@ -352,7 +352,7 @@
   {
     "id": "FR-C02",
     "target": "Quantitative anomalies including volume/engagement spikes",
-    "foundation": "Partial target. Configured comparable-window sampled volume installed. S19 added a live-page volume method version. The product uses it from S20, under the W02 acceptance of 2026-12-02. Engagement method future.",
+    "foundation": "Partial target. Configured comparable-window sampled volume installed. S19 added a live-page volume method version. The product uses it from S20, under the W02 acceptance of 2026-12-02. S23 installs the matched-age engagement method (matched-age-engagement-live-page-v1 in the product).",
     "capability_gap": "Live X windows state their saturation and receipt-time bounds truthfully and, under an accepted W02, produce honest live volume and controversy outcomes inside ADR 0023's one-page rule.",
     "ui_gap": "Method selector: volume and matched-age engagement success; inspect method/evidence; R2-STREAM SVG recent windows, red latest, selected-window summary/evidence",
     "readiness_gap": "Actual live/provider or named human acceptance remains independent of build.",
@@ -1780,7 +1780,7 @@
   {
     "id": "PROP-33",
     "target": "Parquet/DuckDB/versioned Python/SQL/inference; warehouse or serving after measured workload need",
-    "foundation": "Versioned bounded methods installed; broader analytics stack future options",
+    "foundation": "Versioned bounded methods installed; broader analytics stack future options. S23 installs the matched-age native engagement method (matched-age-engagement-live-page-v1 in the product).",
     "capability_gap": "A marketer can inspect an engagement spike based on comparable native metric observations rather than a volume proxy.",
     "ui_gap": "Proposed measurement and future analytics",
     "readiness_gap": "Actual live/provider or named human acceptance remains independent of build.",
@@ -2075,7 +2075,7 @@
   {
     "id": "R2-STREAM",
     "target": "Current-highlighted metric stream with exact selected-window support",
-    "foundation": "Recent timeline and volume/controversy reads; no metric history projection",
+    "foundation": "Recent timeline and volume/controversy reads; no metric history projection. S23 installs the matched-age native engagement method and its matched_age_likes history series (matched-age-engagement-live-page-v1 in the product).",
     "capability_gap": "Live X windows state their saturation and receipt-time bounds truthfully and, under an accepted W02, produce honest live volume and controversy outcomes inside ADR 0023's one-page rule.",
     "ui_gap": "Monitoring time-series/chart/table/latest and selected-window evidence",
     "readiness_gap": "Actual live/provider or named human acceptance remains independent of build.",

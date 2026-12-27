@@ -19,6 +19,7 @@ from smi_monitoring.recent import OfflineXRoute
 from smi_ingestion.evidence_sets import EvidenceSetReader
 from smi_knowledge import KnowledgeStore
 from smi_monitoring.alerts import PRODUCT_METHOD_VERSION, QuantitativeAlerts
+from smi_monitoring import engagement as engagement_owner
 from smi_monitoring.recent import RecentMonitoring
 from smi_runtime import LocalRuntime
 from smi_runtime import codes as runtime_codes
@@ -68,7 +69,8 @@ class PilotComposition:
         """Construct the configured continuous runtime; ``runtime_unconfigured`` without `[runtime]`.
 
         Only the configured runtime automation gains schedule-tick, runnable-listing,
-        polling-worker and volume-detection authority, in these runtime owners only.
+        polling-worker, volume-detection and engagement-assessment authority, in these
+        runtime owners only.
         Construction opens no connection and starts no work.
         """
         settings = self.config.runtime
@@ -86,13 +88,15 @@ class PilotComposition:
             x.source_use_authorized, self._environment.get(x.credential_env)), workers=frozenset({self.app.worker.actor_id, automation}))
         alerts = QuantitativeAlerts(recent, threshold=config.volume_threshold, clock=clock, automations=frozenset({automation}),
                                     method_version=PRODUCT_METHOD_VERSION)
+        engagement = engagement_owner.EngagementAlerts(recent, definition=config.engagement_definition, clock=clock,
+                                                       method_version=engagement_owner.PRODUCT_METHOD_VERSION, automations=frozenset({automation}))
         components = settings.components
         maintenance = runtime_codes.MAINTENANCE in components
         return LocalRuntime(db, workspace, settings, interval_seconds=config.runtime_interval_seconds,
             configuration_digest=config.digest, tasks=tasks,
             worker_factory=lambda: OfflineTaskWorker(db, config.evidence_dir, workspace, live_discovery=self.live_discovery),
             schedule=ScheduledDiscovery(tasks, clock=clock) if runtime_codes.SCHEDULE in components else None,
-            polling=polling, recent=recent, alerts=alerts,
+            polling=polling, recent=recent, alerts=alerts, engagement=engagement,
             evidence=EvidenceStore(db, config.evidence_dir) if maintenance else None,
             knowledge=KnowledgeStore(db, workspace) if maintenance else None,
             evidence_sets=EvidenceSetReader(db, workspace) if maintenance else None,
@@ -135,6 +139,7 @@ def compose(config: PilotConfig, *, environ=None, dsn=None, legacy_profile_crede
         live_discovery_enabled=keyword.enabled and keyword.mode == 'provider', schedule_operator=config.schedule_operator,
         recent_x_route=OfflineXRoute(x.fixture) if x.enabled and x.mode == 'simulated' and x.fixture is not None else None,
         monitoring_operator=config.monitoring_operator, monitoring_threshold=config.volume_threshold,
+        monitoring_engagement_definition=config.engagement_definition,
         spending_operator=config.spending_operator, cost_scopes=config.cost_scopes,
         monitoring_controversy_threshold=config.controversy_threshold,
         model_route=route, model_transport=transport, model_credential=credential,

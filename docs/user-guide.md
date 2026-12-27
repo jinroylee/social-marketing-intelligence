@@ -26,10 +26,10 @@ You choose the request IDs, for example `guide-campaign-1`. Keep them for retrie
 | Registered keyword configuration, due ticks and day allowance | [14](#14-configure-keywords-and-acknowledge-due-work) | At most ten registrations. Shared admission of unique new posts |
 | Independent frozen investigations | [15](#15-investigate-a-frozen-snapshot-without-a-campaign) | Literal snapshot summaries. No trend baseline |
 | Recent X topics, windows and timelines | [16](#16-configure-and-poll-recent-x-offline) | Separate bounded synthetic route, policy and retention |
-| Quantitative and provisional semantic alerts | [17](#17-assess-volume-and-provisional-quality-positions) | Explicit thresholds. Model configuration only for semantic positions |
+| Quantitative and provisional semantic alerts | [17](#17-assess-volume-and-provisional-quality-positions) | Explicit thresholds. Model configuration only for semantic positions. Matched-age engagement needs `[monitoring.engagement]` |
 | Alert KB context and selected promotion | [18](#18-investigate-alerts-and-promote-selected-captures) | Existing KB only. Explicit promotion of 1–20 captures |
 | Periodic live X polling | [19](#19-configure-separate-periodic-live-x-authority) | Explicit CLI, Python worker or the continuous runtime. No verified live readiness |
-| Continuous local runtime | [2.4](#24-continuous-local-runtime) | One configured process: due schedules, admitted tasks, polling, volume and maintenance |
+| Continuous local runtime | [2.4](#24-continuous-local-runtime) | One configured process: due schedules, admitted tasks, polling, volume, engagement and maintenance |
 | Graph search/traversal and task lineage | [20](#20-explore-the-graph-and-task-lineage) | Bounded, governed read projections |
 | Proposed measurement and decision notes | [21](#21-record-measurement-intent-and-human-learning) | Human intent and feedback in the P1 screen. No ingestion of commercial outcomes |
 | Usage, forecasts, ceilings, reconciliation and meter recovery | [22](#22-configure-and-inspect-costs) | Explicit scope and rates. Synthetic or provider-reported basis |
@@ -89,7 +89,7 @@ A server restart rotates the CSRF tokens. Reload the forms before you save. Do n
 
 ### 2.4 Continuous local runtime
 
-`smi-runtime` advances due keyword schedules, executes admitted tasks, polls activated topics, registers volume detection and does bounded lifecycle maintenance. It uses the same public operations as the commands above, under one configured automation. It needs the `[runtime]` table of the [pilot configuration](development.md#toml-version-1). Without that table, `tick` and `run` exit 1 with `{"status": "blocked", "code": "runtime_unconfigured"}` and do not connect to the database.
+`smi-runtime` advances due keyword schedules, executes admitted tasks, polls activated topics, registers volume detection, assesses engagement and does bounded lifecycle maintenance. It uses the same public operations as the commands above, under one configured automation. It needs the `[runtime]` table of the [pilot configuration](development.md#toml-version-1). Without that table, `tick` and `run` exit 1 with `{"status": "blocked", "code": "runtime_unconfigured"}` and do not connect to the database.
 
 ```toml
 [defaults]
@@ -112,6 +112,8 @@ cadence_seconds = 3600
 max_items = 10
 ```
 
+This example enables `schedule`, `tasks`, `polling`, `volume`, `maintenance`. Add `engagement` to `components` only together with a [`[monitoring.engagement]` table](monitoring.md#matched-age-native-engagement); without the table, the load stops with `engagement_definition_unconfigured`.
+
 Run `uv run --locked smi-ingest --config pilot.toml migrate` first. Then use one of these commands:
 
 | Command | What it does |
@@ -122,9 +124,9 @@ Run `uv run --locked smi-ingest --config pilot.toml migrate` first. Then use one
 
 All three accept `--dsn` and `--schema`. Spell flags and subcommands completely: an abbreviation exits 2 with `{"status": "failed", "code": "invalid_arguments"}`.
 
-Each tick runs the enabled components in the order `schedule`, `tasks`, `polling`, `volume`, `maintenance`. The `tasks` component starts at most `max_tasks` task executions, with at most `max_concurrency` at the same time, and does not wait for them. Nothing new starts after `max_seconds`. A slow source therefore holds one task slot only. The tick result has the counts `attempted`, `busy`, `waiting` and `failed`, `next_due`, and one entry for each component with its state and reason. A component state is one of `healthy`, `waiting`, `busy`, `failing`, `blocked`, `disabled` or `never_run`. A local database or file error in a component call gives `failing` and a capped exponential retry. An owner refusal in a component call gives `blocked` with the owner code until the next process start. An exception from one item call, which is one task execution (`run_one`) or one volume detection (`detect`), fails only that item: the component counts it as `failed` and stays in its state, and the tick continues with the other items. The reason is the owner code of an `EvidenceError`, otherwise `runtime_item_failed`. A reason is always a registered code, so the tick result and `health` show the same value: an owner code outside the runtime registry is shown as `runtime_item_failed` (an item), `runtime_component_failed` (a component call) or `runtime_wait_unrecognized` (a wait). A volume detection that raised is not called again by that process. A maintenance stage error stays a component error.
+Each tick runs the enabled components in the order `schedule`, `tasks`, `polling`, `volume`, `engagement`, `maintenance`. The `tasks` component starts at most `max_tasks` task executions, with at most `max_concurrency` at the same time, and does not wait for them. Nothing new starts after `max_seconds`. A slow source therefore holds one task slot only. The tick result has the counts `attempted`, `busy`, `waiting` and `failed`, `next_due`, and one entry for each component with its state and reason. A component state is one of `healthy`, `waiting`, `busy`, `failing`, `blocked`, `disabled` or `never_run`. A local database or file error in a component call gives `failing` and a capped exponential retry. An owner refusal in a component call gives `blocked` with the owner code until the next process start. An exception from one item call, which is one task execution (`run_one`), one volume detection (`detect`) or one engagement assessment (`assess`), fails only that item: the component counts it as `failed` and stays in its state, and the tick continues with the other items. The reason is the owner code of an `EvidenceError`, otherwise `runtime_item_failed`. A reason is always a registered code, so the tick result and `health` show the same value: an owner code outside the runtime registry is shown as `runtime_item_failed` (an item), `runtime_component_failed` (a component call) or `runtime_wait_unrecognized` (a wait). A volume detection or an engagement assessment that raised is not called again by that process. A maintenance stage error stays a component error.
 
-The runtime authority is the configured automation, not the browser human. The runtime can tick schedules, list and resume eligible tasks, call `run_due` and call volume detection. It cannot configure schedules, activate or deactivate topics, approve scope or change policies. To pause a topic, deactivate it. To pause a schedule, save it with zero keywords. Both stop future admission only. Work that is already admitted keeps its original day, activation and scope. A change to the configuration file takes effect when the process starts again. Each instance records its configuration digest.
+The runtime authority is the configured automation, not the browser human. The runtime can tick schedules, list and resume eligible tasks, call `run_due`, call volume detection and call engagement assessment. It cannot configure schedules, activate or deactivate topics, approve scope or change policies. To pause a topic, deactivate it. To pause a schedule, save it with zero keywords. Both stop future admission only. Work that is already admitted keeps its original day, activation and scope. A change to the configuration file takes effect when the process starts again. Each instance records its configuration digest.
 
 The maintenance component has four stages on its cadence: expire, orphan-file reconcile, reconcile-knowledge for datasets, and reconcile-knowledge for task-built runs. Each stage changes at most `max_items` items in one run, so one run changes at most 4 × `max_items` items. `health` shows the counts of the latest run and `remaining`, which is true when a stage used its full bound.
 
@@ -878,7 +880,7 @@ Keep the generated dates and the file as provenance for this demonstration. Anot
 
 Missing or invalid eligibility, an unknown capture, a withdrawal or a truncation makes a nominally complete sample partial. An empty complete local selection does not establish that the content is absent from the market. Market coverage is always unknown.
 
-The M1 screen and the kept window page label the publication, capture, measurement, import and deadline times separately. They keep the original meanings of the source metrics. Counts that the fixture does not have are unknown, not zero. The window list and the capture list of a topic each show one page of 25 by default (`limit` 1–100). **Next** and **First page** replace the page. Each saved window and capture stays reachable through `next_cursor`.
+The M1 screen and the M2 window view label the publication, capture, measurement, import and deadline times separately. They keep the original meanings of the source metrics. Counts that the fixture does not have are unknown, not zero. The window list and the capture list of a topic each show one page of 25 by default (`limit` 1–100). **Next** and **First page** replace the page. Each saved window and capture stays reachable through `next_cursor`.
 
 **See the stream over time.** The panel **Stream over time** of the topic view shows the intervals of the topic as a chart and a table. Select a metric and the number of intervals on one page. **Older intervals** and **Newest intervals** change the page. Select a point to open its evidence. A missing interval shows its reason and is not a zero. An empty interval between two activations shows that no collection was scheduled. The chart shows only samples that are retained and permitted, so an old interval can lose its value. It does not measure the market. [Interval history](monitoring.md#interval-history).
 
@@ -911,7 +913,7 @@ To record that there is no baseline, pass `None` as the baseline. Record `assess
 
 **Path/boundaries.** `QuantitativeAlerts` reads both exact windows under current checks of process, display and retention permission. It counts distinct native posts. It applies the minimum baseline, the absolute increase and the ratio. Both the increase threshold and the multiplicative threshold must pass. Adequate samples below the threshold save `no_change`. A missing, incomparable, partial or empty inadequate baseline saves `not_assessable` with no ratio and no alert.
 
-A supported crossing atomically saves the assessment, the alert and a local notification without source content. It is a volume signal for the sample. It is not independently significant market growth. The method does not use engagement. (Engagement is the reaction of people to a post, for example likes, comments and shares.)
+A supported crossing atomically saves the assessment, the alert and a local notification without source content. It is a volume signal for the sample. It is not independently significant market growth. The volume method does not use engagement; section 17.3 describes the separate engagement method. (Engagement is the reaction of people to a post, for example likes, comments and shares.)
 
 The same pair, method and configuration cannot create duplicate alerts under new request IDs. A loss of current support withholds the whole numerical comparison, but the historical identity and outcome stay. The method starts no task, campaign or collection. [Contract](monitoring.md#configured-quantitative-volume-assessments).
 
@@ -942,11 +944,17 @@ These states stay visible with no reissue and no fallback: invalid, incomplete, 
 
 There is **no baseline**, `change_status=not_assessed`, and no semantic claim of change over time. A loss of any original input, including unresolved text, permanently clears the dependent judgments. The safe history and cost stay. Neither detection method translates, does external research or creates a campaign. [Contract](monitoring.md#bounded-provisional-quality-controversy-assessments).
 
+### 17.3 Matched-age native engagement
+
+**Prerequisites/action.** Add a `[monitoring.engagement]` table to the pilot configuration. The [engagement contract](monitoring.md#matched-age-native-engagement) gives an example that loads as written, and each key is necessary. Start the review application with `--monitoring-operator`. Open the topic view, `/monitoring/topics/cushion`. When MR2 offers `assess_engagement`, select the detection window and its baseline, and select **Assess engagement**. `/monitoring/engagement-assessments` shows the saved history, and `/monitoring/engagement-assessments/ID` shows one assessment. Record `assessment_id`, the outcome, the label and the limitations. Only for a crossing, also record `alert_id` and `notification_id`.
+
+**Path/boundaries.** `EngagementAlerts` compares the median likes of distinct X posts at one post age in two windows. The configured age band, minimum sample, minimum increase and minimum ratio decide the result. A live window gives a young-age result: the age is an upper bound from the receipt time `metrics_retrieved_at`. A crossing is a sample signal. It is not population growth and not a statistical significance test. A loss of current support withholds the comparison, and the historical outcome stays. The inbox shows "X engagement alert" with a link to the assessment. The interval history shows the series `matched_age_likes`. The method starts no task, campaign or collection.
+
 ## 18. Investigate alerts and promote selected captures
 
 ### 18.1 Existing-KB alert context
 
-**Action/prerequisites.** Open an exact retained quantitative or semantic alert that has current usable recent support. Then select **Save existing KB investigation**. Explicit synthetic KB visibility is a development choice. No acquisition approval or model is necessary. The public operations are:
+**Action/prerequisites.** Open the [M2](local-review.md#alert-investigation-and-promotion-m2) alert view of an exact retained volume or controversy alert that has current usable recent support: `/monitoring/alerts/ALERT_ID`, `/monitoring/semantic-alerts/ALERT_ID` or the link **Investigate with existing knowledge** of the alert in the inspector. Then select **Save existing knowledge investigation**. Explicit synthetic KB visibility is a development choice: select **Include synthetic development knowledge inputs** first. No acquisition approval, operator role or model is necessary. The public operations are:
 
 ```python
 from smi_monitoring.context import AlertInvestigations
@@ -956,15 +964,15 @@ context = contexts.investigate("quantitative", "ALERT_ID", human,
 print(context)
 ```
 
-For the semantic method, use `"semantic"`. Record `investigation_id`, the original alert, window and capture IDs, and the exact knowledge-query `result_id`. To reopen, open `/monitoring/alert-investigations/ID` or call `contexts.read(id, human)`.
+For the semantic method, use `"semantic"`. Record `investigation_id`, the original alert, window and capture IDs, and the exact knowledge-query `result_id`. The receipt of the screen opens the investigation view. To reopen, open `/monitoring/alert-investigations/ID` (with `?include_synthetic=yes` for an investigation with synthetic inputs) or call `contexts.read(id, human)`.
 
-**Observe/path/boundary.** `AlertInvestigations` uses the original topic query of the detection as one literal existing-KB query. It uses at most 20 bundles from the bounded query window of the committed frontier. It pins that manifest and the recent membership. Then it renders a bounded deterministic explanation next to **Recent monitoring evidence** and **Existing KB context**. It does no semantic retrieval, topic expansion, model call, external search, task or campaign action.
+**Observe/path/boundary.** `AlertInvestigations` uses the original topic query of the detection as one literal existing-KB query. It uses at most 20 bundles from the bounded query window of the committed frontier. It pins that manifest and the recent membership. The investigation view shows **Original alert**, **Recent monitoring evidence**, **Existing knowledge** and the bounded deterministic **Derived explanation** as separate sections. It does no semantic retrieval, topic expansion, model call, external search, task or campaign action.
 
-An empty KB context is an explicit unresolved gap. Later publications affect only new investigations. Similarity or co-occurrence does not establish causation or identity. A loss of any necessary dependency permanently withholds the dependent explanation. The permitted IDs and attribution stay. [Contract](monitoring.md#existing-kb-alert-investigations).
+An empty KB context is an explicit unresolved gap. Later publications affect only new investigations. Similarity or co-occurrence does not establish causation or identity. When a read finds lost support of an original dependency (an alert window, a pinned KB member or a pinned interpretation), the explanation stays withheld, also after the permission returns. A damaged stored value shows the unreadable state, and the explanation shows again after a repair. The permitted IDs and attribution stay. [Contract](monitoring.md#existing-kb-alert-investigations).
 
 ### 18.2 Deliberately publish selected recent evidence
 
-**Action/prerequisites.** A configured monitoring operator opens `/monitoring/windows/WINDOW_ID`. The operator selects **1–20 exact capture IDs** and then promotes them. By default, nothing is selected. The source deadline of the selection must still be valid under the actual UTC checks of ingestion. For an end-to-end offline exercise, use [the current-time synthetic demonstration](#163-current-time-synthetic-demonstration-for-promotion). The frozen October window does not bypass an expired inherited source deadline.
+**Action/prerequisites.** A configured monitoring operator opens the [M2](local-review.md#alert-investigation-and-promotion-m2) window view, `/monitoring/windows/WINDOW_ID`, or the link **Select captures for promotion** of the window in the inspector. The operator selects **1–20 exact capture IDs** and then **Promote selected**. By default, nothing is selected. The source deadline of the selection must still be valid under the actual UTC checks of ingestion. For an end-to-end offline exercise, use [the current-time synthetic demonstration](#163-current-time-synthetic-demonstration-for-promotion). The frozen October window does not bypass an expired inherited source deadline.
 
 With the `current_recent` and `current_window` that the recipe returns, this code explicitly chooses its one synthetic capture:
 
@@ -978,11 +986,11 @@ saved_promotion = promotion.promote(current_window["window_id"], (selected_captu
 print(saved_promotion)
 ```
 
-Record `promotion_id` and the exact links of each item to the monitoring and source run, the observation and the publication. `/monitoring/promotions/ID` is a receipt without source content. For current support, open the normal publication and query pages. For the fixture, use explicit synthetic visibility.
+Record `promotion_id` and the exact links of each item to the monitoring and source run, the observation and the publication. The receipt of the screen opens the promotion view, `/monitoring/promotions/ID`. It is a receipt without source content. For current support, open the normal publication and query pages. For the fixture, use explicit synthetic visibility.
 
 **Technical path/boundary.** In one local transaction: recent permission/membership check → ingestion evidence save with zero new requests and no retained raw transfer payload → `monitoring-x:recent-x-content-v1` mapper/`CanonicalWriter` → `KnowledgePublications` → dependency/promotion receipt. The system maps the X native content, caption and publication, and the supported source metric values. The author account, Creator and Brand or Product associations stay unknown. The promotion makes no source or model call and creates no task or campaign.
 
-Valid selected items can publish next to items that are unavailable or not in the window. Retries keep the exact receipt. Another request can reuse a logical publication that exists. The parent policy, deadline and native withdrawal directly govern the promoted canonical and KB copies, even if nobody reopens the promotion page. A second promotion cannot extend retention or reconstruct purged bodies. Unselected captures stay recent-only. [Contract](monitoring.md#selected-recent-evidence-promotion).
+Valid selected items can publish next to items that are unavailable or not in the window. Retries keep the exact receipt. Another request can reuse a logical publication that exists. The parent policy, deadline and native withdrawal directly govern the promoted canonical and KB copies, even if nobody reopens the promotion view. A second promotion cannot extend retention or reconstruct purged bodies. Unselected captures stay recent-only. [Contract](monitoring.md#selected-recent-evidence-promotion).
 
 ## 19. Configure separate periodic live X authority
 

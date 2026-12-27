@@ -14,6 +14,8 @@ Search/read accept caller transactions so dependent comparison writes retain sou
 
 Alert investigation composes search/read/statuses with public alert readers on one caller transaction. Keep its frozen-topic relevance and explanation decisions with monitoring context; query results preserve exact membership independently of later publications.
 
+`member_support(result_id, actor, include_synthetic=..., connection=...)` (S22-GF4) gives the content-free support of each pinned member alone: `readable`, the three permissions, `current` and `claims_supported`, through `IngestedEvidence.validity` and `validity`. A stored policy that cannot be read makes only its own member `readable: false`; it reads no value and decides no explanation.
+
 New selection takes the newest current permitted publication for each observation/derivation before scope filters. A zero-claim or nonmatching successor suppresses older claims. Keep one publication's exact membership rather than unioning catalogs or falling back; saved manifests reopen unchanged.
 
 

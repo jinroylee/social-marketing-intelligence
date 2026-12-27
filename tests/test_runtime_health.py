@@ -194,7 +194,7 @@ def test_ac14_migration_is_additive_and_repeatable(stack, tmp_path):
 
 
 def test_r33_registry_constants_cover_every_emitted_runtime_string():
-    assert codes.COMPONENTS == ('schedule', 'tasks', 'polling', 'volume', 'maintenance')
+    assert codes.COMPONENTS == ('schedule', 'tasks', 'polling', 'volume', 'engagement', 'maintenance')
     assert codes.COMPONENT_STATES == {'never_run', 'healthy', 'waiting', 'busy', 'failing', 'blocked', 'disabled'}
     assert codes.INSTANCE_STATES == {'running', 'stale', 'stopped'}
     assert codes.DISPOSITIONS == {'start', 'resume', 'resume_wait'}

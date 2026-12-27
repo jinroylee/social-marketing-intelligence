@@ -37,6 +37,11 @@ def _freshness(member, max_age_seconds, now):
             'age_seconds': int(age), 'max_age_seconds': max_age_seconds}
 
 
+def _max_age(scope):
+    """The saved freshness threshold; a saved scope that is not an object has none, so a read can show the other values (S22 E26)."""
+    return scope.get('max_age_seconds') if isinstance(scope, dict) else None
+
+
 def _unknowns(member, claims):
     unknowns = [a['field'] + ':' + a['state'] for a in member.get('assertions', []) if a['state'] != 'observed']
     coverage = member.get('coverage', {})
@@ -166,7 +171,7 @@ class KnowledgeQueries:
                              'derivation_id': str(selected['derivation_id']), 'assertion_ids': [str(i) for i in selected['assertion_ids']],
                              'metric_ids': [str(i) for i in selected['metric_ids']], 'interpretation_ids': [str(i) for i in selected['interpretation_ids']], **selected['versions']}
                 manifest.append(reference)
-                members.append({**member, 'assertion_ids': reference['assertion_ids'], 'metric_ids': reference['metric_ids'], 'publication_id': publication_id, 'freshness': _freshness(member, row['query_scope']['max_age_seconds'], datetime.now(timezone.utc)),
+                members.append({**member, 'assertion_ids': reference['assertion_ids'], 'metric_ids': reference['metric_ids'], 'publication_id': publication_id, 'freshness': _freshness(member, _max_age(row['query_scope']), datetime.now(timezone.utc)),
                                 'unknowns': _unknowns(member, claims)})
                 interpretations.extend(claims)
         return {'result_id': result_id, 'workspace_id': self.workspace_id, 'scope': row['query_scope'], 'purpose': row['purpose'],
@@ -278,6 +283,40 @@ class KnowledgeQueries:
         states = {str(r['id']): 'supported' if r['support_state'] == 'active' else 'withdrawn' for r in rows}
         frontier = hashlib.sha256(json.dumps(sorted(states.items())).encode()).hexdigest()
         return {'checked_at': checked_at, 'frontier': frontier, 'expiries': [], 'states': states}
+
+    def member_support(self, result_id: str, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> dict[str, dict[str, bool]]:
+        """Return the content-free support of each pinned member of one result, one member at a time (S22-GF4).
+
+        Maps each observation ID to ``readable``, ``can_process``, ``can_display``, ``can_retain``,
+        ``current`` and ``claims_supported`` (every pinned interpretation of the member is
+        supported; true when it has none). A stored source policy that cannot be read gives
+        ``readable: false`` and no permission for that member only, through the support owner's
+        ``validity``; it never stops the check of another member, as ``read`` and ``statuses``
+        do. No source or interpretation value is read. A result of the first member of each
+        observation ID; raise ``knowledge_query_result_not_found`` and ``synthetic_evidence_excluded``.
+        """
+        actor.require_workspace(self.workspace_id)
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            row = connection.execute('SELECT synthetic FROM knowledge_query_results WHERE id=%s AND workspace_id=%s', (result_id, self.workspace_id)).fetchone()
+            if row is None:
+                raise EvidenceError('knowledge_query_result_not_found')
+            if row['synthetic'] and not include_synthetic:
+                raise EvidenceError('synthetic_evidence_excluded')
+            members: dict[str, tuple[str, list[str]]] = {}
+            for selected in connection.execute('SELECT observation_id,derivation_id,interpretation_ids FROM knowledge_query_members '
+                                               'WHERE result_id=%s ORDER BY position', (result_id,)).fetchall():
+                members.setdefault(str(selected['observation_id']), (str(selected['derivation_id']), [str(i) for i in selected['interpretation_ids']]))
+            if not members:
+                return {}
+            sources = IngestedEvidence(self.db, self.workspace_id).validity(
+                [(observation, derivation) for observation, (derivation, _) in members.items()], actor,
+                include_synthetic=include_synthetic, connection=connection)['members']
+            claims = [claim for _, identities in members.values() for claim in identities]
+            states = self.validity(claims, actor, include_synthetic=include_synthetic, connection=connection)['states'] if claims else {}
+        names = ('readable', 'can_process', 'can_display', 'can_retain', 'current')
+        return {observation: {**{name: sources[observation][name] is True for name in names},
+                              'claims_supported': all(states[claim] == 'supported' for claim in identities)}
+                for observation, (_, identities) in members.items()}
 
     def account_support(self, result: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
         """Expose stable account keys from permitted exact support, including incomplete profiles.

@@ -41,11 +41,18 @@ const MUTATIONS = [
   ['F4', 'step.set(topic, {uncertain: null, check: IDLE}); }};', 'step.set(topic, {check: IDLE}); }};'],
   ['F5', "form.conflict.kind !== 'save' && read.version >= (form.conflict.current_version ?? 0)", "form.conflict.kind === 'none'"],
   ['F6', 'form.confirming.version !== read.version || !read.allowed', 'form.confirming.version === null && !read.allowed'],
-  ['F7', 'step.set(topic, {confirming: null, check: IDLE});\n  }};', 'step.set(topic, {confirming: null});\n  }};']];
+  ['F7', 'step.set(topic, {confirming: null, check: IDLE});\n  }};', 'step.set(topic, {confirming: null});\n  }};'],
+  // S23 AC12: one mutation for each new reducer site of `assessEngagement`.
+  ['E-M1', "'assessVolume', 'assessEngagement', 'assessControversy']);\n/** AC14", "'assessVolume', 'assessControversy']);\n/** AC14"],
+  ['E-M2', "assessEngagement: 'assess_engagement',", "assessEngagement: 'assess_volume',"],
+  ['E-M3', "'assessEngagement', 'assessControversy'].filter(allowed);", "'assessEngagement', 'assessControversy'].filter(name => name === 'assessEngagement' || allowed(name));"],
+  ['E-M4', '  assessEngagement: pair(\'engagement_detection_window_id\', \'engagement_baseline_window_id\'),',
+    "  assessEngagement: inputs => (inputs.engagement_detection_window_id === '' ? null : {detection_window_id: inputs.engagement_detection_window_id}),"],
+  ['E-M5', "for (const kind of ['collect', 'assessVolume', 'assessEngagement', 'assessControversy'])", "for (const kind of ['collect', 'assessVolume', 'assessControversy'])"]];
 
 test('AC15: each mutation of a rule or of an end event fails the checker', async () => {
   assert.deepEqual(MUTATIONS.map(([name]) => name), [...Array.from({length: 13}, (_, i) => 'R' + (i + 1)),
-    'R1 loadCurrent', 'R1 keepMine', 'R1 checkSaved', 'R1 openExisting', 'R14', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7']);
+    'R1 loadCurrent', 'R1 keepMine', 'R1 checkSaved', 'R1 openExisting', 'R14', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'E-M1', 'E-M2', 'E-M3', 'E-M4', 'E-M5']);
   for (const [name, from, to] of MUTATIONS) {
     assert.equal(SOURCE.split(from).length, 2, `${name}: the text to change occurs one time`);
     const mutated = await import('data:text/javascript;base64,' + Buffer.from(SOURCE.replace(from, to)).toString('base64'));

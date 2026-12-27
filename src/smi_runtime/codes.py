@@ -8,6 +8,7 @@ Constants are plain ``str`` values; sets are ``frozenset``s or ordered tuples.
 from smi_costs import codes as cost_codes
 from smi_ingestion import codes as wait_codes
 from smi_monitoring.alerts import codes as volume_codes
+from smi_monitoring.engagement import codes as engagement_codes
 from smi_monitoring.polling import codes as polling_codes
 from smi_monitoring.recent import codes as recent_codes
 from smi_tasks import runnable as eligibility
@@ -18,8 +19,9 @@ SCHEDULE = 'schedule'
 TASKS = 'tasks'
 POLLING = 'polling'
 VOLUME = 'volume'
+ENGAGEMENT = 'engagement'
 MAINTENANCE = 'maintenance'
-COMPONENTS = (SCHEDULE, TASKS, POLLING, VOLUME, MAINTENANCE)
+COMPONENTS = (SCHEDULE, TASKS, POLLING, VOLUME, ENGAGEMENT, MAINTENANCE)
 
 # Restart policies of the documented service definitions.
 RESTART_POLICIES = ('on-failure', 'always', 'never')
@@ -78,6 +80,8 @@ RUNTIME_REASON_UNRECOGNIZED = 'runtime_reason_unrecognized'
 RUNTIME_COMMAND_FAILED = 'runtime_command_failed'
 INVALID_ARGUMENTS = 'invalid_arguments'
 VOLUME_BASELINE_UNAVAILABLE = 'volume_baseline_unavailable'
+# S23 AC8: a new collected window has no previous window one cadence earlier, so the engagement step has no pair.
+ENGAGEMENT_BASELINE_UNAVAILABLE = 'engagement_baseline_unavailable'
 RUNTIME_INSTANCE_NOT_STARTED = 'runtime_instance_not_started'
 
 RUNTIME_CODES = frozenset({
@@ -85,6 +89,7 @@ RUNTIME_CODES = frozenset({
     INVALID_RUNTIME_COMPONENTS, RUNTIME_COMPONENT_UNINSTALLED, INVALID_RUNTIME_ACTOR, RUNTIME_WAIT_UNREADABLE,
     RUNTIME_WAIT_UNRECOGNIZED, RUNTIME_COMPONENT_FAILED, RUNTIME_ITEM_FAILED, RUNTIME_MAINTENANCE_BUSY, RUNTIME_REASON_UNRECOGNIZED,
     RUNTIME_COMMAND_FAILED, INVALID_ARGUMENTS, VOLUME_BASELINE_UNAVAILABLE, RUNTIME_INSTANCE_NOT_STARTED,
+    ENGAGEMENT_BASELINE_UNAVAILABLE,
 })
 
 # W, the closed retryable waiting set, is owned by the task owner (smi_tasks.runnable).
@@ -112,8 +117,10 @@ ALERT_DETECT_REFUSAL_CODES = frozenset({
     volume_codes.INVALID_DETECTION_REQUEST, volume_codes.INVALID_MONITORING_WINDOW_ID, volume_codes.MONITORING_ASSESSMENT_NOT_FOUND,
     volume_codes.VOLUME_THRESHOLD_UNCONFIGURED,
 })
+# EngagementAlerts.assess refusal codes, from the registry of the engagement owner (S23 AC8, G24).
+ENGAGEMENT_ASSESS_REFUSAL_CODES = engagement_codes.ENGAGEMENT_ASSESS_REFUSAL_CODES
 
 # Every string a stored component reason may hold; anything else reads as UNRECOGNIZED.
 STORED_REASONS = (RUNTIME_CODES | RETRYABLE_WAIT_CODES | NEVER_RETRIED_WAIT_CODES | OWNER_REFUSAL_CODES
-                  | ALERT_DETECT_REFUSAL_CODES | TASK_FAILURE_CODES
+                  | ALERT_DETECT_REFUSAL_CODES | ENGAGEMENT_ASSESS_REFUSAL_CODES | TASK_FAILURE_CODES
                   | cost_codes.COST_CODES | polling_codes.POLLING_CODES | recent_codes.RECENT_X_CODES)

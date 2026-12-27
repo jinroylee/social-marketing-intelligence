@@ -2693,7 +2693,9 @@
   "built_foundations": {
     "FR-B08": "Installed bounded submission and explicit worker. The optional smi-runtime run process (S09) executes admitted tasks continuously under one configured automation.",
     "FR-C01": "Partial target. Gated official polling software installed. The optional smi-runtime run process (S09) polls activated topics continuously. S19 adds saturation and receipt-time projections. Live use stays unverified.",
-    "FR-C02": "Partial target. Configured comparable-window sampled volume installed. S19 added a live-page volume method version. The product uses it from S20, under the W02 acceptance of 2026-12-02. Engagement method future.",
+    "FR-C02": "Partial target. Configured comparable-window sampled volume installed. S19 added a live-page volume method version. The product uses it from S20, under the W02 acceptance of 2026-12-02. S23 installs the matched-age engagement method (matched-age-engagement-live-page-v1 in the product).",
+    "PROP-33": "Versioned bounded methods installed; broader analytics stack future options. S23 installs the matched-age native engagement method (matched-age-engagement-live-page-v1 in the product).",
+    "R2-STREAM": "Recent timeline and volume/controversy reads; no metric history projection. S23 installs the matched-age native engagement method and its matched_age_likes history series (matched-age-engagement-live-page-v1 in the product).",
     "FR-C03": "Partial target. Provisional sample product-quality positions installed, with no baseline/change claim. S19 added a live-page controversy method version. The product uses it from S20, under the W02 acceptance of 2026-12-02. Sentiment/semantic shift future.",
     "FR-L01": "Installed bounded read-only one-task lineage, not a full orchestration console. S09 adds a source-free runtime health read (per-component state, last attempt, last success and next due).",
     "FR-P01": "Installed bounded schedule registrations/authority. The optional smi-runtime run process (S09) advances due schedule ticks.",

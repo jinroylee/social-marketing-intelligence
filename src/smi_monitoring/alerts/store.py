@@ -53,7 +53,17 @@ def method_document(version, threshold):
             'uncertainty': _UNCERTAINTY[version]}
 
 
-def _comparability(baseline, detection):
+def comparability(baseline, detection):
+    """Return the pair limitations of two window documents: the one comparability rule of the alert owners.
+
+    The volume owner and the engagement owner (S23) call this function; neither copies it. `baseline`
+    is None or a readable window document, and `detection` is a readable window document. The result
+    lists `baseline_missing` for a null baseline. Otherwise it lists `native_publication_incomparable`
+    when one exact `native_id` string is in both windows, `topic_incomparable`, `windows_incomparable`
+    (unequal lengths, or the baseline ends after the detection starts), and the code of each compared
+    setting and acquisition field that differs or is not recorded. The list is in rule order and is not
+    sorted. The function does no I/O and raises nothing for a readable window.
+    """
     limitations = []
     if baseline is None:
         limitations.append(codes.BASELINE_MISSING)
@@ -83,7 +93,7 @@ def _supported(window):
 
 def _evaluate(baseline, detection, configuration):
     """Installed v1: only complete samples are assessable."""
-    limitations = _comparability(baseline, detection)
+    limitations = comparability(baseline, detection)
     for window in (baseline, detection):
         if window is None:
             continue
@@ -113,7 +123,7 @@ def _evaluate_live_page(baseline, detection, configuration):
     bound, so it is rejected before the minimum check. A saturated detection count
     is a lower bound: only a crossing is a supported claim.
     """
-    limitations = _comparability(baseline, detection)
+    limitations = comparability(baseline, detection)
     saturated = set()
     for name, window in (('baseline', baseline), ('detection', detection)):
         if window is None:
@@ -384,6 +394,12 @@ class QuantitativeAlerts:
         count = cursor.execute('SELECT count(*) AS n FROM monitoring_volume_assessments a JOIN monitoring_windows w ON w.id=a.detection_window_id '
                                'WHERE a.workspace_id=%(workspace)s AND (%(topic)s::uuid IS NULL OR w.topic_id=%(topic)s::uuid)', values).fetchone()['n']
         return [{**self._read(moment, row['id']), 'position': row['position']} for row in rows], count
+
+    def alert_assessment(self, connection, alert_id):
+        """Return the assessment ID of a retained alert of this workspace as text, or None; read no window, capture or policy (S22)."""
+        row = connection.execute('SELECT a.id::text AS id FROM monitoring_volume_assessments a JOIN monitoring_alerts l ON l.assessment_id=a.id '
+                                 'WHERE l.id=%s AND a.workspace_id=%s', (alert_id, self.workspace_id)).fetchone()
+        return row and row['id']
 
     def read_alert(self, alert_id, actor, *, connection=None):
         """Reopen exact support; caller transactions retain policy locks through commit."""

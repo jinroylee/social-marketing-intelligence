@@ -31,20 +31,22 @@ from smi_monitoring.history import MonitoringHistory
 from smi_monitoring.promotion import MonitoringPromotion
 from smi_monitoring.recent import OfflineXRoute, RecentMonitoring
 from smi_monitoring.polling import RecentPolling
-from smi_monitoring import alerts, semantic
+from smi_monitoring import alerts, engagement, semantic
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
+from smi_monitoring.engagement import EngagementAlerts, EngagementDefinition
 from smi_monitoring.semantic import ControversyThreshold, SemanticAlerts
 from smi_runtime import RuntimeStore
 from smi_tasks.schedules import ScheduledDiscovery
 from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, CompletionInbox, EnrichmentProposal, OfflineRoute, TaskAuthority, ProfileSupplement
 
-from . import context_views, semantic_views, alert_views, recent_views, inbox_views, monitoring_views, proposal_views, publication_views, query_views, task_views, views
+from . import inbox_views, monitoring_views, proposal_views, publication_views, query_views, task_views, views
 from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
 from .decisions import DecisionWorkspace
 from .conversation_reads import ConversationReads
 from .history_reads import HistoryReads
+from .investigation_reads import InvestigationReads
 from .monitoring_reads import MonitoringReads
 from .spending_reads import SpendingReads
 from .learning_reads import LearningReads
@@ -57,8 +59,12 @@ from .preferences import LocalePreferences
 from .workspace import ReviewWorkspace
 
 
-# One key or ID segment is not empty; the client shows the not-found text for a key or ID that is not valid.
-MONITORING_ADDRESS = re.compile(r'/monitoring/(?:topics|assessments|semantic-assessments)(?:/[^/]+)?|/monitoring/observations/[^/]+')
+# One key or ID segment is not empty; the client shows the not-found text for a key or ID that is not valid. The last five
+# addresses are the M2 views of S22 (AC15), which replace the retired English window, alert, investigation and promotion pages.
+MONITORING_ADDRESS = re.compile(r'/monitoring/(?:topics|assessments|semantic-assessments)(?:/[^/]+)?|/monitoring/observations/[^/]+'
+                                r'|/monitoring/(?:windows|alerts|semantic-alerts|alert-investigations|promotions)/[^/]+'
+                                # S23 AC11: the list and the detail of the engagement assessments.
+                                r'|/monitoring/engagement-assessments(?:/[^/]+)?')
 
 
 class ReviewApp:
@@ -69,7 +75,8 @@ class ReviewApp:
                  recent_x_route: OfflineXRoute | None = None, monitoring_operator: bool = False, monitoring_clock: Callable[[], datetime] | None = None, monitoring_threshold: VolumeThreshold | None = None, monitoring_controversy_threshold: ControversyThreshold | None = None,
                  model_route: ResponsesRoute | None = None, model_transport: ResponsesTransport | None = None, model_credential: str | None = None, default_catalog_id: str | None = None, topic_defaults: dict | None = None, semantic_model_enabled: bool = True,
                  display_max_age_seconds: int = 30, revalidation_interval_seconds: int = 15, conversations: ConversationSettings | None = None,
-                 runtime_interval_seconds: int = 60, spending_operator: bool = False, cost_scopes: tuple[tuple[str, CostScope], ...] = ()):
+                 runtime_interval_seconds: int = 60, spending_operator: bool = False, cost_scopes: tuple[tuple[str, CostScope], ...] = (),
+                 monitoring_engagement_definition: EngagementDefinition | None = None):
         # S16 AC9: the D1 shell gives the client the configured runtime tick interval (1 to 3,600 s, as `LocalRuntime`) and the
         # revalidation interval, so the screen stale bound of the runtime health panel is 3 x runtime + revalidation.
         if type(runtime_interval_seconds) is not int or not 1 <= runtime_interval_seconds <= 3600:
@@ -93,7 +100,13 @@ class ReviewApp:
         self.alerts = QuantitativeAlerts(self.recent, threshold=monitoring_threshold, clock=monitoring_clock, method_version=alerts.PRODUCT_METHOD_VERSION)
         self.semantic_alerts = SemanticAlerts(self.recent, threshold=monitoring_controversy_threshold, model_route=model_route if semantic_model_enabled else None,
             model_transport=model_transport, model_credential=model_credential, clock=monitoring_clock, method_version=semantic.PRODUCT_METHOD_VERSION)
+        # S23 AC1: the engagement owner; `None` as the definition leaves it unconfigured.
+        self.engagement_alerts = EngagementAlerts(self.recent, definition=monitoring_engagement_definition, clock=monitoring_clock,
+                                                  method_version=engagement.PRODUCT_METHOD_VERSION)
         self.history = MonitoringHistory(self.recent, self.recent_polling, self.alerts, self.semantic_alerts)
+        # S23 AC10: only a configured engagement owner installs the declared series; else it stays `method_not_installed`.
+        if monitoring_engagement_definition is not None:
+            self.history.register('matched_age_likes', engagement.PRODUCT_METHOD_VERSION, self.engagement_alerts.points, unit='likes')
         self.alert_investigations = AlertInvestigations(self.recent)
         self.promotions = MonitoringPromotion(self.recent, EvidenceStore(db, None))
         self.monitoring_operator = monitoring_operator
@@ -124,8 +137,10 @@ class ReviewApp:
                     *ScheduleReads(self.schedules, self.tasks, RuntimeStore(db, workspace_id), lambda: self.actor,
                                    schedule_operator=schedule_operator).routes(),
                     *MonitoringReads(self.recent, self.recent_polling, self.alerts, self.semantic_alerts, self.monitoring, lambda: self.actor,
-                                     monitoring_operator=monitoring_operator, topic_defaults=topic_defaults).routes(),
+                                     monitoring_operator=monitoring_operator, topic_defaults=topic_defaults,
+                                     engagement=self.engagement_alerts).routes(),
                     *HistoryReads(self.history, lambda: self.actor).routes(),
+                    *InvestigationReads(self.recent, self.alert_investigations, self.promotions, lambda: self.actor, monitoring_operator=monitoring_operator).routes(),
                     *SpendingReads(self.costs, self.tasks, lambda: self.actor, cost_scopes=cost_scopes,
                                    spending_operator=spending_operator).routes(),
                     *LearningReads(self.planning, self.reviews, lambda: self.actor).routes()),
@@ -182,16 +197,6 @@ class ReviewApp:
             status = 503 if isinstance(error, psycopg.Error) else 404 if code.endswith("not_found") else 409 if "conflict" in code else 422
             if method == "POST" and form is not None and not isinstance(error, psycopg.Error):
                 try:
-                    match = re.fullmatch(r'/monitoring/(alerts|semantic-alerts)/([^/]+)/investigations', path)
-                    if match:
-                        kind = 'quantitative' if match[1] == 'alerts' else 'semantic'
-                        allowed = {'request_id', 'include_synthetic'}
-                        return self.page('Investigate using existing KB', context_views.form(kind, identifier(match[2]), self.csrf, {k: v for k, v in form.items() if k in allowed}, code), status)
-                    match = re.fullmatch(r'/monitoring/windows/([^/]+)/promote', path)
-                    if match:
-                        allowed = {'request_id', 'selected'}
-                        window = self.recent.read_window(identifier(match[1]), self.actor)
-                        return self.page('Recent X window', recent_views.window(window, self.csrf, self.monitoring_operator, {k: v for k, v in form.items() if k in allowed}, code), status)
                     if path == "/proposals":
                         return self.page("Supply enrichment proposal", proposal_views.supplied_form(self.csrf, self.tasks.route, form, code, live_enabled=self.tasks.live_discovery_enabled), status)
                     match = re.fullmatch(r"/campaigns/([^/]+)/tasks", path)
@@ -214,29 +219,11 @@ class ReviewApp:
     def _get(self, path, query):
         if path == '/readiness' and self.readiness_reader is not None:
             return Response(200, json.dumps(self.readiness_reader(), sort_keys=True).encode(), content_type='application/json')
-        match = re.fullmatch(r'/monitoring/alert-investigations/([^/]+)', path)
-        if match:
-            synthetic = one(query, 'include_synthetic') == 'yes'
-            record = self.alert_investigations.read(identifier(match[1]), self.actor, include_synthetic=synthetic)
-            return self.page('Saved alert investigation', context_views.detail(record, include_synthetic=synthetic))
         if MONITORING_ADDRESS.fullmatch(path):
-            # S20 AC11: the monitoring workspace M1. The client validates the key or ID and reads MR1-MR9.
+            # S20 AC11 and S22 AC15: the monitoring workspace M1 and the views M2. The client validates the key or ID and reads
+            # MR1-MR9 and IR1-IR4; the server reads no record and renders no source value for any ID form or query.
             return self.page('Market monitoring', views.monitoring_shell(self.runtime_interval_seconds, self.revalidation_interval_seconds),
                              translated=True)
-        match = re.fullmatch(r'/monitoring/semantic-alerts/([^/]+)', path)
-        if match:
-            record = self.semantic_alerts.read_alert(identifier(match[1]), self.actor)
-            return self.page('Semantic X assessment', semantic_views.detail(record) + context_views.form('semantic', record['alert_id'], self.csrf))
-        match = re.fullmatch(r'/monitoring/alerts/([^/]+)', path)
-        if match:
-            record = self.alerts.read_alert(identifier(match[1]), self.actor)
-            return self.page('Quantitative X assessment', alert_views.detail(record) + context_views.form('quantitative', record['alert_id'], self.csrf))
-        match = re.fullmatch(r'/monitoring/windows/([^/]+)', path)
-        if match:
-            return self.page('Recent X window', recent_views.window(self.recent.read_window(identifier(match[1]), self.actor), self.csrf, self.monitoring_operator))
-        match = re.fullmatch(r'/monitoring/promotions/([^/]+)', path)
-        if match:
-            return self.page('Monitoring promotion result', recent_views.promotion_result(self.promotions.read(identifier(match[1]), self.actor)))
         if path == "/schedules":
             # S16 AC13: the discovery operations screen D1; the retired settings page and its form POSTs are removed (404).
             return self.page("Scheduled discovery", views.discovery_shell(self.runtime_interval_seconds, self.revalidation_interval_seconds),
@@ -254,7 +241,10 @@ class ReviewApp:
             # S13 AC12: the legacy lineage page is retired; TR4 and the shared inspector show the task lineage.
             raise EvidenceError("record_not_found")
         if path == "/inbox":
-            return self.page("Completion inbox", inbox_views.index(self.inbox.list(self.actor), self.alerts.notifications(self.actor) + self.semantic_alerts.notifications(self.actor)))
+            # S23 AC7: the engagement notifications come after the volume and semantic notifications.
+            notifications = (self.alerts.notifications(self.actor) + self.semantic_alerts.notifications(self.actor)
+                             + self.engagement_alerts.notifications(self.actor))
+            return self.page("Completion inbox", inbox_views.index(self.inbox.list(self.actor), notifications))
         match = re.fullmatch(r"/inbox/([^/]+)", path)
         if match:
             return self.page("Task completion", inbox_views.detail(self.inbox.read(identifier(match[1]), self.actor)))
@@ -331,19 +321,6 @@ class ReviewApp:
         if not secrets.compare_digest(one(form, "csrf").encode(), self.csrf.encode()):
             raise EvidenceError("invalid_form")
         request_id = one(form, "request_id")
-        match = re.fullmatch(r'/monitoring/(alerts|semantic-alerts)/([^/]+)/investigations', path)
-        if match:
-            if not form.keys() <= {'csrf', 'request_id', 'include_synthetic'} or one(form, 'include_synthetic') not in {'', 'yes'}:
-                raise EvidenceError('invalid_form')
-            synthetic = one(form, 'include_synthetic') == 'yes'
-            record = self.alert_investigations.investigate('quantitative' if match[1] == 'alerts' else 'semantic', identifier(match[2]), self.actor, request_id=request_id, include_synthetic=synthetic)
-            return Response(303, location='/monitoring/alert-investigations/' + record['investigation_id'] + ('?include_synthetic=yes' if synthetic else ''))
-        match = re.fullmatch(r'/monitoring/windows/([^/]+)/promote', path)
-        if match:
-            if not form.keys() <= {'csrf', 'request_id', 'selected'}:
-                raise EvidenceError('invalid_form')
-            record = self.promotions.promote(identifier(match[1]), tuple(form.get('selected', [])), self.actor, request_id=request_id)
-            return Response(303, location='/monitoring/promotions/' + record['promotion_id'])
         if path == "/proposals":
             if not form.keys() <= {"csrf", "request_id", "purpose", "intent", "subject_ids", "search_queries", "published_from", "published_before", "profile_url", "profile_native_id"}:
                 raise EvidenceError("invalid_form")

@@ -1,5 +1,6 @@
-/** The monitoring workspace M1 (S20): topics, one topic, one capture, the two assessment histories and one assessment, mounted on
- * `[data-monitoring]`. The address selects the view; the query keys `window` and `assessment` select the inspector value.
+/** The monitoring workspace M1 (S20): topics, one topic, one capture, the three assessment histories and one assessment, mounted on
+ * `[data-monitoring]`. S23 adds the engagement method: the list `/monitoring/engagement-assessments` (MR7), the detail
+ * `/monitoring/engagement-assessments/{id}` (MR8 with the source-free MR1 method configuration) and the engagement form of the topic view. The address selects the view; the query keys `window` and `assessment` select the inspector value.
  *
  * Reads go through freshness, one key for each open read (`wanted`). A list shows one page; "Next" opens the key of the next cursor and
  * closes the key before. The form and command state is the pure reducer of `monitoring-form.mjs`: this module gives it each event and
@@ -19,10 +20,19 @@ import {METRIC_MEANING, MONITORING_DISPLAY as M, MONITORING_FIELD_TEXT as LABEL,
 import {CONFLICT_EVENT, INTEGER_SETTINGS, NEW_TOPIC, SETTINGS, fieldErrors, initialMonitoring, isDirty, newTopicRead, newerVersion, offers,
   reduceMonitoring, topicRead} from './monitoring-form.mjs';
 import {mountHistoryPanel} from './monitoring-history-view.mjs';
+import {mountInvestigation, readInvestigationAddress} from './investigation.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const TOPIC_KEY = /^[a-z0-9_-]{1,80}$/;
-const METHODS = Object.freeze({volume: '/monitoring/assessments', controversy: '/monitoring/semantic-assessments'});
+const METHODS = Object.freeze({volume: '/monitoring/assessments', controversy: '/monitoring/semantic-assessments', engagement: '/monitoring/engagement-assessments'});
+/** The address segment of each assessment list and detail view. */
+const METHOD_OF_SEGMENT = Object.freeze({assessments: 'volume', 'semantic-assessments': 'controversy', 'engagement-assessments': 'engagement'});
+/** The two histories that the topic view shows; the engagement history has its own view only. */
+const TOPIC_HISTORIES = Object.freeze(['volume', 'controversy']);
+/** The method of the assessment that each assessment command records. */
+const COMMAND_METHOD = Object.freeze({assessVolume: 'volume', assessEngagement: 'engagement', assessControversy: 'controversy'});
+/** The inputs of the engagement form: an edit of one ends the shown refusal of that form (S23 E103). */
+const ENGAGEMENT_INPUTS = Object.freeze(['engagement_detection_window_id', 'engagement_baseline_window_id']);
 const WORKSPACE_KEYS = Object.freeze(['lineage', 'scope', 'turn', 'candidate']);
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const items = value => (Array.isArray(value) ? value : []);
@@ -35,10 +45,13 @@ const code = value => (typeof value === 'string' ? value : null);
 export function readAddress(pathname) {
   let parts;
   try { parts = pathname.split('/').slice(1).map(decodeURIComponent); } catch { parts = pathname.split('/').slice(1).map(() => ''); }
+  // S22: the window, alert, investigation and promotion views of M2.
+  const m2 = readInvestigationAddress(parts);
+  if (m2 !== null) return m2;
   const [, kind, id] = parts;
   const record = UUID.test(id ?? '') ? id : null;
   if (kind === 'observations') return {view: 'capture', id: record};
-  const method = kind === 'semantic-assessments' ? 'controversy' : kind === 'assessments' ? 'volume' : null;
+  const method = Object.hasOwn(METHOD_OF_SEGMENT, kind ?? '') ? METHOD_OF_SEGMENT[kind] : null;
   if (method !== null) return id === undefined ? {view: 'assessments', method} : {view: 'assessment', method, id: record};
   return id === undefined ? {view: 'topics'} : {view: 'topic', topic: TOPIC_KEY.test(id) ? id : null};
 }
@@ -80,6 +93,7 @@ const PATHS = Object.freeze({
   pause: key => `/monitoring/topics/${key}/pause`,
   collect: key => `/monitoring/topics/${key}/collections`,
   assessVolume: () => '/monitoring/assessments/volume',
+  assessEngagement: () => '/monitoring/assessments/engagement',
   assessControversy: () => '/monitoring/assessments/controversy',
 });
 
@@ -91,12 +105,20 @@ const TITLE = Object.freeze({
   capture: tr => tr.t('monitoring.title.capture'),
   volume: tr => tr.t('monitoring.title.volume'),
   controversy: tr => tr.t('monitoring.title.controversy'),
+  engagement: tr => tr.t('monitoring.title.engagement'),
   volumeAssessment: tr => tr.t('monitoring.title.volumeAssessment'),
   controversyAssessment: tr => tr.t('monitoring.title.controversyAssessment'),
+  engagementAssessment: tr => tr.t('monitoring.title.engagementAssessment'),
+  window: tr => tr.t('promotion.title.window'),
+  volumeAlert: tr => tr.t('investigation.title.volumeAlert'),
+  controversyAlert: tr => tr.t('investigation.title.controversyAlert'),
+  investigation: tr => tr.t('investigation.title.record'),
+  promotion: tr => tr.t('promotion.title.record'),
 });
 const HISTORY_TITLE = Object.freeze({
   volume: tr => tr.t('monitoring.assessments.volumeTitle'),
   controversy: tr => tr.t('monitoring.assessments.controversyTitle'),
+  engagement: tr => tr.t('monitoring.assessments.engagementTitle'),
 });
 const HISTORY_LINK = Object.freeze({
   volume: tr => tr.t('monitoring.assessments.volumeLink'),
@@ -105,10 +127,18 @@ const HISTORY_LINK = Object.freeze({
 const ASSESSMENT_TITLE = Object.freeze({
   volume: tr => tr.t('monitoring.assessment.volumeTitle'),
   controversy: tr => tr.t('monitoring.assessment.controversyTitle'),
+  engagement: tr => tr.t('monitoring.assessment.engagementTitle'),
 });
 const ASSESSMENT_NOTE = Object.freeze({
   volume: tr => tr.t('monitoring.volume.note'),
   controversy: tr => tr.t('monitoring.controversy.note'),
+  engagement: tr => tr.t('monitoring.engagement.note'),
+});
+/** The text of an empty limitation list of each method. */
+const NO_LIMITATION = Object.freeze({
+  volume: tr => tr.t('monitoring.volume.noLimitation'),
+  controversy: tr => tr.t('monitoring.value.none'),
+  engagement: tr => tr.t('monitoring.engagement.noLimitation'),
 });
 const SETTING_TEXT = Object.freeze({
   query: tr => tr.t('monitoring.form.query'),
@@ -157,6 +187,7 @@ const RESULT_TEXT = Object.freeze({
     pause: tr => tr.t('monitoring.result.paused'),
     collect: tr => tr.t('monitoring.result.collected'),
     assessVolume: (tr, result) => tr.t('monitoring.result.assessed', {outcome: outcomeOf(result).text(tr)}),
+    assessEngagement: (tr, result) => tr.t('monitoring.result.assessed', {outcome: outcomeOf(result).text(tr)}),
     assessControversy: (tr, result) => tr.t('monitoring.result.assessed', {outcome: outcomeOf(result).text(tr)}),
   }),
   duplicate: Object.freeze({
@@ -166,6 +197,7 @@ const RESULT_TEXT = Object.freeze({
       time: monitoringDisplay(M.topic.fields.activations.item.fields.activated_at, result.activation?.at).text(tr)}),
     collect: tr => tr.t('monitoring.result.collectedBefore'),
     assessVolume: (tr, result) => tr.t('monitoring.result.assessedBefore', {outcome: outcomeOf(result).text(tr)}),
+    assessEngagement: (tr, result) => tr.t('monitoring.result.assessedBefore', {outcome: outcomeOf(result).text(tr)}),
     assessControversy: (tr, result) => tr.t('monitoring.result.assessedBefore', {outcome: outcomeOf(result).text(tr)}),
   }),
   proved: confirmed,
@@ -281,7 +313,7 @@ function pager(k, name, cursor, next, turn) {
 function windowNodes(k, data, nav, {cursor, turn}) {
   const kind = M.window, id = code(data?.window_id);
   return [k.text('h3', tr => tr.t('monitoring.window.title'), {'data-monitoring-title': 'window'}), ...windowSummary(k, kind, data, nav),
-    ...(id ? [k.link(`/monitoring/windows/${id}`, tr => tr.t('monitoring.window.promoteLink'), 'promote')] : []),
+    ...(id ? [nav.link(k, `/monitoring/windows/${id}`, tr => tr.t('monitoring.window.promoteLink'), 'promote')] : []),
     ...k.fields(kind, data, 'collected_by', 'imported_at', 'support_permitted'),
     k.section('current_permissions', LABEL.current_permissions, ...k.all(kind.fields.current_permissions, data?.current_permissions)),
     k.section('window-settings', LABEL.configuration, ...k.all(kind.fields.configuration, data?.configuration)),
@@ -317,8 +349,62 @@ function statementNodes(k, kind, statement) {
   });
 }
 
+/** The window sections of one MR8 assessment of a window pair: each window with its summary, or the note of no baseline. */
+function pairWindows(k, kind, data, nav) {
+  return Object.entries({baseline: tr => tr.t('monitoring.volume.baselineWindow'), detection: tr => tr.t('monitoring.volume.detectionWindow')}).map(([name, title]) => {
+    const window = data.windows?.[name];
+    return plain(window) ? k.section(`window-${name}`, title, k.text('h4', tr => tr.t('monitoring.window.title')),
+      ...windowSummary(k, kind.fields.windows.fields[name], window, nav), selectWindow(k, window, nav, `${name}-window`))
+      : k.section(`window-${name}`, title, k.note(tr => tr.t('monitoring.volume.baselineMissing'), 'baseline-missing'));
+  });
+}
+
+/** The observation IDs of one engagement sample, each a link to its capture view. */
+function supportNodes(k, kind, ids, nav) {
+  if (!Array.isArray(ids)) return [k.row('support_ids', monitoringDisplay(kind, ids))];
+  const list = k.make('ul', {'data-monitoring-support': ''});
+  for (const id of ids) {
+    const entry = k.make('li');
+    entry.append(UUID.test(id) ? nav.link(k, `/monitoring/observations/${id}`, () => id, 'support-capture') : k.value('span', kind.item, id));
+    list.append(entry);
+  }
+  return [k.text('strong', LABEL.support_ids), list];
+}
+
+/** One sample of an engagement comparison: value, sample, missing, out of band, median age and the supporting captures. */
+function sampleNodes(k, kind, sample, nav) {
+  if (!plain(sample) || sample.state !== undefined) return [k.value('p', kind, sample)];
+  return [...k.fields(kind, sample, 'value', 'sample', 'missing', 'out_of_band', 'median_age_seconds'), ...supportNodes(k, kind.fields.support_ids, sample.support_ids, nav)];
+}
+
+/** One MR8 engagement assessment (S23 AC11): the outcome, both samples with their label, the limitations, the result statement, the
+ * method and both windows. A null comparison shows the withheld text; there is no investigation link (M2 has two methods). */
+function engagementNodes(k, data, nav) {
+  const kind = M.engagement, compared = kind.fields.comparison, comparison = data.comparison;
+  const nodes = [k.text('h3', ASSESSMENT_TITLE.engagement, {'data-monitoring-title': 'assessment'}),
+    nav.link(k, METHODS.engagement, tr => tr.t('monitoring.assessment.back'), 'history'), k.link('/inbox', tr => tr.t('monitoring.assessment.inbox'), 'inbox'),
+    k.note(ASSESSMENT_NOTE.engagement, 'method'), ...k.fields(kind, data, 'outcome', 'current_support')];
+  if (comparison === null || comparison === undefined) nodes.push(k.note(tr => tr.t('monitoring.engagement.withheld'), 'no-claim'));
+  else if (!plain(comparison) || comparison.state !== undefined) nodes.push(k.value('p', compared, comparison, {'data-monitoring-value': 'comparison'}));
+  else {
+    nodes.push(k.section('comparison', tr => tr.t('monitoring.engagement.comparison'),
+      k.row('label', monitoringDisplayAt(compared, comparison, ['label']), tr => tr.t('monitoring.engagement.label')),
+      ...(comparison.label === 'young_age' ? [k.note(tr => tr.t('monitoring.engagement.youngAgeNote'), 'young-age')] : []),
+      ...k.fields(compared, comparison, 'age_basis', 'statistic', 'metric', 'unit', 'increase', 'ratio'),
+      k.section('sample-baseline', tr => tr.t('monitoring.engagement.baselineSample'), ...sampleNodes(k, compared.fields.baseline, comparison.baseline, nav)),
+      k.section('sample-detection', tr => tr.t('monitoring.engagement.detectionSample'), ...sampleNodes(k, compared.fields.detection, comparison.detection, nav))));
+  }
+  nodes.push(k.section('limitations', tr => tr.t('monitoring.assessment.limitations'), ...limitationNodes(k, data.limitations, kind.fields.limitations, NO_LIMITATION.engagement)),
+    k.section('statement', tr => tr.t('monitoring.assessment.statement'), ...statementNodes(k, kind.fields.result_statement, data.result_statement)),
+    k.section('method', tr => tr.t('monitoring.assessment.method'), ...k.all(kind.fields.method_document, data.method_document)),
+    ...k.fields(kind, data, 'recorded_by', 'actor_kind', 'recorded_at', 'assessment_id'));
+  nodes.push(...(UUID.test(data.alert_id) ? k.fields(kind, data, 'alert_id', 'notification_id') : [k.note(tr => tr.t('monitoring.alert.none'), 'no-alert')]));
+  return [...nodes, ...pairWindows(k, kind, data, nav)];
+}
+
 /** One MR8 assessment with its windows and its result statement. */
 function assessmentNodes(k, data, nav) {
+  if (data?.method === 'engagement') return engagementNodes(k, data, nav);
   const method = data?.method === 'controversy' ? 'controversy' : 'volume', kind = M[method], volume = method === 'volume';
   const nodes = [k.text('h3', ASSESSMENT_TITLE[method], {'data-monitoring-title': 'assessment'}),
     nav.link(k, METHODS[method], tr => tr.t('monitoring.assessment.back'), 'history'), k.link('/inbox', tr => tr.t('monitoring.assessment.inbox'), 'inbox')];
@@ -355,16 +441,13 @@ function assessmentNodes(k, data, nav) {
   nodes.push(...k.fields(kind, data, 'recorded_by', 'actor_kind', 'recorded_at', 'assessment_id'));
   if (UUID.test(data.alert_id)) {
     nodes.push(...k.fields(kind, data, 'alert_id', 'notification_id'),
-      k.link(`/monitoring/${volume ? 'alerts' : 'semantic-alerts'}/${data.alert_id}`, tr => tr.t('monitoring.alert.investigateLink'), 'investigate'));
+      nav.link(k, `/monitoring/${volume ? 'alerts' : 'semantic-alerts'}/${data.alert_id}`, tr => tr.t('monitoring.alert.investigateLink'), 'investigate'));
   } else nodes.push(k.note(tr => tr.t('monitoring.alert.none'), 'no-alert'));
-  const headings = volume ? {baseline: tr => tr.t('monitoring.volume.baselineWindow'), detection: tr => tr.t('monitoring.volume.detectionWindow')}
-    : {window: tr => tr.t('monitoring.assessment.window')};
-  for (const [name, title] of Object.entries(headings)) {
-    const window = data.windows?.[name];
-    nodes.push(plain(window) ? k.section(`window-${name}`, title, k.text('h4', tr => tr.t('monitoring.window.title')),
-      ...windowSummary(k, kind.fields.windows.fields[name], window, nav), selectWindow(k, window, nav, `${name}-window`))
-      : k.section(`window-${name}`, title, k.note(tr => tr.t('monitoring.volume.baselineMissing'), 'baseline-missing')));
-  }
+  if (volume) return [...nodes, ...pairWindows(k, kind, data, nav)];
+  const window = data.windows?.window, title = tr => tr.t('monitoring.assessment.window');
+  nodes.push(plain(window) ? k.section('window-window', title, k.text('h4', tr => tr.t('monitoring.window.title')),
+    ...windowSummary(k, kind.fields.windows.fields.window, window, nav), selectWindow(k, window, nav, 'window-window'))
+    : k.section('window-window', title, k.note(tr => tr.t('monitoring.volume.baselineMissing'), 'baseline-missing')));
   return nodes;
 }
 
@@ -499,6 +582,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
       paged(`/monitoring/assessments?method=${method}${topic === null ? '' : `&topic=${topic}`}`, cursor)];
   }
   const windowKey = id => `monitoring-window:${id}:${cursorOf(`window:${id}`)}`;
+  const windowRead = id => [windowKey(id), paged(`/monitoring/windows/${id}`, cursorOf(`window:${id}`))];
   /** The freshness key and the path of each read that the shown view needs. A malformed key or ID needs none (AC11). */
   function wanted() {
     const reads = new Map(), {view, topic, method, id} = address;
@@ -517,8 +601,11 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     }
     if (view === 'capture' && id !== null) reads.set(`monitoring-capture:${id}`, `/monitoring/captures/${id}`);
     if (view === 'assessment' && id !== null) reads.set(`monitoring-assessment:${method}:${id}`, `/monitoring/assessments/${method}/${id}`);
+    // S23 AC12: the engagement detail also shows the source-free method configuration of MR1.
+    if (view === 'assessment' && id !== null && method === 'engagement') reads.set('monitoring-topics', '/monitoring/topics');
     if (selection?.kind === 'window') reads.set(windowKey(selection.id), paged(`/monitoring/windows/${selection.id}`, cursorOf(`window:${selection.id}`)));
     if (selection?.kind === 'assessment') reads.set(`monitoring-assessment:${selection.method}:${selection.id}`, `/monitoring/assessments/${selection.method}/${selection.id}`);
+    for (const [key, path] of investigation.sharedReads()) reads.set(key, path);  // S22: the MR5 and MR8 keys of the M2 views
     return reads;
   }
   /** Close each key that the view no longer needs and open each missing one. */
@@ -552,9 +639,11 @@ export function mountMonitoring({document, api, translator, freshness, inspector
         let seq = receipt;
         receipt = null;
         if (topic !== null && seq === null) { dispatch({type: 'readStarted', topic}); seq = form.next_seq; }
+        const ticket = investigation.started(key);  // S22 R1: the read number of the MR5 read of the open window view
         const response = await api.read(path, {signal});
         if (closed) return response;
         if (seq !== null) answerRead(topic, seq, response);
+        if (current()) investigation.answered(key, ticket, response);
         if (key === 'runtime-health' && response.kind !== 'read' && current()) { health = {...health, failed: true}; render(); }
         return response;
       },
@@ -571,6 +660,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
         // A failed read after the lease ended keeps the more exact state of the end.
         const ended = ['expired', 'withheld', 'invalid_metadata'].includes(entry.state) && (state === UNAVAILABLE || state === 'loading');
         Object.assign(entry, {state: ended ? entry.state : state, data: undefined});
+        investigation.ended(key, reason);
         render();
       }});
     entry.view.refresh('explicit');
@@ -631,7 +721,12 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     acted.set(topic, kind);
     dispatch({type, topic, requestId: newId(), ...extra});
   }
-  const edit = (field, value) => dispatch({type: 'edit', topic: form.open, field, value});
+  function edit(field, value) {
+    // S23 E103: an edit of a window choice of the engagement form ends the refusal that the form shows.
+    const shown = `${form.open}|assessEngagement`;
+    if (ENGAGEMENT_INPUTS.includes(field) && results.get(shown)?.status === 'refused') { results.delete(shown); render(); }
+    dispatch({type: 'edit', topic: form.open, field, value});
+  }
 
   // The live region: one new element for each command result, and nothing for a read (AC16).
   const live = K.make('div', {role: 'status', 'aria-live': 'polite', 'data-monitoring-live': ''});
@@ -670,13 +765,14 @@ export function mountMonitoring({document, api, translator, freshness, inspector
         ...controls.map(name => k.button(KIND_CONTROLS[name], name, () => act(name, kinds[0]), {'data-key': name}))]);
     }};
   }
+  const OPEN_ASSESSMENT = {volume: tr => tr.t('monitoring.volume.openAssessment'), controversy: tr => tr.t('monitoring.controversy.openAssessment'),
+    engagement: tr => tr.t('monitoring.engagement.openAssessment')};
   function resultNodes(k, result) {
     const nodes = [k.text('p', resultText(result), {'data-monitoring-result': result.status, 'data-value': [code(result.reason), code(result.receipt?.outcome)].filter(Boolean).join(' ')})];
     const {window_id: window, assessment_id: assessment} = result.receipt ?? {};
     if (result.kind === 'collect' && UUID.test(window)) nodes.push(k.button(tr => tr.t('monitoring.collect.openWindow'), 'open-window', () => nav.select('window', window), {'data-key': 'open-window'}));
-    if (UUID.test(assessment)) nodes.push(result.kind === 'assessVolume'
-      ? nav.link(k, `${METHODS.volume}/${assessment}`, tr => tr.t('monitoring.volume.openAssessment'), 'open-assessment')
-      : nav.link(k, `${METHODS.controversy}/${assessment}`, tr => tr.t('monitoring.controversy.openAssessment'), 'open-assessment'));
+    const method = COMMAND_METHOD[result.kind];
+    if (UUID.test(assessment) && method !== undefined) nodes.push(nav.link(k, `${METHODS[method]}/${assessment}`, OPEN_ASSESSMENT[method], 'open-assessment'));
     return nodes;
   }
 
@@ -884,20 +980,38 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     notes: [K.note(ASSESSMENT_NOTE.controversy, 'controversy'), K.note(tr => tr.t('monitoring.controversy.reopenNote'), 'reopen')], fields: [judged],
     needs: {action: 'assess_controversy', missing: data => data?.methods?.controversy?.threshold === null || data?.methods?.controversy?.model_ready === false,
       configuration: tr => tr.t('monitoring.controversy.configurationRequired'), unavailable: tr => tr.t('monitoring.controversy.unavailable')}});
+  // S23: the engagement form has its own pair of window choices; a listed detection window also selects its available baseline.
+  function chooseEngagementDetection(id) {
+    edit('engagement_detection_window_id', id);
+    const row = windowRows().find(item => item.window_id === id);
+    if (row) edit('engagement_baseline_window_id', row.baseline_state === 'available' ? code(row.baseline_window_id) ?? '' : '');
+  }
+  const engagedDetection = control('input', 'engagement_detection_window_id', tr => tr.t('monitoring.engagement.detectionId'), chooseEngagementDetection, {required: true});
+  const engagedList = control('select', 'engagement_detection_choice', tr => tr.t('monitoring.engagement.detection'), chooseEngagementDetection);
+  const engagedBaseline = control('select', 'engagement_baseline_window_id', tr => tr.t('monitoring.engagement.baseline'), value => edit('engagement_baseline_window_id', value));
+  const engagement = inputForm({name: 'engagement', kind: 'assessEngagement', title: tr => tr.t('monitoring.engagement.title'),
+    action: tr => tr.t('monitoring.engagement.assess'), notes: [K.note(ASSESSMENT_NOTE.engagement, 'engagement')], fields: [engagedDetection, engagedBaseline],
+    needs: {action: 'assess_engagement', missing: data => data?.methods?.engagement?.state !== 'ready', configuration: tr => tr.t('monitoring.reason.engagement_definition_unconfigured'),
+      unavailable: tr => tr.t('monitoring.engagement.unavailable')}});
   // The two list choices write the same input as the ID field next to them.
   detection.node.append(detectionList.node);
   judged.node.append(judgedList.node);
+  engagedDetection.node.append(engagedList.node);
   const detectionOptions = optionList(detectionList), judgedOptions = optionList(judgedList), baselineOptions = optionList(baseline);
+  const engagedOptions = optionList(engagedList), engagedBaselineOptions = optionList(engagedBaseline);
   function updateChoices(topic) {
     const rows = windowRows(), inputs = form.topics[topic]?.inputs, known = rows.map(row => [row.window_id, endOf(row)]);
     const choices = [['', tr => tr.t('monitoring.volume.chooseWindow')], ...known], listed = id => (rows.some(row => row.window_id === id) ? id : '');
     detectionOptions(choices);
     judgedOptions(choices);
-    const selected = inputs?.baseline_window_id ?? '';
-    baselineOptions([['', tr => tr.t('monitoring.volume.noBaseline')], ...known,
-      ...(selected === '' || listed(selected) !== '' ? [] : [[selected, tr => tr.t('monitoring.volume.baselineId', {id: selected})]])]);
+    const baselines = selected => [['', tr => tr.t('monitoring.volume.noBaseline')], ...known,
+      ...(selected === '' || listed(selected) !== '' ? [] : [[selected, tr => tr.t('monitoring.volume.baselineId', {id: selected})]])];
+    baselineOptions(baselines(inputs?.baseline_window_id ?? ''));
     detectionList.sync(listed(inputs?.detection_window_id), !detection.input.disabled);
     judgedList.sync(listed(inputs?.window_id), !judged.input.disabled);
+    engagedOptions(choices);
+    engagedBaselineOptions(baselines(inputs?.engagement_baseline_window_id ?? ''));
+    engagedList.sync(listed(inputs?.engagement_detection_window_id), !engagedDetection.input.disabled);
   }
   function thresholds(panel, kind, method, title) {
     panel.facts.update([method], k => (method === undefined ? [] : [k.section('thresholds', title, ...(method.threshold === null
@@ -914,13 +1028,18 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   const filterOptions = optionList(filterField);
   // The interval history (S21) has its own reducer, its own freshness view and its own rendering.
   const stream = mountHistoryPanel({document, api, translator, freshness, nav});
+  // S22: the M2 views. They use the shared MR5 and MR8 keys of `resources` and the live region of M1.
+  const say = text => { const node = K.make('p'); node.textContent = text(translator); live.replaceChildren(node); };
+  const investigation = mountInvestigation({document, api, translator, freshness, newId, nav, go, kit, say, enable, requestRender: () => render(),
+    syncShared: () => sync(), windowRead, cursorOf, turnPage, resource, retry, views: {windowNodes, captureNodes, assessmentNodes, stateNodes}});
   const LAYOUT = {
     topics: [panel['topic-list'].node, newTopic.node, panel.snapshots.node],
-    topic: [settings.node, polling.node, stream.node, panel['last-collection'].node, collect.node, volume.node, controversy.node, panel.windows.node, panel.captures.node,
+    topic: [settings.node, polling.node, stream.node, panel['last-collection'].node, collect.node, volume.node, engagement.node, controversy.node, panel.windows.node, panel.captures.node,
       panel['history-volume'].node, panel['history-controversy'].node, panel.policy.node, panel.health.node, panel.capability.node, panel.revisions.node],
     assessments: [filterField.node, panel.history.node],
     capture: [panel.capture.node],
     assessment: [panel.assessment.node],
+    ...investigation.layout,
   };
   mount.replaceChildren(live, heading.node, message.node, ...Object.values(LAYOUT).flat());
 
@@ -988,7 +1107,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
         k.button(tr => tr.t('monitoring.assessments.select'), 'select-assessment', () => nav.select('assessment', `${method}:${row.assessment_id}`), {'data-key': `assessment-${row.assessment_id}`}),
         k.button(tr => tr.t('monitoring.assessments.selectWindow'), 'select-window', () => nav.select('window', row.window_id), {'data-window-id': row.window_id, 'data-key': `history-window-${row.assessment_id}`}),
         ...k.fields(kind, row, 'recorded_at', ...(method === 'controversy' ? ['status'] : []), 'outcome', ...(method === 'controversy' ? ['reason'] : []), 'current_support', 'method_version', 'recorded_by', 'actor_kind'),
-        ...limitationNodes(k, row.limitations, kind.fields.limitations, method === 'volume' ? tr => tr.t('monitoring.volume.noLimitation') : tr => tr.t('monitoring.value.none')));
+        ...limitationNodes(k, row.limitations, kind.fields.limitations, NO_LIMITATION[method]));
       nodes.push(node);
     }
     if (!items(data.assessments).length) nodes.push(k.note(tr => tr.t('monitoring.assessments.empty'), 'empty'));
@@ -1002,7 +1121,10 @@ export function mountMonitoring({document, api, translator, freshness, inspector
       const node = k.make('article', {'data-instance-id': code(row.instance_id) ?? ''});
       node.append(...k.fields(instance, row, 'instance_id', 'state', 'heartbeat_at'));
       if (!current || row.state !== 'running') node.append(k.text('p', tr => tr.t('monitoring.health.lastRecorded', {time: monitoringDisplayAt(instance, row, ['heartbeat_at']).text(tr)}), {'data-health-last-recorded': ''}));
-      for (const [name, title] of [['polling', tr => tr.t('monitoring.component.polling')], ['volume', tr => tr.t('monitoring.component.volume')]]) {
+      for (const [name, title] of [['polling', tr => tr.t('monitoring.component.polling')], ['volume', tr => tr.t('monitoring.component.volume')],
+        ['engagement', tr => tr.t('monitoring.component.engagement')]]) {
+        // S23: an instance that started before the engagement component has no such entry, so it shows no group.
+        if (name === 'engagement' && !Object.hasOwn(plain(row.components) ? row.components : {}, name)) continue;
         const component = instance.fields.components.fields[name], values = row.components?.[name], group = k.make('div', {'data-health-component': name});
         group.append(k.text('strong', title), ...k.fields(component, values, 'enabled', 'state', 'last_attempt_at', 'last_success_at', 'reason', 'next_due'));
         node.append(group);
@@ -1032,14 +1154,16 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   }
 
   // Rendering --------------------------------------------------------------------------------------------------------------
-  const titleKey = () => (address.view === 'assessments' ? address.method : address.view === 'assessment' ? `${address.method}Assessment` : address.view);
+  const titleKey = () => (address.view === 'assessments' ? address.method : address.view === 'assessment' ? `${address.method}Assessment`
+    : address.view === 'alert' ? `${address.method}Alert` : address.view);
   const isMissing = () => address.id === null || address.topic === null || filter === undefined
     || address.view === 'topic' && !topicData.has(address.topic) && resource(`monitoring-topic:${address.topic}`).state === 'missing';
 
   function headerNodes(k) {
     const {view, topic, method} = address, focusable = {tabindex: '-1', 'data-view-heading': ''};
     if (view === 'topics') return [k.text('h2', tr => tr.t('monitoring.topics.title'), focusable), k.note(tr => tr.t('monitoring.topics.independentNote'), 'independent'),
-      nav.link(k, METHODS.volume, HISTORY_TITLE.volume, 'history-volume'), nav.link(k, METHODS.controversy, HISTORY_TITLE.controversy, 'history-controversy')];
+      nav.link(k, METHODS.volume, HISTORY_TITLE.volume, 'history-volume'), nav.link(k, METHODS.controversy, HISTORY_TITLE.controversy, 'history-controversy'),
+      nav.link(k, METHODS.engagement, HISTORY_TITLE.engagement, 'history-engagement')];
     if (view === 'topic') return [nav.link(k, '/monitoring/topics', tr => tr.t('monitoring.topic.back'), 'topics'),
       topic === null ? k.text('h2', TITLE.topic, focusable) : k.text('h2', tr => tr.t('monitoring.topic.title', {key: topic}), focusable)];
     if (view === 'assessments') return [k.text('h2', HISTORY_TITLE[method], focusable), k.note(ASSESSMENT_NOTE[method], 'method'),
@@ -1072,9 +1196,11 @@ export function mountMonitoring({document, api, translator, freshness, inspector
       panel.capture.update([key, entry.state, entry.data], k => (entry.state === 'shown' ? [captureNodes(k, entry.data, nav, {detail: false})] : stateNodes(k, entry.state, retry(key))));
     }
     if (view === 'assessment' && id !== null) {
-      const key = `monitoring-assessment:${method}:${id}`, entry = resource(key);
-      panel.assessment.update([key, entry.state, entry.data], k => (entry.state === 'shown' ? assessmentNodes(k, entry.data, nav) : stateNodes(k, entry.state, retry(key))));
+      const key = `monitoring-assessment:${method}:${id}`, entry = resource(key), topics = method === 'engagement' ? resource('monitoring-topics') : null;
+      panel.assessment.update([key, entry.state, entry.data, topics?.state, topics?.data], k => [
+        ...(entry.state === 'shown' ? assessmentNodes(k, entry.data, nav) : stateNodes(k, entry.state, retry(key))), ...(topics === null ? [] : configuredNodes(k, topics))]);
     }
+    investigation.render(missing);
     renderInspector();
     // A focus move waits for the render of its event, so it sees the controls that this state offers.
     const move = focusNext;
@@ -1082,12 +1208,25 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     move?.();
   }
 
+  /** The source-free engagement configuration of MR1 beside an engagement assessment (S23 AC12): the read state, or the method. */
+  function configuredNodes(k, entry) {
+    const kind = M.topics.fields.methods.fields.engagement, title = tr => tr.t('monitoring.engagement.configured');
+    if (entry.state !== 'shown') return [k.section('configured', title, ...stateNodes(k, entry.state, retry('monitoring-topics')))];
+    return [k.section('configured', title, k.note(tr => tr.t('monitoring.engagement.configuredNote'), 'configured'), ...k.all(kind, entry.data.methods?.engagement))];
+  }
+
   function renderTopic(topic, data) {
     settings.update(topic);
     polling.update(topic);
     collect.update(topic);
     volume.update(topic);
+    engagement.update(topic);
     controversy.update(topic);
+    // S23 AC11: the engagement form shows only when the method is ready, or while its command is open.
+    const engaged = form.topics[topic], busy = [engaged?.in_flight, engaged?.uncertain, engaged?.conflict].some(value => value?.kind === 'assessEngagement');
+    hide(engagement.node, data?.methods?.engagement?.state !== 'ready' && !busy);
+    engagement.facts.update([data?.methods?.engagement], k => (data?.methods?.engagement === undefined ? []
+      : [k.section('definition', tr => tr.t('monitoring.engagement.definition'), ...k.all(M.topic.fields.methods.fields.engagement, data.methods.engagement))]));
     updateChoices(topic);
     thresholds(volume, M.topic.fields.methods.fields.volume, data?.methods?.volume, tr => tr.t('monitoring.volume.thresholds'));
     thresholds(controversy, M.topic.fields.methods.fields.controversy, data?.methods?.controversy, tr => tr.t('monitoring.controversy.thresholds'));
@@ -1102,7 +1241,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     const windows = resource(windowsKey), captures = resource(capturesKey);
     panel.windows.update([windowsKey, windows.state, windows.data], k => windowList(k, windows, windowsKey, windowsSlot));
     panel.captures.update([capturesKey, captures.state, captures.data], k => captureList(k, captures, capturesKey, capturesSlot));
-    for (const method of Object.keys(METHODS)) {
+    for (const method of TOPIC_HISTORIES) {
       const slot = historySlot(method, topic), [key] = historyRead(method, topic), entry = resource(key);
       panel[`history-${method}`].update([key, entry.state, entry.data], k => [k.text('h2', HISTORY_TITLE[method]),
         nav.link(k, `${METHODS[method]}?topic=${topic}`, HISTORY_LINK[method], `history-${method}`), ...historyList(k, entry, key, slot, method)]);
@@ -1138,6 +1277,8 @@ export function mountMonitoring({document, api, translator, freshness, inspector
       if (form.open !== null) dispatch({type: 'leaveTopic', topic: form.open});
       if (target !== null) dispatch({type: 'openTopic', topic: target});
     }
+    // S22: a newly opened window view reads its shared MR5 key again, so that the reducer numbers that read.
+    for (const key of investigation.route(address, location.search)) { const entry = resources.get(key); resources.delete(key); entry?.view.close(); }
     sync();
     stream.address(address.view === 'topic' ? address.topic : null, selection?.kind === 'window' ? selection.id : null);
     depth -= 1;
@@ -1157,6 +1298,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     live.replaceChildren();
     for (const part of parts) part.relabel();
     stream.relabel();
+    investigation.relabel();
     if (address.view !== null) document.title = `${TITLE[titleKey()](translator)} · Social Marketing Intelligence`;
     render();
   });
@@ -1171,9 +1313,12 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     get state() { return form; },
     /** The interval history panel, for the tests. */
     stream,
+    /** The M2 views (S22), for the tests: `state` holds each value that they keep. */
+    investigation,
     close() {
       closed = true;
       stream.close();
+      investigation.close();
       unsubscribe();
       events?.removeEventListener('popstate', popstate);
       events?.removeEventListener('keydown', keydown);
