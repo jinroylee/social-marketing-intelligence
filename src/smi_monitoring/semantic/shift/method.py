@@ -1,7 +1,9 @@
-"""The pure rules of the coded negative share shift (S24 AC1, AC5, AC7): definition, model input, summary and decision.
+"""The pure rules of the coded negative share shift (S24 AC1, AC4, AC5, AC7): definition, damage, eligibility, model input, summary and decision.
 
 Nothing here reads a database, a clock or a transport. The decisions use integers only; the
-number form of a share or a change is for display, and no rule reads it.
+number form of a share or a change is for display, and no rule reads it. The damage and
+eligibility rules read window documents of `RecentSnapshot.window`; the store checks damage
+(`shift_damaged`) first and gives each other function a window of `recorded_window`.
 """
 
 from __future__ import annotations
@@ -11,9 +13,19 @@ import json
 from dataclasses import asdict, dataclass, fields
 from fractions import Fraction
 
+from collections.abc import Callable
+from typing import Any
+
 from smi_campaigns.responses import generated_document
-from smi_ingestion.stored_json import cut_deep
+from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.stored_json import bounded, cut_deep
+from smi_monitoring.alerts import store as volume_store
 from smi_monitoring.contracts import require
+from smi_monitoring.recent import live_page_sample
+from smi_monitoring.recent.documents import window_damaged
+from smi_monitoring.recent.route import fingerprint
+from smi_monitoring.semantic import codes as semantic_codes
+from smi_monitoring.semantic import method as semantic_method
 
 from . import codes
 
@@ -77,6 +89,64 @@ def method_document(definition: SemanticShiftDefinition, version: str) -> dict:
             'input_limit': INPUT_LIMIT, 'context_byte_limit': CONTEXT_BYTE_LIMIT}
 
 
+def stored_definition(method: Any) -> SemanticShiftDefinition | None:
+    """Return the pinned definition of a stored method document, or None when it cannot be read or the dataclass refuses it."""
+    definition = method.get('definition') if isinstance(method, dict) and bounded(method) else None
+    if not isinstance(definition, dict) or set(definition) != set(DEFINITION_BOUNDS):
+        return None
+    try:
+        return SemanticShiftDefinition(**definition)
+    except EvidenceError:
+        return None
+
+
+# Damage and eligibility (AC4).
+
+def shift_damaged(window: dict, policy: Callable[[Any], dict | None]) -> bool:
+    """Return whether a window is damaged for this method (S24-G21): the one damage rule of the shift owner.
+
+    `window` is a `RecentSnapshot.window` document with every member, from a marked cursor, and
+    `policy` is `RecentSnapshot.policy`. The window is damaged when `window_damaged` of the recent
+    owner (S22) is true, when `configuration.query` is not a string, or when `acquisition` holds the
+    key `synthetic` with a value that is not a boolean. The controversy owner keeps its own rule.
+    """
+    if window_damaged(window, policy):
+        return True
+    acquisition = window['acquisition']
+    return not isinstance(window['configuration'].get('query'), str) or 'synthetic' in acquisition and type(acquisition['synthetic']) is not bool
+
+
+def eligibility(detection: dict, baseline: dict | None, version: str) -> list[str]:
+    """Return the sorted distinct limitations of AC4 for the detection window and the optional baseline window.
+
+    Both windows are readable recorded windows (see `shift_damaged`). The pair limitations come from
+    the shared comparability rule of the volume owner (`baseline_missing` for no baseline). The
+    window limitations of each window come from the shared window rule of the semantic methods;
+    under `LIVE_PAGE` a `saturated_sample` window adds `collection_saturated`. An empty list, or
+    `['baseline_missing']` alone, lets the method call the model.
+    """
+    found = set(volume_store.comparability(baseline, detection))
+    live = version == codes.LIVE_PAGE
+    for window in (detection, baseline):
+        if window is None:
+            continue
+        found.update(semantic_method.window_limitations(window, live_page=live))
+        if live and live_page_sample(window) == 'saturated_sample':
+            found.add(semantic_codes.COLLECTION_SATURATED)
+    return sorted(found)
+
+
+def member_ids(window: dict) -> list[str]:
+    """Return the observation UUIDs of the members of one window in the order of the UUID text."""
+    return sorted(o['observation_id'] for o in window['observations'])
+
+
+def input_digest(detection: dict, baseline: dict | None) -> str:
+    """Return the `input_digest` of AC7: the fingerprint of the context documents of the controversy method of both windows."""
+    return fingerprint({'baseline': semantic_method.context(baseline) if baseline is not None else None,
+                        'detection': semantic_method.context(detection)})
+
+
 # The model request.
 
 def _members(window: dict) -> list[dict]:
@@ -86,6 +156,11 @@ def _members(window: dict) -> list[dict]:
         native, identifier = observation['native_id'], observation['observation_id']
         groups[native] = min(groups.get(native, identifier), identifier)
     return [{'observation_id': o['observation_id'], 'group': groups[o['native_id']], 'text': o['body']['text']} for o in window['observations']]
+
+
+def window_inputs(window: dict) -> list[dict]:
+    """Return `{observation_id, group, text}` of each capture of one window, sorted by observation UUID text."""
+    return sorted(_members(window), key=lambda o: o['observation_id'])
 
 
 def model_input(detection: dict, baseline: dict | None = None) -> dict:
