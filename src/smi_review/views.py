@@ -222,6 +222,38 @@ def spending_shell(view: str, attribute: str | None, identifier: str | None) -> 
             '<section data-workspace-detail aria-live="polite"></section>')
 
 
+INBOX_EVENT = re.compile(r'/inbox/([^/]+)')
+
+
+def inbox_mount(path: str) -> tuple[str, str, str | None] | None:
+    """The page title, the view and the event ID of an inbox address (S29 AC16), or None for another path.
+
+    A segment that ``uuid.UUID`` reads gives the canonical lowercase UUID. Another segment stays as it arrives (no
+    percent-decoding), and the client shows the not-found text without a read. The shell does not look up the event.
+    """
+    if path == '/inbox':
+        return 'Completion inbox', 'list', None
+    match = INBOX_EVENT.fullmatch(path)
+    if match is None:
+        return None
+    try:
+        return 'Task completion', 'event', str(uuid.UUID(match[1]))
+    except ValueError:
+        return 'Task completion', 'event', match[1]
+
+
+def inbox_shell(view: str, identifier: str | None) -> str:
+    """Static mount points of the inbox screen N1 (S29 AC16); data comes from the NR1, NR2 and NR3 reads.
+
+    ``inbox.mjs`` mounts on ``[data-inbox]`` and reads ``data-inbox-view`` and, for ``event``, ``data-event-id``. The shell holds no
+    event value. The workspace module mounts the shared inspector (the kind ``outcome_link``).
+    """
+    target = f' data-event-id="{e(identifier)}"' if identifier is not None else ''
+    return ('<div class="heading"><div><p class="eyebrow" data-i18n="nav.inbox">Inbox</p></div></div>'
+            f'<section data-inbox data-inbox-view="{e(view)}"{target}></section>'
+            '<section data-workspace-detail aria-live="polite"></section>')
+
+
 LEARNING_ADDRESSES = ((re.compile(r'/learning'), 'index', None),
                       (re.compile(r'/learning/packets/([^/]+)'), 'packet', 'data-packet-id'),
                       (re.compile(r'/campaigns/([^/]+)/planning'), 'campaign', 'data-campaign-id'))

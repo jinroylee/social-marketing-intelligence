@@ -10,6 +10,7 @@ import {mountGraph} from './graph.mjs';
 import {mountMonitoring} from './monitoring.mjs';
 import {mountSpending} from './spending.mjs';
 import {mountLearning} from './learning.mjs';
+import {mountInbox} from './inbox.mjs';
 
 const initialLocale = new URL(globalThis.location.href).searchParams.get('locale');
 startShell(document, {initialLocale}).then(shell => {
@@ -28,6 +29,8 @@ startShell(document, {initialLocale}).then(shell => {
   // A page with the `[data-spending]` mount (`/costs`, `/costs/{operation_id}`, `/tasks/{task_id}/costs`, S26) shows the S1 screen;
   // its task view opens the `task_lineage` inspector through the shared history.
   // A page with the `[data-learning]` mount (`/learning`, `/learning/packets/{id}`, `/campaigns/{id}/planning`, S30) shows the P1 screen.
+  // A page with the `[data-inbox]` mount (`/inbox`, `/inbox/{id}`, S29) shows the inbox screen N1, which shows one event in the shared
+  // inspector.
   // The screens read one URL, so a selection that one of them pushes routes the others too.
   const screens = [];
   const shared = {
@@ -43,7 +46,10 @@ startShell(document, {initialLocale}).then(shell => {
           : document.querySelector('[data-graph-screen]') ? mountGraph
             : document.querySelector('[data-monitoring]') ? mountMonitoring
               : document.querySelector('[data-spending]') ? mountSpending
-                : document.querySelector('[data-learning]') ? mountLearning : mountDecisions;
+                : document.querySelector('[data-learning]') ? mountLearning
+                  : document.querySelector('[data-inbox]') ? mountInbox : mountDecisions;
+  // The query of the two inbox addresses has no effect (S29 AC16), so the workspace gets the address with no query there.
+  if (mountScreen === mountInbox) options.location = {href: globalThis.location.origin + globalThis.location.pathname, search: ''};
   // The graph screen reads only `search`, `select` and `locale`: the URL keys of the workspace select nothing there (S18 AC2).
   const workspace = mountWorkspace({...options, urlSelection: mountScreen !== mountGraph});
   screens.push(workspace, mountScreen({...options, inspector: workspace}));

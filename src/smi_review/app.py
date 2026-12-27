@@ -43,7 +43,7 @@ from smi_runtime import RuntimeStore
 from smi_tasks.schedules import ScheduledDiscovery
 from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, CompletionInbox, EnrichmentProposal, OfflineRoute, TaskAuthority, ProfileSupplement
 
-from . import inbox_views, monitoring_views, proposal_views, publication_views, query_views, task_views, views
+from . import monitoring_views, proposal_views, publication_views, query_views, task_views, views
 from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
@@ -262,15 +262,11 @@ class ReviewApp:
         if re.fullmatch(r"/tasks/[^/]+/lineage", path):
             # S13 AC12: the legacy lineage page is retired; TR4 and the shared inspector show the task lineage.
             raise EvidenceError("record_not_found")
-        if path == "/inbox":
-            # S23 AC7: the engagement notifications come after the volume and semantic notifications.
-            # S24 AC9: the semantic shift notifications come after the engagement notifications.
-            notifications = (self.alerts.notifications(self.actor) + self.semantic_alerts.notifications(self.actor)
-                             + self.engagement_alerts.notifications(self.actor) + self.semantic_shift.notifications(self.actor))
-            return self.page("Completion inbox", inbox_views.index(self.inbox.list(self.actor), notifications))
-        match = re.fullmatch(r"/inbox/([^/]+)", path)
-        if match:
-            return self.page("Task completion", inbox_views.detail(self.inbox.read(identifier(match[1]), self.actor)))
+        inbox = views.inbox_mount(path)
+        if inbox is not None:
+            # S29 AC16: the inbox screen N1; an unknown or malformed ID also gets the shell (the screen shows not found).
+            title, *mount = inbox
+            return self.page(title, views.inbox_shell(*mount), translated=True)
         if path == "/proposals/new":
             return self.page("Supply enrichment proposal", proposal_views.supplied_form(self.csrf, self.tasks.route, live_enabled=self.tasks.live_discovery_enabled))
         shell = views.research_mount(path)
