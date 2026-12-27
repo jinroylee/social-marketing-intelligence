@@ -1,0 +1,220 @@
+{
+ "empty": {
+  "digest": "ac12683f98c447f0922f1fab8d648c271c26877f07bccad5d9c928ae38605156",
+  "readiness": {
+   "configuration_digest": "ac12683f98c447f0922f1fab8d648c271c26877f07bccad5d9c928ae38605156",
+   "routes": {
+    "brightdata_keyword": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "recorded_authority": "required_per_topic_or_schedule_and_task",
+     "state": "disabled"
+    },
+    "brightdata_profile": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "state": "disabled"
+    },
+    "model": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "state": "disabled",
+     "unsupported_capabilities": [
+      "semantic_detection",
+      "language_understanding",
+      "recommendation_quality"
+     ]
+    },
+    "x_recent": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "recorded_authority": "required_per_topic_or_schedule_and_task",
+     "state": "disabled"
+    }
+   },
+   "runtime": {
+    "installed": true,
+    "missing_prerequisites": [
+     "runtime"
+    ],
+    "state": "blocked"
+   }
+  }
+ },
+ "operators": {
+  "digest": "c6884490378a9f5841969b56ebd00a1d13c6a6aaa0f93a669aa39cfeca0b5c89",
+  "readiness": {
+   "configuration_digest": "c6884490378a9f5841969b56ebd00a1d13c6a6aaa0f93a669aa39cfeca0b5c89",
+   "routes": {
+    "brightdata_keyword": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "recorded_authority": "required_per_topic_or_schedule_and_task",
+     "state": "disabled"
+    },
+    "brightdata_profile": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "state": "disabled"
+    },
+    "model": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "state": "disabled",
+     "unsupported_capabilities": [
+      "semantic_detection",
+      "language_understanding",
+      "recommendation_quality"
+     ]
+    },
+    "x_recent": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "recorded_authority": "required_per_topic_or_schedule_and_task",
+     "state": "disabled"
+    }
+   },
+   "runtime": {
+    "installed": true,
+    "missing_prerequisites": [
+     "runtime"
+    ],
+    "state": "blocked"
+   }
+  }
+ },
+ "routes": {
+  "digest": "4ee720123272852e877a7b4f7877201c821ad78fe7c7d8f7bd673a53eb92b037",
+  "readiness": {
+   "configuration_digest": "4ee720123272852e877a7b4f7877201c821ad78fe7c7d8f7bd673a53eb92b037",
+   "routes": {
+    "brightdata_keyword": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "recorded_authority": "required_per_topic_or_schedule_and_task",
+     "state": "disabled"
+    },
+    "brightdata_profile": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "state": "disabled"
+    },
+    "model": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "state": "disabled",
+     "unsupported_capabilities": [
+      "semantic_detection",
+      "language_understanding",
+      "recommendation_quality"
+     ]
+    },
+    "x_recent": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "unverified",
+     "missing_prerequisites": [],
+     "mode": "provider",
+     "recorded_authority": "required_per_topic_or_schedule_and_task",
+     "state": "disabled"
+    }
+   },
+   "runtime": {
+    "installed": true,
+    "missing_prerequisites": [
+     "runtime"
+    ],
+    "state": "blocked"
+   }
+  }
+ },
+ "runtime": {
+  "digest": "06e00d67d02a7b65abf57f083079f6a901fc2bc934be96cf379352cdc72e36b4",
+  "readiness": {
+   "configuration_digest": "06e00d67d02a7b65abf57f083079f6a901fc2bc934be96cf379352cdc72e36b4",
+   "routes": {
+    "brightdata_keyword": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "recorded_authority": "required_per_topic_or_schedule_and_task",
+     "state": "disabled"
+    },
+    "brightdata_profile": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "state": "disabled"
+    },
+    "model": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "state": "disabled",
+     "unsupported_capabilities": [
+      "semantic_detection",
+      "language_understanding",
+      "recommendation_quality"
+     ]
+    },
+    "x_recent": {
+     "enabled": false,
+     "installed": true,
+     "live_acceptance": "not_applicable",
+     "missing_prerequisites": [],
+     "mode": "simulated",
+     "recorded_authority": "required_per_topic_or_schedule_and_task",
+     "state": "disabled"
+    }
+   },
+   "runtime": {
+    "automation_id": "runtime",
+    "components": [
+     "tasks"
+    ],
+    "installed": true,
+    "restart_policy": "never",
+    "state": "configured"
+   }
+  }
+ }
+}
