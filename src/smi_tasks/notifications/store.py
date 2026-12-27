@@ -1,13 +1,20 @@
 """Completion identities retain no source text; owners supply current support."""
 
+import hashlib
+import json
 from typing import Any
 
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.event_pages import EventSource, canonical_uuid, event_ref, event_refs, unreadable
 from smi_ingestion.evidence_sets import ActorContext
+from smi_ingestion.stored_json import marked_cursor
 from smi_knowledge import KnowledgePublications
 
 from ..store import AcquisitionTasks
+
+_EVENTS = EventSource(events='task_completion_events', owner='acquisition_tasks', link='task_id', event='id', subject='task_id', outcome='outcome')
+_COVERAGE = ('requested_inputs', 'collected_observations', 'ingested_observations', 'quarantined_observations', 'published_members', 'remaining_inputs')
 
 
 class CompletionInbox:
@@ -93,3 +100,61 @@ class CompletionInbox:
                 'created_at': row['created_at'].isoformat(), 'outcome': task['outcome'], 'message': message,
                 'coverage': coverage, 'failure': task['failure'], 'publications': publications, 'campaign_discovery': campaign,
                 'current_coverage': {'available_members': available, 'unavailable_members': unavailable}}
+
+    def event_refs(self, actor: ActorContext, *, before: str | None = None, limit: int) -> dict[str, Any]:
+        """Return ``{refs, next_before}``: one page of source-free completion references, newest first (S29)."""
+        return event_refs(self.db, self.workspace_id, _EVENTS, actor, before=before, limit=limit)
+
+    def event_item(self, event_id: str, actor: ActorContext) -> dict[str, Any] | None:
+        """Return the inbox item of one completion ID, or None for an unknown ID and an ID of another workspace (S29).
+
+        ``history`` holds the stored counts and the failure; ``availability`` holds the current support of each publication.
+        A stored value that cannot be read is the unreadable marker in its own key. ``owners`` holds the freshness metadata
+        of the read for the caller that composes a governed reply; the item writes no row of this owner.
+        """
+        actor.require_workspace(self.workspace_id)
+        with self.db.connect() as connection:
+            found = event_ref(connection, self.workspace_id, _EVENTS, event_id)
+            if found is None:
+                return None
+            reference, task_id = found
+            task = marked_cursor(connection).execute('SELECT origin,scope_version,scope,coverage,failure_phase,failure_code,now() AS checked_at '
+                                                     'FROM acquisition_tasks WHERE id=%s', (task_id,)).fetchone()
+            identities = [str(row['publication_id']) for row in connection.execute(
+                'SELECT publication_id FROM acquisition_task_publications WHERE task_id=%s ORDER BY publication_id', (task_id,)).fetchall()]
+            support = KnowledgePublications(self.db, self.workspace_id).current_members(identities, actor, include_synthetic=True, connection=connection)
+        publications = [_publication(identity, support['publications'].get(identity)) for identity in identities]
+        available = sum(p['available_members'] for p in publications if type(p['available_members']) is int)
+        unavailable = sum(p['unavailable_members'] for p in publications if type(p['unavailable_members']) is int)
+        coverage = task['coverage'] if isinstance(task['coverage'], dict) else None
+        failure = {'phase': task['failure_phase'], 'code': task['failure_code']} if task['failure_code'] else None
+        item = {**{key: reference[key] for key in ('event_id', 'created_at', 'outcome', 'subject_id')}, 'owner_kind': 'task_completion',
+                'href': f'/tasks/{task_id}',
+                'history': {**{key: _count(coverage.get(key)) if coverage is not None else unreadable() for key in _COVERAGE}, 'failure': failure},
+                'availability': {'available_members': available, 'unavailable_members': unavailable, 'publications': publications},
+                'campaign': _campaign(task, reference['outcome'], available, bool(identities))}
+        state = hashlib.sha256(json.dumps(item, sort_keys=True).encode()).hexdigest()
+        owners = {'tasks': {'checked_at': task['checked_at'], 'frontier': state, 'expiries': []}}
+        return {**item, 'owners': {**owners, 'ingestion': support['owner']} if support['owner'] else owners}
+
+
+def _count(value: Any) -> Any:
+    """A stored count, None for an absent one, or the unreadable marker."""
+    return value if value is None or (type(value) is int and 0 <= value <= 2**53 - 1) else unreadable()
+
+
+def _publication(identity: str, members: dict[str, int] | None) -> dict[str, Any]:
+    """One publication with its member counts; the address needs one available member, as in the older completion view."""
+    counts = members or {'available_members': unreadable(), 'unavailable_members': unreadable()}
+    return {'publication_id': identity, 'href': f'/knowledge/publications/{identity}?include_synthetic=yes' if members and members['available_members'] else None,
+            **counts}
+
+
+def _campaign(task: dict[str, Any], outcome: Any, available: int, published: bool) -> dict[str, Any] | None:
+    """The campaign part of an automatic campaign discovery with the offer rule of the older completion view; else None."""
+    if task['origin'] != 'campaign' or task['scope_version'] != 'campaign-coverage-discovery-v1':
+        return None
+    scope = task['scope'] if isinstance(task['scope'], dict) else {}
+    offer = outcome in {'usable_update', 'partial_update'} and available > 0
+    return {**{key: canonical_uuid(scope.get(key)) or unreadable() for key in ('campaign_id', 'shortlist_id')}, 'offer_open': offer,
+            'reason': None if offer else 'published_support_unavailable' if available == 0 and published else 'no_new_usable_evidence'}
