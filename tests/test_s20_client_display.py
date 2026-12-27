@@ -105,7 +105,7 @@ def differences(maps, sets):
 
 
 def test_e55_e57_e124_each_client_map_equals_its_owner_set(client_maps):
-    assert len(M1_REASONS) == len(set(M1_REASONS)) == 54 and 'invalid_monitoring_head' in M1_REASONS
+    assert len(M1_REASONS) == len(set(M1_REASONS)) == 55 and 'invalid_monitoring_head' in M1_REASONS
     assert differences(client_maps['maps'], OWNER_SETS) == {}
     assert differences(client_maps['statements'], STATEMENT_CODES) == {}
     assert set(client_maps['maps']) == set(OWNER_SETS) | FACETS
