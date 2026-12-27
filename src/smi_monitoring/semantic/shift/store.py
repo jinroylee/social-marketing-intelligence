@@ -528,18 +528,26 @@ class SemanticShift:
         return self._read(moment, assessment_id)
 
     def _candidate(self, method: Any) -> bool:
-        """Whether a finished assessment can give the history point of its detection window (AC12, S24-G27, G28)."""
+        """Whether a finished assessment can give the history point of its detection window (AC12, S24-G27, G28, S24-D8).
+
+        A method document, a version value or a pinned definition that cannot be read makes a candidate. A known
+        version with a readable definition and a document that is not the pinned document of both makes a candidate
+        too: a damaged method field withholds. Only an intact document is filtered by its version and definition.
+        """
         if not isinstance(method, dict) or not bounded(method) or not isinstance(method.get('version'), str):
             return True
-        definition = stored_definition(method)
-        return definition is None or (method['version'] == self.method_version and definition == self.definition)
+        version, definition = method['version'], stored_definition(method)
+        if definition is None or (version in codes.METHOD_VERSIONS and method != method_document(definition, version)):
+            return True
+        return version == self.method_version and definition == self.definition
 
     def newest_for_windows(self, moment, window_ids) -> dict[str, dict]:
         """Return `{window_id: assessment document}` of the assessment that gives the history point of each detection window (AC12).
 
         The candidates are the assessments of the window as detection window with a status other
         than `in_progress` and either the version and the pinned definition of this owner, or a
-        method document, a version value or a pinned definition that cannot be read. Newest first
+        method document, a version value, a pinned definition or another method field that cannot
+        be read (S24-D8). Newest first
         (`recorded_at`, then the greatest ID): the first usable candidate is the result, unless a
         newer candidate lost its support (purged after the read), which is then the result. With
         no usable candidate the newest candidate is the result. An unconfigured owner and a
