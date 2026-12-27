@@ -1,6 +1,9 @@
 /** The monitoring workspace M1 (S20): topics, one topic, one capture, the three assessment histories and one assessment, mounted on
  * `[data-monitoring]`. S23 adds the engagement method: the list `/monitoring/engagement-assessments` (MR7), the detail
  * `/monitoring/engagement-assessments/{id}` (MR8 with the source-free MR1 method configuration) and the engagement form of the topic view. The address selects the view; the query keys `window` and `assessment` select the inspector value.
+ * S24 adds the semantic shift method in the same way: the list `/monitoring/semantic-shift-assessments` (MR7), the detail
+ * `/monitoring/semantic-shift-assessments/{id}` (MR8 with the source-free MR1 method configuration) and the shift form of the topic
+ * view (MC8). An address of an unknown kind with an ID is the not-found topic view, so it makes no read.
  *
  * Reads go through freshness, one key for each open read (`wanted`). A list shows one page; "Next" opens the key of the next cursor and
  * closes the key before. The form and command state is the pure reducer of `monitoring-form.mjs`: this module gives it each event and
@@ -15,8 +18,8 @@ import {ERROR, RETRY} from './registry.mjs';
 import {UNAVAILABLE} from './freshness.mjs';
 import {staleBoundMs} from './discovery.mjs';
 import {registerInspectorKind} from './workspace.mjs';
-import {METRIC_MEANING, MONITORING_DISPLAY as M, MONITORING_FIELD_TEXT as LABEL, MONITORING_MAPS, STATEMENT_ITEMS, countDisplay, monitoringDisplay, monitoringDisplayAt,
-  monitoringDisplayAttributes} from './monitoring-display.mjs';
+import {METRIC_MEANING, MONITORING_DISPLAY as M, MONITORING_FIELD_TEXT as LABEL, MONITORING_MAPS, SHIFT_DEFINITION_TEXT, STATEMENT_ITEMS, countDisplay, monitoringDisplay,
+  monitoringDisplayAt, monitoringDisplayAttributes} from './monitoring-display.mjs';
 import {CONFLICT_EVENT, INTEGER_SETTINGS, NEW_TOPIC, SETTINGS, fieldErrors, initialMonitoring, isDirty, newTopicRead, newerVersion, offers,
   reduceMonitoring, topicRead} from './monitoring-form.mjs';
 import {mountHistoryPanel} from './monitoring-history-view.mjs';
@@ -24,13 +27,17 @@ import {mountInvestigation, readInvestigationAddress} from './investigation.mjs'
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const TOPIC_KEY = /^[a-z0-9_-]{1,80}$/;
-const METHODS = Object.freeze({volume: '/monitoring/assessments', controversy: '/monitoring/semantic-assessments', engagement: '/monitoring/engagement-assessments'});
+const METHODS = Object.freeze({volume: '/monitoring/assessments', controversy: '/monitoring/semantic-assessments', engagement: '/monitoring/engagement-assessments',
+  semantic_shift: '/monitoring/semantic-shift-assessments'});
 /** The address segment of each assessment list and detail view. */
-const METHOD_OF_SEGMENT = Object.freeze({assessments: 'volume', 'semantic-assessments': 'controversy', 'engagement-assessments': 'engagement'});
+const METHOD_OF_SEGMENT = Object.freeze({assessments: 'volume', 'semantic-assessments': 'controversy', 'engagement-assessments': 'engagement',
+  'semantic-shift-assessments': 'semantic_shift'});
+/** The methods whose detail view also shows the source-free method configuration of MR1 (S23 AC12, S24 AC14). */
+const CONFIGURED_METHODS = Object.freeze(['engagement', 'semantic_shift']);
 /** The two histories that the topic view shows; the engagement history has its own view only. */
 const TOPIC_HISTORIES = Object.freeze(['volume', 'controversy']);
 /** The method of the assessment that each assessment command records. */
-const COMMAND_METHOD = Object.freeze({assessVolume: 'volume', assessEngagement: 'engagement', assessControversy: 'controversy'});
+const COMMAND_METHOD = Object.freeze({assessVolume: 'volume', assessEngagement: 'engagement', assessControversy: 'controversy', assessSemanticShift: 'semantic_shift'});
 /** The inputs of the engagement form: an edit of one ends the shown refusal of that form (S23 E103). */
 const ENGAGEMENT_INPUTS = Object.freeze(['engagement_detection_window_id', 'engagement_baseline_window_id']);
 const WORKSPACE_KEYS = Object.freeze(['lineage', 'scope', 'turn', 'candidate']);
@@ -53,6 +60,8 @@ export function readAddress(pathname) {
   if (kind === 'observations') return {view: 'capture', id: record};
   const method = Object.hasOwn(METHOD_OF_SEGMENT, kind ?? '') ? METHOD_OF_SEGMENT[kind] : null;
   if (method !== null) return id === undefined ? {view: 'assessments', method} : {view: 'assessment', method, id: record};
+  // S24 E153: an address of an unknown kind with an ID is no topic address.
+  if (kind !== 'topics' && id !== undefined) return {view: 'topic', topic: null};
   return id === undefined ? {view: 'topics'} : {view: 'topic', topic: TOPIC_KEY.test(id) ? id : null};
 }
 
@@ -95,6 +104,7 @@ const PATHS = Object.freeze({
   assessVolume: () => '/monitoring/assessments/volume',
   assessEngagement: () => '/monitoring/assessments/engagement',
   assessControversy: () => '/monitoring/assessments/controversy',
+  assessSemanticShift: () => '/monitoring/assessments/semantic_shift',
 });
 
 // Texts --------------------------------------------------------------------------------------------------------------------
@@ -109,6 +119,9 @@ const TITLE = Object.freeze({
   volumeAssessment: tr => tr.t('monitoring.title.volumeAssessment'),
   controversyAssessment: tr => tr.t('monitoring.title.controversyAssessment'),
   engagementAssessment: tr => tr.t('monitoring.title.engagementAssessment'),
+  semantic_shift: tr => tr.t('monitoring.shift.listTitle'),
+  semantic_shiftAssessment: tr => tr.t('monitoring.shift.assessmentTitle'),
+  semantic_shiftAlert: tr => tr.t('monitoring.shift.alertTitle'),
   window: tr => tr.t('promotion.title.window'),
   volumeAlert: tr => tr.t('investigation.title.volumeAlert'),
   controversyAlert: tr => tr.t('investigation.title.controversyAlert'),
@@ -119,6 +132,7 @@ const HISTORY_TITLE = Object.freeze({
   volume: tr => tr.t('monitoring.assessments.volumeTitle'),
   controversy: tr => tr.t('monitoring.assessments.controversyTitle'),
   engagement: tr => tr.t('monitoring.assessments.engagementTitle'),
+  semantic_shift: tr => tr.t('monitoring.shift.listTitle'),
 });
 const HISTORY_LINK = Object.freeze({
   volume: tr => tr.t('monitoring.assessments.volumeLink'),
@@ -128,17 +142,20 @@ const ASSESSMENT_TITLE = Object.freeze({
   volume: tr => tr.t('monitoring.assessment.volumeTitle'),
   controversy: tr => tr.t('monitoring.assessment.controversyTitle'),
   engagement: tr => tr.t('monitoring.assessment.engagementTitle'),
+  semantic_shift: tr => tr.t('monitoring.shift.assessmentTitle'),
 });
 const ASSESSMENT_NOTE = Object.freeze({
   volume: tr => tr.t('monitoring.volume.note'),
   controversy: tr => tr.t('monitoring.controversy.note'),
   engagement: tr => tr.t('monitoring.engagement.note'),
+  semantic_shift: tr => tr.t('monitoring.shift.note'),
 });
 /** The text of an empty limitation list of each method. */
 const NO_LIMITATION = Object.freeze({
   volume: tr => tr.t('monitoring.volume.noLimitation'),
   controversy: tr => tr.t('monitoring.value.none'),
   engagement: tr => tr.t('monitoring.engagement.noLimitation'),
+  semantic_shift: tr => tr.t('monitoring.shift.noLimitation'),
 });
 const SETTING_TEXT = Object.freeze({
   query: tr => tr.t('monitoring.form.query'),
@@ -189,6 +206,7 @@ const RESULT_TEXT = Object.freeze({
     assessVolume: (tr, result) => tr.t('monitoring.result.assessed', {outcome: outcomeOf(result).text(tr)}),
     assessEngagement: (tr, result) => tr.t('monitoring.result.assessed', {outcome: outcomeOf(result).text(tr)}),
     assessControversy: (tr, result) => tr.t('monitoring.result.assessed', {outcome: outcomeOf(result).text(tr)}),
+    assessSemanticShift: (tr, result) => tr.t('monitoring.result.assessed', {outcome: outcomeOf(result).text(tr)}),
   }),
   duplicate: Object.freeze({
     ...confirmed,
@@ -199,6 +217,7 @@ const RESULT_TEXT = Object.freeze({
     assessVolume: (tr, result) => tr.t('monitoring.result.assessedBefore', {outcome: outcomeOf(result).text(tr)}),
     assessEngagement: (tr, result) => tr.t('monitoring.result.assessedBefore', {outcome: outcomeOf(result).text(tr)}),
     assessControversy: (tr, result) => tr.t('monitoring.result.assessedBefore', {outcome: outcomeOf(result).text(tr)}),
+    assessSemanticShift: (tr, result) => tr.t('monitoring.result.assessedBefore', {outcome: outcomeOf(result).text(tr)}),
   }),
   proved: confirmed,
 });
@@ -402,9 +421,138 @@ function engagementNodes(k, data, nav) {
   return [...nodes, ...pairWindows(k, kind, data, nav)];
 }
 
+const LANGUAGE_NOTE = tr => tr.t('monitoring.shift.languageNote');
+const ATTITUDES = Object.freeze(['negative', 'positive', 'neutral', 'ambiguous', 'unresolved']);
+/** The texts of the two coded windows of a semantic shift assessment. */
+const SIDE_TEXT = Object.freeze({
+  baseline: {share: tr => tr.t('monitoring.shift.baselineShare'), resolved: tr => tr.t('monitoring.shift.baselineResolved'), sample: tr => tr.t('monitoring.shift.baselineSample')},
+  detection: {share: tr => tr.t('monitoring.shift.detectionShare'), resolved: tr => tr.t('monitoring.shift.detectionResolved'),
+    sample: tr => tr.t('monitoring.shift.detectionSample')},
+});
+/** The unreadable value of the adapter (`{state: 'unreadable', code}`); a record with its own field `state` is not one. */
+const unreadable = value => plain(value) && value.state === 'unreadable' && typeof value.code === 'string' && Object.keys(value).length === 2;
+
+/** The four fields of a semantic shift definition, each with its fixed label (S24 AC13); a null definition shows the none text. */
+function shiftDefinition(k, kind, definition) {
+  const group = k.make('div', {'data-monitoring-group': 'definition'});
+  group.append(k.text('strong', LABEL.definition), ...(plain(definition) && !unreadable(definition)
+    ? Object.keys(kind.fields).map(name => k.row(name, monitoringDisplayAt(kind, definition, [name]), SHIFT_DEFINITION_TEXT[name])) : [k.value('p', kind, definition)]));
+  return group;
+}
+
+/** The language mix of one coded window: each count carries the language note (S24 AC13, E117). */
+function languageNodes(k, kind, languages) {
+  if (!plain(languages) || unreadable(languages)) return [k.value('p', kind, languages)];
+  const group = k.make('div', {'data-monitoring-group': 'languages'});
+  group.append(k.text('strong', tr => tr.t('monitoring.shift.languageMix')), ...Object.keys(kind.fields).map(name => {
+    const node = k.make('div', {'data-shift-language': name});
+    node.append(k.row(name, monitoringDisplayAt(kind, languages, [name]), MONITORING_MAPS.postLanguage[name]), k.note(LANGUAGE_NOTE, 'language'));
+    return node;
+  }));
+  return [group];
+}
+
+/** The coding of one window: each count of the summary, the share and the language mix. */
+function codingNodes(k, kind, coding) {
+  if (!plain(coding) || unreadable(coding)) return [k.value('p', kind, coding)];
+  return [...ATTITUDES.map(name => k.row(name, monitoringDisplayAt(kind, coding, [name]), MONITORING_MAPS.attitudeCode[name])),
+    ...k.fields(kind, coding, 'resolved', 'coded', 'negative_share'), ...languageNodes(k, kind.fields.languages, coding.languages)];
+}
+
+/** One judgment: its window, code and language with the language note, then its span and governed excerpt, or the no-quote note. */
+function shiftJudgment(k, kind, judgment, nav) {
+  const node = k.make('article', {'data-judgment': code(judgment?.observation_id) ?? ''}), at = name => monitoringDisplayAt(kind, judgment, [name]);
+  if (!plain(judgment) || unreadable(judgment)) {
+    node.append(k.value('p', kind, judgment));
+    return node;
+  }
+  node.append(k.row('window', at('window'), tr => tr.t('monitoring.shift.judgmentWindow')), k.row('code', at('code'), tr => tr.t('monitoring.shift.code')),
+    k.row('language', at('language')), k.note(LANGUAGE_NOTE, 'language'));
+  if (judgment.excerpt === null) node.append(k.note(tr => tr.t('monitoring.shift.noSpan'), 'no-span'));
+  else {
+    node.append(k.shown('p', at('excerpt'), {'data-judgment-excerpt': ''}),
+      k.text('p', tr => tr.t('monitoring.shift.span', {start: at('start').text(tr), end: at('end').text(tr)}), {'data-judgment-span': ''}));
+  }
+  if (UUID.test(judgment.observation_id)) node.append(nav.link(k, `/monitoring/observations/${judgment.observation_id}`,
+    tr => tr.t('monitoring.shift.sourceCapture', {id: at('native_id').text(tr)}), 'judgment-capture'));
+  return node;
+}
+
+/** The two coded shares with their denominators, the change and the direction; a withheld comparison shows only its state and the note. */
+function shiftComparison(k, kind, data) {
+  const compared = kind.fields.comparison, comparison = data.comparison, coding = data.coding, sides = kind.fields.coding.fields;
+  if (!plain(comparison) || unreadable(comparison)) return [k.value('p', compared, comparison, {'data-monitoring-value': 'comparison'})];
+  const nodes = [k.field('state', compared, comparison)];
+  if (comparison.state === 'withheld') nodes.push(k.note(tr => tr.t('monitoring.shift.withheld'), 'no-claim'));
+  for (const side of ['baseline', 'detection']) {
+    if (!plain(coding?.[side]) || unreadable(coding[side])) continue;
+    nodes.push(k.row(`${side}_share`, monitoringDisplayAt(sides[side], coding[side], ['negative_share']), SIDE_TEXT[side].share),
+      k.row(`${side}_resolved`, monitoringDisplayAt(sides[side], coding[side], ['resolved']), SIDE_TEXT[side].resolved));
+  }
+  if (comparison.state === 'assessed') nodes.push(...k.fields(compared, comparison, 'change_points', 'direction'));
+  return [k.section('comparison', tr => tr.t('monitoring.shift.comparison'), ...nodes)];
+}
+
+/** The model input of each window role: one list of capture links each. */
+function shiftInputs(k, kind, ids, nav) {
+  if (!plain(ids) || unreadable(ids)) return [k.value('p', kind, ids)];
+  return Object.keys(kind.fields).map(role => {
+    const group = k.make('div', {'data-monitoring-group': `inputs-${role}`});
+    group.append(k.text('strong', MONITORING_MAPS.windowRole[role]), ...inputList(k, ids[role], nav));
+    return group;
+  });
+}
+
+/** One MR8 semantic shift assessment (S24 AC13) in the order of the contract: the provisional note, the outcome, the comparison, both
+ * samples, the missing baseline text, the validation checks, the judgments, both windows, the limitations, the method, the usage with
+ * the cost link and the result statement. A withheld comparison shows the withheld note and no code. */
+function shiftNodes(k, data, nav) {
+  const kind = M.semantic_shift, coding = data.coding, validation = data.validation, checks = kind.fields.validation;
+  const nodes = [k.text('h3', ASSESSMENT_TITLE.semantic_shift, {'data-monitoring-title': 'assessment'}),
+    nav.link(k, METHODS.semantic_shift, tr => tr.t('monitoring.assessment.back'), 'history'), k.link('/inbox', tr => tr.t('monitoring.assessment.inbox'), 'inbox'),
+    k.note(tr => tr.t('monitoring.shift.provisionalNote'), 'provisional'), k.note(ASSESSMENT_NOTE.semantic_shift, 'method'),
+    ...k.fields(kind, data, 'status', 'outcome', 'current_support', 'usable', 'reason'), ...shiftComparison(k, kind, data)];
+  for (const side of ['baseline', 'detection']) {
+    if (plain(coding?.[side])) nodes.push(k.section(`sample-${side}`, SIDE_TEXT[side].sample, ...codingNodes(k, kind.fields.coding.fields[side], coding[side])));
+  }
+  if (!plain(coding) || unreadable(coding)) nodes.push(k.value('p', kind.fields.coding, coding, {'data-monitoring-value': 'coding'}));
+  if (plain(data.comparison) && data.comparison.baseline_window_id === null) nodes.push(k.note(tr => tr.t('monitoring.shift.snapshotNote'), 'snapshot'));
+  nodes.push(k.section('validation', tr => tr.t('monitoring.shift.validation'), k.note(tr => tr.t('monitoring.shift.validationNote'), 'validation'),
+    ...(plain(validation?.checks) && !unreadable(validation.checks) ? Object.keys(checks.fields.checks.fields).map(name => {
+      const node = k.make('div', {'data-shift-check': name});
+      node.append(k.row(name, monitoringDisplayAt(checks.fields.checks, validation.checks, [name]), MONITORING_MAPS.validationCheck[name]));
+      return node;
+    }) : [k.value('p', checks, validation)]), k.field('version', checks, validation)));
+  const judgments = data.judgments, item = kind.fields.judgments.item;
+  nodes.push(k.section('judgments', tr => tr.t('monitoring.shift.judgments'),
+    ...(Array.isArray(judgments) ? judgments.map(judgment => shiftJudgment(k, item, judgment, nav)) : [k.value('p', kind.fields.judgments, judgments)]),
+    ...(data.judgments_truncated === true && Array.isArray(judgments) ? [k.note(tr => tr.t('monitoring.shift.judgmentsTruncated', {shown: judgments.length,
+      total: monitoringDisplay(kind.fields.judgment_count, data.judgment_count).text(tr)}), 'truncated')] : [])));
+  nodes.push(...pairWindows(k, kind, data, nav),
+    k.section('limitations', tr => tr.t('monitoring.assessment.limitations'), ...limitationNodes(k, data.limitations, kind.fields.limitations, NO_LIMITATION.semantic_shift)));
+  const document = data.method_document, method = kind.fields.method_document;
+  nodes.push(k.section('method', tr => tr.t('monitoring.assessment.method'), ...k.all(method, document, ['definition']),
+    ...(plain(document) && !unreadable(document) ? [shiftDefinition(k, method.fields.definition, document.definition)] : [])),
+  k.section('model', tr => tr.t('monitoring.shift.model'), ...k.all(kind.fields.configuration, data.configuration),
+    k.row('generated_by', monitoringDisplayAt(kind.fields.generated_by, data.generated_by, ['actor_id'])),
+    k.row('actor_kind', monitoringDisplayAt(kind.fields.generated_by, data.generated_by, ['kind']))),
+  k.section('inputs', tr => tr.t('monitoring.shift.inputs'), ...shiftInputs(k, kind.fields.input_observation_ids, data.input_observation_ids, nav),
+    ...k.fields(kind, data, 'input_digest', 'support_purged', 'finished_at')),
+  k.section('usage', tr => tr.t('monitoring.shift.usage'), ...k.all(kind.fields.usage, data.usage),
+    ...(UUID.test(data.operation_id) ? [k.link(`/costs/${data.operation_id}`, tr => tr.t('monitoring.shift.costLink'), 'cost')] : [])),
+  k.section('statement', tr => tr.t('monitoring.assessment.statement'), ...statementNodes(k, kind.fields.result_statement, data.result_statement)),
+  ...k.fields(kind, data, 'recorded_by', 'actor_kind', 'recorded_at', 'assessment_id'));
+  if (UUID.test(data.alert_id)) {
+    nodes.push(...k.fields(kind, data, 'alert_id', 'notification_id'),
+      nav.link(k, `/monitoring/semantic-shift-alerts/${data.alert_id}`, tr => tr.t('monitoring.alert.investigateLink'), 'investigate'));
+  } else nodes.push(k.note(tr => tr.t('monitoring.alert.none'), 'no-alert'));
+  return nodes;
+}
+
 /** One MR8 assessment with its windows and its result statement. */
 function assessmentNodes(k, data, nav) {
   if (data?.method === 'engagement') return engagementNodes(k, data, nav);
+  if (data?.method === 'semantic_shift') return shiftNodes(k, data, nav);
   const method = data?.method === 'controversy' ? 'controversy' : 'volume', kind = M[method], volume = method === 'volume';
   const nodes = [k.text('h3', ASSESSMENT_TITLE[method], {'data-monitoring-title': 'assessment'}),
     nav.link(k, METHODS[method], tr => tr.t('monitoring.assessment.back'), 'history'), k.link('/inbox', tr => tr.t('monitoring.assessment.inbox'), 'inbox')];
@@ -602,7 +750,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     if (view === 'capture' && id !== null) reads.set(`monitoring-capture:${id}`, `/monitoring/captures/${id}`);
     if (view === 'assessment' && id !== null) reads.set(`monitoring-assessment:${method}:${id}`, `/monitoring/assessments/${method}/${id}`);
     // S23 AC12: the engagement detail also shows the source-free method configuration of MR1.
-    if (view === 'assessment' && id !== null && method === 'engagement') reads.set('monitoring-topics', '/monitoring/topics');
+    if (view === 'assessment' && id !== null && CONFIGURED_METHODS.includes(method)) reads.set('monitoring-topics', '/monitoring/topics');
     if (selection?.kind === 'window') reads.set(windowKey(selection.id), paged(`/monitoring/windows/${selection.id}`, cursorOf(`window:${selection.id}`)));
     if (selection?.kind === 'assessment') reads.set(`monitoring-assessment:${selection.method}:${selection.id}`, `/monitoring/assessments/${selection.method}/${selection.id}`);
     for (const [key, path] of investigation.sharedReads()) reads.set(key, path);  // S22: the MR5 and MR8 keys of the M2 views
@@ -766,7 +914,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     }};
   }
   const OPEN_ASSESSMENT = {volume: tr => tr.t('monitoring.volume.openAssessment'), controversy: tr => tr.t('monitoring.controversy.openAssessment'),
-    engagement: tr => tr.t('monitoring.engagement.openAssessment')};
+    engagement: tr => tr.t('monitoring.engagement.openAssessment'), semantic_shift: tr => tr.t('monitoring.shift.openAssessment')};
   function resultNodes(k, result) {
     const nodes = [k.text('p', resultText(result), {'data-monitoring-result': result.status, 'data-value': [code(result.reason), code(result.receipt?.outcome)].filter(Boolean).join(' ')})];
     const {window_id: window, assessment_id: assessment} = result.receipt ?? {};
@@ -993,12 +1141,29 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     action: tr => tr.t('monitoring.engagement.assess'), notes: [K.note(ASSESSMENT_NOTE.engagement, 'engagement')], fields: [engagedDetection, engagedBaseline],
     needs: {action: 'assess_engagement', missing: data => data?.methods?.engagement?.state !== 'ready', configuration: tr => tr.t('monitoring.reason.engagement_definition_unconfigured'),
       unavailable: tr => tr.t('monitoring.engagement.unavailable')}});
+  // S24: the semantic shift form has its own pair of window choices, like the engagement form. It shows the configuration text until
+  // the method has a definition and a ready model (AC13), and it says that a submit starts one paid model call (`costNote`).
+  function chooseShiftDetection(id) {
+    edit('shift_detection_window_id', id);
+    const row = windowRows().find(item => item.window_id === id);
+    if (row) edit('shift_baseline_window_id', row.baseline_state === 'available' ? code(row.baseline_window_id) ?? '' : '');
+  }
+  const shiftDetection = control('input', 'shift_detection_window_id', tr => tr.t('monitoring.shift.detectionId'), chooseShiftDetection, {required: true});
+  const shiftList = control('select', 'shift_detection_choice', tr => tr.t('monitoring.shift.detection'), chooseShiftDetection);
+  const shiftBaseline = control('select', 'shift_baseline_window_id', tr => tr.t('monitoring.shift.baseline'), value => edit('shift_baseline_window_id', value));
+  const semanticShift = inputForm({name: 'semantic-shift', kind: 'assessSemanticShift', title: tr => tr.t('monitoring.shift.title'),
+    action: tr => tr.t('monitoring.shift.assess'), notes: [K.note(ASSESSMENT_NOTE.semantic_shift, 'semantic-shift'), K.note(tr => tr.t('monitoring.shift.costNote'), 'cost')],
+    fields: [shiftDetection, shiftBaseline],
+    needs: {action: 'assess_semantic_shift', missing: data => data?.methods?.semantic_shift?.definition === null || data?.methods?.semantic_shift?.model_ready !== true,
+      configuration: tr => tr.t('monitoring.shift.configurationRequired'), unavailable: tr => tr.t('monitoring.shift.unavailable')}});
   // The two list choices write the same input as the ID field next to them.
   detection.node.append(detectionList.node);
   judged.node.append(judgedList.node);
   engagedDetection.node.append(engagedList.node);
+  shiftDetection.node.append(shiftList.node);
   const detectionOptions = optionList(detectionList), judgedOptions = optionList(judgedList), baselineOptions = optionList(baseline);
   const engagedOptions = optionList(engagedList), engagedBaselineOptions = optionList(engagedBaseline);
+  const shiftOptions = optionList(shiftList), shiftBaselineOptions = optionList(shiftBaseline);
   function updateChoices(topic) {
     const rows = windowRows(), inputs = form.topics[topic]?.inputs, known = rows.map(row => [row.window_id, endOf(row)]);
     const choices = [['', tr => tr.t('monitoring.volume.chooseWindow')], ...known], listed = id => (rows.some(row => row.window_id === id) ? id : '');
@@ -1012,6 +1177,9 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     engagedOptions(choices);
     engagedBaselineOptions(baselines(inputs?.engagement_baseline_window_id ?? ''));
     engagedList.sync(listed(inputs?.engagement_detection_window_id), !engagedDetection.input.disabled);
+    shiftOptions(choices);
+    shiftBaselineOptions(baselines(inputs?.shift_baseline_window_id ?? ''));
+    shiftList.sync(listed(inputs?.shift_detection_window_id), !shiftDetection.input.disabled);
   }
   function thresholds(panel, kind, method, title) {
     panel.facts.update([method], k => (method === undefined ? [] : [k.section('thresholds', title, ...(method.threshold === null
@@ -1034,7 +1202,8 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     syncShared: () => sync(), windowRead, cursorOf, turnPage, resource, retry, views: {windowNodes, captureNodes, assessmentNodes, stateNodes}});
   const LAYOUT = {
     topics: [panel['topic-list'].node, newTopic.node, panel.snapshots.node],
-    topic: [settings.node, polling.node, stream.node, panel['last-collection'].node, collect.node, volume.node, engagement.node, controversy.node, panel.windows.node, panel.captures.node,
+    topic: [settings.node, polling.node, stream.node, panel['last-collection'].node, collect.node, volume.node, engagement.node, controversy.node, semanticShift.node,
+      panel.windows.node, panel.captures.node,
       panel['history-volume'].node, panel['history-controversy'].node, panel.policy.node, panel.health.node, panel.capability.node, panel.revisions.node],
     assessments: [filterField.node, panel.history.node],
     capture: [panel.capture.node],
@@ -1098,6 +1267,8 @@ export function mountMonitoring({document, api, translator, freshness, inspector
       ...pager(k, 'captures', cursorOf(slot), entry.data.next_cursor, turnPage(slot))];
   }
   function historyList(k, entry, key, slot, method) {
+    // The two semantic methods store a status and a reason.
+    const coded = method === 'controversy' || method === 'semantic_shift';
     if (entry.state !== 'shown') return [...stateNodes(k, entry.state, retry(key)), ...pager(k, `history-${method}`, cursorOf(slot), null, turnPage(slot))];
     const {data} = entry, kind = M.assessments.fields.assessments.item, nodes = [k.text('p', tr => tr.t('monitoring.assessments.count', {
       count: monitoringDisplay(M.assessments.fields.assessment_count, data.assessment_count).text(tr)}), {'data-assessment-count': ''})];
@@ -1106,7 +1277,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
       node.append(nav.link(k, `${METHODS[method]}/${row.assessment_id}`, tr => tr.t('monitoring.assessments.open'), 'assessment'),
         k.button(tr => tr.t('monitoring.assessments.select'), 'select-assessment', () => nav.select('assessment', `${method}:${row.assessment_id}`), {'data-key': `assessment-${row.assessment_id}`}),
         k.button(tr => tr.t('monitoring.assessments.selectWindow'), 'select-window', () => nav.select('window', row.window_id), {'data-window-id': row.window_id, 'data-key': `history-window-${row.assessment_id}`}),
-        ...k.fields(kind, row, 'recorded_at', ...(method === 'controversy' ? ['status'] : []), 'outcome', ...(method === 'controversy' ? ['reason'] : []), 'current_support', 'method_version', 'recorded_by', 'actor_kind'),
+        ...k.fields(kind, row, 'recorded_at', ...(coded ? ['status'] : []), 'outcome', ...(coded ? ['reason'] : []), 'current_support', 'method_version', 'recorded_by', 'actor_kind'),
         ...limitationNodes(k, row.limitations, kind.fields.limitations, NO_LIMITATION[method]));
       nodes.push(node);
     }
@@ -1163,7 +1334,8 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     const {view, topic, method} = address, focusable = {tabindex: '-1', 'data-view-heading': ''};
     if (view === 'topics') return [k.text('h2', tr => tr.t('monitoring.topics.title'), focusable), k.note(tr => tr.t('monitoring.topics.independentNote'), 'independent'),
       nav.link(k, METHODS.volume, HISTORY_TITLE.volume, 'history-volume'), nav.link(k, METHODS.controversy, HISTORY_TITLE.controversy, 'history-controversy'),
-      nav.link(k, METHODS.engagement, HISTORY_TITLE.engagement, 'history-engagement')];
+      nav.link(k, METHODS.engagement, HISTORY_TITLE.engagement, 'history-engagement'),
+      nav.link(k, METHODS.semantic_shift, HISTORY_TITLE.semantic_shift, 'history-semantic-shift')];
     if (view === 'topic') return [nav.link(k, '/monitoring/topics', tr => tr.t('monitoring.topic.back'), 'topics'),
       topic === null ? k.text('h2', TITLE.topic, focusable) : k.text('h2', tr => tr.t('monitoring.topic.title', {key: topic}), focusable)];
     if (view === 'assessments') return [k.text('h2', HISTORY_TITLE[method], focusable), k.note(ASSESSMENT_NOTE[method], 'method'),
@@ -1196,9 +1368,9 @@ export function mountMonitoring({document, api, translator, freshness, inspector
       panel.capture.update([key, entry.state, entry.data], k => (entry.state === 'shown' ? [captureNodes(k, entry.data, nav, {detail: false})] : stateNodes(k, entry.state, retry(key))));
     }
     if (view === 'assessment' && id !== null) {
-      const key = `monitoring-assessment:${method}:${id}`, entry = resource(key), topics = method === 'engagement' ? resource('monitoring-topics') : null;
+      const key = `monitoring-assessment:${method}:${id}`, entry = resource(key), topics = CONFIGURED_METHODS.includes(method) ? resource('monitoring-topics') : null;
       panel.assessment.update([key, entry.state, entry.data, topics?.state, topics?.data], k => [
-        ...(entry.state === 'shown' ? assessmentNodes(k, entry.data, nav) : stateNodes(k, entry.state, retry(key))), ...(topics === null ? [] : configuredNodes(k, topics))]);
+        ...(entry.state === 'shown' ? assessmentNodes(k, entry.data, nav) : stateNodes(k, entry.state, retry(key))), ...(topics === null ? [] : configuredNodes(k, topics, method))]);
     }
     investigation.render(missing);
     renderInspector();
@@ -1208,11 +1380,20 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     move?.();
   }
 
-  /** The source-free engagement configuration of MR1 beside an engagement assessment (S23 AC12): the read state, or the method. */
-  function configuredNodes(k, entry) {
-    const kind = M.topics.fields.methods.fields.engagement, title = tr => tr.t('monitoring.engagement.configured');
+  /** The source-free configuration of MR1 beside an engagement (S23 AC12) or a semantic shift (S24 AC14) assessment: the read state, or
+   * the method. */
+  function configuredNodes(k, entry, method) {
+    const shift = method === 'semantic_shift', kind = M.topics.fields.methods.fields[method];
+    const title = shift ? tr => tr.t('monitoring.shift.configured') : tr => tr.t('monitoring.engagement.configured');
     if (entry.state !== 'shown') return [k.section('configured', title, ...stateNodes(k, entry.state, retry('monitoring-topics')))];
-    return [k.section('configured', title, k.note(tr => tr.t('monitoring.engagement.configuredNote'), 'configured'), ...k.all(kind, entry.data.methods?.engagement))];
+    const note = k.note(shift ? tr => tr.t('monitoring.shift.configuredNote') : tr => tr.t('monitoring.engagement.configuredNote'), 'configured');
+    return [k.section('configured', title, note, ...(shift ? shiftConfiguration(k, kind, entry.data.methods?.semantic_shift) : k.all(kind, entry.data.methods?.engagement)))];
+  }
+  /** The source-free semantic shift method of MR1 or MR2: its version, whether its model is ready, and its definition. */
+  function shiftConfiguration(k, kind, method) {
+    if (!plain(method) || unreadable(method)) return [k.value('p', kind, method)];
+    return [k.field('version', kind, method), k.row('model_ready', monitoringDisplayAt(kind, method, ['model_ready']), tr => tr.t('monitoring.shift.modelReady')),
+      shiftDefinition(k, kind.fields.definition, method.definition)];
   }
 
   function renderTopic(topic, data) {
@@ -1227,6 +1408,16 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     hide(engagement.node, data?.methods?.engagement?.state !== 'ready' && !busy);
     engagement.facts.update([data?.methods?.engagement], k => (data?.methods?.engagement === undefined ? []
       : [k.section('definition', tr => tr.t('monitoring.engagement.definition'), ...k.all(M.topic.fields.methods.fields.engagement, data.methods.engagement))]));
+    semanticShift.update(topic);
+    // S24 AC13: the shift form shows when the method has a definition (with the configuration text until its model is ready), or while
+    // its command is open. A topic with no definition shows no shift panel, as the engagement form of S23 does.
+    const shifting = [engaged?.in_flight, engaged?.uncertain, engaged?.conflict].some(value => value?.kind === 'assessSemanticShift');
+    hide(semanticShift.node, !plain(data?.methods?.semantic_shift?.definition) && !shifting);
+    const shifted = M.topic.fields.methods.fields.semantic_shift, method = data?.methods?.semantic_shift;
+    semanticShift.facts.update([method], k => (method === undefined ? [] : [k.section('definition', tr => tr.t('monitoring.shift.definitionTitle'),
+      ...(plain(method) && plain(method.definition) ? Object.keys(shifted.fields.definition.fields).map(name =>
+        k.row(name, monitoringDisplayAt(shifted.fields.definition, method.definition, [name]), SHIFT_DEFINITION_TEXT[name]))
+        : [k.value('p', shifted.fields.definition, method?.definition)])), k.field('version', shifted, method)]));
     updateChoices(topic);
     thresholds(volume, M.topic.fields.methods.fields.volume, data?.methods?.volume, tr => tr.t('monitoring.volume.thresholds'));
     thresholds(controversy, M.topic.fields.methods.fields.controversy, data?.methods?.controversy, tr => tr.t('monitoring.controversy.thresholds'));

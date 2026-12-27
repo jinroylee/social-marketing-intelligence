@@ -16,7 +16,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 const DATA = HISTORY_DISPLAY.fields, METRIC = DATA.metric.fields;
 const MOVES = Object.freeze({ArrowLeft: 'older', ArrowRight: 'newer', Home: 'oldest', End: 'newest'});
 /** The assessment method that a saved assessment of a metric belongs to; another metric has no assessment control. */
-const ASSESSED = Object.freeze({posts: 'volume', controversy_inputs: 'controversy', matched_age_likes: 'engagement'});
+const ASSESSED = Object.freeze({posts: 'volume', controversy_inputs: 'controversy', matched_age_likes: 'engagement', coded_negative_share: 'semantic_shift'});
 /** S23 AC11: a `matched_age_likes` point of a live page sample has a measurement age that is an upper bound from the receipt time, so
  * the owner labels it `young_age`. The point has no label of its own: the sample kind of its row gives it. */
 const youngAge = (key, row) => key === 'matched_age_likes' && row.number !== null && row.texts.sample.codes.includes('live_page_sample');
