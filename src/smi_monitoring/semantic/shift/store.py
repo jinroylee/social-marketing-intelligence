@@ -615,10 +615,14 @@ class SemanticShift:
             return [], 0
         values = {'workspace': self.workspace_id, 'topic': topic, 'position': before and before[0], 'id': before and before[1], 'limit': limit}
         cursor = marked_cursor(moment.connection)
-        rows = cursor.execute('SELECT a.id,trunc(extract(epoch FROM a.recorded_at)*1000000)::text AS position FROM monitoring_semantic_shift_assessments a '
-                              'JOIN monitoring_windows w ON w.id=a.detection_window_id WHERE a.workspace_id=%(workspace)s AND (%(topic)s::uuid IS NULL OR w.topic_id=%(topic)s::uuid) '
-                              'AND (%(position)s::text IS NULL OR (trunc(extract(epoch FROM a.recorded_at)*1000000),a.id)<(%(position)s::numeric,%(id)s::uuid)) '
-                              'ORDER BY a.recorded_at DESC,a.id DESC LIMIT %(limit)s', values).fetchall()
+        # The position is the recorded time in whole microseconds. A NULL time is `-Infinity`, so the row sorts last and stays
+        # on a page; the selected value, the cursor compare and the order use this one key (AC8, the M1 `_POSITION` form).
+        rows = cursor.execute('SELECT p.id,p.position::text AS position FROM (SELECT a.id,'
+                              "COALESCE(trunc(extract(epoch FROM a.recorded_at)*1000000),'-Infinity'::numeric) AS position "
+                              'FROM monitoring_semantic_shift_assessments a JOIN monitoring_windows w ON w.id=a.detection_window_id '
+                              'WHERE a.workspace_id=%(workspace)s AND (%(topic)s::uuid IS NULL OR w.topic_id=%(topic)s::uuid)) p '
+                              'WHERE (%(position)s::text IS NULL OR (p.position,p.id)<(%(position)s::numeric,%(id)s::uuid)) '
+                              'ORDER BY p.position DESC,p.id DESC LIMIT %(limit)s', values).fetchall()
         count = cursor.execute('SELECT count(*) AS n FROM monitoring_semantic_shift_assessments a JOIN monitoring_windows w ON w.id=a.detection_window_id '
                                'WHERE a.workspace_id=%(workspace)s AND (%(topic)s::uuid IS NULL OR w.topic_id=%(topic)s::uuid)', values).fetchone()['n']
         return [{**self._read(moment, row['id']), 'position': row['position']} for row in rows], count
