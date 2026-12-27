@@ -354,6 +354,20 @@ test('unknown events, foreign targets and inherited keys give the same state obj
   assert.equal(targetKind('alert:volume:00000000-0000-4000-C000-000000000001'), null);
 });
 
+test('S24 AC14: the target key grammar accepts alert:semantic_shift with a canonical UUID and nothing near it', () => {
+  const id = uuid('c000', 3);
+  assert.equal(alertTarget('semantic_shift', id), `alert:semantic_shift:${id}`);
+  assert.equal(targetKind(alertTarget('semantic_shift', id)), 'alert');
+  for (const near of [`alert:semantic_shift:${id.toUpperCase()}`, `alert:semantic-shift:${id}`, `alert:semantic_shiftx:${id}`, `alert:shift:${id}`,
+    `alert:semantic_shift:${id} `, `alert:semantic_shift:${id.replaceAll('-', '')}`, 'alert:semantic_shift:x']) assert.equal(targetKind(near), null, near);
+  const s = screen();
+  const target = alertTarget('semantic_shift', id);
+  const {state, effects} = reduceInvestigation(s.state, {type: 'open', target});
+  assert.equal(state.open, target);
+  assert.deepEqual(effects, []);
+  assert.deepEqual(offers(state, target), Object.fromEntries(CONTROLS.map(name => [name, false])));
+});
+
 test('investigationEvent maps each IC1 and IC2 answer to its reducer event', () => {
   assert.deepEqual(investigationEvent({kind: 'command', data: {status: 'recorded', investigation_id: uuid('9000', 1)}}), {type: 'accepted', id: uuid('9000', 1)});
   assert.deepEqual(investigationEvent({kind: 'command', data: {status: 'duplicate', promotion_id: uuid('9000', 2)}}), {type: 'duplicate', id: uuid('9000', 2)});

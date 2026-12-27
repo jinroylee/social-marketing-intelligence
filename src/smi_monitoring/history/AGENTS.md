@@ -14,6 +14,8 @@ Modules:
 
 The installed registered series is `matched_age_likes` (S23): `ReviewApp` registers it with the version `PRODUCT_METHOD_VERSION` of `smi_monitoring.engagement`, the unit `likes` and `read_points = EngagementAlerts.points`, only when the engagement owner is configured. Otherwise it stays `unavailable` with `method_not_installed`. `coded_negative_share` has no method. This owner does not import the engagement owner, and `POINT_REASONS` does not change.
 
+S24 adds the registered series `coded_negative_share`: `ReviewApp` registers it with the version `PRODUCT_METHOD_VERSION` of `smi_monitoring.semantic.shift`, the unit `percent` and `read_points = SemanticShift.points`, only when a shift definition is configured. Otherwise it stays `unavailable` with `method_not_installed`. A point comes from the newest usable assessment of the window as detection window with the version and definition of the owner (a newer purged one wins), and it has the detection negative share, the negative posts as `numerator` and the resolved posts as `denominator`. A model route that is None does not remove the series. This owner calls no shift rule and imports no shift module.
+
 Invariants:
 
 - Lost support has priority over a document that cannot be read. A window in one of these two states has no value, no count and no support ID.

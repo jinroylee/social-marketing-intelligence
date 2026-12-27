@@ -35,6 +35,8 @@ from smi_monitoring import alerts, engagement, semantic
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
 from smi_monitoring.engagement import EngagementAlerts, EngagementDefinition
 from smi_monitoring.semantic import ControversyThreshold, SemanticAlerts
+from smi_monitoring.semantic import shift
+from smi_monitoring.semantic.shift import SemanticShift, SemanticShiftDefinition
 from smi_runtime import RuntimeStore
 from smi_tasks.schedules import ScheduledDiscovery
 from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, CompletionInbox, EnrichmentProposal, OfflineRoute, TaskAuthority, ProfileSupplement
@@ -64,7 +66,9 @@ from .workspace import ReviewWorkspace
 MONITORING_ADDRESS = re.compile(r'/monitoring/(?:topics|assessments|semantic-assessments)(?:/[^/]+)?|/monitoring/observations/[^/]+'
                                 r'|/monitoring/(?:windows|alerts|semantic-alerts|alert-investigations|promotions)/[^/]+'
                                 # S23 AC11: the list and the detail of the engagement assessments.
-                                r'|/monitoring/engagement-assessments(?:/[^/]+)?')
+                                r'|/monitoring/engagement-assessments(?:/[^/]+)?'
+                                # S24 AC13 and AC11: the list and the detail of the semantic shift assessments, and the M2 view of a shift alert.
+                                r'|/monitoring/semantic-shift-assessments(?:/[^/]+)?|/monitoring/semantic-shift-alerts/[^/]+')
 
 
 class ReviewApp:
@@ -76,7 +80,8 @@ class ReviewApp:
                  model_route: ResponsesRoute | None = None, model_transport: ResponsesTransport | None = None, model_credential: str | None = None, default_catalog_id: str | None = None, topic_defaults: dict | None = None, semantic_model_enabled: bool = True,
                  display_max_age_seconds: int = 30, revalidation_interval_seconds: int = 15, conversations: ConversationSettings | None = None,
                  runtime_interval_seconds: int = 60, spending_operator: bool = False, cost_scopes: tuple[tuple[str, CostScope], ...] = (),
-                 monitoring_engagement_definition: EngagementDefinition | None = None):
+                 monitoring_engagement_definition: EngagementDefinition | None = None,
+                 monitoring_semantic_shift_definition: SemanticShiftDefinition | None = None):
         # S16 AC9: the D1 shell gives the client the configured runtime tick interval (1 to 3,600 s, as `LocalRuntime`) and the
         # revalidation interval, so the screen stale bound of the runtime health panel is 3 x runtime + revalidation.
         if type(runtime_interval_seconds) is not int or not 1 <= runtime_interval_seconds <= 3600:
@@ -103,10 +108,18 @@ class ReviewApp:
         # S23 AC1: the engagement owner; `None` as the definition leaves it unconfigured.
         self.engagement_alerts = EngagementAlerts(self.recent, definition=monitoring_engagement_definition, clock=monitoring_clock,
                                                   method_version=engagement.PRODUCT_METHOD_VERSION)
+        # S24 AC1: the semantic shift owner gets the model route, transport and credential of the controversy owner;
+        # `None` as the definition leaves it unconfigured. No runtime component or read calls its model (AC2).
+        self.semantic_shift = SemanticShift(self.recent, definition=monitoring_semantic_shift_definition,
+                                            model_route=model_route if semantic_model_enabled else None, model_transport=model_transport,
+                                            model_credential=model_credential, clock=monitoring_clock, method_version=shift.PRODUCT_METHOD_VERSION)
         self.history = MonitoringHistory(self.recent, self.recent_polling, self.alerts, self.semantic_alerts)
         # S23 AC10: only a configured engagement owner installs the declared series; else it stays `method_not_installed`.
         if monitoring_engagement_definition is not None:
             self.history.register('matched_age_likes', engagement.PRODUCT_METHOD_VERSION, self.engagement_alerts.points, unit='likes')
+        # S24 AC12: only a configured shift owner installs the declared series; its points read stored rows, also with no model route.
+        if monitoring_semantic_shift_definition is not None:
+            self.history.register('coded_negative_share', shift.PRODUCT_METHOD_VERSION, self.semantic_shift.points, unit='percent')
         self.alert_investigations = AlertInvestigations(self.recent)
         self.promotions = MonitoringPromotion(self.recent, EvidenceStore(db, None))
         self.monitoring_operator = monitoring_operator
@@ -138,7 +151,7 @@ class ReviewApp:
                                    schedule_operator=schedule_operator).routes(),
                     *MonitoringReads(self.recent, self.recent_polling, self.alerts, self.semantic_alerts, self.monitoring, lambda: self.actor,
                                      monitoring_operator=monitoring_operator, topic_defaults=topic_defaults,
-                                     engagement=self.engagement_alerts).routes(),
+                                     engagement=self.engagement_alerts, semantic_shift=self.semantic_shift).routes(),
                     *HistoryReads(self.history, lambda: self.actor).routes(),
                     *InvestigationReads(self.recent, self.alert_investigations, self.promotions, lambda: self.actor, monitoring_operator=monitoring_operator).routes(),
                     *SpendingReads(self.costs, self.tasks, lambda: self.actor, cost_scopes=cost_scopes,
@@ -242,8 +255,9 @@ class ReviewApp:
             raise EvidenceError("record_not_found")
         if path == "/inbox":
             # S23 AC7: the engagement notifications come after the volume and semantic notifications.
+            # S24 AC9: the semantic shift notifications come after the engagement notifications.
             notifications = (self.alerts.notifications(self.actor) + self.semantic_alerts.notifications(self.actor)
-                             + self.engagement_alerts.notifications(self.actor))
+                             + self.engagement_alerts.notifications(self.actor) + self.semantic_shift.notifications(self.actor))
             return self.page("Completion inbox", inbox_views.index(self.inbox.list(self.actor), notifications))
         match = re.fullmatch(r"/inbox/([^/]+)", path)
         if match:

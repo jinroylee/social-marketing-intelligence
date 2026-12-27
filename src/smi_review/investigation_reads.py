@@ -52,8 +52,10 @@ INVALID_REASONS = ('invalid_monitoring_request', 'invalid_monitoring_cursor', 'i
 CONFIGURATION_REASONS = (recent_codes.MONITORING_OPERATOR_REQUIRED,)
 M2_REASONS = (*NOT_FOUND_REASONS, *CONFLICT_REASONS, *RECONCILIATION_REASONS, *INVALID_REASONS, *CONFIGURATION_REASONS)
 
-# The wire method and the stored alert kind of the context owner.
-METHODS = {'volume': 'quantitative', 'controversy': 'semantic'}
+# The wire method and the stored alert kind of the context owner (S24 AC11 adds the semantic shift method).
+METHODS = {'volume': 'quantitative', 'controversy': 'semantic', 'semantic_shift': 'semantic_shift'}
+# The wire method of each stored alert kind.
+KIND_METHODS = {kind: method for method, kind in METHODS.items()}
 MAX_SELECTION = 20
 MAX_PAGE = 50
 MAX_TEXT = 2000
@@ -140,6 +142,7 @@ def _alert(captures: dict) -> tuple[str, str]:
     method = captures['method']
     if method not in METHODS:
         raise not_found(volume_codes.MONITORING_ALERT_NOT_FOUND)
+    # Both semantic methods use the installed semantic alert reason (S24 AC11), so M2_REASONS stays 17.
     reason = volume_codes.MONITORING_ALERT_NOT_FOUND if method == 'volume' else controversy_codes.MONITORING_SEMANTIC_ALERT_NOT_FOUND
     return method, _record(captures, 'alert_id', reason)
 
@@ -374,7 +377,7 @@ class InvestigationReads:
     def _summary(self, alert: dict, method: str) -> dict[str, Any]:
         """The alert summary of the context owner's `alert` document."""
         assessment, windows = alert['assessment'], alert['windows']
-        main = windows['detection'] if method == 'volume' else windows['window']
+        main = windows['window'] if method == 'controversy' else windows['detection']
         configuration = main['configuration']
         query = configuration.get('query') if isinstance(configuration, dict) else DAMAGED
         baseline = windows.get('baseline')
@@ -417,7 +420,7 @@ class InvestigationReads:
         def project(moment):
             actor = self.reviewer()
             record = self.investigations.record(moment, investigation_id, actor, synthetic)
-            method = 'volume' if record['alert_kind'] == 'quantitative' else 'controversy'
+            method = KIND_METHODS[record['alert_kind']]
             knowledge, permitted = record['knowledge'], record['permitted']
             shown = set() if knowledge is DAMAGED else {
                 member['observation_id'] for member in knowledge['members'] if permitted.get(member['observation_id']) and member['availability'] == 'available'}

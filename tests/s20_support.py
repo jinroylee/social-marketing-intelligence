@@ -134,12 +134,14 @@ class M1:
         self.snapshots = MonitoringStore(recent.db)
         self.max_age, self.operator, self.defaults = max_age, operator, defaults
         self.engagement = None
+        self.semantic_shift = None
 
     @property
     def reads(self):
         actor = OPERATOR if self.operator else READER
         return MonitoringReads(self.recent, self.polling, self.volume, self.controversy, self.snapshots, lambda: actor,
-                               monitoring_operator=self.operator, topic_defaults=self.defaults, engagement=self.engagement)
+                               monitoring_operator=self.operator, topic_defaults=self.defaults, engagement=self.engagement,
+                               semantic_shift=self.semantic_shift)
 
     def _send(self, method, path, raw=b''):
         router = ApiRouter(actor=OPERATOR, csrf='t', routes=self.reads.routes(), presentation=PresentationSettings(self.max_age, min(15, self.max_age)))

@@ -22,6 +22,8 @@ from smi_monitoring.recent.route import fingerprint
 from smi_monitoring.recent.rules import StateUnreadable, policy_readable
 from smi_monitoring.semantic import SemanticAlerts
 from smi_monitoring.semantic import codes as controversy_codes
+from smi_monitoring.semantic.shift import SemanticShift
+from smi_monitoring.semantic.shift.method import shift_damaged
 
 
 UNCERTAINTY = ('Literal topic matching provides possible context only. Co-occurrence establishes neither causation '
@@ -36,6 +38,9 @@ _KNOWLEDGE_REFUSALS = frozenset({'knowledge_query_result_not_found', 'synthetic_
 # hold (`infinity`, a year after 9999); it is the one database error here, so a lost connection or a lock failure stays a fault.
 _DAMAGE = (ValueError, TypeError, KeyError, AttributeError, RecursionError, psycopg.DataError)
 # The stored columns of one investigation that a read gives.
+# The three alert kinds (S24 AC11). A volume alert and a semantic shift alert have a detection and a baseline window.
+AlertKind = Literal['quantitative', 'semantic', 'semantic_shift']
+_PAIR_KINDS = ('quantitative', 'semantic_shift')
 _ROW = ('SELECT id,alert_kind,alert_id,query_result_id,recent_dependencies,method_version,include_synthetic,explanation_withheld,recorded_by,'
         'actor_kind,recorded_at FROM monitoring_alert_investigations WHERE id=%s AND workspace_id=%s FOR UPDATE')
 
@@ -74,7 +79,7 @@ def explanation_state(withheld: bool, lost: bool, damaged: bool) -> str:
 
 
 class AlertInvestigations:
-    """Save one bounded existing-KB selection beside either retained alert method.
+    """Save one bounded existing-KB selection beside a retained volume, controversy or semantic shift alert.
 
     Only public local readers are composed. No model, acquisition, task, campaign
     or topic-mutation dependency is accepted. Source locks last through commits.
@@ -87,6 +92,7 @@ class AlertInvestigations:
         self.db, self.workspace_id = recent.db, recent.workspace_id
         self.quantitative = QuantitativeAlerts(recent)
         self.semantic = SemanticAlerts(recent)
+        self.shift = SemanticShift(recent)
         self.queries = KnowledgeQueries(self.db, self.workspace_id)
         self.publications = KnowledgePublications(self.db, self.workspace_id)
 
@@ -94,13 +100,15 @@ class AlertInvestigations:
         """Install the source-free context manifest after the owning reader schemas."""
         self.quantitative.migrate()
         self.semantic.migrate()
+        self.shift.migrate()
         self.queries.migrate()
         with self.db.connect() as connection:
             connection.execute(Path(__file__).with_name('schema.sql').read_text())
 
     def _reader(self, kind):
-        require(kind in {'quantitative', 'semantic'}, 'invalid_alert_kind')
-        return self.quantitative if kind == 'quantitative' else self.semantic
+        readers = {'quantitative': self.quantitative, 'semantic': self.semantic, 'semantic_shift': self.shift}
+        require(kind in readers, 'invalid_alert_kind')
+        return readers[kind]
 
     def _assessment_id(self, connection, kind, alert_id):
         """The assessment ID of an alert, or the not-found code of its owner; read no window, capture, policy or KB value."""
@@ -112,18 +120,20 @@ class AlertInvestigations:
         """Return the alert of a recent snapshot: `{assessment, windows, damaged}`.
 
         `assessment` is the `assessment(moment, id)` document of the alert owner (marked values).
-        `windows` maps `detection` and `baseline` (volume) or `window` (controversy) to the
-        display document of `RecentSnapshot.window`, or None for a missing baseline. `damaged` is
-        the damaged-window predicate of the recent owner over these windows. Raise the not-found
-        code of the alert owner for an unknown alert.
+        `windows` maps `detection` and `baseline` (volume and semantic shift) or `window`
+        (controversy) to the display document of `RecentSnapshot.window`, or None for a missing
+        baseline. `damaged` is the damaged-window predicate of the recent owner over these windows;
+        for a semantic shift alert it is the one damage rule of the shift owner, `shift_damaged`.
+        Raise the not-found code of the alert owner for an unknown alert.
         """
         assessment = self._reader(kind).assessment(moment, self._assessment_id(moment.connection, kind, alert_id))
-        if kind == 'quantitative':
+        if kind in _PAIR_KINDS:
             identities = {name: window and window['window_id'] for name, window in assessment['windows'].items()}
         else:
             identities = {'window': assessment['window']['window_id']}
         windows = {name: moment.window(identity) if identity else None for name, identity in identities.items()}
-        damaged = any(window is not None and window_damaged(window, moment.policy) for window in windows.values())
+        rule = shift_damaged if kind == 'semantic_shift' else window_damaged
+        damaged = any(window is not None and rule(window, moment.policy) for window in windows.values())
         return {'assessment': assessment, 'windows': windows, 'damaged': damaged}
 
     @staticmethod
@@ -139,7 +149,7 @@ class AlertInvestigations:
             return not (assessment['current_support'] == 'available' and assessment.get('usable', True) is True)
         return any(_readable_loss(moment, window) for window in alert['windows'].values() if window is not None)
 
-    def save(self, kind: Literal['quantitative', 'semantic'], alert_id: str, actor: ActorContext, *, request_id: str,
+    def save(self, kind: AlertKind, alert_id: str, actor: ActorContext, *, request_id: str,
              include_synthetic: bool = False, connection=None) -> tuple[str, bool]:
         """Save one investigation and return `(investigation_id, new)`; a replay gives the saved ID and `False`.
 
@@ -181,7 +191,7 @@ class AlertInvestigations:
             count = connection.execute('SELECT count(*) AS n FROM monitoring_alert_investigations WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
             require(count < MAX_INVESTIGATIONS, 'alert_investigation_limit')
             windows = alert['windows']
-            window = windows['detection'] if kind == 'quantitative' else windows['window']
+            window = windows['detection'] if kind in _PAIR_KINDS else windows['window']
             dependencies = [{'window_id': w['window_id'], 'observation_ids': [o['observation_id'] for o in w['observations']]}
                             for w in windows.values() if w]
             investigation_id = str(uuid.uuid4())
@@ -195,7 +205,7 @@ class AlertInvestigations:
                 (investigation_id, self.workspace_id, request_id, digest, kind, alert_id, query['result_id'], Jsonb(dependencies), self.method_version, include_synthetic, actor.actor_id, actor.kind, datetime.now(timezone.utc)))
             return investigation_id, True
 
-    def investigate(self, kind: Literal['quantitative', 'semantic'], alert_id: str, actor: ActorContext, *, request_id: str, include_synthetic: bool = False) -> dict:
+    def investigate(self, kind: AlertKind, alert_id: str, actor: ActorContext, *, request_id: str, include_synthetic: bool = False) -> dict:
         """Pin at most 20 context members within 5,000 combined inspections.
 
         The query uses the alert's frozen detection-topic wording across existing

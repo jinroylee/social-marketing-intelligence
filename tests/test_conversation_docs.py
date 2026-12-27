@@ -38,7 +38,7 @@ def test_e30_the_s15_numbers_are_stated_with_the_installed_values():
     installed = {name.lower() for path in subprocess.run([GIT, 'ls-files', 'src/*.sql'], cwd=ROOT, capture_output=True, text=True,
                                                          check=True).stdout.split()
                  for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+([A-Za-z_][A-Za-z0-9_]*)', (ROOT / path).read_text(), re.I)}
-    assert len(installed) == 104 and f'all {len(installed)} installed tables' in model
+    assert len(installed) == 107 and f'all {len(installed)} installed tables' in model
     assert 'eight explicit CLI controls' in text('docs/architecture.md') and 'seven explicit CLI controls' not in text('docs/architecture.md')
     knowledge = text('docs/knowledge.md')
     for number in ('4,000', '120', '500', '16,384', '131,072'):

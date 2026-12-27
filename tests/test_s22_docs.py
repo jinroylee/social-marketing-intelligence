@@ -31,7 +31,7 @@ READS = {'IR1': 'GET /api/v1/monitoring/alerts/{method}/{alert_id}/investigation
 COMMANDS = {'IC1': 'POST /api/v1/monitoring/alerts/{method}/{alert_id}/investigations',
             'IC2': 'POST /api/v1/monitoring/windows/{window_id}/promotions'}
 ADDRESSES = ['GET /monitoring/windows/{id}', 'GET /monitoring/alerts/{id}', 'GET /monitoring/semantic-alerts/{id}',
-             'GET /monitoring/alert-investigations/{id}', 'GET /monitoring/promotions/{id}']
+             'GET /monitoring/semantic-shift-alerts/{id}', 'GET /monitoring/alert-investigations/{id}', 'GET /monitoring/promotions/{id}']
 RETIRED = ['POST /monitoring/windows/{id}/promote', 'POST /monitoring/alerts/{id}/investigations',
            'POST /monitoring/semantic-alerts/{id}/investigations']
 # AC16: the documents that describe M2, and the four AGENTS.md files of "Interfaces touched".
@@ -100,7 +100,7 @@ def test_e36_each_count_in_the_documents_equals_the_code():
     # 104 installed tables (S23 and S27 add three each): S22 adds no table.
     installed = {name.lower() for path in (ROOT / 'src').rglob('*.sql')
                  for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+(\w+)', path.read_text(encoding='utf-8'), re.I)}
-    assert len(installed) == 104 and 'all 104 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
+    assert len(installed) == 107 and 'all 107 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
 
 
 # --- E37 --------------------------------------------------------------------------------------
@@ -231,6 +231,19 @@ S23_DEVELOPMENT_INSERTIONS = (
      '`minimum_counterposition_posts`. The existing'),
     ('`volume`, `engagement`, `maintenance`; `engagement` needs the table `monitoring.engagement`, else `engagement_definition_unconfigured`)',
      '`volume`, `maintenance`)'))
+# The S24 insertion of the optional `semantic_shift` table in the `monitoring` row of the same document (S24-D6), in the same form.
+S24_DEVELOPMENT_INSERTIONS = (
+    ('Without `engagement`, the configuration digest does not change. Optional `semantic_shift` with exactly the four keys `minimum_resolved_posts`, '
+     '`maximum_unresolved_percent`, `minimum_change_points` and `maximum_language_difference_points` of the '
+     '[shift definition](monitoring.md#provisional-semantic-shift-with-a-baseline), each necessary; a bad key gives `invalid_semantic_shift_definition`. '
+     'Without `semantic_shift`, the configuration digest does not change. The existing',
+     'Without `engagement`, the configuration digest does not change. The existing'),)
+# The S24 paragraph of `src/smi_monitoring/semantic/AGENTS.md` (S24-D6): the file equals the S22 base without it.
+S24_SEMANTIC_AGENTS_PARAGRAPH = (
+    '\nS24 adds the sibling owner `shift/` (`SemanticShift`): the provisional semantic shift method with a comparable baseline. It calls '
+    '`window_limitations` of `method.py` and `model_refusal` and `refusal_status` of `store.py` and copies none; it uses the controversy sets '
+    '`CONTROVERSY_STATUSES` and `CONTROVERSY_REASONS`, and its two version literals are `SHIFT_METHOD_VERSION` and `SHIFT_LIVE_PAGE_VERSION` in '
+    '`codes.py`. This owner keeps its method, tables, rows and model input unchanged. Read [the shift guidance](shift/AGENTS.md).\n')
 # The two texts that S27 changes in the row `runtime.maintenance` of the same document (I1), in the same form.
 S27_DEVELOPMENT_CHANGES = (('Each of the four maintenance stages has', 'Each of the three maintenance stages has'),
                            ('up to 4 × `max_items` items', 'up to 3 × `max_items` items'))
@@ -259,12 +272,16 @@ def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
     for name in ('recent_views', 'alert_views', 'semantic_views', 'context_views'):
         assert name not in read('src/smi_review/AGENTS.md'), name
     pinned = ('docs/adr/0021-pinned-local-alert-context.md', 'docs/adr/0022-promoted-source-lifecycle-inheritance.md',
-              'src/smi_monitoring/recent/AGENTS.md', 'src/smi_monitoring/alerts/AGENTS.md', 'src/smi_monitoring/semantic/AGENTS.md')
+              'src/smi_monitoring/recent/AGENTS.md', 'src/smi_monitoring/alerts/AGENTS.md')
     assert git('diff', '--name-only', BASE, '--', *pinned) == ''
+    # S24-D6: src/smi_monitoring/semantic/AGENTS.md stays pinned. Only the one S24 paragraph may differ.
+    semantic = read('src/smi_monitoring/semantic/AGENTS.md')
+    assert semantic.count(S24_SEMANTIC_AGENTS_PARAGRAPH) == 1
+    assert semantic.replace(S24_SEMANTIC_AGENTS_PARAGRAPH, '') == git('show', f'{BASE}:src/smi_monitoring/semantic/AGENTS.md')
     # S23-D9: docs/development.md stays pinned. Only the two S23 insertions of the engagement component and the two S27 texts
     # of the maintenance row may differ.
     development = read('docs/development.md')
-    for inserted, base_text in (*S23_DEVELOPMENT_INSERTIONS, *S27_DEVELOPMENT_CHANGES):
+    for inserted, base_text in (*S24_DEVELOPMENT_INSERTIONS, *S23_DEVELOPMENT_INSERTIONS, *S27_DEVELOPMENT_CHANGES):
         assert development.count(inserted) == 1, inserted
         development = development.replace(inserted, base_text)
     assert development == git('show', f'{BASE}:docs/development.md')

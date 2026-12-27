@@ -28,6 +28,9 @@
  * captures, which the exploration with three captures cannot reach; `stale` delivers reads of a view that closed and of an earlier
  * opening; `removedClear`, `removedSelect` and `removedCommand` end F9 in fewer steps than the exploration needs.
  *
+ * S24 (AC14): the profile `semantic_shift` (`targets: PROFILES.semantic_shift`) runs the same world with the semantic shift alert `a3`
+ * in place of `a2`. `SHIFT_MUTATIONS` holds S-M6, which removes the method from the key grammar; it fails that profile.
+ *
  * `MUTATIONS` lists 55 mutations of the reducer source: one for each rule R1-R12, each of the 34 fact ends and each of the 9 offer
  * rows. Each is `{name, kind, from, to}` (`kind` is `rule`, `end` or `row`); `from` occurs one time in the source.
  */
@@ -42,10 +45,12 @@ const recordOf = id => id.replace('-8000-', '-9000-');
 export const C1 = uuid('a000', 1), C2 = uuid('a000', 2), C3 = uuid('a000', 3);
 export const W1 = `window:${uuid('b000', 1)}`, W2 = `window:${uuid('b000', 2)}`;
 export const A1 = `alert:volume:${uuid('c000', 1)}`, A2 = `alert:controversy:${uuid('c000', 2)}`;
-const TARGETS = [W1, W2, A1, A2];
-const LABEL = {[W1]: 'w1', [W2]: 'w2', [A1]: 'a1', [A2]: 'a2'};
-const SIBLING = {[W1]: W2, [W2]: W1, [A1]: A2, [A2]: A1};
-const KIND = {[W1]: 'window', [W2]: 'window', [A1]: 'alert', [A2]: 'alert'};
+/** S24 AC14: the semantic shift alert that takes the place of `a2` in the profile `semantic_shift`. */
+export const A3 = `alert:semantic_shift:${uuid('c000', 3)}`;
+/** The four targets of each profile, in the order windows then alerts. Each profile has the same world and the same values. */
+export const PROFILES = Object.freeze({default: Object.freeze([W1, W2, A1, A2]), semantic_shift: Object.freeze([W1, W2, A1, A3])});
+const LABEL = {[W1]: 'w1', [W2]: 'w2', [A1]: 'a1', [A2]: 'a2', [A3]: 'a3'};
+const KIND = {[W1]: 'window', [W2]: 'window', [A1]: 'alert', [A2]: 'alert', [A3]: 'alert'};
 const KEYS = {window: ['members', 'promotions'], alert: ['investigations']};
 const ACTIONS = {window: 'promote_captures', alert: 'investigate_alert'};
 const LAYOUT = Object.freeze({[W1]: [[C1, C2], [C3]], [W2]: [[C3]]});
@@ -233,7 +238,7 @@ const FACT_RULES = {F2: 'R2, F2 ends', F3: 'F3 ends', F4: 'R4, F4 ends', F5: 'R5
 const BLANK_STATE = {selected: [], synthetic: false, in_flight: null, uncertain: null, refusal: null, allowed: false, shown: null, removed: [], reads: {}};
 
 /** R12: each value of the state is an ID, a code, a flag or a number. */
-const ID_TEXT = /^(?:(?:window:|alert:(?:volume|controversy):)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z][a-z0-9_]{0,79})$/;
+const ID_TEXT = /^(?:(?:window:|alert:(?:volume|controversy|semantic_shift):)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z][a-z0-9_]{0,79})$/;
 function sourceFree(value) {
   if (value === null || typeof value === 'boolean' || Number.isSafeInteger(value)) return true;
   if (typeof value === 'string') return ID_TEXT.test(value);
@@ -332,10 +337,17 @@ export const MUTATIONS = Object.freeze([
   row('row 9', '[],  // row 9', "['setSynthetic'],  // row 9"),
 ]);
 
+/** S24 AC14: one mutation of the target key grammar; it fails the profile `semantic_shift`. */
+export const SHIFT_MUTATIONS = Object.freeze([
+  Object.freeze({name: 'S-M6', kind: 'method', from: '^alert:(volume|controversy|semantic_shift):', to: '^alert:(volume|controversy):'}),
+]);
+
 // The checker --------------------------------------------------------------------------------------------------------------
 
-export function checkInvestigation(module, {depth = 8, limit = 3_000_000, firstOnly = false} = {}) {
+export function checkInvestigation(module, {depth = 8, limit = 3_000_000, firstOnly = false, targets = PROFILES.default} = {}) {
   const {reduceInvestigation, initialInvestigation, offers, offerRow} = module;
+  const TARGETS = targets, [w1, w2, a1, a2] = targets;
+  const SIBLING = {[w1]: w2, [w2]: w1, [a1]: a2, [a2]: a1};
   const started = process.hrtime.bigint();
   const violations = {}, paths = {}, seen = new Set(), rules = new Set(), table = {};
   let transitions = 0;
@@ -681,10 +693,11 @@ export function checkInvestigation(module, {depth = 8, limit = 3_000_000, firstO
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const at = process.argv.indexOf('--depth');
+  const at = process.argv.indexOf('--depth'), named = process.argv.indexOf('--profile');
   const module = await import(new URL('../../src/smi_review/static/client/investigation-form.mjs', import.meta.url));
   const depth = at > 0 ? Number(process.argv[at + 1]) : 8;
-  const {violations, paths, seen, table, ...values} = checkInvestigation(module, {depth, limit: depth > 8 ? 50_000_000 : 3_000_000});
+  const targets = PROFILES[named > 0 ? process.argv[named + 1] : 'default'];
+  const {violations, paths, seen, table, ...values} = checkInvestigation(module, {depth, limit: depth > 8 ? 50_000_000 : 3_000_000, targets});
   console.log(JSON.stringify(values));
   for (const [row, {controls, states}] of Object.entries(table)) console.log(`${row}: ${controls.join(', ') || 'none'} (${states} target states)`);
   for (const text of Object.keys(violations)) console.log(`${violations[text]} x ${text}\n    ${paths[text].join(' > ')}`);

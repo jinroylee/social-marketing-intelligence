@@ -21,6 +21,9 @@ from smi_monitoring.engagement import EngagementDefinition
 from smi_monitoring.engagement import codes as engagement_codes
 from smi_monitoring.engagement.method import DEFINITION_FIELDS, invalid_field
 from smi_monitoring.semantic import ControversyThreshold
+from smi_monitoring.semantic.shift import SemanticShiftDefinition
+from smi_monitoring.semantic.shift import codes as shift_codes
+from smi_monitoring.semantic.shift.method import DEFINITION_BOUNDS
 from smi_ingestion.adapters import capabilities
 from smi_tasks import OfflineRoute
 from smi_tasks.discovery import SelectionPolicy
@@ -167,6 +170,23 @@ def _engagement(value):
     return EngagementDefinition(platform='x', **value)
 
 
+def _semantic_shift(value):
+    """Parse `[monitoring.semantic_shift]` (S24 AC1) into the shift definition; no key has a default.
+
+    The keys are exactly the four definition fields. The first field in field order that is missing,
+    is not an integer (a bool included) or is outside its bound of the owner table `DEFINITION_BOUNDS`
+    names the error; when every field is valid, the first extra key in sorted order names it.
+    """
+    if not isinstance(value, dict):
+        raise ConfigurationError('invalid_table', 'monitoring.semantic_shift')
+    bad = [name for name, (low, high) in DEFINITION_BOUNDS.items()
+           if name not in value or type(value[name]) is not int or not low <= value[name] <= high]
+    bad += sorted(set(value) - set(DEFINITION_BOUNDS))
+    if bad:
+        raise ConfigurationError(shift_codes.INVALID_SEMANTIC_SHIFT_DEFINITION, 'monitoring.semantic_shift.' + bad[0])
+    return SemanticShiftDefinition(**value)
+
+
 def _conversations(document):
     """Validate the optional `[conversations]` table (S15 AC2); every key is required and has no default."""
     section = table(document, ('enabled', 'retention_days', 'draft_retention_days', 'max_context_turns', 'max_context_bytes'), 'conversations')
@@ -243,6 +263,7 @@ class PilotConfig:
     conversations: ConversationSettings | None = None
     spending_operator: bool = False
     engagement_definition: EngagementDefinition | None = None
+    semantic_shift_definition: SemanticShiftDefinition | None = None
 
     def __repr__(self):
         return f'PilotConfig(digest={self.digest!r})'
@@ -365,13 +386,14 @@ class PilotConfig:
         if offline_route:
             offline_route = replace(offline_route, limits=replace(offline_route.limits, **supplied_limits))
             owner_validation(offline_route.validate, 'offline')
-        thresholds = table(doc.get('monitoring', {}), ('volume', 'controversy', 'engagement'), 'monitoring')
+        thresholds = table(doc.get('monitoring', {}), ('volume', 'controversy', 'engagement', 'semantic_shift'), 'monitoring')
         volume, controversy = None, None
         if 'volume' in thresholds:
             volume = owner_validation(lambda: VolumeThreshold(**table(thresholds['volume'], VolumeThreshold.__dataclass_fields__, 'monitoring.volume')), 'monitoring.volume')
         if 'controversy' in thresholds:
             controversy = owner_validation(lambda: ControversyThreshold(**table(thresholds['controversy'], ControversyThreshold.__dataclass_fields__, 'monitoring.controversy')), 'monitoring.controversy')
         engagement = _engagement(thresholds['engagement']) if 'engagement' in thresholds else None
+        semantic_shift = _semantic_shift(thresholds['semantic_shift']) if 'semantic_shift' in thresholds else None
         defaults = table(doc.get('defaults', {}), ('topic_cadence_minutes', 'topic_window_minutes', 'topic_max_records', 'topic_retention_hours', 'runtime_interval_seconds'), 'defaults')
         topic = tuple((k, integer(defaults.get('topic_' + k, default), 'defaults.topic_' + k, 1, cap)) for k, default, cap in (
             ('cadence_minutes', 60, 1440), ('window_minutes', 120, 10080), ('max_records', 50, 100), ('retention_hours', 24, 720)))
@@ -406,10 +428,14 @@ class PilotConfig:
         if engagement is not None:
             # S23 AC1 (G36): the key joins the digest only with the table, so a file without it keeps its digest.
             effective['engagement'] = asdict(engagement)
+        if semantic_shift is not None:
+            # S24 AC1: the key joins the digest only with the table, so a file without it keeps its digest.
+            effective['semantic_shift'] = asdict(semantic_shift)
         digest = hashlib.sha256(json.dumps(effective, sort_keys=True, default=str, separators=(',', ':')).encode()).hexdigest()
         return cls(digest, actor, workspace, env, schema, (base / evidence).resolve(), port, display_age, revalidation, schedule, monitoring, catalog,
                    tuple(parsed), tuple(scopes), model_route, criteria, offline_route, limits, volume, controversy, topic, interval, canonical, base,
-                   runtime=runtime, conversations=conversations, spending_operator=spending, engagement_definition=engagement)
+                   runtime=runtime, conversations=conversations, spending_operator=spending, engagement_definition=engagement,
+                   semantic_shift_definition=semantic_shift)
 
     def override(self, updates: dict[str, dict], *, database_identity=()) -> PilotConfig:
         """Apply explicit CLI fields through the same validator and refresh the effective digest."""

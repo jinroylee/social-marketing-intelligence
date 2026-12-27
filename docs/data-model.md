@@ -24,7 +24,7 @@ These modules own the physical schemas:
 
 A campaign is a marketing effort in which a brand asks creators to promote a product. In this system, a campaign is an internal planning record that a marketer (the end user) creates. A creator is a person, group or organization that publishes content on social platforms. Monitoring (market monitoring) is the continuous observation of public social media evidence about a market. Monitoring is independent of campaigns. The [glossary](../GLOSSARY.md) gives the full definitions of these terms.
 
-The diagrams cover all 104 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
+The diagrams cover all 107 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
 
 ```mermaid
 erDiagram
@@ -609,9 +609,15 @@ erDiagram
     cost_operations |o--o| monitoring_semantic_assessments : meters
     monitoring_semantic_assessments ||--|{ monitoring_semantic_requests : reopens
     monitoring_semantic_assessments ||--o| monitoring_semantic_alerts : alerts
+    monitoring_windows ||--o{ monitoring_semantic_shift_assessments : shift_detection
+    monitoring_windows |o--o{ monitoring_semantic_shift_assessments : shift_baseline
+    cost_operations |o--o| monitoring_semantic_shift_assessments : meters
+    monitoring_semantic_shift_assessments ||--|{ monitoring_semantic_shift_requests : reopens
+    monitoring_semantic_shift_assessments ||--o| monitoring_semantic_shift_alerts : alerts
     knowledge_query_results ||--o{ monitoring_alert_investigations : context
     monitoring_alerts |o..o{ monitoring_alert_investigations : logical_quantitative_alert
     monitoring_semantic_alerts |o..o{ monitoring_alert_investigations : logical_semantic_alert
+    monitoring_semantic_shift_alerts |o..o{ monitoring_alert_investigations : logical_semantic_shift_alert
     monitoring_alert_investigations {
         uuid id PK
         text workspace_id
@@ -660,6 +666,43 @@ erDiagram
         uuid id PK
         uuid assessment_id FK
         uuid notification_id
+        timestamptz created_at
+    }
+    monitoring_semantic_shift_assessments {
+        uuid id PK
+        text workspace_id
+        uuid detection_window_id FK
+        uuid baseline_window_id FK
+        text assessment_digest
+        jsonb method
+        jsonb configuration
+        uuid_array detection_input_ids
+        uuid_array baseline_input_ids
+        text input_digest
+        text status
+        text outcome
+        text reason
+        jsonb limitations
+        jsonb validation
+        jsonb judgments
+        boolean support_purged
+        uuid operation_id FK
+        jsonb usage
+        text recorded_by
+        text actor_kind
+        timestamptz recorded_at
+        timestamptz finished_at
+    }
+    monitoring_semantic_shift_requests {
+        text workspace_id PK
+        text request_id PK
+        text request_digest
+        uuid assessment_id FK
+    }
+    monitoring_semantic_shift_alerts {
+        uuid id PK
+        uuid assessment_id FK,UK
+        uuid notification_id UK
         timestamptz created_at
     }
     monitoring_source_policies {
@@ -790,6 +833,8 @@ This schema stores no copied caption, metric or numerical comparison. Current cl
 The alert owner does not read task tables or recent tables privately. Notifications go into the browser inbox through public composition. See [the quantitative contract](monitoring.md#configured-quantitative-volume-assessments) for the finite caps on history and requests.
 
 S23 note: the [engagement schema](../src/smi_monitoring/engagement/schema.sql) adds three tables and changes no installed table. `monitoring_engagement_assessments` pins the detection window, the nullable baseline window, the pair digest, the method document (the version and the eleven fields of the definition), the input digest, the outcome (`significant_change`, `no_change` or `not_assessable`), the limitations and the attribution. Uniqueness on workspace and pair digest gives one assessment for one pair and method document. `monitoring_engagement_requests` keeps one receipt for each workspace and request ID. `monitoring_engagement_alerts` has one alert and one unique notification ID for each `significant_change` assessment, in the same transaction. The tables store no metric value, text, author or native ID: a read calculates the median likes again from the current windows. See [the engagement contract](monitoring.md#matched-age-native-engagement).
+
+S24 note: the [semantic shift schema](../src/smi_monitoring/semantic/shift/schema.sql) adds three tables. `monitoring_semantic_shift_assessments` pins the detection window, the nullable baseline window, the assessment digest, the method document (the versions, the prompt digest and the four fields of the definition), the model configuration, the detection and baseline input IDs in the order of the observation UUID text, the input digest, the status, the outcome (`possible_semantic_shift`, `no_shift_signal`, `snapshot_only` or `not_assessable`), the reason, the limitations, the validation checks, the judgments, `support_purged`, the cost operation and usage, and the attribution. Uniqueness on workspace and assessment digest gives one assessment for one pair, method and model configuration. A stored judgment has exactly `observation_id`, `code`, `language`, `start` and `end`. `monitoring_semantic_shift_requests` keeps one receipt for each workspace and request ID. `monitoring_semantic_shift_alerts` has one alert and one unique notification ID for each `possible_semantic_shift` assessment, in the finalization transaction. The tables store no source text, quote, native ID, count, share or change value: a read computes the summaries and the comparison again from the stored judgments and the pinned definition. A readable loss of one input stores an empty judgment list and sets `support_purged`. S24 also changes one installed constraint: the CHECK of `monitoring_alert_investigations.alert_kind` accepts `quantitative`, `semantic` and `semantic_shift`. The migration replaces the CHECK only when it does not hold `semantic_shift`, and it changes no row. See [the semantic shift contract](monitoring.md#provisional-semantic-shift-with-a-baseline).
 
 The [semantic schema](../src/smi_monitoring/semantic/schema.sql) pins these items:
 
@@ -1053,7 +1098,7 @@ This conceptual model shows the accepted domain. These parts are implemented:
 - Bounded offline recent-X evidence.
 - Configured quantitative alerts and provisional quality-controversy alerts, with local notifications.
 
-Bounded alert context from the existing KB is also implemented. Creator associations, semantic shift and richer explanation, and actual outcomes and attribution are accepted future design. An outcome is a measured business result of a campaign, for example sales. Attribution is the method that connects such a result to a campaign or a creator.
+Bounded alert context from the existing KB is also implemented. A provisional semantic shift method with a comparable baseline is implemented (S24). Creator associations, richer explanation, and actual outcomes and attribution are accepted future design. An outcome is a measured business result of a campaign, for example sales. Attribution is the method that connects such a result to a campaign or a creator.
 
 Operational ranking, automatic shortlist persistence, bounded spending controls and recorded live schedule authority are installed, as their current contracts describe. The physical diagrams describe implemented tables. These include the task execution ownership and the independent synthetic accounting below.
 
@@ -2118,7 +2163,7 @@ Owner: [`smi_assistant.conversations`](../src/smi_assistant/conversations/schema
 | `turn_context_members` | One prior turn that the context window of a turn examined: its position, turn and ordinal, the disposition and reason, the item bytes and the answer ID that was fixed at preparation. It holds no copy of the prior question. | Turn 1 is `included` in the context of turn 2. A long older turn is `omitted` with `context_byte_limit`. |
 | `conversation_drafts` | The one unsent composer text of a thread, with its own version, the save and expiry times and the request identity of the last save. | The marketer types a note and leaves. The note is there after a server restart until the draft retention ends. |
 
-### Recent X evidence, alerts and context — 17 tables
+### Recent X evidence, alerts and context — 20 tables
 
 | Table | Purpose | Example |
 | --- | --- | --- |
@@ -2138,6 +2183,9 @@ Owner: [`smi_assistant.conversations`](../src/smi_assistant/conversations/schema
 | `monitoring_semantic_assessments` | The exact original window, all prepared input IDs and the digest, the method, model and bounds, a no-reissue claim, fixed positions and spans, and usage | A provisional signal of a possible quality controversy has no baseline and no verified controversy claim. |
 | `monitoring_semantic_requests` | An exact retry identity for actor, window and configuration | A retry cannot call the model again. |
 | `monitoring_semantic_alerts` | Atomic identities of the semantic alert and a unique local notification | A distinct semantic inbox message survives as unavailable history after the loss of any input. |
+| `monitoring_semantic_shift_assessments` | The detection and baseline windows, the input IDs and digest, the method document and definition, the model configuration, a no-reissue claim, the validation checks, fixed codes, languages and spans, and usage | A coded negative share of 25% (2/8 posts) that becomes 62.5% (5/8 posts) is a provisional signal, not verified public opinion. |
+| `monitoring_semantic_shift_requests` | An exact retry receipt for actor and assessment | A repeated MC8 request reopens its assessment and makes no second call. |
+| `monitoring_semantic_shift_alerts` | Atomic identities of the semantic shift alert and the durable local notification | The inbox shows one "Semantic shift X alert" for a crossing in either direction. |
 | `monitoring_alert_investigations` | The exact alert kind and identity, the KB query result, the original recent dependencies and a permanent marker that shows a withheld explanation | New KB publications do not replace old context. Missing context stays a gap. |
 
 The system derives current numerical comparisons and semantic quotations from permitted original support. Evidence that is denied, expired or withdrawn leaves visible unavailable history. See the [quantitative](monitoring.md#configured-quantitative-volume-assessments) and [semantic](monitoring.md#bounded-provisional-quality-controversy-assessments) monitoring contracts.

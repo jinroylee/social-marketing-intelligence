@@ -20,6 +20,7 @@ from .polling import RecentPolling
 from .alerts import QuantitativeAlerts
 from .engagement import EngagementAlerts
 from .semantic import SemanticAlerts
+from .semantic.shift import SemanticShift
 from .context import AlertInvestigations
 from .promotion import MonitoringPromotion
 from smi_ingestion.evidence import EvidenceStore
@@ -51,6 +52,7 @@ class MonitoringStore:
         QuantitativeAlerts(RecentMonitoring(self.db, self.workspace_id)).migrate()
         EngagementAlerts(RecentMonitoring(self.db, self.workspace_id)).migrate()
         SemanticAlerts(RecentMonitoring(self.db, self.workspace_id)).migrate()
+        SemanticShift(RecentMonitoring(self.db, self.workspace_id)).migrate()
         AlertInvestigations(RecentMonitoring(self.db, self.workspace_id)).migrate()
         MonitoringPromotion(RecentMonitoring(self.db, self.workspace_id), EvidenceStore(self.db, None)).migrate()
 

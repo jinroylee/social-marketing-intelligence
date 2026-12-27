@@ -51,6 +51,7 @@ Start with the [complete user and operator guide](user-guide.md). It gives the s
 - [operator scope selection and tolerant spending reads](adr/0026-operator-scope-selection-and-tolerant-spending-reads.md)
 - [P1 packet preview without browser review records](adr/0027-p1-packet-preview-without-browser-review-records.md)
 - [finite acquisition plans](adr/0028-finite-acquisition-plans.md)
+- [jointly coded semantic shift](adr/0029-jointly-coded-semantic-shift.md)
 
 For a specific decision, follow the links from the related feature contract.
 

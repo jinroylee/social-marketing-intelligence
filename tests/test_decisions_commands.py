@@ -411,7 +411,8 @@ S20_ROUTES = {('GET', '/monitoring/topics'), ('GET', '/monitoring/topics/(?P<top
               ('GET', '/monitoring/assessments/(?P<method>[^/]+)/(?P<assessment_id>[^/]+)'), ('GET', '/monitoring/snapshots'),
               ('POST', '/monitoring/topics/(?P<topic_key>[^/]+)/revisions'), ('POST', '/monitoring/topics/(?P<topic_key>[^/]+)/activation'),
               ('POST', '/monitoring/topics/(?P<topic_key>[^/]+)/pause'), ('POST', '/monitoring/topics/(?P<topic_key>[^/]+)/collections'),
-              ('POST', '/monitoring/assessments/volume'), ('POST', '/monitoring/assessments/controversy'), ('POST', '/monitoring/assessments/engagement')}
+              ('POST', '/monitoring/assessments/volume'), ('POST', '/monitoring/assessments/controversy'), ('POST', '/monitoring/assessments/engagement'),
+              ('POST', '/monitoring/assessments/semantic_shift')}
 S21_ROUTES = {('GET', '/monitoring/topics/(?P<topic_key>[^/]+)/history')}
 S22_ROUTES = {('GET', '/monitoring/alerts/(?P<method>[^/]+)/(?P<alert_id>[^/]+)/investigations'),
               ('GET', '/monitoring/alert-investigations/(?P<investigation_id>[^/]+)'), ('GET', '/monitoring/windows/(?P<window_id>[^/]+)/promotions'),

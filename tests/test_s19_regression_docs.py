@@ -25,7 +25,7 @@ ADRS = {'docs/adr/0019-source-free-quantitative-alert-history.md': 'c51f03f11235
 MONITORING_HEADINGS = ['# Independent monitoring', '## Scope and preparation', '## Revisions and policy', '## Browser workflow',
     '## Bounded offline recent X evidence', '### Topic and policy operations', '### Poll identity, source times and coverage',
     '### Reopen and lifecycle', '## Configured quantitative volume assessments', '## Bounded provisional quality-controversy assessments',
-    '## Matched-age native engagement', '## Existing-KB alert investigations', '## Selected recent evidence promotion', '## Accepted future X anomaly path',
+    '## Matched-age native engagement', '## Provisional semantic shift with a baseline', '## Existing-KB alert investigations', '## Selected recent evidence promotion', '## Accepted future X anomaly path',
     '## Interval history', '### Interval rows', '### Metrics and points', '### Registration of a series', '### Page position',
     '## Gated periodic live recent X']
 DECISION_HEADINGS = ['# Decide live X window comparability and receipt-time semantics', '## Question', '## Evidence and assets', '## Comments']
@@ -82,8 +82,8 @@ def test_r15_r19_no_cli_flag_or_path_input_selects_a_method_version():
         text = (ROOT / path).read_text()
         # The review application passes the owner constant; no input of it selects a version.
         if path == 'src/smi_review/app.py':
-            assert text.count('method_version') == 3
-            for owner in ('alerts', 'semantic', 'engagement'):
+            assert text.count('method_version') == 4
+            for owner in ('alerts', 'semantic', 'engagement', 'shift'):
                 assert text.count(f'method_version={owner}.PRODUCT_METHOD_VERSION') == 1
             text = text.replace('method_version', '')
         for token in ('method_version', 'method-version', 'live-page', 'live_page'):

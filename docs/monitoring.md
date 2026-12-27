@@ -2,9 +2,9 @@
 
 [`smi_monitoring`](../src/smi_monitoring/__init__.py) owns the human investigation scopes and the versioned, rule-based insight revisions. An insight is a finding that answers a monitoring investigation (see [Market insight](../GLOSSARY.md)). The module uses the public knowledge and evidence interfaces. It has no campaign dependency and no action that creates a campaign. A campaign is an internal planning record that a marketer (the end user who plans marketing work) creates to plan work with creators. A creator is a person, group or organization that makes social media content.
 
-Snapshot investigations and [bounded offline recent-X evidence](#bounded-offline-recent-x-evidence) are two separate implemented paths. One [configured quantitative volume assessment](#configured-quantitative-volume-assessments) now keeps supported alerts and local notifications. One [bounded provisional quality-controversy method](#bounded-provisional-quality-controversy-assessments) also keeps semantic alerts. One [matched-age native engagement method](#matched-age-native-engagement) (S23) compares the median likes of two samples at one post age and keeps engagement alerts. A quality controversy is a disagreement in public posts about the quality of a product. A [bounded existing-KB investigation](#existing-kb-alert-investigations) is installed for the volume and the controversy alert methods. The engagement method has no investigation.
+Snapshot investigations and [bounded offline recent-X evidence](#bounded-offline-recent-x-evidence) are two separate implemented paths. One [configured quantitative volume assessment](#configured-quantitative-volume-assessments) now keeps supported alerts and local notifications. One [bounded provisional quality-controversy method](#bounded-provisional-quality-controversy-assessments) also keeps semantic alerts. One [matched-age native engagement method](#matched-age-native-engagement) (S23) compares the median likes of two samples at one post age and keeps engagement alerts. A quality controversy is a disagreement in public posts about the quality of a product. A [bounded existing-KB investigation](#existing-kb-alert-investigations) is installed for the volume and the controversy alert methods. The engagement method has no investigation. One [provisional semantic shift method](#provisional-semantic-shift-with-a-baseline) (S24) codes the posts of a detection window and of a comparable baseline window, compares their coded negative shares and keeps semantic shift alerts. The existing-KB investigation is also installed for the semantic shift method.
 
-The [target anomaly flow](functional-requirements.md#c--lightweight-x-monitoring-and-anomaly-detection) also contains semantic shift and broader controversy analysis. An anomaly is an unusual change in market activity. A semantic shift is a change over time in the meaning or the sentiment (the positive or negative attitude) of posts about a topic. Semantic shift and broader controversy analysis remain future work. Snapshot preparation is independent of these paths.
+The [target anomaly flow](functional-requirements.md#c--lightweight-x-monitoring-and-anomaly-detection) also contains broader semantic and controversy analysis. An anomaly is an unusual change in market activity. A semantic shift is a change over time in the meaning or the sentiment (the positive or negative attitude) of posts about a topic. The installed semantic shift method (S24) gives a provisional coded negative share of two windows, not verified public opinion. Broader semantic and controversy analysis remain future work. Snapshot preparation is independent of these paths.
 
 ## Scope and preparation
 
@@ -256,7 +256,7 @@ The [browser contract](local-review.md#quantitative-x-assessments-and-alert-inbo
 
 [`smi_monitoring.semantic`](../src/smi_monitoring/semantic/__init__.py) owns `SemanticAlerts(recent, threshold=ControversyThreshold(...), model_route=..., model_transport=..., model_credential=..., clock=...)`. `migrate()` installs the recent evidence tables, the shared cost tables and its own assessment, request and alert tables. `MonitoringStore.migrate()` composes these additive migrations. This owner uses the public recent-policy port and the shared Responses and accounting ports. It has no task, acquisition, campaign, KB-explanation or external-research interface. The quantitative volume method stays independent.
 
-`detect(window_id, human_operator, request_id=...)` assesses one exact original window. It uses the method `possible_quality_controversy` / `bounded-quality-controversy-v1` and the output schema `exact-post-quality-position-v1`. There is **no baseline**. The saved comparison context always records `baseline_window_id=null`, `change_status=not_assessed` and the limitation `no_baseline_no_change_claim`. A result is not a claim of an emerging controversy or of a semantic shift. The configured topic is a literal retrieval scope, not a verified product identity or a shared disputed proposition.
+`detect(window_id, human_operator, request_id=...)` assesses one exact original window. It uses the method `possible_quality_controversy` / `bounded-quality-controversy-v1` and the output schema `exact-post-quality-position-v1`. The controversy method has **no baseline**. The saved comparison context always records `baseline_window_id=null`, `change_status=not_assessed` and the limitation `no_baseline_no_change_claim`. A controversy result is not a claim of an emerging controversy or of a semantic shift. The separate [semantic shift method](#provisional-semantic-shift-with-a-baseline) compares a detection window with a baseline window. The configured topic is a literal retrieval scope, not a verified product identity or a shared disputed proposition.
 
 The method supplies every retained text from that window, with these values:
 
@@ -438,11 +438,136 @@ The tables store no metric value, text, author or native ID. They store the wind
 
 Only `significant_change` adds one alert row and one notification ID, in the same transaction as the assessment. `notifications(actor)` gives the newest 100 notifications with `kind` `engagement` and the link `/monitoring/engagement-assessments/<assessment_id>`. The message is one of four fixed English sentences: the support-lost sentence, the synthetic v1 sentence, the synthetic sentence and the live young-age sentence. The inbox lists these notifications after the volume and the semantic notifications, with the label "X engagement alert".
 
-The M1 workspace serves the history (MR7 with `method=engagement`), one assessment (MR8) and the command MC7; see the [browser contract](local-review.md#monitoring-workspace-and-the-m1-screen). The engagement view has no alert investigation: M2 keeps the volume and the controversy methods. The interval history shows the series `matched_age_likes` of this owner (see [Metrics and points](#metrics-and-points)). The runtime component `engagement` assesses the collected pairs; see [Gated periodic live recent X](#gated-periodic-live-recent-x). [ADR 0019](adr/0019-source-free-quantitative-alert-history.md) records the source-free storage of this method.
+The M1 workspace serves the history (MR7 with `method=engagement`), one assessment (MR8) and the command MC7; see the [browser contract](local-review.md#monitoring-workspace-and-the-m1-screen). The engagement view has no alert investigation: M2 keeps the volume, the controversy and the semantic shift methods. The interval history shows the series `matched_age_likes` of this owner (see [Metrics and points](#metrics-and-points)). The runtime component `engagement` assesses the collected pairs; see [Gated periodic live recent X](#gated-periodic-live-recent-x). [ADR 0019](adr/0019-source-free-quantitative-alert-history.md) records the source-free storage of this method.
+
+## Provisional semantic shift with a baseline
+
+[`smi_monitoring.semantic.shift`](../src/smi_monitoring/semantic/shift/__init__.py) owns `SemanticShift(recent, definition=..., model_route=..., model_transport=..., model_credential=..., clock=..., method_version=...)` (S24). The method `coded_negative_share_shift` codes the posts of a detection window and of a comparable baseline window in one model call. Then a deterministic comparison gives the coded negative share of each window and the change in percentage points. The coded negative share is the percent of `negative` posts among the resolved posts of one window. The controversy method stays as it is and has no baseline. The shift method is a separate method with its own versions, tables and alerts. Its `migrate()` adds three tables: `monitoring_semantic_shift_assessments`, `monitoring_semantic_shift_requests` and `monitoring_semantic_shift_alerts`. `MonitoringStore.migrate()` and `AlertInvestigations.migrate()` also install them. No module of the package reads the system time: the clock is the public clock of the recent owner.
+
+**Semantic shift definition.**
+
+The table `[monitoring.semantic_shift]` of the [configuration file](development.md#toml-version-1) gives the `SemanticShiftDefinition`. Each key is necessary, and no key has a default:
+
+| Key | Accepted values |
+| --- | --- |
+| `minimum_resolved_posts` | An integer from 1 to 20 |
+| `maximum_unresolved_percent` | An integer from 0 to 100: the largest percent of ambiguous and unresolved posts together among the coded posts of one window |
+| `minimum_change_points` | An integer from 1 to 100 |
+| `maximum_language_difference_points` | An integer from 0 to 100 |
+
+A key accepts only an integer, and a boolean is not an integer. A missing key, an extra key, a wrong type or a value outside its bound stops the load with `invalid_semantic_shift_definition` and the name of the first bad key. A value that is not a table gives `invalid_table`. Without the table, the owner is unconfigured: MC8 gives `semantic_shift_definition_unconfigured`, and the configuration digest does not change. These are signal parameters that the operator selects. They are not calibrated probabilities. This example loads as written:
+
+```toml
+version = 1
+
+[monitoring.semantic_shift]
+minimum_resolved_posts = 5
+maximum_unresolved_percent = 25
+minimum_change_points = 20
+maximum_language_difference_points = 10
+```
+
+The local runtime has no shift component. A runtime tick, a read, an inbox page and the application start make no model call. Only the human monitoring operator starts an assessment, and the cost operation has this human as its actor. Each other actor, an automation included, gets `monitoring_operator_required`.
+
+**Codes, languages and model input.**
+
+The vocabulary `post-attitude-codes-v1` has five codes for the attitude that a post expresses to the literal topic:
+
+- `negative`: an unfavorable attitude.
+- `positive`: a favorable attitude.
+- `neutral`: a statement about the topic with no attitude.
+- `ambiguous`: more than one attitude, or two readings.
+- `unresolved`: the text gives no basis for a code.
+
+The resolved codes are `negative`, `positive` and `neutral`. The model also gives one language for each capture from the closed set `ko`, `ja`, `en`, `other` and `undetermined`. Each language is a provisional label from the model.
+
+Native post identity is the exact `native_id` text. Thus `0000123` and `123` are two posts. The captures of one post in one window have the same `group`: the smallest observation UUID text of these captures. A post counts one time.
+
+One assessment makes at most one model call. The call codes both windows together, or only the detection window when there is no baseline. The model input is `{"topic": ..., "observations": [{"observation_id", "group", "text"}, ...]}`, in the order of the observation UUID text. It holds no window ID, window role, source time, native ID, source reference, metric or baseline value. Thus the model does not know which post belongs to which window. The request is a strict tool-free JSON schema request with the schema name `post_attitude_codes`. The instructions ask for the shortest exact quote that is sufficient for the code. Source text and topic are untrusted data. Each window accepts at most 20 captures. The JSON text of the model input is at most 131,072 UTF-8 bytes: a larger input gives the status `blocked` with `semantic_context_bound_exceeded` and no operation.
+
+**Independent validator.**
+
+`validator.validate_coding(output, inputs)` (version `shift-output-validator-v1`) is a separate pure function. It imports no request builder, store or transport. It always runs, and no other code path stores a judgment. A judgment has exactly `observation_id`, `code`, `language`, `start`, `end` and `quote`. `negative`, `positive` and `ambiguous` need a span of 1–300 Unicode code points, and `quote` must be equal to `text[start:end]`. `neutral` and `unresolved` need null `start`, `end` and `quote`. The validator makes four checks in this order, and the first failing check stops it:
+
+- `bounds` (`coding_output_bounds_invalid`): the exact keys and types of the schema, the closed sets, and at most 40 judgments.
+- `membership` (`coding_member_unknown`): each `observation_id` is exactly the text of one input ID, and occurs one time.
+- `coverage` (`coding_member_missing`, `coding_post_conflict`): each input has a judgment, and the captures of one group have one code and one language.
+- `spans` (`coding_span_invalid`): the span agrees with the code, and the quote is the exact text at its offsets, with no normalization.
+
+The owner adds the check `baseline`: `passed` for a pair with no limitation before the call, `failed` for a pair with one, and `not_run` with no baseline. Each check is `passed`, `failed` or `not_run`. A decoding error or an exception in the validator gives the status `invalid` with `model_output_invalid_or_unsupported`, and the usage stays. The owner does not store the quote. A passed validation says that the output is complete and that its quotations are exact. It does not say that a code is true or useful.
+
+**Limitations before the call.**
+
+With one or more of these limitations, except `baseline_missing` alone, the assessment saves the status and outcome `not_assessable` with the sorted limitations. It makes no model call and has no cost operation.
+
+- `baseline_missing`: there is no baseline window. With this limitation alone, the method codes only the detection window and gives a snapshot.
+- The pair rule of the volume method: `native_publication_incomparable`, `topic_incomparable`, `windows_incomparable` and each `<field>_incomparable` and `<field>_unrecorded` code. The method calls `comparability` of `smi_monitoring.alerts.store`. This function compares strings exactly, with no case folding and no Unicode normalization.
+- `source_support_unavailable`, `collection_incomplete`, `no_recent_text` and `model_input_capture_limit_exceeded` (more than 20 captures in a window): the window rule of the controversy method. The two owners call one shared function.
+- `collection_saturated`: under `coded-negative-share-shift-live-page-v1`, a `saturated_sample` window, detection or baseline.
+
+**Change rule, language rule and outcomes.**
+
+After a passed validation the status is `succeeded`. The summary of one coded window counts posts: `negative`, `positive`, `neutral`, `ambiguous`, `unresolved`, `resolved` (negative, positive and neutral), `coded` (all posts), `negative_share` and the count of each language. `negative_share` is 100 × negative / resolved, or null when no post is resolved. These result limitations apply:
+
+- `coded_sample_below_minimum`: a coded window has fewer resolved posts than `minimum_resolved_posts`.
+- `coding_unresolved_limit_exceeded`: the ambiguous and unresolved posts together are more than `maximum_unresolved_percent` percent of the coded posts of a window.
+- `language_mix_incomparable`: the pair does not obey the language rule.
+
+The change rule: let n and r be the negative and resolved counts of the baseline (B) and of the detection window (W), and X = n_W × r_B − n_B × r_W. The change crosses when 100 × |X| ≥ `minimum_change_points` × r_B × r_W. The direction is `increase` (X > 0), `decrease` (X < 0) or `none` (X = 0). `change_points` is 100 × X / (r_B × r_W). The decisions use integers. A share and a change are exact fractions, rounded to two decimals: a JSON integer when the rounded value is whole, else a JSON float. For example, a baseline with 2 negative posts of 8 resolved posts (25%) and a detection window with 5 of 8 (62.5%) give the change 37.5 and `increase`.
+
+The language rule: let c be the coded counts and l the count of one language. The language mix is comparable when 100 × |l_W × c_B − l_B × c_W| ≤ `maximum_language_difference_points` × c_B × c_W for each of the five languages. `undetermined` counts as its own language.
+
+With no baseline the outcome is `snapshot_only`, also with a result limitation. With a pair and a result limitation the outcome is `not_assessable`. Else the outcome is `possible_semantic_shift` when the change crosses, in either direction, or `no_shift_signal`. A crossing is a configured threshold signal in a sample. It is not a statistical test. Each assessment also stores the method limitations `provisional_automated_interpretation`, `semantic_entailment_not_verified`, `not_complete_market_coverage`, `source_claims_not_independent_verification` and `language_and_usefulness_not_human_validated`.
+
+**Statuses, fixture transport and route sizing.**
+
+The statuses are the nine statuses of the controversy method. A model that is not ready refuses before the claim, in this order, and writes no row: `model_route_unavailable`, `model_credential_unavailable`, `model_transport_classification_mismatch`, `model_live_disabled`. The same request can run after the configuration. The claim commits before the call, and no database transaction spans the call. After the claim, these statuses can occur:
+
+- `blocked`: `model_request_bound_exceeded`, a refusal of the cost owner, or `semantic_support_changed_before_dispatch`. There is no model call.
+- `transport_uncertain`: `model_transport_outcome_unknown`. The liability stays.
+- `meter_failure`: the code of the cost owner. The liability stays.
+- `incomplete`: `model_response_incomplete`.
+- `invalid`: `model_output_invalid_or_unsupported`.
+- `stale`: `semantic_input_support_changed`.
+- `in_progress`: the process stopped after the claim.
+
+No status gives a second call. Each later request for the same pair, method and configuration gives `duplicate` with the saved assessment.
+
+The fixture transport has two cases (S24-D1):
+
+- An owner that has a model route and the transport `FixtureResponsesTransport` is ready. MR2 offers `assess_semantic_shift`, and each submit ends `transport_uncertain` with held liability. The controversy method does the same with this composition.
+- The composed simulated pilot gives no model route to the two semantic methods (`semantic_model_enabled` is false). There MR2 offers neither action, and MC8 gives 503 `model_route_unavailable` and writes no row.
+
+Route sizing: for a pair of 40 captures, the minimum route output bound is `max_output_tokens` 4,000 and `max_response_bytes` 200,000. The token value is an estimate of 100 tokens for each judgment with a short quote, not a measurement. Each valid answer in compact JSON fits in 200,000 bytes. A larger answer ends `meter_failure` (more bytes than `max_response_bytes`) or `incomplete` (more tokens than `max_output_tokens`). See [the cost contract](costs.md).
+
+**Semantic shift method versions.**
+
+Two versions are installed:
+
+- `coded-negative-share-shift-v1` accepts only a window with the collection status `complete`.
+- `coded-negative-share-shift-live-page-v1` keeps the v1 rule for offline windows. It accepts a live window that `live_page_sample` classifies as `complete_sample`. A `saturated_sample` window, detection or baseline, gives `collection_saturated`, and an `incomplete` live window gives `collection_incomplete`.
+
+The review application passes the constant `PRODUCT_METHOD_VERSION` (`coded-negative-share-shift-live-page-v1`). An omitted `method_version` gives `coded-negative-share-shift-v1`. Any other value, `None` included, raises `unsupported_semantic_shift_method_version` before any database use. No configuration key, environment variable, CLI flag, HTTP parameter or form field supplies the version. The receipt-time rules of W02 do not apply to this method because it uses no metric.
+
+**Storage, loss and damage.**
+
+The tables store no source text, quote, native ID, count, share or change value. A stored judgment has exactly `observation_id`, `code`, `language`, `start` and `end`. The input ID lists and the judgments are in the order of the observation UUID text, so the order of the model output has no effect. Each read computes the summaries and the comparison again from the stored judgments and the pinned definition.
+
+`assess(detection_window_id, baseline_window_id, actor, request_id=...)` and `assess_with_disposition(...)` check the actor, the definition, the arguments, the workspace lock, the two windows, the saved request, the saved assessment digest, the model readiness, the assessment limit and damage, in that order. Then they insert the claim, check the request limit and insert the request. A refusal writes no row. A saved request ID with other inputs gives `semantic_request_conflict`. Each workspace keeps at most 5,000 shift assessments and 20,000 shift request receipts.
+
+The loss rule: each input of both windows governs every saved judgment. When a read finds a readable loss of one input, it permanently stores an empty judgment list and `support_purged` true. A readable loss is a withdrawn, expired or denied input of a window that is not damaged, or a changed input digest. The result then has `usable` false, `current_support` `unavailable`, no judgment, no coding and the limitation `semantic_input_support_unavailable`. A later permission or a new capture does not restore the judgments. The source-free lineage stays: the IDs, status, outcome, method, digests, times, operation and usage.
+
+Damage is not loss. A window is damaged when `window_damaged` of the recent owner is true, when `configuration.query` is not a string, or when `acquisition.synthetic` is not a boolean. A damaged window gives `usable` false and purges nothing, and a new assessment of it raises `StateUnreadable`. A stored judgment list that does not fit its inputs gives the unreadable marker, no coding and a withheld comparison.
+
+**Semantic shift alerts, reads and history.**
+
+Only `possible_semantic_shift` adds one alert row and one notification ID, in the transaction that finalizes the assessment. This commit holds the workspace policy lock of the recent owner. `notifications(actor)` gives the newest 100 notifications with `kind` `semantic_shift`, the `direction` and the link `/monitoring/semantic-shift-alerts/<alert_id>`. The message is one of four fixed English sentences: the support-lost sentence, the unreadable sentence, the synthetic sample sentence and the supplied sample sentence. For example: `Synthetic sample: provisional coded negative share increased from 25% (2/8 posts) to 62.5% (5/8 posts). Not verified public opinion. Market coverage is unknown.` The inbox lists these notifications after the engagement notifications, with the label "Semantic shift X alert".
+
+The M1 workspace serves the history (MR7 with `method=semantic_shift`), one assessment (MR8) and the command MC8; see the [browser contract](local-review.md#monitoring-workspace-and-the-m1-screen). The M2 alert view `/monitoring/semantic-shift-alerts/{id}` gives the [existing-KB investigation](#existing-kb-alert-investigations) of a shift alert. When a definition is configured, the interval history shows the series `coded_negative_share` of this owner (see [Metrics and points](#metrics-and-points)). The codes and the languages are provisional model output. A human did not verify them, and they are not public opinion. [ADR 0029](adr/0029-jointly-coded-semantic-shift.md) records the design.
 
 ## Existing-KB alert investigations
 
-[`smi_monitoring.context`](../src/smi_monitoring/context/__init__.py) owns `AlertInvestigations(recent)`. `migrate()` additively installs the recent, alert, semantic and current-knowledge prerequisites, and its source-free manifest. `MonitoringStore.migrate()` also composes it. `investigate(kind, alert_id, actor, request_id=..., include_synthetic=False)` accepts `kind="quantitative"` or `"semantic"` and an exact retained alert. It requires current usable recent support and needs no enrichment approval. `read(investigation_id, actor, include_synthetic=False)` reopens the exact saved context after a restart, without a route, model or detection threshold.
+[`smi_monitoring.context`](../src/smi_monitoring/context/__init__.py) owns `AlertInvestigations(recent)`. `migrate()` additively installs the recent, alert, semantic and current-knowledge prerequisites, and its source-free manifest. `MonitoringStore.migrate()` also composes it. `investigate(kind, alert_id, actor, request_id=..., include_synthetic=False)` accepts `kind="quantitative"`, `"semantic"` or `"semantic_shift"` (S24) and an exact retained alert. It requires current usable recent support and needs no enrichment approval. `read(investigation_id, actor, include_synthetic=False)` reopens the exact saved context after a restart, without a route, model or detection threshold.
 
 Method `literal-alert-context-v1` takes the topic query of the original detection window of the alert. It uses this query as one case-insensitive literal query across the existing KB platforms. The query selects at most **20 selected support bundles**, within the default limit of the query owner of **5,000 combined metadata and candidate inspections**. Ranking is local to the inspected committed-frontier window. The record keeps the actual work, the truncation and the continuation coverage. The investigation does not automatically continue to more windows.
 
@@ -462,9 +587,9 @@ Exact workspace and request retries keep the original actor, alert, method and s
 
 The interface and the browser separate `recent_evidence`, `knowledge_context` and `explanation`. The deterministic explanation states the saved alert outcome, the number of context bundles with a literal match and a fixed contextual caveat. It makes no additional source claim. An empty selection records `existing_kb_context_missing` and an unresolved gap, with no external fallback and no invented facts.
 
-Literal co-occurrence (two terms in the same content) does not establish causation, entity equivalence, semantic relevance, independently verified controversy or a reason for a change in market activity. The semantic method keeps its provisional, no-baseline meaning. Human language quality and marketer usefulness remain unverified.
+Literal co-occurrence (two terms in the same content) does not establish causation, entity equivalence, semantic relevance, independently verified controversy or a reason for a change in market activity. The controversy method keeps its provisional, no-baseline meaning, and the semantic shift method keeps its provisional coded meaning. Human language quality and marketer usefulness remain unverified.
 
-Both alert readers accept `read_alert(..., connection=...)`. The context owner composes these readers and the public query search, read and status operations on the same PostgreSQL connection. Each owner keeps its own SQL. New investigation operations get their locks in this order:
+The alert readers of the volume, controversy and semantic shift methods accept `read_alert(..., connection=...)`. The context owner composes these readers and the public query search, read and status operations on the same PostgreSQL connection. Each owner keeps its own SQL. New investigation operations get their locks in this order:
 
 1. the public knowledge publication frontier
 2. the alert and recent policy
@@ -514,13 +639,13 @@ Cleanup remains synchronous on the owning public operations, without a backgroun
 
 ## Accepted future X anomaly path
 
-Semantic shift, broader semantic methods and free-form causal explanation remain unimplemented. Gated periodic recent-X acquisition software is installed, as the section below describes. Actual live readiness remains unverified. The installed quantitative and provisional semantic detection does not require full KB modeling of every recent post first. [ADR 0004](adr/0004-lightweight-monitoring-evidence.md) records the separate evidence lifecycle.
+The provisional [semantic shift method](#provisional-semantic-shift-with-a-baseline) (S24) is installed. Broader semantic methods and free-form causal explanation remain unimplemented. Gated periodic recent-X acquisition software is installed, as the section below describes. Actual live readiness remains unverified. The installed quantitative and provisional semantic detection does not require full KB modeling of every recent post first. [ADR 0004](adr/0004-lightweight-monitoring-evidence.md) records the separate evidence lifecycle.
 
 The installed anomaly investigation uses only existing KB context, as the sections above describe. Any future richer explanation must keep the same source-policy and dependency limits. Selected promotion uses normal ingestion and publication with lineage, and unselected evidence stays in the recent path. The installed topic, window and timeline path grants none of those future actions.
 
 ## Interval history
 
-`MonitoringHistory` in [`smi_monitoring.history`](../src/smi_monitoring/history/__init__.py) reads one topic as a list of intervals with one metric. An interval is the time that one collection covers. `MonitoringHistory.read(topic_key, actor, metric_key=..., from_time=..., to_time=..., cursor=..., limit=...)` returns one page, newest interval first, and the validity of the recent owner. The review application serves it as [MR10](local-review.md#monitoring-interval-history-mr10). The history owner holds no SQL and stores nothing. It calls the recent, polling, volume and controversy owners, and the review application registers the series `matched_age_likes` of the engagement owner. Each read uses one moment of the recent owner: one clock value and one workspace lock. A read makes no source request and no model call.
+`MonitoringHistory` in [`smi_monitoring.history`](../src/smi_monitoring/history/__init__.py) reads one topic as a list of intervals with one metric. An interval is the time that one collection covers. `MonitoringHistory.read(topic_key, actor, metric_key=..., from_time=..., to_time=..., cursor=..., limit=...)` returns one page, newest interval first, and the validity of the recent owner. The review application serves it as [MR10](local-review.md#monitoring-interval-history-mr10). The history owner holds no SQL and stores nothing. It calls the recent, polling, volume and controversy owners, and the review application registers the series `matched_age_likes` of the engagement owner and the series `coded_negative_share` of the semantic shift owner. Each read uses one moment of the recent owner: one clock value and one workspace lock. A read makes no source request and no model call.
 
 A value needs captures that are retained and that the source policy permits now. A withdrawal, an expiry or a revoked permission removes the value at the next read, and the interval stays with its reason. A chart is not a census of the market. It shows the bounded samples that the system collected, and the market coverage stays unknown.
 
@@ -556,9 +681,11 @@ The column `disabled_at` keeps the time at which an activation stops. A stop bef
 | Posts (`posts`) | The number of distinct X posts in the captures of one window. The denominator is the number of captures | `window-distinct-posts-v1` | `posts` |
 | Controversy inputs (`controversy_inputs`) | The number of distinct posts that the model read for the newest usable [controversy assessment](#bounded-provisional-quality-controversy-assessments) of the window. It is an input and not a finding of controversy | `controversy-input-posts-v1` | `posts` |
 | Matched-age likes (`matched_age_likes`) | The median likes of the sample of one window at the configured post age, from the [engagement method](#matched-age-native-engagement). Installed when `[monitoring.engagement]` is configured | `matched-age-engagement-live-page-v1` | `likes` |
-| Coded negative share (`coded_negative_share`) | Declared. No method is installed for `coded_negative_share` | None | `percent` |
+| Coded negative share (`coded_negative_share`) | The provisional coded negative share of the detection window of the newest usable [semantic shift assessment](#provisional-semantic-shift-with-a-baseline): 100 × negative / resolved posts. Installed when `[monitoring.semantic_shift]` is configured | `coded-negative-share-shift-live-page-v1` | `percent` |
 
-A metric with no method has the state `unavailable` and the reason `method_not_installed`, and its points are null. This applies to `coded_negative_share`, and to `matched_age_likes` when the engagement owner is unconfigured.
+A metric with no method has the state `unavailable` and the reason `method_not_installed`, and its points are null. This applies to `matched_age_likes` when the engagement owner is unconfigured, and to `coded_negative_share` when the semantic shift owner has no definition.
+
+A point of `coded_negative_share` comes from the newest usable assessment of the window as detection window whose method version and pinned definition equal those of the owner. When a newer assessment of the window lost its support, that newer one gives the point. A usable point with no `coded_sample_below_minimum` and no `coding_unresolved_limit_exceeded` of its detection window has the detection `negative_share` as `value`, the negative posts as `numerator`, the resolved posts as `denominator`, the bound `exact` and the detection input IDs as `support_ids`. Each other point is null with `not_assessed`, `support_unavailable` or `assessment_not_usable`. A model route that is None does not remove the series: its points read the stored rows.
 
 A point of `matched_age_likes` has the median as `value`, the unit `likes`, the bound `exact`, the sample count as `denominator` and the median age of the sample as `measurement_age_seconds`. A window with damage gives `window_unreadable`. A window with a window limitation of the engagement method gives `assessment_not_usable`. `assessment_id` and `comparison` name the newest assessment of the window as detection whose pinned definition equals the configured definition. A point of a live window under `matched-age-engagement-live-page-v1` is a young-age value: the age is an upper bound.
 
@@ -621,7 +748,7 @@ The route rejects responses after the deadline, and the uncertainty keeps the on
 
 The `meta.next_token` of the provider shows that more uncollected pages exist. It gives no authority to fetch them. The module keeps the original publication time, and the original capture and metric measurement times remain unknown. The stable response-attempt identity separates different actual retrievals. It does not use the local retrieval time as a source timestamp or as proof of freshness. Metrics map only likes, reposts and replies, with their source definitions, and unsupported views remain missing.
 
-Every live page has partial or unknown market coverage. Local literal query and half-open publication-window eligibility still apply. This route adds no anomaly method. The live-page method versions in [the volume section](#configured-quantitative-volume-assessments) and [the controversy section](#bounded-provisional-quality-controversy-assessments) assess live pages. Decision W02 is accepted. The review application and the local runtime construct the volume and controversy owners with `distinct-post-volume-live-page-v1` and `bounded-quality-controversy-live-page-v1`. Assessments that already exist keep their pinned method version and outcome. Window reads show the saturation and the receipt-time upper bound of each live page ([Reopen and lifecycle](#reopen-and-lifecycle)).
+Every live page has partial or unknown market coverage. Local literal query and half-open publication-window eligibility still apply. This route adds no anomaly method. The live-page method versions in [the volume section](#configured-quantitative-volume-assessments) and [the controversy section](#bounded-provisional-quality-controversy-assessments) assess live pages. Decision W02 is accepted. The review application and the local runtime construct the volume and controversy owners with `distinct-post-volume-live-page-v1` and `bounded-quality-controversy-live-page-v1`. Assessments that already exist keep their pinned method version and outcome. The review application constructs the semantic shift owner with `coded-negative-share-shift-live-page-v1`; the receipt-time rules of W02 do not apply to it because it uses no metric. Window reads show the saturation and the receipt-time upper bound of each live page ([Reopen and lifecycle](#reopen-and-lifecycle)).
 
 Each HTTP attempt reserves ten declared post units through the persisted `x-recent-search` cost binding. The operator must supply these values:
 
@@ -651,7 +778,7 @@ Source request admission also locks one route cooldown that is shared across **a
 
 Valid, bounded remaining/reset metadata from the provider can make the delay longer. A 429 causes a delay of at least 15 minutes, and optionally a longer delay for a bounded Retry-After or reset value. The cooldown cannot coordinate other installations, schemas or databases, or external use of a shared app credential. Thus the actual remaining app quota can be lower. Such errors stay uncertain and never grant a retry of the same attempt.
 
-Retained semantic alerts support the separate [operational quality packet](evaluation.md#operational-result-review-packets) journey through their public transactional reader that already exists. This journey keeps all original inputs, including unresolved positions, within the current policy and retention checks. Review adds no authority for detection, research, acquisition or verified controversy.
+Retained controversy alerts (`kind=semantic`) support the separate [operational quality packet](evaluation.md#operational-result-review-packets) journey through their public transactional reader that already exists. This journey keeps all original inputs, including unresolved positions, within the current policy and retention checks. Review adds no authority for detection, research, acquisition or verified controversy. A semantic shift alert has no operational review packet.
 
 **Continuous runtime polling and volume.** The `polling` component of `smi-runtime` calls `RecentPolling.run_due` with the runtime automation, at most `runtime.tick.max_polls` times in each tick and never after `runtime.tick.max_seconds`. The composition adds the runtime automation to the `workers` of that polling owner, beside the existing worker. The runtime collects recent X windows only through `run_due`. When a live gate is absent, `run_due` returns `waiting` with the installed gate reason, for example `live_x_disabled`, and collects nothing. A simulated `x_recent` route therefore gives no runtime window. Activation, deactivation, topic edits and policies stay with the human operator. A deactivated topic gets no new poll occurrence. A dispatched or uncertain occurrence never gets another request.
 

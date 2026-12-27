@@ -27,8 +27,9 @@ import {MONITORING_DISPLAY as M, monitoringDisplayAt} from './monitoring-display
 import {ERROR} from './registry.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const ALERT_KINDS = Object.freeze({alerts: 'volume', 'semantic-alerts': 'controversy'});
-const ALERT_PATHS = Object.freeze({volume: 'alerts', controversy: 'semantic-alerts'});
+// S24: the alert view of a semantic shift alert has its own address segment.
+const ALERT_KINDS = Object.freeze({alerts: 'volume', 'semantic-alerts': 'controversy', 'semantic-shift-alerts': 'semantic_shift'});
+const ALERT_PATHS = Object.freeze({volume: 'alerts', controversy: 'semantic-alerts', semantic_shift: 'semantic-shift-alerts'});
 export const INVESTIGATION_VIEWS = Object.freeze(['window', 'alert', 'investigation', 'promotion']);
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const items = value => (Array.isArray(value) ? value : []);

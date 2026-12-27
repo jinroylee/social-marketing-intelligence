@@ -48,11 +48,21 @@ const MUTATIONS = [
   ['E-M3', "'assessEngagement', 'assessControversy'].filter(allowed);", "'assessEngagement', 'assessControversy'].filter(name => name === 'assessEngagement' || allowed(name));"],
   ['E-M4', '  assessEngagement: pair(\'engagement_detection_window_id\', \'engagement_baseline_window_id\'),',
     "  assessEngagement: inputs => (inputs.engagement_detection_window_id === '' ? null : {detection_window_id: inputs.engagement_detection_window_id}),"],
-  ['E-M5', "for (const kind of ['collect', 'assessVolume', 'assessEngagement', 'assessControversy'])", "for (const kind of ['collect', 'assessVolume', 'assessControversy'])"]];
+  ['E-M5', "'assessSemanticShift', 'assessVolume', 'assessEngagement', 'assessControversy']) {", "'assessSemanticShift', 'assessVolume', 'assessControversy']) {"],
+  // S24 AC14: one mutation for each new reducer site of `assessSemanticShift`.
+  ['S-M1', "'collect', 'assessSemanticShift', 'assessVolume', 'assessEngagement', 'assessControversy']);\n/** AC14",
+    "'collect', 'assessVolume', 'assessEngagement', 'assessControversy']);\n/** AC14"],
+  ['S-M2', "assessSemanticShift: 'assess_semantic_shift'", "assessSemanticShift: 'assess_controversy'"],
+  ['S-M3', "['pause', 'collect', 'assessSemanticShift', 'assessVolume', 'assessEngagement', 'assessControversy'].filter(allowed);",
+    "['pause', 'collect', 'assessSemanticShift', 'assessVolume', 'assessEngagement', 'assessControversy'].filter(name => name === 'assessSemanticShift' || allowed(name));"],
+  ['S-M4', "  assessSemanticShift: pair('shift_detection_window_id', 'shift_baseline_window_id'),",
+    "  assessSemanticShift: inputs => (inputs.shift_detection_window_id === '' ? null : {detection_window_id: inputs.shift_detection_window_id}),"],
+  ['S-M5', "for (const kind of ['collect', 'assessSemanticShift',", "for (const kind of ['collect',"]];
 
 test('AC15: each mutation of a rule or of an end event fails the checker', async () => {
   assert.deepEqual(MUTATIONS.map(([name]) => name), [...Array.from({length: 13}, (_, i) => 'R' + (i + 1)),
-    'R1 loadCurrent', 'R1 keepMine', 'R1 checkSaved', 'R1 openExisting', 'R14', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'E-M1', 'E-M2', 'E-M3', 'E-M4', 'E-M5']);
+    'R1 loadCurrent', 'R1 keepMine', 'R1 checkSaved', 'R1 openExisting', 'R14', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'E-M1', 'E-M2', 'E-M3', 'E-M4', 'E-M5',
+    'S-M1', 'S-M2', 'S-M3', 'S-M4', 'S-M5']);
   for (const [name, from, to] of MUTATIONS) {
     assert.equal(SOURCE.split(from).length, 2, `${name}: the text to change occurs one time`);
     const mutated = await import('data:text/javascript;base64,' + Buffer.from(SOURCE.replace(from, to)).toString('base64'));

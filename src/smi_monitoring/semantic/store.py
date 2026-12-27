@@ -75,22 +75,13 @@ class SemanticAlerts:
         window = recorded_window(self._window(connection, window_id))
         return _supported(window) and fingerprint(context(window)) == digest
 
-    def _model_refusals(self):
-        """Yield each reason why the composed model cannot run, in the order that a call checks them."""
-        if self.model_route is None or self.model_transport is None:
-            yield codes.MODEL_ROUTE_UNAVAILABLE
-        if not isinstance(self.model_credential, str) or not self.model_credential.strip():
-            yield codes.MODEL_CREDENTIAL_UNAVAILABLE
-        if self.model_route is not None and self.model_transport is not None:
-            if getattr(self.model_transport, 'execution_mode', 'simulated') != self.model_route.execution_mode:
-                yield codes.MODEL_TRANSPORT_CLASSIFICATION_MISMATCH
-            if self.model_route.execution_mode == 'provider' and getattr(self.model_transport, 'enabled', False) is not True:
-                yield codes.MODEL_LIVE_DISABLED
+    def _model_refusal(self):
+        return model_refusal(self.model_route, self.model_transport, self.model_credential)
 
     @property
     def model_ready(self) -> bool:
         """Whether a route, a credential and a matching enabled transport are composed; the check makes no call."""
-        return next(self._model_refusals(), None) is None
+        return self._model_refusal() is None
 
     def _count(self, connection, table):
         return connection.execute(sql.SQL('SELECT count(*) AS n FROM {} WHERE workspace_id=%s').format(sql.Identifier(table)), (self.workspace_id,)).fetchone()['n']
@@ -149,7 +140,7 @@ class SemanticAlerts:
             fresh = row is None
             assessment_id = uuid.uuid4() if fresh else row['id']
             if fresh:
-                refusal = next(self._model_refusals(), None) if require_ready else None
+                refusal = self._model_refusal() if require_ready else None
                 if refusal is not None:
                     raise EvidenceError(refusal)
                 require(self._assessment_available(connection), codes.MONITORING_SEMANTIC_ASSESSMENT_LIMIT)
@@ -171,7 +162,7 @@ class SemanticAlerts:
         outcome = {'status': codes.NOT_ASSESSABLE, 'reason': limitations[0] if limitations else None}
         if not limitations:
             try:
-                refusal = next(self._model_refusals(), None)
+                refusal = self._model_refusal()
                 if refusal not in (codes.MODEL_ROUTE_UNAVAILABLE, codes.MODEL_CREDENTIAL_UNAVAILABLE):
                     config = self.model_route.document()
                 if refusal is not None:
@@ -188,7 +179,7 @@ class SemanticAlerts:
                     method_version=self.method_version, request=request, validate=lambda response: validate(response, inputs), attach_operation=attach,
                     dispatch_guard=lambda connection: None if self._current(connection, window_id, fingerprint(inputs)) else codes.SEMANTIC_SUPPORT_CHANGED_BEFORE_DISPATCH)
             except EvidenceError as error:
-                outcome = {'status': codes.METER_FAILURE if str(error) in cost_codes.METER_FAILURE_REASONS else codes.BLOCKED, 'reason': str(error)}
+                outcome = {'status': refusal_status(str(error)), 'reason': str(error)}
             except Exception:
                 outcome = {'status': codes.TRANSPORT_UNCERTAIN, 'reason': codes.MODEL_TRANSPORT_OUTCOME_UNKNOWN}
         with self.db.connect() as connection:
@@ -354,6 +345,30 @@ class SemanticAlerts:
                         if assessment['usable'] else 'Retained semantic X alert. Current derived finding unavailable; original input support was lost.'),
                     'current_support': assessment['current_support']})
             return result
+
+
+def model_refusal(route: ResponsesRoute | None, transport: ResponsesTransport | None, credential: str | None) -> str | None:
+    """Return the first reason why a composed model cannot run, or None when it is ready (the readiness rule of both semantic methods).
+
+    The order: `model_route_unavailable` (no route or no transport), `model_credential_unavailable`
+    (no credential text, or only white space), `model_transport_classification_mismatch` (the
+    execution mode of the transport differs from that of the route), `model_live_disabled` (a
+    provider route with a transport that is not enabled). The check makes no call.
+    """
+    if route is None or transport is None:
+        return codes.MODEL_ROUTE_UNAVAILABLE
+    if not isinstance(credential, str) or not credential.strip():
+        return codes.MODEL_CREDENTIAL_UNAVAILABLE
+    if getattr(transport, 'execution_mode', 'simulated') != route.execution_mode:
+        return codes.MODEL_TRANSPORT_CLASSIFICATION_MISMATCH
+    if route.execution_mode == 'provider' and getattr(transport, 'enabled', False) is not True:
+        return codes.MODEL_LIVE_DISABLED
+    return None
+
+
+def refusal_status(code: str) -> str:
+    """Return the stored status of a refusal of the metered call: `meter_failure` for a meter failure code of the cost owner, else `blocked`."""
+    return codes.METER_FAILURE if code in cost_codes.METER_FAILURE_REASONS else codes.BLOCKED
 
 
 def _supported(window):
