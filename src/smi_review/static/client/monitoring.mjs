@@ -3,7 +3,8 @@
  * `/monitoring/engagement-assessments/{id}` (MR8 with the source-free MR1 method configuration) and the engagement form of the topic view. The address selects the view; the query keys `window` and `assessment` select the inspector value.
  * S24 adds the semantic shift method in the same way: the list `/monitoring/semantic-shift-assessments` (MR7), the detail
  * `/monitoring/semantic-shift-assessments/{id}` (MR8 with the source-free MR1 method configuration) and the shift form of the topic
- * view (MC8). An address of an unknown kind with an ID is the not-found topic view, so it makes no read.
+ * view (MC8). With no definition the shift panel shows only the configuration text and no form control. An address of an unknown
+ * kind with an ID is the not-found topic view, so it makes no read.
  *
  * Reads go through freshness, one key for each open read (`wanted`). A list shows one page; "Next" opens the key of the next cursor and
  * closes the key before. The form and command state is the pure reducer of `monitoring-form.mjs`: this module gives it each event and
@@ -1013,9 +1014,12 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     return {node, facts, update(topic) {
       const state = form.topics[topic], offered = offers(form, topic), topics = resource('monitoring-topics').data;
       const busy = [state?.in_flight, state?.uncertain, state?.conflict].some(value => value?.kind === kind);
+      // `needs.absent` (optional): the method has no configuration, so the panel shows only the configuration text, also to a reader.
+      const absent = !busy && needs.absent?.(topicData.get(topic)) === true;
       const allowed = state?.allowed.includes(needs.action) === true, reason = topics === undefined || state === undefined || state.stored === null ? 'waiting'
-        : topics.monitoring_operator !== true ? 'operator' : needs.missing(topicData.get(topic)) ? 'configuration' : allowed ? null : 'unavailable';
+        : absent ? 'configuration' : topics.monitoring_operator !== true ? 'operator' : needs.missing(topicData.get(topic)) ? 'configuration' : allowed ? null : 'unavailable';
       hide(body, reason !== null && !busy);
+      for (const part of [...notes, facts.node]) hide(part, absent);
       denied.update([busy ? null : reason], k => (busy || reason === null || reason === 'waiting' ? []
         : [k.note(reason === 'operator' ? tr => tr.t('monitoring.operatorRequired') : needs[reason], reason)]));
       for (const field of fields) field.sync(state?.inputs[field.input.getAttribute('name')] ?? '', offered.edit && (allowed || busy));
@@ -1154,7 +1158,8 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   const semanticShift = inputForm({name: 'semantic-shift', kind: 'assessSemanticShift', title: tr => tr.t('monitoring.shift.title'),
     action: tr => tr.t('monitoring.shift.assess'), notes: [K.note(ASSESSMENT_NOTE.semantic_shift, 'semantic-shift'), K.note(tr => tr.t('monitoring.shift.costNote'), 'cost')],
     fields: [shiftDetection, shiftBaseline],
-    needs: {action: 'assess_semantic_shift', missing: data => data?.methods?.semantic_shift?.definition === null || data?.methods?.semantic_shift?.model_ready !== true,
+    needs: {action: 'assess_semantic_shift', absent: data => !plain(data?.methods?.semantic_shift?.definition),
+      missing: data => data?.methods?.semantic_shift?.definition === null || data?.methods?.semantic_shift?.model_ready !== true,
       configuration: tr => tr.t('monitoring.shift.configurationRequired'), unavailable: tr => tr.t('monitoring.shift.unavailable')}});
   // The two list choices write the same input as the ID field next to them.
   detection.node.append(detectionList.node);
@@ -1409,10 +1414,10 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     engagement.facts.update([data?.methods?.engagement], k => (data?.methods?.engagement === undefined ? []
       : [k.section('definition', tr => tr.t('monitoring.engagement.definition'), ...k.all(M.topic.fields.methods.fields.engagement, data.methods.engagement))]));
     semanticShift.update(topic);
-    // S24 AC13: the shift form shows when the method has a definition (with the configuration text until its model is ready), or while
-    // its command is open. A topic with no definition shows no shift panel, as the engagement form of S23 does.
+    // S24 AC13 and S24-D5: the shift panel shows when the topic is loaded, or while its command is open. With no definition it shows only
+    // the configuration text (`needs.absent`); with a definition it shows the configuration text until its model is ready.
     const shifting = [engaged?.in_flight, engaged?.uncertain, engaged?.conflict].some(value => value?.kind === 'assessSemanticShift');
-    hide(semanticShift.node, !plain(data?.methods?.semantic_shift?.definition) && !shifting);
+    hide(semanticShift.node, data === undefined && !shifting);
     const shifted = M.topic.fields.methods.fields.semantic_shift, method = data?.methods?.semantic_shift;
     semanticShift.facts.update([method], k => (method === undefined ? [] : [k.section('definition', tr => tr.t('monitoring.shift.definitionTitle'),
       ...(plain(method) && plain(method.definition) ? Object.keys(shifted.fields.definition.fields).map(name =>
