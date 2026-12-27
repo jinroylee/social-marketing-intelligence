@@ -13,7 +13,7 @@
  * Events: `readStarted {topic}` (the caller starts a read of its own; its number is `state.next_seq` after the event),
  * `loaded {topic, seq, read}` (`read` is `topicRead` or `newTopicRead`; null when the topic does not exist), `readFailed {topic, seq}`,
  * `edit {topic, field, value}` (a setting, an input of `INPUTS`, or `topic_key` of the new topic), the controls `save`, `keepMine`,
- * `confirmActivation`, `pause`, `collect`, `assessVolume`, `assessEngagement` and `assessControversy` (each with `requestId`), `resend`, `checkSaved`,
+ * `confirmActivation`, `pause`, `collect`, `assessVolume`, `assessEngagement`, `assessControversy` and `assessSemanticShift` (each with `requestId`), `resend`, `checkSaved`,
  * `discardUncertain`, `loadCurrent`, `reload`, `openExisting`, `openActivation`, `cancelActivation`, the answers `accepted {receipt}`,
  * `duplicate {receipt}`, `refused {reason}`, `conflict {reason, currentVersion}` and `uncertain` (each with `requestId`), and
  * `openTopic`, `leaveTopic` and `localeChanged`.
@@ -37,6 +37,12 @@
  *     least its current version (any version when the answer named none). A page leave, a policy withdrawal and a language change do not end it.
  *   - The inputs (F2 `inputs`) start at `edit` and stay after `refused`, `conflict` and `uncertain` (R12).
  *
+ * S24 adds the control `assessSemanticShift` (MC8, the action `assess_semantic_shift`). It is one more assessment kind with the rules
+ * R1-R14 and the facts F1-F8 of `assessVolume` (S24 AC14 adds no fact and no end event). Its own inputs are `shift_detection_window_id`
+ * and `shift_baseline_window_id`, and its payload is `{detection_window_id, baseline_window_id}`: an empty baseline is null, which asks
+ * for a snapshot. F3, F4 and F5 of kind `assessSemanticShift` start and end at the same events as those of `assessEngagement` above.
+ * `resend` sends the same request ID and body, so the owner answers `duplicate`; the screen starts no other resend.
+ *
  * Rules R1-R14 and the facts F1-F8 are those of AC14. Three points need care:
  *   - An edit after the send of a save stays, also when it equals the older stored settings (R7). `untouched` compares the form with
  *     the settings of the open save, and with `known`, the settings of an accepted save that no read shows yet.
@@ -48,21 +54,23 @@
  */
 
 export const NEW_TOPIC = '';
-export const KINDS = Object.freeze(['save', 'activate', 'pause', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy']);
+export const KINDS = Object.freeze(['save', 'activate', 'pause', 'collect', 'assessSemanticShift', 'assessVolume', 'assessEngagement', 'assessControversy']);
 /** AC14 names this event `conflict`; the spelling equals an API error code (`tools/registry_literal_exceptions.toml`). */
 export const CONFLICT_EVENT = 'conflict';
 export const VERSION_CONFLICT = 'monitoring_topic_version_conflict';
 export const CONTROLS = Object.freeze(['edit', 'save', 'loadCurrent', 'keepMine', 'reload', 'openExisting', 'openActivation', 'confirmActivation',
-  'cancelActivation', 'pause', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy', 'resend', 'checkSaved', 'discardUncertain']);
+  'cancelActivation', 'pause', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy', 'assessSemanticShift', 'resend', 'checkSaved',
+  'discardUncertain']);
 /** The integer settings and their inclusive bounds (the owner rules). */
 export const INTEGER_SETTINGS = Object.freeze({cadence_minutes: [1, 1440], window_minutes: [1, 10080], max_records: [1, 100], retention_hours: [1, 720]});
 export const SETTINGS = Object.freeze(['query', 'cadence_minutes', 'window_minutes', 'max_records', 'retention_hours', 'source_policy_id']);
-/** The inputs of the collection form and of the three assessment forms; an empty baseline means no baseline. The engagement form (S23)
- * has its own two window choices, so a choice in one assessment form does not change the other form. */
+/** The inputs of the collection form and of the four assessment forms; an empty baseline means no baseline. The engagement form (S23)
+ * and the semantic shift form (S24) have their own two window choices, so a choice in one assessment form does not change another form. */
 export const INPUTS = Object.freeze(['window_end', 'detection_window_id', 'baseline_window_id', 'window_id', 'engagement_detection_window_id',
-  'engagement_baseline_window_id']);
+  'engagement_baseline_window_id', 'shift_detection_window_id', 'shift_baseline_window_id']);
 const ACTION = Object.freeze({save: 'configure_topic', openActivation: 'activate_topic', pause: 'pause_topic', collect: 'collect_offline',
-  assessVolume: 'assess_volume', assessEngagement: 'assess_engagement', assessControversy: 'assess_controversy'});
+  assessVolume: 'assess_volume', assessEngagement: 'assess_engagement', assessControversy: 'assess_controversy',
+  assessSemanticShift: 'assess_semantic_shift'});
 const PROVABLE = Object.freeze(['save', 'activate', 'pause']);
 const DIGITS = /^(0|[1-9][0-9]*)$/;
 const TOPIC_KEY = /^[a-z0-9_-]{1,80}$/;
@@ -163,7 +171,7 @@ function offered(form, topic) {
   if (form.confirming !== null) return ['confirmActivation', 'cancelActivation'];
   const allowed = name => form.stored !== null && isVersion(form.stored.version) && form.allowed.includes(ACTION[name]);
   const dirty = isDirty(form, topic) && form.stored !== null;
-  const commands = topic === NEW_TOPIC ? [] : ['pause', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy'].filter(allowed);
+  const commands = topic === NEW_TOPIC ? [] : ['pause', 'collect', 'assessSemanticShift', 'assessVolume', 'assessEngagement', 'assessControversy'].filter(allowed);
   return ['edit', ...(dirty && allowed('save') ? ['save'] : []), ...(dirty && topic !== NEW_TOPIC ? ['loadCurrent'] : []),
     ...(topic !== NEW_TOPIC && allowed('openActivation') && typeof form.suggested === 'string' ? ['openActivation'] : []),
     ...commands.filter(name => name !== 'pause' || form.activation !== null)];
@@ -319,6 +327,7 @@ const PAYLOADS = Object.freeze({
   assessVolume: pair('detection_window_id', 'baseline_window_id'),
   assessEngagement: pair('engagement_detection_window_id', 'engagement_baseline_window_id'),
   assessControversy: inputs => (inputs.window_id === '' ? null : {window_id: inputs.window_id}),
+  assessSemanticShift: pair('shift_detection_window_id', 'shift_baseline_window_id'),
 });
 
 const CONTROL_EVENTS = {
@@ -361,7 +370,7 @@ const CONTROL_EVENTS = {
     step.effects.push({kind: 'command', topic, command: command.kind, requestId: command.request_id, key: command.topic_key, body: command.body});
   },
   discardUncertain(step, {topic}) { step.set(topic, {uncertain: null, check: IDLE}); }};
-for (const kind of ['collect', 'assessVolume', 'assessEngagement', 'assessControversy']) {
+for (const kind of ['collect', 'assessSemanticShift', 'assessVolume', 'assessEngagement', 'assessControversy']) {
   CONTROL_EVENTS[kind] = (step, {topic, requestId}) => {
     const payload = PAYLOADS[kind](step.get(topic).inputs);
     if (payload === null) step.set(topic, {notice: 'monitoring.form.inputRequired'});

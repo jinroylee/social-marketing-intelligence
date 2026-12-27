@@ -9,7 +9,7 @@
  *     controls of a row. The screen enables a control only when `offers` gives it, and the reducer ignores each other control event.
  *   - `targetState(state, target)` gives the state of one target, or a blank state for a target that has no state.
  *   - `windowTarget(windowId)` and `alertTarget(method, alertId)` give the key of a target. `targetKind(target)` gives `window`,
- *     `alert` or null (a key that is not a target). A target ID is a canonical UUID; `method` is `volume` or `controversy`.
+ *     `alert` or null (a key that is not a target). A target ID is a canonical UUID; `method` is `volume`, `controversy` or (S24) `semantic_shift`.
  *   - `investigationEvent(response)` gives the answer event of one IC1 or IC2 response of `api.mjs`, without `target` and `requestId`.
  *   - `MAX_SELECTED` is 20, the largest selection (R2).
  *
@@ -61,7 +61,7 @@ export const ROW_CONTROLS = Object.freeze([
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const WINDOW_KEY = new RegExp(`^window:${UUID}$`);
-const ALERT_KEY = new RegExp(`^alert:(volume|controversy):${UUID}$`);
+const ALERT_KEY = new RegExp(`^alert:(volume|controversy|semantic_shift):${UUID}$`);
 /** The read keys of each target kind, and the action of `allowed_actions` that gives F7. */
 const KEYS = Object.freeze({window: Object.freeze(['members', 'promotions']), alert: Object.freeze(['investigations'])});
 const ACTION = Object.freeze({window: 'promote_captures', alert: 'investigate_alert'});
