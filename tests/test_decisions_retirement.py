@@ -97,8 +97,9 @@ def test_ac15_inbox_planning_and_task_pages_link_to_the_new_screens(stack, tmp_p
     with served(app) as client:
         offer = completed_offer(app, fixture, client)
         campaign_id, event_id, shortlist_id = offer['campaign_id'], offer['event_id'], offer['shortlist_id']
-        status, _, detail = request(client.url, path=f'/inbox/{event_id}')
-        assert status == 200
+        from s29_support import open_inbox
+        detail = open_inbox(client.url, f'/inbox/{event_id}')
+        assert detail.status == 200
         retired = f'/inbox/{event_id}/regenerate'
         assert request(client.url, path=retired)[0] == 404
         assert request(client.url, 'POST', retired, {'csrf': [app.csrf], 'request_id': [str(uuid.uuid4())]})[0] == 404
@@ -112,14 +113,15 @@ def test_ac15_inbox_planning_and_task_pages_link_to_the_new_screens(stack, tmp_p
         assert all(status == 200 for status, _ in reads.values())
         links = render('campaign', campaign_id, {path: envelope for path, (_, envelope) in reads.items()})['links']
         task_form = request(client.url, path=f'/campaigns/{campaign_id}/tasks/new')[2]
-    assert f'href="/?view=offer&amp;offer={event_id}"' in detail
-    assert f'href="/?campaign={campaign_id}"' in detail
-    assert f'href="/?view=shortlist&amp;campaign={campaign_id}&amp;shortlist={shortlist_id}"' in detail
+    assert f'/?view=offer&offer={event_id}' in detail.hrefs
+    assert f'/?campaign={campaign_id}' in detail.hrefs
+    assert f'/?view=shortlist&campaign={campaign_id}&shortlist={shortlist_id}' in detail.hrefs
+    assert not any('/regenerate' in href or href.startswith('/shortlists/') or href == f'/campaigns/{campaign_id}' for href in detail.hrefs)
     assert [f'/?campaign={campaign_id}', '← Campaign and shortlist history'] in links
     assert f'/?view=shortlist&campaign={campaign_id}&shortlist={shortlist_id}' in [href for href, _ in links]
     assert not any('/regenerate' in href or href.startswith('/shortlists/') or href == f'/campaigns/{campaign_id}' for href, _ in links)
     assert f'href="/?campaign={campaign_id}"' in task_form
-    for page in (detail, planning, task_form):
+    for page in (detail.everything, planning, task_form):
         assert '/regenerate"' not in page and 'href="/shortlists/' not in page and f'href="/campaigns/{campaign_id}"' not in page
     owner = next(e for e in app.inbox.list(app.actor) if e['event_id'] == event_id)['campaign_discovery']
     assert owner['regeneration_href'] == f'/inbox/{event_id}/regenerate', 'the owner value stays unchanged'

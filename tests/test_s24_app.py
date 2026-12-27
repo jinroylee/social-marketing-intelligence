@@ -90,10 +90,29 @@ def operations(env):
 
 
 def inbox(app):
+    # S29 AC20: the address serves the shell; the reads NR1 and NR3 and the N1 render hold the facts of the retired page.
+    from s29_support import open_inbox
     with served(app) as client:
-        status, _, page = request(client.url, path='/inbox')
-    assert status == 200
+        page = open_inbox(client.url)
+    assert page.status == 200
     return page
+
+
+def shift_labels(page):
+    return [label for _, label in page.page['links'] if label.startswith('Semantic shift X alert ')]
+
+
+SHIFT_LABELS = ('Sample', 'Coded negative share', *(f'{window} window, {name}' for window in ('Baseline', 'Detection')
+                                                    for name in ('coded negative share (%)', 'posts coded negative', 'posts with a valid code')))
+E1_FACTS = ('Synthetic sample', 'Increased', '25', '2', '8', '62.5', '5', '8')
+E5_FACTS = ('Synthetic sample', 'Decreased', '62.5', '5', '8', '25', '2', '8')
+
+
+def shift_facts(page):
+    """The facts of each shift alert in the order of the list."""
+    assert page.page['text'].count('The coded negative share is provisional. It is not verified public opinion.') == len(page.value('Coded negative share'))
+    assert 'Market coverage is unknown.' in page.page['text']
+    return list(zip(*(page.value(label) for label in SHIFT_LABELS), strict=True))
 
 
 @pytest.fixture
@@ -312,10 +331,14 @@ def test_e88_e155_the_inbox_lists_the_shift_alert_after_the_other_three(stack, t
     saved = mc8(app, w, b)
     assert saved['outcome'] == 'possible_semantic_shift'
     page = inbox(app)
-    labels = re.findall(r'<a href="([^"]*)">(X volume alert|Semantic X alert|X engagement alert|Semantic shift X alert) ', page)
-    assert [label for _, label in labels] == ['X volume alert', 'Semantic X alert', 'X engagement alert', 'Semantic shift X alert']
+    # S29 AC13: one list of all kinds, newest first, then the greatest event ID (the clock of this fixture gives equal times).
+    assert [item['event_id'] for item in page.items] == [item['event_id'] for item in
+        sorted(page.items, key=lambda item: (item['created_at'], item['event_id']), reverse=True)]
+    labels = [(href, label) for href, text in page.page['links']
+              for label in re.findall(r'^(X volume alert|Semantic X alert|X engagement alert|Semantic shift X alert) ', text)]
+    assert sorted(label for _, label in labels) == ['Semantic X alert', 'Semantic shift X alert', 'X engagement alert', 'X volume alert']
     # E155: the label and the address of AC9.
-    assert labels[3][0] == '/monitoring/semantic-shift-alerts/' + saved['alert_id']
+    assert [href for href, label in labels if label == 'Semantic shift X alert'] == ['/monitoring/semantic-shift-alerts/' + saved['alert_id']]
 
 
 def test_e114_the_sentences_of_e1_and_e5(stack, tmp_path):
@@ -327,14 +350,14 @@ def test_e114_the_sentences_of_e1_and_e5(stack, tmp_path):
     [notice] = app.semantic_shift.notifications(OPERATOR)
     assert (notice['message'], notice['direction'], notice['kind']) == (E1_SENTENCE, 'increase', 'semantic_shift')
     page = inbox(app)
-    assert page.count('Semantic shift X alert ') == 1 and E1_SENTENCE in page and saved['alert_id'] in page
+    assert len(shift_labels(page)) == 1 and shift_facts(page) == [E1_FACTS] and '/monitoring/semantic-shift-alerts/' + saved['alert_id'] in page.hrefs
     # E5: the two codings exchanged.
     b5, w5 = env.fixture_g(G_DETECTION, G_BASELINE, ends=('09:00', '10:00'))
     app = app_of(env)
     mc8(app, w5, b5)
     messages = [entry['message'] for entry in app.semantic_shift.notifications(OPERATOR)]
     assert E5_SENTENCE in messages and len(messages) == 2
-    assert E5_SENTENCE in inbox(app)
+    assert shift_facts(inbox(app)) == [E5_FACTS, E1_FACTS]
 
 
 @pytest.mark.parametrize('case', ['version', 'judgments', 'synthetic', 'member', 'withdrawn'])
@@ -359,7 +382,12 @@ def test_e144_the_inbox_sentence_of_an_alert_that_is_not_usable(env, stack, case
     [notice] = app.semantic_shift.notifications(OPERATOR)
     assert (notice['message'], notice['direction']) == (expected, None)
     page = inbox(app)
-    assert page.count('Semantic shift X alert ') == 1 and expected in page
+    # S29 AC13: NR1 gives the current support of the owner and no fact; each of the two values has its named text.
+    [item] = page.items
+    assert item['availability'] == {'current_support': notice['current_support'], 'facts': None}
+    assert notice['current_support'] == 'unavailable' or case != 'withdrawn'
+    shown = {'unavailable': 'Current support unavailable; no current claim', 'available': 'The current finding of this alert cannot be read.'}[notice['current_support']]
+    assert len(shift_labels(page)) == 1 and shown in page.page['text'] and page.value('Coded negative share') == []
 
 
 @pytest.mark.parametrize('case', ['null', 'far_seoul', 'far_new_york'])
@@ -397,8 +425,7 @@ def test_e142_mr7_mr8_ir1_ir2_mr10_and_the_inbox_give_200_after_null_and_far_val
         assert (data['recorded_at'], data['usable']) == (marker, True) and len(data['judgments']) == 20
         assert row['recorded_at'] == marker and point['value'] == 62.5
     assert listed['alert']['alert_id'] == investigation['alert']['alert_id'] == saved['alert_id']
-    with served(app) as client:
-        assert request(client.url, path='/inbox')[0] == 200
+    assert len(shift_labels(inbox(app))) == 1
     # The helper `env.stored` cannot decode a far time, so the test reads only the flag.
     assert [item['support_purged'] for item in env.rows('SELECT support_purged FROM monitoring_semantic_shift_assessments')] == [False]
 
@@ -424,6 +451,7 @@ def test_e58_reads_pages_and_the_inbox_make_no_call_and_no_operation(env, stack)
     with served(app) as client:
         for path in shells:
             assert request(client.url, path=path)[0] == 200, path
+    assert len(shift_labels(inbox(app))) == 1
     assert (len(app.test_model.calls), operations(env)) == (calls, count)
     # IR2 of E2: the alert summary gives the outcome and both window IDs.
     summary = read(app, '/monitoring/alert-investigations/' + investigation_id)['data']['alert']
@@ -474,5 +502,5 @@ def test_e77_the_application_without_the_shift_tables(stack, tmp_path):
     point = points(app, 2)[w]
     assert (point['value'], point['reason']) == (None, 'not_assessed')
     assert Api(app).get(f'/monitoring/alerts/semantic_shift/{MISSING}/investigations')[1]['error']['reason'] == 'monitoring_semantic_alert_not_found'
-    assert 'Semantic shift X alert' not in inbox(app)
+    assert 'Semantic shift X alert' not in inbox(app).everything
     assert env.table_rows() == {}

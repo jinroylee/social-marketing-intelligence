@@ -8,6 +8,7 @@ live provider; each address uses the domain `example.invalid`.
 from __future__ import annotations
 
 import contextlib
+import html
 import json
 import re
 import shutil
@@ -678,3 +679,66 @@ def listed(app: ReviewApp) -> list[dict[str, Any]]:
 def command(app: ReviewApp, path: str, payload: Any, *, request_id: str | None = None) -> tuple[int, dict[str, Any]]:
     """Send one command body with exactly the two envelope keys."""
     return Api(app).post(path, {'request_id': request_id or str(uuid.uuid4()), 'payload': payload})
+
+
+# The inbox screen N1 over the HTTP server: the shell, its reads and the render of the real client modules.
+
+NODE = shutil.which('node') or 'node'
+MOUNT = re.compile(r'<section data-inbox data-inbox-view="([^"]*)"(?: data-event-id="([^"]*)")?></section>')
+
+
+def render(view: str, identifier: str | None, routes: dict, *, locale: str = 'en', actions: list | None = None) -> dict[str, Any]:
+    """Render one N1 view with the real client modules from real response bodies (`tests/client/inbox-render.mjs`)."""
+    process = subprocess.run([NODE, 'tests/client/inbox-render.mjs'], cwd=Path(__file__).parents[1], capture_output=True, text=True, timeout=120,
+                             input=json.dumps({'view': view, 'id': identifier, 'locale': locale, 'routes': routes, 'actions': actions or []}, ensure_ascii=False))
+    assert process.returncode == 0, process.stderr[-2000:]
+    return json.loads(process.stdout)
+
+
+@dataclass
+class Screen:
+    """One inbox address as a browser shows it: the HTTP status, the shell, the bodies of the reads and the rendered texts and links."""
+
+    status: int
+    shell: str
+    bodies: dict[str, Any]
+    page: dict[str, Any]
+
+    @property
+    def lines(self) -> str:
+        """The visible texts of the screen, one for each line."""
+        return '\n'.join(self.page['text'])
+
+    @property
+    def hrefs(self) -> list[str]:
+        return [href for href, _ in self.page['links']]
+
+    @property
+    def items(self) -> list[dict[str, Any]]:
+        """The items of the NR1 page, or the one item of NR2."""
+        [data] = [body['data'] for path, body in self.bodies.items() if path.startswith('/inbox')]
+        return data['items'] if 'items' in data else [data['item']]
+
+    @property
+    def everything(self) -> str:
+        """The shell, the bodies and the render, for a text that no part may hold."""
+        return self.shell + json.dumps(self.bodies, ensure_ascii=False) + self.lines + '\n'.join(self.hrefs)
+
+    def value(self, label: str) -> list[str]:
+        """The text after each occurrence of a label."""
+        text = self.page['text']
+        return [text[index + 1] for index, line in enumerate(text[:-1]) if line == label]
+
+
+def open_inbox(url: str, path: str = '/inbox', *, locale: str = 'en') -> Screen:
+    """Open an inbox address of a running server: GET the shell, then the reads that its mount names, then the render."""
+    from test_review import request
+    status, _, shell = request(url, path=path)
+    found = MOUNT.search(shell)
+    assert found is not None, (status, shell[:400])
+    view, identifier = found[1], html.unescape(found[2]) if found[2] is not None else None
+    bodies = {}
+    for route in ('/inbox' if view == 'list' else f'/inbox/{identifier}', '/notifications/channel'):
+        body = request(url, path='/api/v1' + route)[2]
+        bodies[route] = json.loads(body)
+    return Screen(status, shell, bodies, render(view, identifier, bodies, locale=locale))

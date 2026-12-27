@@ -164,9 +164,13 @@ def test_http_detection_inbox_restart_and_withdrawal_keep_current_evidence_gover
         assert (read['data']['comparison']['baseline_posts'], read['data']['comparison']['detection_posts']) == (1, 4)
         status, window = client.get('/monitoring/windows/' + detection)
         assert status == 200 and window['data']['members'][0]['body']['text'] == 'A cushion <sample>'
-        _, _, page = request(client.url, path='/inbox')
-        assert '1 → 4 distinct X posts' in page
-        assert 'A cushion' not in page
+        # S29 AC20: the inbox address serves the shell; NR1 and the N1 render hold the two counts of the retired sentence.
+        from s29_support import open_inbox
+        inbox = open_inbox(client.url)
+        [item] = inbox.items
+        assert (item['availability']['facts']['baseline_posts'], item['availability']['facts']['detection_posts']) == (1, 4)
+        assert (inbox.value('Baseline window, distinct X posts'), inbox.value('Detection window, distinct X posts')) == (['1'], ['4'])
+        assert 'A cushion' not in inbox.everything
     alert_id = owner.notifications(READER)[0]['alert_id']
     recent.withdraw('10', OPERATOR)
     restarted = ReviewApp(stack[0], OPERATOR.actor_id, monitoring_clock=recent.clock)
@@ -175,10 +179,12 @@ def test_http_detection_inbox_restart_and_withdrawal_keep_current_evidence_gover
             status, _, page = request(client.url, path=path)
             assert status == 200
             assert '1 → 4' not in page
+        inbox = open_inbox(client.url)
+        assert inbox.status == 200 and inbox.items[0]['availability']['facts'] is None and inbox.value('Detection window, distinct X posts') == []
         # S22 AC15: the alert address serves the shell; IR1 reads the alert (with the investigation list of the context owner) and MR8 its assessment.
         AlertInvestigations(recent).migrate()
-        status, _, page = request(client.url, path='/inbox')
-        assert 'unavailable' in page.lower()
+        inbox = open_inbox(client.url)
+        assert inbox.items[0]['availability']['current_support'] == 'unavailable' and 'Current support unavailable; no current claim' in inbox.page['text']
         status, read = client.get(f'/monitoring/alerts/volume/{alert_id}/investigations')
         assert status == 200 and read['data']['alert']['current_support'] == 'unavailable'
         assert read['data']['alert']['assessment_id'] == assessment_id and '1 → 4' not in json.dumps(read)

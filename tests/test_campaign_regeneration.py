@@ -107,8 +107,10 @@ def test_http_restart_journey_requires_action_preserves_history_and_rejects_forg
     revised = app.campaigns.revise_brief(campaign['campaign_id'], replace(BRIEF, platforms=('test', 'tiktok')), HUMAN,
                                        expected_version=1, request_id='current-context')
     with served(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route)) as client:
-        page = request(client.url, path='/inbox')[2]
-        assert '/?view=offer&amp;offer=' + event['event_id'] in page and completed['publication_ids'][0] in page
+        from s29_support import open_inbox
+        assert request(client.url, path='/inbox')[0] == 200
+        links = open_inbox(client.url).hrefs
+        assert '/?view=offer&offer=' + event['event_id'] in links and any(completed['publication_ids'][0] in href for href in links)
         _, page = client.get(offer)
         assert 'accept_regeneration' in page['allowed_actions'] and page['data']['method'] == 'deterministic'
         assert page['data']['campaign']['brief_id'] == revised['brief_id']
@@ -264,6 +266,10 @@ def test_unavailable_publication_withholds_offer_and_source_wording_on_action_an
         for path in ('/inbox', '/inbox/' + event['event_id']):
             status, _, page = request(url, path=path)
             assert status == 200
+            from s29_support import open_inbox
+            opened = open_inbox(url, path)
+            assert [item['event_id'] for item in opened.items] == [event['event_id']]
+            page += opened.everything
             assert '/knowledge/publications/' + completed['publication_ids'][0] not in page
             assert 'source-only-regeneration-secret' not in page and 'creator-1' not in page and 'synthetic://' not in page
             assert 'Offer to regenerate' not in page and 'Regenerate and save successor' not in page

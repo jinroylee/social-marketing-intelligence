@@ -321,15 +321,18 @@ def test_http_semantic_journey_inbox_restart_and_current_policy_are_distinct_fro
         assert read['data']['operation_id'] == operation_id
         status, _, costs_page = request(client.url, path='/api/v1/spending/operations/' + operation_id)
         assert status == 200 and json.loads(costs_page)['data']['actuals']['amount'] == '0.175'
-        _, _, page = request(client.url, path='/inbox')
-        assert 'Semantic X alert' in page and 'Provisional automated' in page
-        assert 'cushion quality' not in page
+        # S29 AC20: the inbox address serves the shell; NR1 and the N1 render hold the facts of the retired sentence.
+        from s29_support import open_inbox
+        inbox = open_inbox(client.url)
+        assert 'Semantic X alert' in inbox.lines and 'provisional automated signal' in inbox.lines
+        assert 'cushion quality' not in inbox.everything
     recent.withdraw('13', OPERATOR)
     restarted = ReviewApp(stack[0], OPERATOR.actor_id, monitoring_clock=recent.clock)
     with served(restarted) as client:
         alert_id = owner.notifications(READER)[0]['alert_id']
-        status, _, page = request(client.url, path='/inbox')
-        assert status == 200 and 'unavailable' in page.lower() and 'quality_concern' not in page
+        inbox = open_inbox(client.url)
+        assert inbox.items[0]['availability']['current_support'] == 'unavailable' and 'Current support unavailable; no current claim' in inbox.page['text']
+        assert inbox.status == 200 and 'quality_concern' not in inbox.everything
         status, _, page = request(client.url, path='/monitoring/semantic-alerts/' + alert_id)
         assert status == 200 and 'quality_concern' not in page
         # S22 AC15: the semantic alert address serves the shell; IR1 reads the alert (with the investigation list of the context

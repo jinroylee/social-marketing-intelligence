@@ -477,6 +477,7 @@ STATIC_FILES = {
     'client/spending.mjs', 'client/spending-form.mjs', 'client/spending-display.mjs',
     'client/learning.mjs', 'client/learning-form.mjs', 'client/learning-display.mjs',
     'client/investigation-form.mjs', 'client/investigation.mjs', 'client/investigation-display.mjs',
+    'client/inbox.mjs', 'client/inbox-form.mjs', 'client/inbox-display.mjs',
 }
 
 

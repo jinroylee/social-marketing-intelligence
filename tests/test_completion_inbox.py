@@ -37,6 +37,7 @@ def test_completion_is_visible_after_committed_outcome_and_lost_acknowledgment(s
 
 
 def test_inbox_links_survive_http_restart_and_withdrawn_support_is_unavailable(stack, tmp_path):
+    from s29_support import open_inbox
     from smi_knowledge import KnowledgePublications
     from smi_review import ReviewApp
     from smi_tasks import CompletionInbox
@@ -51,16 +52,18 @@ def test_inbox_links_survive_http_restart_and_withdrawn_support_is_unavailable(s
     event_path = f"/inbox/{event['event_id']}"
     publication_path = event['publications'][0]['href']
     with running(ReviewApp(tasks.db)) as url:
-        status, _, page = request(url, path='/inbox')
-        assert status == 200
-        assert event_path in page
-        assert 'Requested inputs: 1' in page
-        assert 'Collected: 1' in page
-        assert 'Ingested: 1' in page
-        assert 'Market coverage is unknown.' in page
-        assert 'restricted-source-wording' not in page
-        assert 'Untrusted' not in page
-        assert request(url, path=event_path)[0] == 200
+        # S29 AC20: the inbox address serves the shell; NR1 and the N1 render hold the facts of the retired page.
+        inbox = open_inbox(url)
+        assert inbox.status == 200
+        assert event_path in inbox.hrefs
+        assert inbox.value('Requested inputs') == ['1']
+        assert inbox.value('Collected') == ['1']
+        assert inbox.value('Ingested') == ['1']
+        assert 'Market coverage is unknown.' in inbox.page['text']
+        assert 'restricted-source-wording' not in inbox.everything
+        assert 'Untrusted' not in inbox.everything
+        opened = open_inbox(url, event_path)
+        assert opened.status == 200 and [item['event_id'] for item in opened.items] == [event['event_id']]
         assert request(url, path=event['task_href'])[0] == 200
         assert request(url, path=publication_path)[0] == 200
     publication = KnowledgePublications(tasks.db).read(completed['publication_ids'][0], HUMAN, include_synthetic=True)
@@ -73,13 +76,13 @@ def test_inbox_links_survive_http_restart_and_withdrawn_support_is_unavailable(s
     assert current['publications'][0]['href'] is None
     with running(ReviewApp(tasks.db)) as url:
         for path in ('/inbox', event_path):
-            status, _, page = request(url, path=path)
-            assert status == 200
-            assert 'currently available: 0' in page
-            assert 'Support unavailable: 1' in page
-            assert publication_path not in page
-            assert 'restricted-source-wording' not in page
-            assert event['task_href'] in page
+            inbox = open_inbox(url, path)
+            assert inbox.status == 200
+            assert inbox.value('Currently available') == ['0']
+            assert 'Support unavailable: 1 member(s).' in inbox.page['text']
+            assert publication_path not in inbox.everything
+            assert 'restricted-source-wording' not in inbox.everything
+            assert event['task_href'] in inbox.hrefs
 
 
 def test_operator_can_reopen_and_reconcile_inbox_in_separate_processes(stack, tmp_path):
