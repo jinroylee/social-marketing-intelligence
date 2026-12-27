@@ -15,8 +15,10 @@ import pytest
 
 from live_x_support import BASELINE_END, DETECTION_END, live_reply, posts_in, save_live_window, x_post
 from s20_support import M1, NEUTRAL, live_topic
+from s24_support import coder, shift
 from smi_monitoring.engagement import LIVE_PAGE, EngagementAlerts, EngagementDefinition
 from smi_monitoring.recent.route import instant
+from smi_monitoring.semantic.shift import PRODUCT_METHOD_VERSION, SemanticShiftDefinition
 from test_monitoring_planning import SCOPE, campaigns as shared_campaigns, monitoring as shared_monitoring
 from test_recent_monitoring import OPERATOR, no_external_io as recent_no_external_io
 from test_s19_live_volume import offline_window
@@ -31,6 +33,11 @@ ROOT = Path(__file__).parents[1]
 ENGAGEMENT = EngagementDefinition(platform='x', metric='like_count', unit='likes', statistic='median', reference_age_seconds=9000,
                                   age_tolerance_seconds=5400, indexing_delay_seconds=3600, minimum_sample_posts=3, minimum_increase=5,
                                   minimum_ratio=2, missing_value_policy='exclude')
+# S24 (T11): the shift definition of the recorded pair. With three posts in each window, two resolved posts are enough.
+SHIFT = SemanticShiftDefinition(minimum_resolved_posts=2, maximum_unresolved_percent=50, minimum_change_points=20, maximum_language_difference_points=100)
+# The code and the language of each post of the engagement pair: B has no negative post, W has two of two resolved posts.
+SHIFT_PLAN = {'cushion live 700': ('positive', 'ko'), 'cushion live 701': ('positive', 'en'), 'cushion live 702': ('neutral', 'ja'),
+              'cushion live 800': ('negative', 'ko'), 'cushion live 801': ('negative', 'en'), 'cushion live 802': ('ambiguous', 'undetermined')}
 NODE = shutil.which('node') or 'node'
 HEADER = '''/** One recorded real response of each M1 read and command, and some states that the screen tests need (S20 AC19).
  *
@@ -113,6 +120,16 @@ def record(m1, tmp_path, monkeypatch):
     engaged = post('assessedEngagement', '/assessments/engagement', {'detection_window_id': pair[1], 'baseline_window_id': pair[0]})
     get('historyEngagement', '/assessments?method=engagement')
     get('engagement', '/assessments/engagement/' + engaged['assessment_id'])
+    # S24 (T11): MR1, MR2, MC8, MR7 and MR8 with a configured semantic shift owner over the same pair, then a snapshot of W.
+    m1.semantic_shift, _, model = shift(recent, definition=SHIFT, version=PRODUCT_METHOD_VERSION)
+    model.output = coder(SHIFT_PLAN)
+    get('topicsShift', '/topics')
+    get('topicShift', '/topics/cushion')
+    shifted = post('assessedSemanticShift', '/assessments/semantic_shift', {'detection_window_id': pair[1], 'baseline_window_id': pair[0]})
+    snapshot = post('assessedShiftSnapshot', '/assessments/semantic_shift', {'detection_window_id': pair[1], 'baseline_window_id': None})
+    get('historySemanticShift', '/assessments?method=semantic_shift')
+    get('semanticShift', '/assessments/semantic_shift/' + shifted['assessment_id'])
+    get('semanticShiftSnapshot', '/assessments/semantic_shift/' + snapshot['assessment_id'])
     keep('notFound', m1._send('GET', '/topics/unknown-topic'))
     recent.withdraw('100', OPERATOR)
     get('volumeLost', '/assessments/volume/' + volume)
@@ -121,6 +138,7 @@ def record(m1, tmp_path, monkeypatch):
     get('captureLost', '/captures/' + next(row['observation_id'] for row in members if row['state'] != 'available'))
     recent.withdraw('800', OPERATOR)
     get('engagementLost', '/assessments/engagement/' + engaged['assessment_id'])
+    get('semanticShiftLost', '/assessments/semantic_shift/' + shifted['assessment_id'])
     return out
 
 
