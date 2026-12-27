@@ -448,7 +448,8 @@ class SemanticShift:
         intact = judgments is not DAMAGED and DAMAGED not in judgments
         usable = row['status'] == semantic_codes.SUCCEEDED and current and method_readable and intact
         coding = _coding(judgments, inputs) if usable else {codes.BASELINE: None, codes.DETECTION: None}
-        comparison = self._comparison(row['outcome'], window_ids[codes.BASELINE], usable, coding, definition)
+        # Judgment damage of a pair gives `withheld` for each stored outcome (AC8, S24-G30); the outcome key keeps its stored value.
+        comparison = self._comparison(row['outcome'] if intact else None, window_ids[codes.BASELINE], usable, coding, definition)
         computed = [*([] if not purged else [semantic_codes.SEMANTIC_INPUT_SUPPORT_UNAVAILABLE]),
                     *([] if supported_version or method is DAMAGED else [semantic_codes.METHOD_VERSION_UNSUPPORTED])]
         return {'assessment_id': str(row['id']), 'alert_id': str(row['alert_id']) if row['alert_id'] else None,
