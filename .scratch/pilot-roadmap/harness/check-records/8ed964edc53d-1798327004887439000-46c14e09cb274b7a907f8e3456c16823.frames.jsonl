@@ -11,3 +11,9 @@
 {"offset": 1831, "kind": "start", "stage": "client_catalog"}
 {"offset": 1900, "kind": "end", "stage": "client_catalog", "exit_code": 0}
 {"offset": 1900, "kind": "start", "stage": "node"}
+{"offset": 98993, "kind": "end", "stage": "node", "exit_code": 0}
+{"offset": 98993, "kind": "start", "stage": "database"}
+{"offset": 98993, "kind": "end", "stage": "database", "exit_code": 0}
+{"offset": 98993, "kind": "start", "stage": "python"}
+{"offset": 162608, "kind": "end", "stage": "python", "exit_code": 1}
+{"offset": 162608, "kind": "finish", "exit_code": 1}
