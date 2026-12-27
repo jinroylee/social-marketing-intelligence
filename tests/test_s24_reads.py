@@ -424,6 +424,19 @@ def test_e140_each_owner_reads_the_points_of_its_version(env):
     assert env.points(live_owner, [w])[w]['assessment_id'] == live['assessment_id']
 
 
+def test_e140_a_v1_owner_with_only_a_live_page_assessment_reads_not_assessed(env):
+    b, w = env.fixture_g()
+    live_owner, _, model = env.owner(version=LIVE_PAGE)
+    model.output = env.output()
+    live = live_owner.assess(w, b, OPERATOR, request_id='live')
+    assert live['status'] == 'succeeded'
+    v1_owner, _, _ = env.owner(version=V1)
+    points = env.points(v1_owner, [b, w])
+    assert len(points) == 2
+    assert (points[w]['value'], points[w]['reason'], points[w]['assessment_id']) == (None, 'not_assessed', None)
+    assert env.points(live_owner, [w])[w]['value'] == 62.5
+
+
 @pytest.mark.parametrize('statement, reason', [
     ("method='true'::jsonb", 'assessment_not_usable'),
     ("method=jsonb_set(method,'{definition}','{}')", 'assessment_not_usable'),
@@ -458,7 +471,9 @@ def test_e142_damaged_columns_give_markers_and_purge_nothing(env, statement):
         assert read['usable'] is False
     assert len(env.stored(first['assessment_id'])['judgments']) == 20
     assert len(owner.notifications(READER)) == 1
-    env.points(owner, [w])
+    point = env.points(owner, [w])[w]
+    # AC8 and AC12: a NULL `recorded_by` does not change the usable result; each other value is damage.
+    assert (point['value'], point['reason']) == ((62.5, None) if column == 'recorded_by' else (None, 'assessment_not_usable'))
 
 
 @pytest.mark.parametrize('zone, value', [('Asia/Seoul', '0001-01-01T00:00:00+05:00'), ('America/New_York', '9999-12-31T23:59:59-05:00')])
@@ -470,7 +485,10 @@ def test_e142_extreme_recorded_times(env, zone, value):
     env.sql('UPDATE monitoring_semantic_shift_assessments SET recorded_at=%s WHERE id=%s', value, first['assessment_id'])
     read = env.read(owner, first['assessment_id'])
     assert read['support_purged'] is False
+    # The instant is outside the range of a Python time, so the key holds the unreadable marker; the other values stay.
+    assert read['recorded_at'] is DAMAGED and read['usable'] is True and len(read['judgments']) == 20
     assert len(owner.notifications(READER)) == 1
+    assert env.points(owner, [w])[w]['value'] == 62.5
 
 
 def stored_change(name, stored, inputs):
@@ -490,6 +508,7 @@ def stored_change(name, stored, inputs):
 def test_e143_a_stored_list_that_fails_the_member_check(env, name):
     owner, _, b, w, first = saved(env)
     stored = env.stored(first['assessment_id'])['judgments']
+    assert len(stored) == 20
     changed = stored_change(name, stored, {'baseline': env.members(b)})
     # The producer of the `judgments` value is `SemanticShift` finalization.
     env.sql('UPDATE monitoring_semantic_shift_assessments SET judgments=%s::jsonb WHERE id=%s', json.dumps(changed), first['assessment_id'])
@@ -511,6 +530,7 @@ def test_e143_two_captures_of_one_post_with_two_codes_or_languages(env):
     captures = {m['observation_id'] for m in env.members(w) if m['native_id'] == '101'}
     assert len(captures) == 2
     stored = env.stored(first['assessment_id'])['judgments']
+    assert len(stored) == 20
     index = max(i for i, item in enumerate(stored) if item['observation_id'] in captures)
     for change in ({'code': 'neutral', 'start': None, 'end': None}, {'language': 'ja'}):
         changed = [*stored[:index], {**stored[index], **change}, *stored[index + 1:]]
@@ -518,6 +538,9 @@ def test_e143_two_captures_of_one_post_with_two_codes_or_languages(env):
         env.sql('UPDATE monitoring_semantic_shift_assessments SET judgments=%s::jsonb WHERE id=%s', json.dumps(changed), first['assessment_id'])
         read = env.read(owner, first['assessment_id'])
         assert (read['judgments'], read['coding'], read['support_purged']) == (DAMAGED, {'baseline': None, 'detection': None}, False)
+        assert (read['comparison']['state'], read['usable']) == ('withheld', False)
+        assert [notice['message'] for notice in owner.notifications(READER)] == [UNREADABLE]
+        assert env.points(owner, [w])[w]['reason'] == 'assessment_not_usable'
 
 
 @pytest.mark.parametrize('change, sentence', [

@@ -11,10 +11,10 @@ from datetime import timedelta
 
 import pytest
 
-from s24_support import D, G_BASELINE, G_DETECTION, Post, Shift, route, shift, text
+from s24_support import D, G_BASELINE, G_DETECTION, Post, Shift, controversy, route, shift, text
 from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
-from smi_monitoring.alerts import store as volume_store
+from smi_monitoring.alerts import codes as alert_codes, store as volume_store
 from smi_costs import CostScope, UsageAccounting
 from smi_monitoring.recent.documents import recorded_window
 from smi_monitoring.recent.rules import StateUnreadable
@@ -45,8 +45,7 @@ def no_call(env, result, model, expected):
     method = {'language_and_usefulness_not_human_validated', 'not_complete_market_coverage', 'provisional_automated_interpretation',
               'semantic_entailment_not_verified', 'source_claims_not_independent_verification'}
     assert (result['status'], result['outcome'], result['reason']) == ('not_assessable', 'not_assessable', None)
-    assert sorted(set(result['limitations']) - method) == sorted(expected)
-    assert result['limitations'] == sorted(result['limitations'])
+    assert result['limitations'] == sorted([*method, *expected])
     assert len(model.calls) == 0 and env.operations() == 0 and result['operation_id'] is None
     assert result['validation']['checks']['bounds'] == result['validation']['checks']['spans'] == 'not_run'
 
@@ -154,6 +153,9 @@ def test_e21_live_pair_under_the_live_page_version(env):
     result = owner.assess(w, b, OPERATOR, request_id='live')
     assert (result['status'], result['outcome']) == ('succeeded', 'possible_semantic_shift')
     assert result['comparison']['change_points'] == 37.5 and result['comparison']['direction'] == 'increase'
+    assert (result['coding']['baseline']['negative_share'], result['coding']['detection']['negative_share']) == (25, 62.5)
+    assert len(model.calls) == 1 and len(result['judgments']) == 20 and result['alert_id'] is not None
+    assert env.table_rows()['monitoring_semantic_shift_alerts'] == 1
     notices = owner.notifications(OPERATOR)
     assert len(notices) == 1
     assert notices[0]['message'] == ('Supplied X sample: provisional coded negative share increased from 25% (2/8 posts) to 62.5% (5/8 posts). '
@@ -249,7 +251,7 @@ def test_e134_damaged_window_values(env, side, case):
     elif case == 'body':
         env.sql("UPDATE recent_x_observations SET body=jsonb_set(body,'{text}','{}') WHERE id=%s", member)
     else:
-        env.sql("UPDATE recent_x_observations SET source_reference='https://x.com/i/status/1' WHERE id=%s", member)
+        env.sql("UPDATE recent_x_observations SET source_reference='https://x.com/i/status/999999' WHERE id=%s", member)  # 999999 is the native ID of no fixture post.
     damaged_claim_and_read(env, owner, saved)
 
 
@@ -268,6 +270,38 @@ def test_e134_the_controversy_owner_keeps_its_rule(env):
     controversy.migrate()
     # The installed rule reads `window_readable` only, so the controversy claim is saved (no `StateUnreadable`).
     assert controversy.detect(w, OPERATOR, request_id='c')['assessment_id']
+
+
+@pytest.mark.parametrize('case', ['query_list', 'query_number', 'native_id', 'body', 'source_reference'])
+def test_e134_variant_the_controversy_owner_keeps_its_installed_rule_for_each_damaged_value(env, case):
+    """The installed controversy rule reads `window_readable` only: of the values of E134, only a body text that is not a string stops its claim."""
+    b, w = env.fixture_g()
+    member = env.members(w)[0]['observation_id']
+    if case.startswith('query'):
+        # The producer of the revision row is `RecentMonitoring.configure`; both windows pin revision 1.
+        env.sql("UPDATE monitoring_topic_revisions SET document=jsonb_set(document,'{query}',%s::jsonb)", '[]' if case == 'query_list' else '5')
+    elif case == 'native_id':
+        # The producer of the capture row is `RecentMonitoring.poll`.
+        env.sql("UPDATE recent_x_observations SET native_id='abc' WHERE id=%s", member)
+    elif case == 'body':
+        env.sql("UPDATE recent_x_observations SET body=jsonb_set(body,'{text}','{}') WHERE id=%s", member)
+    else:
+        env.sql("UPDATE recent_x_observations SET source_reference='https://x.com/i/status/999999' WHERE id=%s", member)  # 999999 is the native ID of no fixture post.
+    owner = controversy(env.recent)
+    count = 'SELECT count(*) AS n FROM monitoring_semantic_assessments'
+    if case == 'body':
+        with pytest.raises(StateUnreadable):
+            owner.detect(w, OPERATOR, request_id='c')
+        assert env.rows(count)[0]['n'] == 0
+    else:
+        assert owner.detect(w, OPERATOR, request_id='c')['assessment_id']
+        assert env.rows(count)[0]['n'] == 1
+    # The shift owner refuses each of these windows (S24-G21).
+    shift_owner, _, model = env.owner()
+    model.output = env.output()
+    with pytest.raises(StateUnreadable):
+        shift_owner.assess(w, b, OPERATOR, request_id='s')
+    assert env.table_rows()['monitoring_semantic_shift_assessments'] == 0 and len(model.calls) == 0
 
 
 def test_e134_a_long_query_is_a_string_and_incomparable(env):
@@ -370,6 +404,12 @@ def test_e91_the_volume_and_shift_owners_share_the_comparability_function(env, m
     overlap, _ = run(env, b, w, request_id='reversed')
     reversed_volume = volume.detect(b, w, OPERATOR, request_id='v2')
     assert 'windows_incomparable' in overlap['limitations'] and 'windows_incomparable' in reversed_volume['limitations']
+    # The two owners give the same codes of the comparability rule for each pair.
+    pair_codes = {alert_codes.BASELINE_MISSING, alert_codes.NATIVE_PUBLICATION_INCOMPARABLE, alert_codes.TOPIC_INCOMPARABLE, alert_codes.WINDOWS_INCOMPARABLE,
+                  *alert_codes.CONFIGURATION_INCOMPARABLE.values(), *alert_codes.ACQUISITION_INCOMPARABLE.values(), *alert_codes.ACQUISITION_UNRECORDED.values()}
+    for shift_result, volume_result, expected in ((shifted, detected, {'max_records_incomparable'}),
+                                                  (overlap, reversed_volume, {'max_records_incomparable', 'windows_incomparable'})):
+        assert set(shift_result['limitations']) & pair_codes == set(volume_result['limitations']) & pair_codes == expected
     calls = []
     original = volume_store.comparability
 
