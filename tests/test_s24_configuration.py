@@ -250,7 +250,7 @@ def test_ac1_review_app_imports_no_configuration_parser():
 # AC2 (E57): the runtime components stay those of the base, and the runtime gets no shift owner.
 
 def test_e57_the_runtime_has_no_shift_component_or_owner(tmp_path):
-    assert runtime_codes.COMPONENTS == ('schedule', 'tasks', 'polling', 'volume', 'engagement', 'maintenance')
+    assert runtime_codes.COMPONENTS == ('schedule', 'tasks', 'polling', 'volume', 'engagement', 'notifications', 'maintenance')
     document = config_document()
     document['monitoring'] = {'semantic_shift': D_FIELDS}
     document['runtime'] = {'automation_id': 'local-runtime', 'components': ['polling', 'volume'], 'restart_policy': 'on-failure',

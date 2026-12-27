@@ -15,7 +15,7 @@ no_external_io = recent_no_external_io
 
 
 def test_e57_a_tick_of_the_installed_components_makes_no_model_call_and_no_shift_row(stack, tmp_path, monkeypatch):
-    assert runtime_codes.COMPONENTS == ('schedule', 'tasks', 'polling', 'volume', 'engagement', 'maintenance')
+    assert runtime_codes.COMPONENTS == ('schedule', 'tasks', 'polling', 'volume', 'engagement', 'notifications', 'maintenance')
     h = Harness(stack, tmp_path)
     live = Live(stack, tmp_path, monkeypatch)
     owner, costs, model = shift(live.recent)

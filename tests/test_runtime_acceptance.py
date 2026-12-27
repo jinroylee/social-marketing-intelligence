@@ -73,7 +73,8 @@ def test_r47_a01_only_the_runtime_completes_due_discovery_and_collects_a_window(
     (instance,) = health['instances']
     assert instance['state'] == 'running'
     assert {name: c['state'] for name, c in instance['components'].items()} == {
-        'schedule': 'healthy', 'tasks': 'healthy', 'polling': 'healthy', 'volume': 'healthy', 'engagement': 'disabled', 'maintenance': 'disabled'}
+        'schedule': 'healthy', 'tasks': 'healthy', 'polling': 'healthy', 'volume': 'healthy', 'engagement': 'disabled',
+        'notifications': 'disabled', 'maintenance': 'disabled'}
 
 
 def test_r48_a03_a_slow_source_and_an_unknown_response_do_not_block_other_work(stack, tmp_path, monkeypatch):

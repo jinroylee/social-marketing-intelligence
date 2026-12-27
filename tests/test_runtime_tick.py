@@ -512,6 +512,9 @@ CALL_SITES = {
     'alerts.detect': ('volume', ITEM, 'AC5 item, AC8'),
     'engagement.requested': ('engagement', NONE, 'S23 AC8: no contract count rule (candidate read)'),
     'engagement.assess': ('engagement', ITEM, 'S23 AC8 item (G24)'),
+    'notifications.sync': ('notifications', ITEM, 'S29 AC12 item'),
+    'notifications.run_due': ('notifications', COUNTS, 'S29 AC12: the one call that blocks the component or sets its backoff'),
+    'notifications.purge': ('notifications', ITEM, 'S29 AC12 item'),
     'store.last_maintenance': ('maintenance', NONE, 'no contract count rule (record read)'),
     'evidence.expire': ('maintenance', COUNTS, 'AC5 stage (R1-C4)'),
     'evidence.reconcile_orphans': ('maintenance', COUNTS, 'AC5 stage (R1-C4)'),
@@ -529,7 +532,7 @@ CALL_SITES = {
     'store.stop': (None, LIFECYCLE, 'outside AC5'),
     'store.health': (None, LIFECYCLE, 'outside AC5'),
 }
-OWNERS = ('schedule', 'tasks', 'polling', 'recent', 'alerts', 'engagement', 'evidence', 'evidence_sets', 'knowledge', 'store', 'db')
+OWNERS = ('schedule', 'tasks', 'polling', 'recent', 'alerts', 'engagement', 'notifications', 'evidence', 'evidence_sets', 'knowledge', 'store', 'db')
 
 
 def test_r2_c1_class_the_call_site_table_covers_every_owner_call_in_runtime_py():
@@ -598,11 +601,13 @@ def test_r2_c1_class_every_component_call_site_follows_its_declared_failure_rule
         'recent': _Owner('recent', inject, read_topic={'revisions': [{'id': 'r', 'document': {'cadence_minutes': 60}}]}),
         'alerts': _Owner('alerts', inject, requested=frozenset(), detect={}),
         'engagement': _Owner('engagement', inject, requested=frozenset(), assess={}),
+        'notifications': _Owner('notifications', inject, sync={'owners': {}}, purge=0,
+                                run_due={'attempted': 0, 'next_due': None, 'reason': None}),
         'evidence': _Owner('evidence', inject, expire=0, reconcile_orphans=0),
         'evidence_sets': _Owner('evidence_sets', inject, list_sets=[{'dataset_id': 'd1'}]),
         'knowledge': _Owner('knowledge', inject, reconcile=0, reconcile_support_runs=0),
     }
-    rt = LocalRuntime(h.db, 'local', settings(components=('schedule', 'tasks', 'polling', 'volume', 'engagement', 'maintenance'),
+    rt = LocalRuntime(h.db, 'local', settings(components=('schedule', 'tasks', 'polling', 'volume', 'engagement', 'notifications', 'maintenance'),
                                               max_concurrency=1, maintenance=MaintenanceBounds(3600, 10)),
                       interval_seconds=60, configuration_digest='class', tasks=tasks, worker_factory=Worker, clock=clock, **owners)
     rt.migrate()
