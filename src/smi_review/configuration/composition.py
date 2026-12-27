@@ -140,6 +140,7 @@ def compose(config: PilotConfig, *, environ=None, dsn=None, legacy_profile_crede
         recent_x_route=OfflineXRoute(x.fixture) if x.enabled and x.mode == 'simulated' and x.fixture is not None else None,
         monitoring_operator=config.monitoring_operator, monitoring_threshold=config.volume_threshold,
         monitoring_engagement_definition=config.engagement_definition,
+        monitoring_semantic_shift_definition=config.semantic_shift_definition,
         spending_operator=config.spending_operator, cost_scopes=config.cost_scopes,
         monitoring_controversy_threshold=config.controversy_threshold,
         model_route=route, model_transport=transport, model_credential=credential,

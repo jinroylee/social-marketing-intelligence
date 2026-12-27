@@ -1,12 +1,12 @@
-"""The S20 M1 reads MR1-MR9 and commands MC1-MC7 under ``/api/v1`` (S20 AC1-AC8, S23 AC9).
+"""The S20 M1 reads MR1-MR9 and commands MC1-MC8 under ``/api/v1`` (S20 AC1-AC8, S23 AC9, S24 AC10).
 
 Every route registers through ``decisions.reply`` (a read with its ``ReplyShape``, a command
 behind the admission check). Parsers check a request in the order of the contract and return
 only the first failure. Executors call only the public monitoring owners: ``RecentMonitoring``,
-``RecentPolling``, ``QuantitativeAlerts``, ``SemanticAlerts``, ``EngagementAlerts`` and
-``MonitoringStore``. One read uses one locked ``moment`` of the recent owner for all of them.
-``METHODS`` holds each difference of the three assessment methods (volume, controversy and
-engagement) as one table entry.
+``RecentPolling``, ``QuantitativeAlerts``, ``SemanticAlerts``, ``EngagementAlerts``, ``SemanticShift``
+and ``MonitoringStore``. One read uses one locked ``moment`` of the recent owner for all of them.
+``METHODS`` holds each difference of the four assessment methods (volume, controversy, engagement
+and semantic shift) as one table entry.
 
 Owner codes map through ``m1_fault`` to a fixed error with a reason of ``M1_REASONS`` or null.
 A stored value that the reader refuses is the M1 unreadable value in its own field. A stored
@@ -47,6 +47,9 @@ from smi_monitoring.recent.sample import receipt_projection
 from smi_monitoring.semantic import ControversyThreshold, SemanticAlerts
 from smi_monitoring.semantic import codes as controversy_codes
 from smi_monitoring.semantic import method as controversy_method
+from smi_monitoring.semantic.shift import SemanticShift, SemanticShiftDefinition
+from smi_monitoring.semantic.shift import codes as shift_codes
+from smi_monitoring.semantic.shift import method as shift_method
 
 from .api import codes as api_codes
 from .api.contracts import ApiFault, ApiRead, compose_governed
@@ -82,7 +85,8 @@ INVALID_REASONS = ('invalid_monitoring_request', 'invalid_monitoring_head', rece
 CONFIGURATION_REASONS = (recent_codes.MONITORING_OPERATOR_REQUIRED, FIXTURE_UNAVAILABLE, volume_codes.VOLUME_THRESHOLD_UNCONFIGURED,
                          controversy_codes.CONTROVERSY_THRESHOLD_UNCONFIGURED, controversy_codes.MODEL_ROUTE_UNAVAILABLE,
                          controversy_codes.MODEL_CREDENTIAL_UNAVAILABLE, controversy_codes.MODEL_TRANSPORT_CLASSIFICATION_MISMATCH,
-                         controversy_codes.MODEL_LIVE_DISABLED, engagement_codes.ENGAGEMENT_DEFINITION_UNCONFIGURED)
+                         controversy_codes.MODEL_LIVE_DISABLED, engagement_codes.ENGAGEMENT_DEFINITION_UNCONFIGURED,
+                         shift_codes.SEMANTIC_SHIFT_DEFINITION_UNCONFIGURED)
 # The closed reason list of every M1 error, in contract order; the client map has one entry for each.
 M1_REASONS = (*NOT_FOUND_REASONS, *CONFLICT_REASONS, *RECONCILIATION_REASONS, *INVALID_REASONS, *CONFIGURATION_REASONS)
 RECEIPT_STATUSES = ('configured', polling_codes.ACTIVATED, 'paused', polling_codes.COLLECTED, 'assessed', polling_codes.DUPLICATE)
@@ -516,6 +520,54 @@ def _engagement_fields(row: dict) -> dict[str, Any]:
     return {'comparison': engagement_comparison(row['comparison'])}
 
 
+def _shift_definition(value: Any) -> Any:
+    """A stored shift definition that ``SemanticShiftDefinition`` accepts, as its four fields."""
+    definition = shift_method.stored_definition({'definition': value})
+    return unreadable() if definition is None else asdict(definition)
+
+
+def _pinned(expected: Any) -> Callable[[Any], Any]:
+    return lambda value: _checked(value, type(value) is type(expected) and value == expected)
+
+
+# Each pinned key of the S24 method document reads only the value that the owner writes (AC7); the
+# version and the definition have their own readers.
+_SHIFT_PINNED = shift_method.method_document(SemanticShiftDefinition(1, 0, 1, 0), shift_codes.V1)
+SHIFT_DOCUMENT = {**{name: _pinned(value) for name, value in _SHIFT_PINNED.items()},
+                  'version': _one_of(*shift_codes.METHOD_VERSIONS), 'definition': _shift_definition}
+
+
+def _shift_document(stored: dict) -> dict[str, Any]:
+    # The shift owner stores codes, not sentences, so each key has its own reader.
+    return fields(stored, SHIFT_DOCUMENT, tuple(SHIFT_DOCUMENT))
+
+
+SHIFT_JUDGMENT = ('observation_id', 'window', 'native_id', 'code', 'language', 'start', 'end', 'excerpt')
+
+
+def shift_judgment(judgment: Any) -> Any:
+    """One provisional code with its window, its language and its exact governed excerpt (S24 AC7)."""
+    return unreadable() if judgment is DAMAGED else {name: judgment[name] for name in SHIFT_JUDGMENT}
+
+
+def _shift_inputs(row: dict) -> dict[str, Any]:
+    """The stored input IDs of each window: a list of UUID texts, null for a missing baseline, else the unreadable value."""
+    stored, windows = row['input_observation_ids'], row['windows']
+    return {role: None if stored[role] is None and windows[role] is None else identities(stored[role]) for role in shift_codes.WINDOW_ROLES}
+
+
+def _shift_fields(row: dict) -> dict[str, Any]:
+    """The MR8 keys of a semantic shift assessment (S24 AC10) from the owner document; ``coding`` and ``comparison`` are computed by the owner."""
+    judgments, validation = row['judgments'], row['validation']
+    return {'status': text(row['status']), 'reason': _or_null(text)(row['reason']), 'usable': row['usable'], 'support_purged': row['support_purged'],
+            'validation': unreadable() if validation is DAMAGED else validation,
+            'judgments': unreadable() if judgments is DAMAGED else [shift_judgment(judgment) for judgment in judgments],
+            'judgment_count': 0 if judgments is DAMAGED else len(judgments), 'judgments_truncated': False,
+            'coding': row['coding'], 'comparison': row['comparison'], 'configuration': fields(row['configuration'], CONFIGURATION),
+            'input_observation_ids': _shift_inputs(row), 'input_digest': text(row['input_digest']), 'generated_by': row['generated_by'],
+            'operation_id': row['operation_id'], 'usage': _or_null(_nested(USAGE))(row['usage']), 'finished_at': _or_null(time)(row['finished_at'])}
+
+
 # Result statement items that differ by method; `data` is the MR8 body and `main` its detection window or its one window.
 
 def item(code: str, **values: Any) -> dict[str, Any]:
@@ -551,6 +603,25 @@ def _sample_counts(data: dict) -> dict[str, Any]:
     return item('counts_unavailable' if comparison is None else 'counts_exact', **values)
 
 
+def _coded_population(data: dict, main: dict) -> dict[str, Any]:
+    return item('distinct_x_posts_coded', topic_key=main['topic_key'])
+
+
+CODED_COUNTS = ('negative', 'resolved', 'coded')
+
+
+def _coded_counts(data: dict) -> dict[str, Any]:
+    """S24 AC10: the negative, resolved and coded posts of both windows, or ``counts_unavailable`` with null values.
+
+    A baseline that was not coded (a snapshot) gives null baseline counts beside the detection counts.
+    """
+    coding = data['coding']
+    detection = None if is_unreadable(coding) else coding[shift_codes.DETECTION]
+    values = {f'{role}_{name}': None if detection is None or coding[role] is None else coding[role][name]
+              for role in shift_codes.WINDOW_ROLES for name in CODED_COUNTS}
+    return item('counts_unavailable' if detection is None else 'coded_counts', **values)
+
+
 def _receipt_freshness(data: dict, main: dict) -> dict[str, Any]:
     return item('receipt_not_recorded' if main['metrics_retrieved_at'] is None else 'receipt_upper_bound',
                 metrics_retrieved_at=main['metrics_retrieved_at'], retrieval_bound_seconds=main['retrieval_bound_seconds'], recorded_at=data['recorded_at'])
@@ -572,7 +643,8 @@ class Method:
     A ``pair`` method compares a detection window with a baseline window or null; the other method
     judges one window. ``document`` projects a stored method document that is a bounded object,
     ``fields`` gives the method keys of MR8 from the owner document, and ``population``,
-    ``evidence`` and ``freshness`` give those three items of the result statement.
+    ``evidence`` and ``freshness`` give those three items of the result statement. The rows of a
+    ``claim`` method carry the status and the reason of their claim (MR7).
     """
 
     versions: tuple[str, ...]
@@ -583,6 +655,7 @@ class Method:
     population: Callable[[dict, dict], dict[str, Any]]
     evidence: Callable[[dict], dict[str, Any]]
     freshness: Callable[[dict, dict], dict[str, Any]]
+    claim: bool = False
 
 
 METHODS = {
@@ -590,9 +663,11 @@ METHODS = {
                      _posts_population, lambda data: _bounded_counts(data['comparison'], COMPARISON), _receipt_freshness),
     'controversy': Method(controversy_method.METHOD_VERSIONS, controversy_codes.MONITORING_SEMANTIC_ASSESSMENT_NOT_FOUND, False,
                           _controversy_document, _controversy_fields, _posts_population,
-                          lambda data: _bounded_counts(data['position_counts'], POSITIONS), _receipt_freshness),
+                          lambda data: _bounded_counts(data['position_counts'], POSITIONS), _receipt_freshness, claim=True),
     'engagement': Method(engagement_method.METHOD_VERSIONS, volume_codes.MONITORING_ASSESSMENT_NOT_FOUND, True, _engagement_document,
-                         _engagement_fields, _age_band_population, _sample_counts, _age_basis_freshness)}
+                         _engagement_fields, _age_band_population, _sample_counts, _age_basis_freshness),
+    'semantic_shift': Method(shift_codes.METHOD_VERSIONS, controversy_codes.MONITORING_SEMANTIC_ASSESSMENT_NOT_FOUND, True, _shift_document,
+                             _shift_fields, _coded_population, _coded_counts, _receipt_freshness, claim=True)}
 
 
 def assessment_windows(method: str, row: dict) -> dict[str, dict | None]:
@@ -853,7 +928,7 @@ def collection_command(document: dict, captures: dict) -> dict:
 
 
 def pair_command(document: dict, captures: dict) -> dict:
-    """MC5 and MC7: the detection window and the baseline window or null."""
+    """MC5, MC7 and MC8: the detection window and the baseline window or null."""
     payload = _exact(_payload(document, head=False), {'detection_window_id': str, 'baseline_window_id': (str, type(None))})
     return {**_window_ids(payload, 'detection_window_id', 'baseline_window_id'), 'request_id': document['request_id']}
 
@@ -871,14 +946,15 @@ def receipt(status: str, **values: Any) -> ApiRead:
 
 
 class MonitoringReads:
-    """The MR1-MR9 and MC1-MC7 executors for the actor that ``reviewer`` gives at request time."""
+    """The MR1-MR9 and MC1-MC8 executors for the actor that ``reviewer`` gives at request time."""
 
     def __init__(self, recent: RecentMonitoring, polling: RecentPolling, volume: QuantitativeAlerts, controversy: SemanticAlerts,
                  snapshots: MonitoringStore, reviewer: Callable[[], ActorContext], *, monitoring_operator: bool,
-                 topic_defaults: dict | None = None, engagement: EngagementAlerts | None = None):
-        """``engagement`` None makes the engagement method unconfigured (S23 AC9)."""
+                 topic_defaults: dict | None = None, engagement: EngagementAlerts | None = None, semantic_shift: SemanticShift | None = None):
+        """``engagement`` None makes the engagement method unconfigured (S23 AC9); ``semantic_shift`` None makes the
+        semantic shift method unconfigured (S24 AC10)."""
         self.recent, self.polling, self.snapshots, self.reviewer = recent, polling, snapshots, reviewer
-        self.volume, self.controversy, self._engagement = volume, controversy, engagement
+        self.volume, self.controversy, self._engagement, self._semantic_shift = volume, controversy, engagement, semantic_shift
         self.monitoring_operator = monitoring_operator
         self.defaults = {**DEFAULT_SETTINGS, **(topic_defaults or {})}
 
@@ -890,9 +966,17 @@ class MonitoringReads:
             return self._engagement
         return EngagementAlerts(self.recent, method_version=engagement_method.PRODUCT_METHOD_VERSION)
 
-    def _owner(self, method: str) -> QuantitativeAlerts | SemanticAlerts | EngagementAlerts:
-        owners: dict[str, QuantitativeAlerts | SemanticAlerts | EngagementAlerts] = {
-            'volume': self.volume, 'controversy': self.controversy, 'engagement': self.engagement}
+    @cached_property
+    def semantic_shift(self) -> SemanticShift:
+        """The semantic shift owner. For None the read builds an owner of the product version with no definition and no
+        model at first use, so the constructor needs no database."""
+        if self._semantic_shift is not None:
+            return self._semantic_shift
+        return SemanticShift(self.recent, method_version=shift_codes.PRODUCT_METHOD_VERSION)
+
+    def _owner(self, method: str) -> QuantitativeAlerts | SemanticAlerts | EngagementAlerts | SemanticShift:
+        owners: dict[str, QuantitativeAlerts | SemanticAlerts | EngagementAlerts | SemanticShift] = {
+            'volume': self.volume, 'controversy': self.controversy, 'engagement': self.engagement, 'semantic_shift': self.semantic_shift}
         return owners[method]
 
     def _read(self, project: Callable[[Any], ApiRead], *, reconcile: bool = True) -> ApiRead:
@@ -917,8 +1001,11 @@ class MonitoringReads:
         engagement = {'version': self.engagement.method_version, 'definition': None if definition is None else asdict(definition),
                       'state': 'unconfigured' if definition is None else 'ready',
                       'reason': engagement_codes.ENGAGEMENT_DEFINITION_UNCONFIGURED if definition is None else None}
+        shift = self.semantic_shift
+        semantic_shift = {'version': shift.method_version, 'definition': None if shift.definition is None else asdict(shift.definition),
+                          'model_ready': shift.model_ready}
         return {'volume': configured(self.volume), 'controversy': {**configured(self.controversy), 'model_ready': self.controversy.model_ready},
-                'engagement': engagement}
+                'engagement': engagement, 'semantic_shift': semantic_shift}
 
     # Reads.
 
@@ -982,7 +1069,9 @@ class MonitoringReads:
                    'assess_volume': self.volume.accepts_assessment(moment),
                    # `accepts_assessment` is false for an owner with no definition, so the offer needs the state `ready`.
                    'assess_engagement': self.engagement.accepts_assessment(moment),
-                   'assess_controversy': self.controversy.accepts_assessment(moment)}
+                   'assess_controversy': self.controversy.accepts_assessment(moment),
+                   # A definition, a ready model, the tables and both row limits (S24 AC10).
+                   'assess_semantic_shift': self.semantic_shift.accepts_assessment(moment)}
         return tuple(name for name, offer in offered.items() if offer)
 
     def windows(self, context, query: Page) -> ApiRead:
@@ -1042,10 +1131,10 @@ class MonitoringReads:
         return self._read(project)
 
     def _history_row(self, method: str, row: dict) -> dict[str, Any]:
-        pair = METHODS[method].pair
-        windows = row['windows'] if pair else {'detection': row['window'], 'baseline': None}
+        spec = METHODS[method]
+        windows = row['windows'] if spec.pair else {'detection': row['window'], 'baseline': None}
         return {'assessment_id': row['assessment_id'], 'alert_id': row['alert_id'], 'outcome': text(row['outcome']),
-                'status': None if pair else text(row['status']), 'reason': None if pair else _or_null(text)(row['reason']),
+                'status': text(row['status']) if spec.claim else None, 'reason': _or_null(text)(row['reason']) if spec.claim else None,
                 'current_support': row['current_support'], 'method_version': _one_of(*METHODS[method].versions)(_method(row).get('version')),
                 'limitations': codes(row['limitations']), 'window_id': windows['detection']['window_id'],
                 'baseline_window_id': windows['baseline'] and windows['baseline']['window_id'], 'recorded_by': text(row['recorded_by']),
@@ -1134,6 +1223,16 @@ class MonitoringReads:
                              request_id='m1:controversy:' + command['request_id'])
         return self._assessed(found, command['window_id'])
 
+    def assess_semantic_shift(self, context, command: dict) -> ApiRead:
+        """MC8: code the detection window and the baseline window or null with at most one model call (S24 AC10).
+
+        A database failure in the finalization is not an owner refusal: it reaches the router as 503
+        ``unavailable`` with no reason, and the claim stays ``in_progress``.
+        """
+        found = command_call(self.semantic_shift.assess_with_disposition, command['detection_window_id'], command['baseline_window_id'],
+                             self.reviewer(), request_id='m1:semantic_shift:' + command['request_id'])
+        return self._assessed(found, command['detection_window_id'])
+
     def _assessed(self, found: dict, window_id: str) -> ApiRead:
         saved = found['assessment']
         return receipt(found['status'], window_id=window_id, assessment_id=saved['assessment_id'], alert_id=saved['alert_id'], outcome=saved['outcome'])
@@ -1155,4 +1254,5 @@ class MonitoringReads:
                 reply.command(topic + '/collections', collection_command, self.collect),
                 reply.command('/monitoring/assessments/volume', pair_command, self.assess_volume),
                 reply.command('/monitoring/assessments/controversy', controversy_command, self.assess_controversy),
-                reply.command('/monitoring/assessments/engagement', pair_command, self.assess_engagement))
+                reply.command('/monitoring/assessments/engagement', pair_command, self.assess_engagement),
+                reply.command('/monitoring/assessments/semantic_shift', pair_command, self.assess_semantic_shift))

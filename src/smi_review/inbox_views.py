@@ -3,7 +3,7 @@
 from .views import e
 
 # The label of each monitoring notification kind; a notification with no `kind` is a volume alert.
-ALERT_LABELS = {'semantic': 'Semantic X alert', 'engagement': 'X engagement alert'}
+ALERT_LABELS = {'semantic': 'Semantic X alert', 'engagement': 'X engagement alert', 'semantic_shift': 'Semantic shift X alert'}
 
 
 def index(events, monitoring_notifications=()):
