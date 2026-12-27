@@ -296,7 +296,7 @@ test('E100, AC9: a stopped instance shows its values as last recorded with no ne
   assert.equal(first.getAttribute('data-instance-current'), 'false');
   const recorded = EN['discovery.health.lastRecorded'].replace('{time}', '2026-10-28 19:00:00 (Asia/Seoul)');
   assert.ok(first.querySelectorAll('[data-discovery-last-recorded]').every(node => node.textContent === recorded));
-  assert.equal(first.querySelectorAll('[data-discovery-last-recorded]').length, 7);
+  assert.equal(first.querySelectorAll('[data-discovery-last-recorded]').length, 8);
   assert.equal(first.querySelector('[data-discovery-value="instance.next_due"]'), null);
   assert.equal(first.querySelector('[data-discovery-value="component.next_due"]'), null);
   assert.equal(second.getAttribute('data-instance-current'), 'true');

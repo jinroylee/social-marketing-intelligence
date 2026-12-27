@@ -31,7 +31,7 @@ const CODE_LEAVES = [
   'configuration.mode', 'health.instances.*.state', 'health.instances.*.components.schedule.state', 'health.instances.*.components.schedule.reason',
   'health.instances.*.components.tasks.state', 'health.instances.*.components.tasks.reason', 'health.instances.*.components.polling.state',
   'health.instances.*.components.polling.reason', 'health.instances.*.components.volume.state', 'health.instances.*.components.volume.reason',
-  'health.instances.*.components.engagement.state', 'health.instances.*.components.engagement.reason', 'health.instances.*.components.maintenance.state', 'health.instances.*.components.maintenance.reason', 'capability.operations.*',
+  'health.instances.*.components.engagement.state', 'health.instances.*.components.engagement.reason', 'health.instances.*.components.notifications.state', 'health.instances.*.components.notifications.reason', 'health.instances.*.components.maintenance.state', 'health.instances.*.components.maintenance.reason', 'capability.operations.*',
   'capability.task_integration', 'capability.readiness.configuration', 'capability.readiness.permission', 'capability.readiness.access',
   'capability.readiness.activation', 'capability.readiness.manifest_check', 'capability.readiness.missing_prerequisites.*', 'receipt.status',
   'receipt.mode', 'receipt.no_occurrence_reason', 'error.reason'];
