@@ -137,7 +137,7 @@ def event_refs(db: Database, workspace_id: str, source: EventSource, actor: Acto
             if position is not None:
                 raise EvidenceError(INVALID_EVENT_PAGE)
             return {'refs': [], 'next_before': None}
-        after = sql.SQL('')
+        after: sql.Composable = sql.SQL('')
         if position is not None:
             named = _row(connection, workspace_id, source, position[1])
             if named is None or _reference(named)['position'] != before:
