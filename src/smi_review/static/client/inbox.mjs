@@ -383,7 +383,7 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
     node.append(heading);
     if (task) node.append(...subjectLink(kit, item));
     else if (eventAddress(item) !== null) node.append(link(kit, eventAddress(item), tr => tr.t('inbox.item.open')));
-    if (isId(item.event_id) && inspector !== null) node.append(button('inspect', item.event_id, () => openInspector(item.event_id), tr => tr.t('inbox.item.inspect')));
+    if (isId(item.event_id) && inspector !== null) node.append(button('showBeside', item.event_id, () => openInspector(item.event_id), tr => tr.t('inbox.item.inspect')));
     node.append(...itemParts(kit, item, pageControls));
     return node;
   }
@@ -612,7 +612,7 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
     closeView(itemKey(eventId));
     inspector.inspect(null);
     render();
-    anchor = {control: 'inspect', target: eventId, root: mount};
+    anchor = {control: 'showBeside', target: eventId, root: mount};
     sent = false;
     restoreFocus();
   }

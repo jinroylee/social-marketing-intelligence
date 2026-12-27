@@ -84,7 +84,7 @@ test('E140 the inspector kind outcome_link shows the content of /inbox/{id} with
       return {text: page.texts(content).slice(1), links: page.links(content).slice(1), again: content.querySelectorAll('[data-inbox-control="reissue"]').length};
     });
     await list({}, async page => {
-      await page.click('inspect', item.event_id);
+      await page.click('showBeside', item.event_id);
       assert.equal(page.aside.getAttribute('data-inspector-kind') ?? OUTCOME_LINK, OUTCOME_LINK);
       assert.ok(page.keys.includes(itemKey(item.event_id)));
       const kind = catalogs.en[`inbox.ownerKind.${item.owner_kind}`];
@@ -175,12 +175,12 @@ test('E144 the focus follows each row of the focus table', async () => {
     assert.equal(page.focused(), 'status');
   });
   await run({}, async page => {
-    await page.click('inspect', TASK.event_id);
+    await page.click('showBeside', TASK.event_id);
     page.control('closeInspector').focus();
     await page.act({tick: 15_000});
     assert.equal(page.focused(), 'closeInspector:');
     await page.click('closeInspector');
-    assert.equal(page.focused(), `inspect:${TASK.event_id}`);
+    assert.equal(page.focused(), `showBeside:${TASK.event_id}`);
   });
   const lost = world();
   const answers = [NETWORK, lost.routes[MARK]];
@@ -211,12 +211,12 @@ test('a command in progress shows its text and no command control, and an accept
   const {routes} = world(), gate = held(RECORDED.markedRead);
   let waiting = 0;
   await list({...routes, [MARK]: body => { routes[MARK](body); waiting = 1; return gate.answer().finally(() => { waiting = 0; }); }}, async page => {
-    await page.click('inspect', TASK.event_id);
+    await page.click('showBeside', TASK.event_id);
     page.reads.length = 0;
     await page.click('markRead', TASK.event_id);
     assert.equal(page.snapshot().status, en('inbox.status.inFlight', {command: en('inbox.control.markRead')}));
     assert.equal(page.focused(), 'status');
-    assert.deepEqual(page.snapshot().controls.filter(name => !['link', 'inspect'].includes(name)), []);
+    assert.deepEqual(page.snapshot().controls.filter(name => !['link', 'showBeside'].includes(name)), []);
     assert.equal(page.reads.length, 0);
     gate.release();
     await page.settle();
@@ -353,7 +353,7 @@ test('E149 a changed body replaces the values, and a 404 of NR2 clears them at o
     assert.equal(page.snapshot().title, 'Completion inbox');
   });
   await list(missing, async page => {
-    await page.click('inspect', TASK.event_id);
+    await page.click('showBeside', TASK.event_id);
     assert.ok(page.aside.querySelector('[data-inbox-statement]'));
     await page.act({tick: 15_000});
     assert.equal(page.aside.querySelector('[data-inbox-statement]'), null);
@@ -369,7 +369,7 @@ test('E150 a withdrawal removes the publication link, the facts and the offer fr
   const routes = {'/inbox': [before, RECORDED.inboxWithdrawn], [`/inbox/${id}`]: [ROUTES[`/inbox/${id}`], RECORDED.eventWithdrawn]};
   const has = links => [links.some(([href]) => href.startsWith(publication)), links.some(([href]) => href.startsWith('/?view=offer'))];
   await list(routes, async page => {
-    await page.click('inspect', id);
+    await page.click('showBeside', id);
     const before = page.snapshot(), facts = () => page.root.querySelectorAll('[data-inbox-field="sample"]').length;
     assert.deepEqual([has(before.links), has(before.inspector.links)], [[true, true], [true, true]]);
     assert.equal(facts(), ALERTS.length);
