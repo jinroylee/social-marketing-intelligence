@@ -358,6 +358,7 @@ def test_e139a_a_newer_pair_with_lost_support_gives_the_point(env):
     owner, _, model = env.owner()
     model.output = env.output()
     snapshot = owner.assess(w, None, OPERATOR, request_id='a0')
+    env.clock.at += timedelta(seconds=5)  # A1 is newer than A0; with one time the greatest ID decides.
     pair = owner.assess(w, b, OPERATOR, request_id='a1')
     env.recent.withdraw('10', OPERATOR)
     point = env.points(owner, [w])[w]
