@@ -18,9 +18,10 @@ const NAMES = ['ownerKind', 'ownerState', 'outcome', 'attention', 'disposition',
   'direction', 'marketCoverage', 'sourceCoverage', 'uncertainty', 'freshness', 'evidence', 'failurePhase', 'failureCode'];
 /** The code maps of N1 by namespace name. */
 export const INBOX_MAPS = Object.freeze(Object.fromEntries(NAMES.map(name => [name, catalogMap(`inbox.${name}.`)])));
-/** The labels of the five numbers of the channel panel. */
+/** The five numbers of the channel panel. */
 export const COUNT_NAMES = Object.freeze(['unread', 'waiting', 'sending', 'failed', 'uncertain']);
-const CHANNEL_TEXT = catalogMap('inbox.channel.');
+/** The labels of the panel. The number `sending` has the text of the delivery state, from the one key of that state (AC16, E211). */
+const CHANNEL_TEXT = Object.freeze({...catalogMap('inbox.channel.'), sending: INBOX_MAPS.deliveryState.sending});
 /** The field labels: one text for each record key of the schema. The key of an owner state in NR1 is an owner kind. */
 export const INBOX_FIELDS = Object.freeze({...catalogMap('inbox.field.'), ...INBOX_MAPS.ownerKind, ...Object.fromEntries(COUNT_NAMES.map(name => [name, CHANNEL_TEXT[name]]))});
 
