@@ -36,3 +36,39 @@ test('S24 AC14, E95: the mutation S-M6 (the method removed from the key grammar)
     assert.ok(Object.keys(report.violations).length >= 1, mutation.name);
   }
 });
+
+// R12 of S22 as it was before S24. T13 adds `semantic_shift` to the ID grammar of the checker for each profile, so the checker no longer
+// sees a semantic shift key in a world that has no semantic shift alert. This literal keeps the older rule for the default profile.
+const S22_ID_TEXT = /^(?:(?:window:|alert:(?:volume|controversy):)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z][a-z0-9_]{0,79})$/;
+
+/** The keys and strings of a state that the S22 grammar refuses. */
+function outsideS22(value) {
+  if (typeof value === 'string') return S22_ID_TEXT.test(value) ? [] : [value];
+  if (value === null || typeof value !== 'object') return [];
+  return Object.keys(value).filter(key => !S22_ID_TEXT.test(key) && !/^\d+$/.test(key)).concat(Object.values(value).flatMap(outsideS22));
+}
+
+/** Run the checker and give each key and string outside the S22 grammar in all the states that the reducer returns. */
+function strays(options) {
+  const found = new Set(), checked = new WeakSet();
+  const reduceInvestigation = (state, event) => {
+    const result = form.reduceInvestigation(state, event);
+    if (!checked.has(result.state)) {
+      checked.add(result.state);
+      for (const text of outsideS22(result.state)) found.add(text);
+    }
+    return result;
+  };
+  const report = checkInvestigation({...form, reduceInvestigation}, options);
+  return {found: [...found], report};
+}
+
+test('S24 AC14, T13: no state of the default profile holds a semantic shift key', () => {
+  const {found, report} = strays({targets: PROFILES.default});
+  assert.deepEqual(found, []);
+  assert.deepEqual(report.violations, {});
+  assert.equal(report.exhausted, true);
+  assert.ok(report.states > 100_000, String(report.states));
+  // The control: the same scan sees the key of the alert `a3` in the profile that has it.
+  assert.deepEqual(strays({targets: PROFILES.semantic_shift, depth: 2}).found, [PROFILES.semantic_shift[3]]);
+});
