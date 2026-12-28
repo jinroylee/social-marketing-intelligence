@@ -1289,4 +1289,1978 @@ EEEEEEE....FEEE......................................................... [ 82%]
 ........................................................................ [ 98%]
 ........................................................................ [ 99%]
 ........................................................................ [ 99%]
-.........
+..............                                                           [100%]
+==================================== ERRORS ====================================
+_ ERROR at teardown of test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-4] _
+tests/conftest.py:71: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-5] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-6] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-7] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-8] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-9] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-10] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-11] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-12] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-13] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-14] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+___ ERROR at setup of test_c2_c5_real_owner_values_show_as_text_in_en_and_ko ___
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac2_e16_e71_e73_scope_review_shows_the_exact_scope_of_each_route _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e73_e56_completion_failure_and_partial_counts_equal_the_completion_owner _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e73_publication_failure_code_reaches_the_journey_read _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac6_e57_approved_but_unsubmitted_recovers_after_restart_and_manifest_changes[True] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac6_e57_approved_but_unsubmitted_recovers_after_restart_and_manifest_changes[False] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e51_task_insert_fault_keeps_the_approval_and_writes_no_task _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e52_e20_interrupted_claim_recovers_one_proposal_and_its_pending_scope_fits _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e29_tampered_journey_body_reads_unreadable_and_the_retry_conflicts _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e15_missing_stored_limit_reads_null_and_commands_refuse _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e28_e30_e72_e42_tampered_scope_limits_and_approval_read_unreadable_without_exception _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e42_unlisted_owner_code_of_a_command_is_unavailable_with_reason_null _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____ ERROR at setup of test_e18_worst_scope_review_fits_the_reply_budget ______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e11_e33_e19_proposal_pages_follow_the_cursor_and_refuse_foreign_or_malformed_queries _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e10_e12_journey_list_is_capped_counted_and_a_subset_of_the_proposal_pages _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e44_e60_gap_null_answers_list_no_gap_and_refuse_a_journey _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+______ ERROR at setup of test_e49_reads_and_shell_addresses_write_no_row _______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac4_e54_e62_governed_evidence_composes_owner_time_and_withholds_after_withdrawal _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e21_worst_evidence_read_with_twenty_long_findings_fits _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac8_e59_conversation_and_source_text_confer_no_authority _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e60_task_outside_scheduled_keywords_keeps_the_original_answer_pinned _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+__ ERROR at teardown of test_e18_the_detail_response_has_the_remaining_bytes ___
+tests/conftest.py:71: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e19_e20_the_operator_points_decide_the_detail_step[0-0-0-insufficient_information_value-low_marginal_value] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e19_e20_the_operator_points_decide_the_detail_step[4-5-4-insufficient_information_value-low_marginal_value] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e19_e20_the_operator_points_decide_the_detail_step[5-5-5-field_observed-None] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e19_e20_the_operator_points_decide_the_detail_step[6-5-6-field_observed-None] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____ ERROR at setup of test_e25_to_e28_a_refusal_before_the_request[E25] ______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____ ERROR at setup of test_e25_to_e28_a_refusal_before_the_request[E26] ______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____ ERROR at setup of test_e25_to_e28_a_refusal_before_the_request[E27] ______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____ ERROR at setup of test_e25_to_e28_a_refusal_before_the_request[E28] ______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e29_the_profile_route_needs_the_cost_scope_of_the_broad_route _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e30_e32_e33_a_detail_reply_with_no_eligible_profile[pending] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e30_e32_e33_a_detail_reply_with_no_eligible_profile[http] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e30_e32_e33_a_detail_reply_with_no_eligible_profile[empty] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e30_e32_e33_a_detail_reply_with_no_eligible_profile[two] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e30_e32_e33_a_detail_reply_with_no_eligible_profile[other] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e30_e32_e33_a_detail_reply_with_no_eligible_profile[object] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+____ ERROR at setup of test_e31_a_detail_timeout_leaves_an_unknown_response ____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+________ ERROR at setup of test_e34_a_null_nickname_completes_the_step _________
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____ ERROR at setup of test_e35_unchanged_evidence_stops_the_second_task ______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+______ ERROR at setup of test_e36_a_failed_broad_record_stops_both_steps _______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e37_e163_a_reply_without_broad_evidence_has_nothing_to_complete[no record] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e37_e163_a_reply_without_broad_evidence_has_nothing_to_complete[outside the window] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e163_a_post_of_another_account_does_not_discover_the_profile _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+___ ERROR at setup of test_e164_a_denied_broad_member_stops_the_detail_step ____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e38_e41_a_disabled_route_waits_and_the_next_run_ends_the_projection _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+___ ERROR at setup of test_e39_a_pending_snapshot_shows_a_wait_with_no_class ___
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e40_an_ambiguous_broad_response_is_never_asked_again __
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_______ ERROR at setup of test_e85_a_used_daily_cap_holds_the_broad_step _______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e156_the_broad_step_is_complete_before_the_detail_admission _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____ ERROR at setup of test_e157_a_pending_snapshot_uses_the_last_request _____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e160_a_source_that_may_not_be_processed_stops_both_steps _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e24_a_new_cost_reason_stops_the_write_and_changes_no_row _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+____ ERROR at setup of test_e167_to_e180_only_a_legal_move_writes[planned] _____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+____ ERROR at setup of test_e167_to_e180_only_a_legal_move_writes[selected] ____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+____ ERROR at setup of test_e167_to_e180_only_a_legal_move_writes[returned] ____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+___ ERROR at setup of test_e167_to_e180_only_a_legal_move_writes[completed] ____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+____ ERROR at setup of test_e167_to_e180_only_a_legal_move_writes[stopped] _____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_________ ERROR at setup of test_e167_the_first_write_of_a_state_stays _________
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____ ERROR at setup of test_e182_e183_the_support_lists_follow_the_state ______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e182_a_stopped_step_keeps_its_first_bounds_and_the_comparison[E26] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e182_a_stopped_step_keeps_its_first_bounds_and_the_comparison[E19] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e182_a_stopped_step_keeps_its_first_bounds_and_the_comparison[E27] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+__ ERROR at setup of test_e208_the_database_clock_gives_each_stored_time[-1] ___
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+___ ERROR at setup of test_e208_the_database_clock_gives_each_stored_time[1] ___
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_______ ERROR at setup of test_e213_the_commit_phases_of_a_two_step_task _______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e215_an_offline_task_pins_the_policy_and_gets_no_detail_step _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e218_the_tables_hold_no_provider_handle_and_the_url_only_in_the_target[E2] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e218_the_tables_hold_no_provider_handle_and_the_url_only_in_the_target[E30] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e81_e82_e218_a_failed_save_of_the_detail_response[E81] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e216_a_damaged_selected_step_makes_no_request[bounds-"x"] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e216_a_damaged_selected_step_makes_no_request[estimate-[]] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e216_a_damaged_selected_step_makes_no_request[support-5] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e217_a_damaged_broad_step_ends_the_task_with_no_request[state] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e217_a_damaged_broad_step_ends_the_task_with_no_request[absent] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_______ ERROR at setup of test_e69_a_post_text_does_not_change_the_plan ________
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e69_an_instruction_in_a_caption_makes_no_other_request _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E58 exact] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E59 subject] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E59 query] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E59 window] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E60 route] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E60 field] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E61 identity] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E63 three] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E65 null] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E65 surrogate] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E204 repeated subject] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E204 same instant] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e61_e205_a_null_target_is_equal_only_to_a_null_target _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e61_a_scope_with_no_detail_step_approves_no_detail_step _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_requests-0] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_requests-1] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_pages-0] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_pages-1] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_records-0] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_records-1] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_bytes-0] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_bytes-1] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[0-expected1-max_requests-0] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at teardown of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[0-expected1-max_bytes-1] _
+tests/conftest.py:71: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_requests-0] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_requests-1] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_pages-0] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_pages-1] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_records-0] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_records-1] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_bytes-0] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_bytes-1] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e204_the_order_of_the_subjects_and_the_form_of_a_query_are_exact _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+____ ERROR at setup of test_e64_a_wrong_shape_is_refused_and_writes_nothing ____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+______ ERROR at setup of test_e66_a_task_without_a_plan_is_not_available _______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac6_a_time_that_admission_accepts_is_compared_as_an_instant[published_from-64] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac6_a_time_that_admission_accepts_is_compared_as_an_instant[published_from-65] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac6_a_time_that_admission_accepts_is_compared_as_an_instant[published_from-100] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac6_a_time_that_admission_accepts_is_compared_as_an_instant[published_before-64] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac6_a_time_that_admission_accepts_is_compared_as_an_instant[published_before-65] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_ac6_a_time_that_admission_accepts_is_compared_as_an_instant[published_before-100] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available['"text"'] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available['[]'] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery,query}','[]')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{supplementation_policy}','{}')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery,query}','""')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery,subject_ids}','[]')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery,subject_ids}','["product:sunscreen","product:sunscreen"]')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery,published_before}','"2026-09-30T00:00:00+00:00"')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery,extra}','1')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{supplementation_policy,route}','""')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[scope #- '{supplementation_policy,expected_information_value}'] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{supplementation_policy,field}','"bio"')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{supplementation_policy,extra}','1')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{supplementation_policy}','5')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{profile_supplement,native_id}','"bad"')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[scope #- '{profile_supplement,profile_url}'] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{profile_supplement}','[]')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{capability}','5')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{capability}','null')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{selection_policy}','5')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{selection_policy}','{}')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery_policy}','{"max_capture_age_seconds": 0}')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{route_version}','""')] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_scope_that_is_not_readable_is_not_available[scope - 'route_version'] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_stored_limit_that_admission_refuses_is_not_available[max_requests-101] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_stored_limit_that_admission_refuses_is_not_available[max_pages-101] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_stored_limit_that_admission_refuses_is_not_available[max_records-101] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_stored_limit_that_admission_refuses_is_not_available[max_bytes-10485761] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e206_a_stored_limit_that_admission_refuses_is_not_available[max_requests-0] _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____ ERROR at setup of test_ac6_a_scope_from_before_the_pins_is_readable ______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____ ERROR at setup of test_e207_each_actor_of_the_workspace_can_compare ______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_______ ERROR at setup of test_e95_a_read_changes_no_row[recorded-None] ________
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+______ ERROR at setup of test_e95_a_read_changes_no_row[recorded-process] ______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+______ ERROR at setup of test_e95_a_read_changes_no_row[recorded-display] ______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+______ ERROR at setup of test_e95_a_read_changes_no_row[not_started-None] ______
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+____ ERROR at setup of test_e95_a_read_changes_no_row[not_started-process] _____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+____ ERROR at setup of test_e95_a_read_changes_no_row[not_started-display] _____
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+________ ERROR at setup of test_e95_a_read_changes_no_row[legacy-None] _________
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+__ ERROR at teardown of test_e95_a_read_changes_no_row[not_recorded-display] ___
+tests/conftest.py:71: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ ERROR at setup of test_e96_e105_e106_the_status_plan_of_a_completed_task_has_exactly_the_contract_members _
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+__ ERROR at setup of test_e105_the_status_holds_no_identity_of_the_source[E2] __
+tests/conftest.py:61: in stack
+    with psycopg.connect(DSN) as connection:
+         ^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+=================================== FAILURES ===================================
+_ test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads _
+tests/test_discovery_rows.py:172: in test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads
+    owner.configure(document(keywords=[keyword(i) for i in range(10)], daily_allowance=version + 1), HUMAN, expected_version=version)
+src/smi_tasks/schedules/__init__.py:260: in configure
+    return self.read(actor)
+           ^^^^^^^^^^^^^^^^
+src/smi_tasks/schedules/__init__.py:399: in read
+    'occurrences': [self._occurrence(row, actor) for row in occurrences], 'occurrence_count': occurrence_count}
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/schedules/__init__.py:440: in _occurrence
+    'task': self.tasks.read(task_id, actor) if task_id else None}
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/store.py:669: in read
+    allowance = ScheduledPostAllowance(self.db, self.workspace_id).read(day, actor, occurrence_id=str(row['schedule_occurrence_id'])) if row['origin'] == 'schedule' and day else None
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/schedules/allowance.py:101: in read
+    with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+                                                                ^^^^^^^^^^^^^^^^^
+src/smi_ingestion/db.py:16: in connect
+    connection = psycopg.connect(self.dsn, row_factory=dict_row)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____ test_e70_dr3_follows_a_graceful_stop_a_kill_a_sigstop_and_a_restart ______
+tests/test_discovery_rows.py:470: in test_e70_dr3_follows_a_graceful_stop_a_kill_a_sigstop_and_a_restart
+    assert latest['last_tick_at'] > third['last_tick_at'] and latest['next_due'] is not None
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: '>' not supported between instances of 'str' and 'NoneType'
+_ test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-4] _
+tests/test_research_r1.py:212: in test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval
+    journey, _, answer, app, api = saved_journey(stack, tmp_path)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_research_commands.py:66: in saved_journey
+    journey, evidence, answer, _, model = journey_setup(stack, tmp_path, **options)
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_assistant_enrichment.py:28: in journey_setup
+    tasks, evidence, response = discovery_setup(stack, tmp_path, **options)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_keyword_discovery.py:26: in discovery_setup
+    tasks, _, evidence, manifest = setup_task(stack, tmp_path, policy=policy)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tasks.py:46: in setup_task
+    tasks.migrate()
+src/smi_tasks/store.py:74: in migrate
+    UsageAccounting(self.db, self.workspace_id).migrate()
+src/smi_costs/store.py:38: in migrate
+    with self.db.connect() as connection:
+         ^^^^^^^^^^^^^^^^^
+src/smi_ingestion/db.py:16: in connect
+    connection = psycopg.connect(self.dsn, row_factory=dict_row)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____________ test_e18_the_detail_response_has_the_remaining_bytes _____________
+tests/test_s27_plans.py:188: in test_e18_the_detail_response_has_the_remaining_bytes
+    done = owner.run()
+           ^^^^^^^^^^^
+tests/s27_support.py:113: in run
+    return self.work(self.submit(request_id, scope=scope, **changes), **(options or {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/s27_support.py:109: in work
+    return work(self.tasks, self.evidence, task_id, **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/s27_support.py:65: in work
+    return OfflineTaskWorker(tasks.db, evidence.root, live_discovery=live, **options).run_one(task_id, WORKER)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:288: in run_one
+    result = self._run_one(execution)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:409: in _run_one
+    report = runner.resume(run_id, on_commit=committed, transaction=execution.transaction, admission=admission,
+src/smi_ingestion/runner.py:227: in resume
+    batch = collector.collect(manifest, run["checkpoint"], bounded)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:132: in collect
+    return self.plan.execute_next(manifest, checkpoint, limits)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/plans/__init__.py:231: in execute_next
+    return self._execute_detail(manifest, checkpoint, limits)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/plans/__init__.py:257: in _execute_detail
+    control = self._permitted_control(manifest)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/plans/__init__.py:321: in _permitted_control
+    control = self._shared_control()
+              ^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/plans/__init__.py:371: in _shared_control
+    primary = self.costs.route_control(self._scope['route'], self._execution.actor)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_costs/store.py:88: in route_control
+    with self.db.connect() as connection:
+         ^^^^^^^^^^^^^^^^^
+src/smi_ingestion/db.py:16: in connect
+    connection = psycopg.connect(self.dsn, row_factory=dict_row)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ test_e62_e205_a_limit_above_the_task_limit_is_not_approved[0-expected1-max_bytes-1] _
+tests/test_s27_reads.py:124: in test_e62_e205_a_limit_above_the_task_limit_is_not_approved
+    owner = live(limits={'max_requests': 10, 'max_pages': 4, 'max_records': 10, 'max_bytes': 10_000})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_s27_reads.py:34: in <lambda>
+    return lambda *replies, **options: Live(stack, tmp_path, monkeypatch, replies or (POST, PROFILE), **options)
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/s27_support.py:93: in __init__
+    self.tasks, self.evidence, self.costs = configured(stack, tmp_path, **policy)
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_supplementation.py:49: in configured
+    tasks, evidence = live_setup(stack, tmp_path)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_live_discovery.py:17: in live_setup
+    tasks, _, evidence, manifest = setup_task(stack, tmp_path)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_tasks.py:29: in setup_task
+    campaign = campaigns.start(BRIEF, HUMAN, request_id='campaign')
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_campaigns/store.py:80: in start
+    document = self._brief_document(brief, actor)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_campaigns/store.py:63: in _brief_document
+    catalog = self.knowledge.catalog(brief.catalog_id, actor).document
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_knowledge/store.py:99: in catalog
+    with self.db.connect() as connection:
+         ^^^^^^^^^^^^^^^^^
+src/smi_ingestion/db.py:16: in connect
+    connection = psycopg.connect(self.dsn, row_factory=dict_row)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_____________ test_e95_a_read_changes_no_row[not_recorded-display] _____________
+tests/test_s27_reads.py:253: in test_e95_a_read_changes_no_row
+    owner.work(task_id)
+tests/s27_support.py:109: in work
+    return work(self.tasks, self.evidence, task_id, **options)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/s27_support.py:65: in work
+    return OfflineTaskWorker(tasks.db, evidence.root, live_discovery=live, **options).run_one(task_id, WORKER)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:288: in run_one
+    result = self._run_one(execution)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:340: in _run_one
+    control = self.costs.route_control(row['scope']['route'], actor)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_costs/store.py:88: in route_control
+    with self.db.connect() as connection:
+         ^^^^^^^^^^^^^^^^^
+src/smi_ingestion/db.py:16: in connect
+    connection = psycopg.connect(self.dsn, row_factory=dict_row)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/psycopg/connection.py:126: in connect
+    raise last_ex.with_traceback(None)
+E   psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly
+E   	This probably means the server terminated abnormally
+E   	before or while processing the request.
+_ test_gf7_each_checkpoint_selection_member_tamper_resumes_with_invalid_checkpoint[depth10000-policy_digest] _
+tests/test_source_selection_gatefix2.py:76: in test_gf7_each_checkpoint_selection_member_tamper_resumes_with_invalid_checkpoint
+    failed = work(tasks, evidence, task_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_source_selection_tasks.py:73: in work
+    return OfflineTaskWorker(tasks.db, evidence.root, **options).run_one(task_id, WORKER)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:288: in run_one
+    result = self._run_one(execution)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:409: in _run_one
+    report = runner.resume(run_id, on_commit=committed, transaction=execution.transaction, admission=admission,
+src/smi_ingestion/runner.py:227: in resume
+    batch = collector.collect(manifest, run["checkpoint"], bounded)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:132: in collect
+    return self.plan.execute_next(manifest, checkpoint, limits)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/plans/__init__.py:230: in execute_next
+    if checkpoint.get('supplementation_phase') == 'select':
+       ^^^^^^^^^^^^^^
+E   AttributeError: 'str' object has no attribute 'get'
+_ test_gf7_each_checkpoint_selection_member_tamper_resumes_with_invalid_checkpoint[depth10000-ranked] _
+tests/test_source_selection_gatefix2.py:76: in test_gf7_each_checkpoint_selection_member_tamper_resumes_with_invalid_checkpoint
+    failed = work(tasks, evidence, task_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_source_selection_tasks.py:73: in work
+    return OfflineTaskWorker(tasks.db, evidence.root, **options).run_one(task_id, WORKER)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:288: in run_one
+    result = self._run_one(execution)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:409: in _run_one
+    report = runner.resume(run_id, on_commit=committed, transaction=execution.transaction, admission=admission,
+src/smi_ingestion/runner.py:227: in resume
+    batch = collector.collect(manifest, run["checkpoint"], bounded)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:132: in collect
+    return self.plan.execute_next(manifest, checkpoint, limits)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/plans/__init__.py:230: in execute_next
+    if checkpoint.get('supplementation_phase') == 'select':
+       ^^^^^^^^^^^^^^
+E   AttributeError: 'str' object has no attribute 'get'
+_ test_gf7_each_checkpoint_selection_member_tamper_resumes_with_invalid_checkpoint[depth10000-omitted] _
+tests/test_source_selection_gatefix2.py:76: in test_gf7_each_checkpoint_selection_member_tamper_resumes_with_invalid_checkpoint
+    failed = work(tasks, evidence, task_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_source_selection_tasks.py:73: in work
+    return OfflineTaskWorker(tasks.db, evidence.root, **options).run_one(task_id, WORKER)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:288: in run_one
+    result = self._run_one(execution)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:409: in _run_one
+    report = runner.resume(run_id, on_commit=committed, transaction=execution.transaction, admission=admission,
+src/smi_ingestion/runner.py:227: in resume
+    batch = collector.collect(manifest, run["checkpoint"], bounded)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:132: in collect
+    return self.plan.execute_next(manifest, checkpoint, limits)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/plans/__init__.py:230: in execute_next
+    if checkpoint.get('supplementation_phase') == 'select':
+       ^^^^^^^^^^^^^^
+E   AttributeError: 'str' object has no attribute 'get'
+_ test_r33_tampered_checkpoint_selection_reads_unreadable_and_resume_refuses[depth10000] _
+tests/test_source_selection_tasks.py:406: in test_r33_tampered_checkpoint_selection_reads_unreadable_and_resume_refuses
+    failed = work(tasks, evidence, task_id)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_source_selection_tasks.py:73: in work
+    return OfflineTaskWorker(tasks.db, evidence.root, **options).run_one(task_id, WORKER)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:288: in run_one
+    result = self._run_one(execution)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:409: in _run_one
+    report = runner.resume(run_id, on_commit=committed, transaction=execution.transaction, admission=admission,
+src/smi_ingestion/runner.py:227: in resume
+    batch = collector.collect(manifest, run["checkpoint"], bounded)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/worker.py:132: in collect
+    return self.plan.execute_next(manifest, checkpoint, limits)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_tasks/plans/__init__.py:230: in execute_next
+    if checkpoint.get('supplementation_phase') == 'select':
+       ^^^^^^^^^^^^^^
+E   AttributeError: 'str' object has no attribute 'get'
+================================ tests coverage ================================
+_______________ coverage: platform darwin, python 3.13.9-final-0 _______________
+
+Coverage XML written to file /var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/smi-check-d8to6ww_/coverage.xml
+=========================== short test summary info ============================
+FAILED tests/test_discovery_rows.py::test_e12_e19_the_owner_maximum_document_with_full_history_fits_and_every_listed_version_reads
+FAILED tests/test_discovery_rows.py::test_e70_dr3_follows_a_graceful_stop_a_kill_a_sigstop_and_a_restart
+FAILED tests/test_research_r1.py::test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-4]
+FAILED tests/test_s27_plans.py::test_e18_the_detail_response_has_the_remaining_bytes
+FAILED tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[0-expected1-max_bytes-1]
+FAILED tests/test_s27_reads.py::test_e95_a_read_changes_no_row[not_recorded-display]
+FAILED tests/test_source_selection_gatefix2.py::test_gf7_each_checkpoint_selection_member_tamper_resumes_with_invalid_checkpoint[depth10000-policy_digest]
+FAILED tests/test_source_selection_gatefix2.py::test_gf7_each_checkpoint_selection_member_tamper_resumes_with_invalid_checkpoint[depth10000-ranked]
+FAILED tests/test_source_selection_gatefix2.py::test_gf7_each_checkpoint_selection_member_tamper_resumes_with_invalid_checkpoint[depth10000-omitted]
+FAILED tests/test_source_selection_tasks.py::test_r33_tampered_checkpoint_selection_reads_unreadable_and_resume_refuses[depth10000]
+ERROR tests/test_research_r1.py::test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-4]
+ERROR tests/test_research_r1.py::test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-5]
+ERROR tests/test_research_r1.py::test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-6]
+ERROR tests/test_research_r1.py::test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-7]
+ERROR tests/test_research_r1.py::test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-8]
+ERROR tests/test_research_r1.py::test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-9]
+ERROR tests/test_research_r1.py::test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-10]
+ERROR tests/test_research_r1.py::test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-11]
+ERROR tests/test_research_r1.py::test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-12]
+ERROR tests/test_research_r1.py::test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-13]
+ERROR tests/test_research_r1.py::test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval[damage-14]
+ERROR tests/test_research_r1_display.py::test_c2_c5_real_owner_values_show_as_text_in_en_and_ko
+ERROR tests/test_research_reads.py::test_ac2_e16_e71_e73_scope_review_shows_the_exact_scope_of_each_route
+ERROR tests/test_research_reads.py::test_e73_e56_completion_failure_and_partial_counts_equal_the_completion_owner
+ERROR tests/test_research_reads.py::test_e73_publication_failure_code_reaches_the_journey_read
+ERROR tests/test_research_reads.py::test_ac6_e57_approved_but_unsubmitted_recovers_after_restart_and_manifest_changes[True]
+ERROR tests/test_research_reads.py::test_ac6_e57_approved_but_unsubmitted_recovers_after_restart_and_manifest_changes[False]
+ERROR tests/test_research_reads.py::test_e51_task_insert_fault_keeps_the_approval_and_writes_no_task
+ERROR tests/test_research_reads.py::test_e52_e20_interrupted_claim_recovers_one_proposal_and_its_pending_scope_fits
+ERROR tests/test_research_reads.py::test_e29_tampered_journey_body_reads_unreadable_and_the_retry_conflicts
+ERROR tests/test_research_reads.py::test_e15_missing_stored_limit_reads_null_and_commands_refuse
+ERROR tests/test_research_reads.py::test_e28_e30_e72_e42_tampered_scope_limits_and_approval_read_unreadable_without_exception
+ERROR tests/test_research_reads.py::test_e42_unlisted_owner_code_of_a_command_is_unavailable_with_reason_null
+ERROR tests/test_research_reads.py::test_e18_worst_scope_review_fits_the_reply_budget
+ERROR tests/test_research_reads.py::test_e11_e33_e19_proposal_pages_follow_the_cursor_and_refuse_foreign_or_malformed_queries
+ERROR tests/test_research_reads.py::test_e10_e12_journey_list_is_capped_counted_and_a_subset_of_the_proposal_pages
+ERROR tests/test_research_reads.py::test_e44_e60_gap_null_answers_list_no_gap_and_refuse_a_journey
+ERROR tests/test_research_reads.py::test_e49_reads_and_shell_addresses_write_no_row
+ERROR tests/test_research_reads.py::test_ac4_e54_e62_governed_evidence_composes_owner_time_and_withholds_after_withdrawal
+ERROR tests/test_research_reads.py::test_e21_worst_evidence_read_with_twenty_long_findings_fits
+ERROR tests/test_research_reads.py::test_ac8_e59_conversation_and_source_text_confer_no_authority
+ERROR tests/test_research_reads.py::test_e60_task_outside_scheduled_keywords_keeps_the_original_answer_pinned
+ERROR tests/test_s27_plans.py::test_e18_the_detail_response_has_the_remaining_bytes
+ERROR tests/test_s27_plans.py::test_e19_e20_the_operator_points_decide_the_detail_step[0-0-0-insufficient_information_value-low_marginal_value]
+ERROR tests/test_s27_plans.py::test_e19_e20_the_operator_points_decide_the_detail_step[4-5-4-insufficient_information_value-low_marginal_value]
+ERROR tests/test_s27_plans.py::test_e19_e20_the_operator_points_decide_the_detail_step[5-5-5-field_observed-None]
+ERROR tests/test_s27_plans.py::test_e19_e20_the_operator_points_decide_the_detail_step[6-5-6-field_observed-None]
+ERROR tests/test_s27_plans.py::test_e25_to_e28_a_refusal_before_the_request[E25]
+ERROR tests/test_s27_plans.py::test_e25_to_e28_a_refusal_before_the_request[E26]
+ERROR tests/test_s27_plans.py::test_e25_to_e28_a_refusal_before_the_request[E27]
+ERROR tests/test_s27_plans.py::test_e25_to_e28_a_refusal_before_the_request[E28]
+ERROR tests/test_s27_plans.py::test_e29_the_profile_route_needs_the_cost_scope_of_the_broad_route
+ERROR tests/test_s27_plans.py::test_e30_e32_e33_a_detail_reply_with_no_eligible_profile[pending]
+ERROR tests/test_s27_plans.py::test_e30_e32_e33_a_detail_reply_with_no_eligible_profile[http]
+ERROR tests/test_s27_plans.py::test_e30_e32_e33_a_detail_reply_with_no_eligible_profile[empty]
+ERROR tests/test_s27_plans.py::test_e30_e32_e33_a_detail_reply_with_no_eligible_profile[two]
+ERROR tests/test_s27_plans.py::test_e30_e32_e33_a_detail_reply_with_no_eligible_profile[other]
+ERROR tests/test_s27_plans.py::test_e30_e32_e33_a_detail_reply_with_no_eligible_profile[object]
+ERROR tests/test_s27_plans.py::test_e31_a_detail_timeout_leaves_an_unknown_response
+ERROR tests/test_s27_plans.py::test_e34_a_null_nickname_completes_the_step - ...
+ERROR tests/test_s27_plans.py::test_e35_unchanged_evidence_stops_the_second_task
+ERROR tests/test_s27_plans.py::test_e36_a_failed_broad_record_stops_both_steps
+ERROR tests/test_s27_plans.py::test_e37_e163_a_reply_without_broad_evidence_has_nothing_to_complete[no record]
+ERROR tests/test_s27_plans.py::test_e37_e163_a_reply_without_broad_evidence_has_nothing_to_complete[outside the window]
+ERROR tests/test_s27_plans.py::test_e163_a_post_of_another_account_does_not_discover_the_profile
+ERROR tests/test_s27_plans.py::test_e164_a_denied_broad_member_stops_the_detail_step
+ERROR tests/test_s27_plans.py::test_e38_e41_a_disabled_route_waits_and_the_next_run_ends_the_projection
+ERROR tests/test_s27_plans.py::test_e39_a_pending_snapshot_shows_a_wait_with_no_class
+ERROR tests/test_s27_plans.py::test_e40_an_ambiguous_broad_response_is_never_asked_again
+ERROR tests/test_s27_plans.py::test_e85_a_used_daily_cap_holds_the_broad_step
+ERROR tests/test_s27_plans.py::test_e156_the_broad_step_is_complete_before_the_detail_admission
+ERROR tests/test_s27_plans.py::test_e157_a_pending_snapshot_uses_the_last_request
+ERROR tests/test_s27_plans.py::test_e160_a_source_that_may_not_be_processed_stops_both_steps
+ERROR tests/test_s27_plans.py::test_e24_a_new_cost_reason_stops_the_write_and_changes_no_row
+ERROR tests/test_s27_plans.py::test_e167_to_e180_only_a_legal_move_writes[planned]
+ERROR tests/test_s27_plans.py::test_e167_to_e180_only_a_legal_move_writes[selected]
+ERROR tests/test_s27_plans.py::test_e167_to_e180_only_a_legal_move_writes[returned]
+ERROR tests/test_s27_plans.py::test_e167_to_e180_only_a_legal_move_writes[completed]
+ERROR tests/test_s27_plans.py::test_e167_to_e180_only_a_legal_move_writes[stopped]
+ERROR tests/test_s27_plans.py::test_e167_the_first_write_of_a_state_stays - p...
+ERROR tests/test_s27_plans.py::test_e182_e183_the_support_lists_follow_the_state
+ERROR tests/test_s27_plans.py::test_e182_a_stopped_step_keeps_its_first_bounds_and_the_comparison[E26]
+ERROR tests/test_s27_plans.py::test_e182_a_stopped_step_keeps_its_first_bounds_and_the_comparison[E19]
+ERROR tests/test_s27_plans.py::test_e182_a_stopped_step_keeps_its_first_bounds_and_the_comparison[E27]
+ERROR tests/test_s27_plans.py::test_e208_the_database_clock_gives_each_stored_time[-1]
+ERROR tests/test_s27_plans.py::test_e208_the_database_clock_gives_each_stored_time[1]
+ERROR tests/test_s27_plans.py::test_e213_the_commit_phases_of_a_two_step_task
+ERROR tests/test_s27_plans.py::test_e215_an_offline_task_pins_the_policy_and_gets_no_detail_step
+ERROR tests/test_s27_plans.py::test_e218_the_tables_hold_no_provider_handle_and_the_url_only_in_the_target[E2]
+ERROR tests/test_s27_plans.py::test_e218_the_tables_hold_no_provider_handle_and_the_url_only_in_the_target[E30]
+ERROR tests/test_s27_plans.py::test_e81_e82_e218_a_failed_save_of_the_detail_response[E81]
+ERROR tests/test_s27_plans.py::test_e216_a_damaged_selected_step_makes_no_request[bounds-"x"]
+ERROR tests/test_s27_plans.py::test_e216_a_damaged_selected_step_makes_no_request[estimate-[]]
+ERROR tests/test_s27_plans.py::test_e216_a_damaged_selected_step_makes_no_request[support-5]
+ERROR tests/test_s27_plans.py::test_e217_a_damaged_broad_step_ends_the_task_with_no_request[state]
+ERROR tests/test_s27_plans.py::test_e217_a_damaged_broad_step_ends_the_task_with_no_request[absent]
+ERROR tests/test_s27_plans.py::test_e69_a_post_text_does_not_change_the_plan
+ERROR tests/test_s27_plans.py::test_e69_an_instruction_in_a_caption_makes_no_other_request
+ERROR tests/test_s27_reads.py::test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E58 exact]
+ERROR tests/test_s27_reads.py::test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E59 subject]
+ERROR tests/test_s27_reads.py::test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E59 query]
+ERROR tests/test_s27_reads.py::test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E59 window]
+ERROR tests/test_s27_reads.py::test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E60 route]
+ERROR tests/test_s27_reads.py::test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E60 field]
+ERROR tests/test_s27_reads.py::test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E61 identity]
+ERROR tests/test_s27_reads.py::test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E63 three]
+ERROR tests/test_s27_reads.py::test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E65 null]
+ERROR tests/test_s27_reads.py::test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E65 surrogate]
+ERROR tests/test_s27_reads.py::test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E204 repeated subject]
+ERROR tests/test_s27_reads.py::test_e58_to_e65_e204_a_proposed_step_is_compared_with_the_approved_scope[E204 same instant]
+ERROR tests/test_s27_reads.py::test_e61_e205_a_null_target_is_equal_only_to_a_null_target
+ERROR tests/test_s27_reads.py::test_e61_a_scope_with_no_detail_step_approves_no_detail_step
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_requests-0]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_requests-1]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_pages-0]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_pages-1]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_records-0]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_records-1]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_bytes-0]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[-1-expected0-max_bytes-1]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[0-expected1-max_requests-0]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[0-expected1-max_bytes-1]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_requests-0]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_requests-1]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_pages-0]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_pages-1]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_records-0]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_records-1]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_bytes-0]
+ERROR tests/test_s27_reads.py::test_e62_e205_a_limit_above_the_task_limit_is_not_approved[1-expected2-max_bytes-1]
+ERROR tests/test_s27_reads.py::test_e204_the_order_of_the_subjects_and_the_form_of_a_query_are_exact
+ERROR tests/test_s27_reads.py::test_e64_a_wrong_shape_is_refused_and_writes_nothing
+ERROR tests/test_s27_reads.py::test_e66_a_task_without_a_plan_is_not_available
+ERROR tests/test_s27_reads.py::test_ac6_a_time_that_admission_accepts_is_compared_as_an_instant[published_from-64]
+ERROR tests/test_s27_reads.py::test_ac6_a_time_that_admission_accepts_is_compared_as_an_instant[published_from-65]
+ERROR tests/test_s27_reads.py::test_ac6_a_time_that_admission_accepts_is_compared_as_an_instant[published_from-100]
+ERROR tests/test_s27_reads.py::test_ac6_a_time_that_admission_accepts_is_compared_as_an_instant[published_before-64]
+ERROR tests/test_s27_reads.py::test_ac6_a_time_that_admission_accepts_is_compared_as_an_instant[published_before-65]
+ERROR tests/test_s27_reads.py::test_ac6_a_time_that_admission_accepts_is_compared_as_an_instant[published_before-100]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available['"text"']
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available['[]']
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery,query}','[]')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{supplementation_policy}','{}')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery,query}','""')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery,subject_ids}','[]')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery,subject_ids}','["product:sunscreen","product:sunscreen"]')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery,published_before}','"2026-09-30T00:00:00+00:00"')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery,extra}','1')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{supplementation_policy,route}','""')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[scope #- '{supplementation_policy,expected_information_value}']
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{supplementation_policy,field}','"bio"')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{supplementation_policy,extra}','1')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{supplementation_policy}','5')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{profile_supplement,native_id}','"bad"')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[scope #- '{profile_supplement,profile_url}']
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{profile_supplement}','[]')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{capability}','5')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{capability}','null')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{selection_policy}','5')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{selection_policy}','{}')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{discovery_policy}','{"max_capture_age_seconds": 0}')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[jsonb_set(scope,'{route_version}','""')]
+ERROR tests/test_s27_reads.py::test_e206_a_scope_that_is_not_readable_is_not_available[scope - 'route_version']
+ERROR tests/test_s27_reads.py::test_e206_a_stored_limit_that_admission_refuses_is_not_available[max_requests-101]
+ERROR tests/test_s27_reads.py::test_e206_a_stored_limit_that_admission_refuses_is_not_available[max_pages-101]
+ERROR tests/test_s27_reads.py::test_e206_a_stored_limit_that_admission_refuses_is_not_available[max_records-101]
+ERROR tests/test_s27_reads.py::test_e206_a_stored_limit_that_admission_refuses_is_not_available[max_bytes-10485761]
+ERROR tests/test_s27_reads.py::test_e206_a_stored_limit_that_admission_refuses_is_not_available[max_requests-0]
+ERROR tests/test_s27_reads.py::test_ac6_a_scope_from_before_the_pins_is_readable
+ERROR tests/test_s27_reads.py::test_e207_each_actor_of_the_workspace_can_compare
+ERROR tests/test_s27_reads.py::test_e95_a_read_changes_no_row[recorded-None]
+ERROR tests/test_s27_reads.py::test_e95_a_read_changes_no_row[recorded-process]
+ERROR tests/test_s27_reads.py::test_e95_a_read_changes_no_row[recorded-display]
+ERROR tests/test_s27_reads.py::test_e95_a_read_changes_no_row[not_started-None]
+ERROR tests/test_s27_reads.py::test_e95_a_read_changes_no_row[not_started-process]
+ERROR tests/test_s27_reads.py::test_e95_a_read_changes_no_row[not_started-display]
+ERROR tests/test_s27_reads.py::test_e95_a_read_changes_no_row[legacy-None] - ...
+ERROR tests/test_s27_reads.py::test_e95_a_read_changes_no_row[not_recorded-display]
+ERROR tests/test_s27_reads.py::test_e96_e105_e106_the_status_plan_of_a_completed_task_has_exactly_the_contract_members
+ERROR tests/test_s27_reads.py::test_e105_the_status_holds_no_identity_of_the_source[E2]
+10 failed, 10490 passed, 170 errors in 12022.55s (3:20:22)
