@@ -204,6 +204,29 @@ def test_e233_each_inbox_line_describes_n1_or_an_owner_method():
         assert re.search(r'`/inbox`[^\n]*\bN1\b|\bN1\b[^\n]*`/inbox`', text_of(path)), path
 
 
+def orders_by_method(content: str) -> list[str]:
+    """The sentences that put the notifications of one method after those of another one."""
+    return [sentence for sentence in re.split(r'(?<=[.!?])\s+', ' '.join(content.split()))
+            if re.search(r'after the (?:volume|semantic|engagement)[^.]*notifications', sentence, re.I)]
+
+
+def test_no_active_document_states_an_inbox_order_by_method():
+    """AC13: N1 has one list, newest first. The seven files are the monitoring guide and the files of E233."""
+    documents = {path: text_of(path) for path in active(git('ls-files')) if (ROOT / path).is_file()}
+    assert set(documents) >= {'docs/monitoring.md', REVIEW, 'docs/tasks.md', GUIDE, 'docs/architecture.md', DEVELOPMENT, 'src/smi_review/AGENTS.md'}
+    assert [(path, sentence) for path, content in documents.items() for sentence in orders_by_method(content)] == []
+    for label in ('X engagement alert', 'Semantic shift X alert'):
+        assert re.search(rf'The inbox N1 \(`/inbox`\) lists these alerts by time in its one list, with the label "{label}"\.', documents['docs/monitoring.md']), label
+
+
+def test_control_a_sentence_of_the_base_is_found():
+    """The two old sentences come from the base commit, where the inbox had this order."""
+    found = orders_by_method(git('show', f'{BASE}:docs/monitoring.md'))
+    assert len(found) == 2
+    assert 'The inbox lists these notifications after the volume and the semantic notifications' in found[0]
+    assert 'The inbox lists these notifications after the engagement notifications' in found[1]
+
+
 def test_the_guide_states_the_three_limits_in_one_sentence_each():
     guide = section(GUIDE, '### 2.5 Inbox and email notifications')
     found = re.split(r'(?<=[.!?])\s+', guide)
