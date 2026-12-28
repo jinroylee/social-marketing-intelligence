@@ -1,0 +1,16 @@
+# S28 constraints (binding decisions; every line binds)
+- S28-Q14 (coordinator under the owner's delegation): S28 may edit the existing tests, helpers, fixtures and AGENTS.md files that the contract lists by name, only as far as the new detail kinds need; no check becomes weaker; each edit is listed at sign-off.
+- S28-Q1 (Answerer, decision a): Each task has at most one detail step, in position 2, and the policy field selects exactly one kind for that step.
+- S28-Q2 (Answerer, decision a): Add a new capability entry `brightdata-tiktok-detail` and leave all installed entries and their digests unchanged.
+- S28-Q3 (Answerer, decision a): Collect the four profile metrics, or the post ID, author, address, time and five counts; mark each absent field as unavailable, collect no other text, and keep the set provisional until S05.
+- S28-Q4 (Answerer, decision a): Accept a row only when its native ID equals the approved native ID and its profile URL or permalink agrees; a handle alone never identifies the subject.
+- S28-Q5 (Answerer, decision a): Record the capture time and the measurement time as unknown, and record the retrieval time only in the coverage.
+- S28-Q6 (Answerer, decision a): Keep the posts that the provider returns, up to the record bound, without a filter by the broad publication window, and never state that the history is complete or in time order.
+- S28-Q7 (Answerer, decision a): Reserve one unit for each requested record: 1 for the profile kind and the requested number, at most 10, for the posts kind.
+- S28-Q8 (Answerer, decision a): On HTTP 202, stop the step with `provider_pending_unresumed`, and do not poll or send the request again.
+- S28-Q9 (Answerer, decision a; with a narrower match for each kind): For the exact identity, a match is an observed follower count for the profile kind, or a retained posts-detail result with at least one observed post metric for the posts kind; a keyword-captured post is not a match for the posts kind, and a match stops the step at any age.
+- S28-Q10 (Answerer, decision a): Use the `brightdata_profile` permission, and send no detail request unless the operator set the policy version and field, the operator bound the detail cost route, and a person approved the proposal.
+- S28-Q11 (Answerer, decision a): Keep the six policy keys, and accept the two new field values only with their own policy version.
+- S28-Q12 (Answerer, decision a): Store the field support in one nullable JSON column, keep `broad-detail-plan-v1`, and read an old detail result as `legacy_unrecorded`.
+- S28-Q13 (Answerer, decision a): For posts, map each valid row and give each other row an unresolved reason; accept or refuse a profile response as a whole, and refuse as a whole each response above the record bound.
+- S28-Q15 (Answerer, decision a): The A1 card shows the policy field and the route with catalog texts, and the proposal form names the kind and its record bound.

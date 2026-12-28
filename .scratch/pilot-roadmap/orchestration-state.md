@@ -881,3 +881,9 @@ UPDATE 2026-12-29 08:30 (CORRECTION: S28 is an open build ticket; plan dispatche
 - S28-plan dispatched to writer 1 (t8k) at 08:26 (legacy result path dispatch/S28-plan.result.md). Premises about live fields are PROVISIONAL until the S05 probe row exists (U1 not granted).
 - Open after S28: S05, S31 to S34 (U1), S08, S25, S35 (human), S36 and S37 (later; scope confirm), S38, S39 (W01). Commit trailer changed to "Claude Fable 5.2" per the session reminder (dispatch-retry.sh updated).
 - Owner request 2026-12-29: an architecture artifact (data flow, layers, feature manual with real screenshots, terms, what is left for local v1, FR fit and gap). Source files in .scratch/architecture-artifact/ (untracked); demo database `smi_demo` on the local Docker Postgres.
+
+## UPDATE 2026-12-29 08:55 (architecture artifact done; S28 gate A dispatch was held 13 minutes)
+
+- Owner artifact "SMI current state and architecture": https://claude.ai/artifact/La51D4XxT57nrpES3V3qCs (slug 9e7ba570-6fac-4c8e-8b70-d9b778661880). Source moved out of the repo to `~/smi-architecture-artifact/` (build.py assembles index.html; 75 screenshots in shots/; demo-notes.md has the demo restart commands and 14 defects).
+- Miss: the untracked `.scratch/architecture-artifact/` directory made preflight `clean-worktree` HOLD for tries 1-21 of the S28 gate A dispatch (08:38 to 08:51). The Answerer got the ticket at 08:51:59 (try 22). Rule: keep my own untracked work outside the repo while a dispatch waits, and read the dispatch output 1 minute after each start.
+- Demo database `smi_demo` stays in the local Docker Postgres (offline data only). Demo run found product defects (list in the artifact, section 6): candidates for one correction ticket and one interface polish ticket after S28.
