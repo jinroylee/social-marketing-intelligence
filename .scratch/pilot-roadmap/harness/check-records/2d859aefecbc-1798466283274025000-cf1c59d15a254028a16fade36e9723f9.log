@@ -1,0 +1,1469 @@
+comparison base=c9907d36323108068d39dfd58f07e2c929d9ffd3 head=working-tree-and-index
+All checks passed!
+mypy 2.4.1: 29 changed Python files
+Success: no issues found in 29 source files
+import-linter 2.17
+
+╔══╗─────────▶╔╗ ╔╗      ╔╗◀───┐
+╚╣╠╝◀─────┐  ╔╝╚╗║║────▶╔╝╚╗   │
+ ║║   ╔══╦══╦╩╗╔╝║║  ╔╦═╩╗╔╝╔═╦══╗
+ ║║╔══╣╔╗║╔╗║╔╣║ ║║ ╔╬╣╔╗║║ ║│║╔═╝
+╔╣╠╣║║║╚╝║╚╝║║║╚╗║╚═╝║║║║║╚╗║═╣║
+╚══╩╩╩╣╔═╩══╩╝╚═╝╚═══╩╩╝╚╩═╩╩═╩╝
+  └──▶║║                    ▲ 
+      ╚╝────────────────────┘
+
+
+---------
+Contracts
+---------
+
+Analyzed 217 files, 1115 dependencies.
+--------------------------------------
+
+I1 accounting imports no task code KEPT
+I2 campaign core imports no tasks KEPT
+I3 the answer owner imports no tasks KEPT
+I4 knowledge imports no tasks KEPT
+I5 monitoring has no campaign dependency except the shared Responses transport KEPT (4 ignored imports)
+I6 the runtime imports no review code except its CLI entry point's configurationKEPT (1 ignored import)
+I7 domain owners import no review code except the entry points' configuration KEPT (5 ignored imports)
+I8 configuration imports no entry point KEPT
+I9 lower-level ingestion imports no monitoring (direct imports) KEPT
+I10 ReviewApp imports no configuration parser or CLI adapters KEPT
+I11 schedules import no other task module at run time KEPT
+I12 the notification owner imports no product package except smi_ingestion KEPT
+
+Contracts: 12 kept, 0 broken.
+Documentation links, physical ERD coverage and instruction symlinks passed.
+Documentation freshness passed.
+Client catalogs passed: 5024 keys in EN/KO; 1813 references checked.
+✔ read/governed/withheld envelopes and all retry kinds parse without displaying server text (16.3115ms)
+✔ malformed envelope rejected: {"api_version":2} (0.173541ms)
+✔ malformed envelope rejected: {"kind":"unknown"} (0.057167ms)
+✔ malformed envelope rejected: {"content_state":"source_free","frontier":{"x":1}} (0.054209ms)
+✔ malformed envelope rejected: {"content_state":"governed"} (0.054ms)
+✔ malformed envelope rejected: {"checked_at":"yesterday"} (0.039917ms)
+✔ malformed envelope rejected: {"correlation_id":"secret-handle"} (0.036458ms)
+✔ malformed envelope rejected: {"data":[]} (0.033833ms)
+✔ malformed envelope rejected: {"message":"server-secret"} (0.04575ms)
+✔ malformed envelope rejected: {"allowed_actions":["secret <script>"]} (0.112542ms)
+✔ malformed envelope rejected: {"request_id":"12345678-1234-1234-1234-123456789abc"} (0.063791ms)
+✔ malformed envelope rejected: {"receipt":{}} (0.042667ms)
+✔ new commands get independent IDs, exact retries retain frozen target/head/payload/ID (13.712542ms)
+✔ pre-dispatch command error can omit an unvalidated request ID (0.25725ms)
+✔ foreign destinations and redirects fail without raw text or an automatic retry (1.181125ms)
+✔ untrusted body becomes a fixed error (2.396958ms)
+✔ untrusted body becomes a fixed error (0.255875ms)
+✔ untrusted body becomes a fixed error (0.167042ms)
+✔ untrusted body becomes a fixed error (0.169333ms)
+✔ bounded response consumption cancels an oversized stream (0.460625ms)
+✔ timeout/lost command never reissues the operation (5.32575ms)
+✔ BLANK_CODE_POINTS: the frozen contract list; isBlank and utf8Bytes (1.749833ms)
+✔ initialComposer: the loaded draft is the saved text; an expired draft shows its message; no draft is empty (0.171125ms)
+✔ E70 IME: Enter with isComposing, keyCode 229 or an open composition never sends; compositionend then Enter sends (0.434083ms)
+✔ E70: Shift+Enter is a newline and sends nothing; a multi-line text sends exactly (0.118041ms)
+✔ E97 and E96: blank text (E97) and text over 4,000 bytes (E96) do not send; too long shows tooLong and saves nothing (0.249125ms)
+✔ E91: a send locks the box until the receipt; a second Enter does nothing; input while locked is refused (0.097709ms)
+✔ E89: an unknown outcome keeps the request ID and body for the same text; a changed text gets a new request ID (0.128083ms)
+✔ E92: a head conflict unlocks, keeps the text, reads the log and the next send uses the new head (0.086583ms)
+✔ E90: a send cancels the scheduled save; a send during a save waits and uses the new draft version (0.189375ms)
+✔ E71 and E94: one save after the last input, one save in flight, the newest text wins; no save of an unchanged text (E94) (0.159875ms)
+✔ E95: threadLeave and pageLeave save at once; pageLeave uses keepalive; none runs during a save or a conflict (0.102917ms)
+✔ E93: a draft conflict stops saves; keep mine reads the log and saves the local text with the server version (0.121ms)
+✔ E93: load saved reads the log and replaces the local text with the server text (0.080333ms)
+✔ the reducer is pure: no request ID of its own, frozen state, unknown events change nothing (0.071417ms)
+✔ AC14: a leave during a draft save saves the newest text after draftSaved (0.139708ms)
+✔ E89 and E90: an exact resend waits for the draft save in flight and keeps its body (0.0925ms)
+✔ AC13, AC14, E89 and E90: each pair of a save in flight, a leave, a send, a retry, a conflict and a failed save (0.532625ms)
+✔ AC14: after sendAccepted a different stored draft gives the conflict state (0.111125ms)
+✔ AC14: a send before the stored draft is known carries no draft version (0.060458ms)
+✔ AC14 and S15-G18: no order of the events writes over the text of another tab or names a version that this tab did not observe (443.442375ms)
+✔ E89: with one lost request or response, a receipt ends a conflict of the same send, and the sent text is not the draft (549.131792ms)
+✔ AC14: a conflict choice uses only the CR2 read that it started (0.222208ms)
+✔ E93: load the stored draft together with a send starts no save of its own (0.217875ms)
+✔ E93: a draft loaded during a send stays when it equals the sent text (0.149958ms)
+✔ AC14: no order of the events with a conflict choice loses a text or lets the composer wait for nothing (2537.819916ms)
+✔ AC14: a late CR2 read does not move the head back (0.133833ms)
+✔ AC14: one receipt causes at most one extra CR2 read, also when each CR2 value is older than the receipt (0.157583ms)
+✔ mount contract: views, IDs and thread paths (7.147625ms)
+✔ not found: a malformed ID or view sends no request (51.261125ms)
+✔ E38: every code of every leaf renders through the catalog in EN and KO; visited leaves equal the CONVERSATION_DISPLAY leaves (10544.073708ms)
+ℹ CONVERSATION_DISPLAY walk: 35 code leaves, 1154 renders in EN and KO
+✔ E38: no code token shows in any element text, and no catalog text equals its code (5566.380334ms)
+✔ E38: null, the unreadable value, a wrong type and an unknown code at each leaf give the value texts, never a raw value (2508.1515ms)
+✔ E35: unknown codes show the fallback text and no code token (94.229ms)
+✔ K1_REASONS: CONVERSATION_REASON_TEXT has the 22 reasons in contract order, equal to the server list when it exists (242.580167ms)
+✔ E97: the JavaScript BLANK_CODE_POINTS equal the Python list when it exists (1.287584ms)
+✔ E61: the stubs have the wire keys of the build plan and a non-null value at every coded field, one stub per state (0.417792ms)
+✔ E100 and E107: answer reasons and missing information show EN and KO catalog text, or the fallback (179.405916ms)
+✔ rail and thread: CR1 rows, the CR2 log in ordinal order, the CR3 sources inline and the AR3 status (E75) (8.02025ms)
+✔ E86: a synthetic conversation reads AR3 and CR4 with synthetic=true and keeps include_synthetic=yes in its links (21.543ms)
+✔ E78: storage off: the rail shows the storage text and hides the form; the answer page still shows CR4 (25.881584ms)
+✔ CC1: a new conversation sends the optional title and the synthetic choice, then opens the thread (22.767625ms)
+✔ E70: IME and Enter on the screen: composition and keyCode 229 never send; Shift+Enter is a newline; a multi-line text sends exactly (15.652583ms)
+✔ E71: draft saves with a fake clock: inputs at 0, 400 and 900 ms save once at 1,900 ms; a later input saves after draftSaved (14.130709ms)
+✔ E72: an expired draft shows its message one time and an empty composer; an empty or missing draft shows no message (42.207791ms)
+✔ E89: an unknown CC2 outcome keeps the request ID; Enter again with the same text resends it exactly; then CC3 (11.298333ms)
+✔ E90: a send during a draft save waits, sends with the new draft version and cancels the scheduled save (34.68625ms)
+✔ E91: Enter two times sends one CC2; the box is read-only during the send and accepts input during CC3 (15.211209ms)
+✔ E92: a head conflict reads CR2 again and the next send uses the new head (13.312334ms)
+✔ E93: a draft conflict stops saves; keep mine saves with the CR2 version; load saved takes the CR2 text (32.204ms)
+✔ E94: opening thread B without typing in A sends no CC5, also when A has an expired draft (29.431ms)
+✔ E95: a leaving link click, pagehide and visibilitychange to hidden each send one CC5 with keepalive when the text changed (21.131792ms)
+✔ E96: 4,001 bytes stay in memory with the tooLong text; no CC2 and no CC5, also across thread switches (12.067334ms)
+✔ E97: blank inputs do not send; a plus U+FEFF sends (14.589375ms)
+✔ E62: text, caret and scroll stay per thread across A→B→A and EN→KO; each CR2 draft text is exact (23.882375ms)
+✔ E88: CC3 starts without a user action; CR2 every 3,000 ms while a turn is not final; the polling stops (12.423833ms)
+✔ E87: Prepare and Cancel show only for accepted; each click sends CC3 or CC4 (53.932666ms)
+✔ E54: each finding shows its label in the inline sources, the turn inspector and the standalone answer, in EN and KO (40.929833ms)
+✔ E66 and E85(b): after the revalidation the turn label is the unavailable text and its findings leave the document and the inspector (9.6175ms)
+✔ E85(a): the standalone answer removes its findings at the next CR4 revalidation and on a withhold (38.759625ms)
+✔ withhold: inline sources clear their findings when the lease ends and show the unavailable text (11.039084ms)
+✔ E106: a thread deleted in another tab clears at the next revalidation; a send that finds it deleted clears it too (52.758416ms)
+✔ CC6: delete needs the explicit confirmation and sends {confirmed: true}; then the thread clears (7.670875ms)
+✔ E77: inspector precedence lineage, scope, turn, candidate; the turn key reads CR3 (34.00825ms)
+✔ E81: the turn inspector shows the not-found text for a 404 and for a malformed ID, without a request for the malformed ID (9.843709ms)
+✔ older turns: show older reads the next page with before and keeps every page current (5.546667ms)
+✔ close disposes every view, timer and listener; the screen uses no browser storage, markup API or JSON text (9.251041ms)
+✔ locale switch EN/KO/EN keeps element identity and the composer text, and starts no read (13.8895ms)
+✔ E75 and S15-H1: a journey row shows only its approval state, the journey link and the task link when the journey has a task ID (9.710125ms)
+✔ AC13: each leave event during a held CC5 sends the newest text when the CC5 returns (67.025333ms)
+✔ E90: after a lost send, an automatic save and an exact resend, the sent text is not the server draft (47.382417ms)
+✔ E93: a send does not let the next save replace a draft that another tab stored (44.137ms)
+✔ E93: the next send does not empty a draft that another tab stored (11.25125ms)
+✔ E89: a conflict that the same lost send caused ends with its duplicate receipt (27.563458ms)
+✔ E93: a conflict choice does not use a CR2 read that started before it; a failed read gives the actions back (28.39775ms)
+✔ E93: load the stored draft together with a send keeps the draft of the other tab (107.975792ms)
+✔ E93: load the stored draft together with a send keeps an equal draft of the other tab (231.357209ms)
+✔ AC14: a leave after a receipt and before its CR2 result saves the new text after one CR2 read of its own (129.476667ms)
+✔ AC14: a page leave reaches a thread that is not active (152.226375ms)
+✔ AC13: the gap shows when an answer that was in progress ends (33.380041ms)
+✔ AC13: the standalone answer shows the gap when the answer ends (13.883291ms)
+✔ AC13: an older AR3 response does not replace a newer one, and a turn that comes back shows its research status (19.853166ms)
+✔ AC15: a finding name, a finding value and a question that hold markup show as text in the three answer views, never as elements (47.544583ms)
+✔ AC15: the three answer views show the external search limit, the cost link and the saved search link of the answer (44.483333ms)
+✔ AC15: the enrichment action of an answer with a gap has its visible text in the conversation and on the standalone answer (40.073625ms)
+✔ AC15: an answer without a finding says so in visible text in the three answer views (36.33125ms)
+✔ e34 each AC3 reason has one client map entry with its own EN and KO text (26.448875ms)
+✔ e35 an unknown or null reason shows the unavailable text (20.760042ms)
+✔ e34 the error parser accepts reason as a code or null and refuses other values (6.030666ms)
+✔ ac14 decisions keys: identical EN/KO keys and placeholders; one key per status, label, code and view state (7.428708ms)
+✔ ac14 every finite decisions map entry has EN and KO text and unknown codes fall back (11.895209ms)
+✔ e36 check_client.mjs reads the reason map: removing one entry, or one KO decisions key, makes it fail (1569.590083ms)
+✔ ac15 campaign history links to the task form, the planning page and the frozen-dataset form in EN and KO (77.1855ms)
+✔ ac15 curation dialog starts from the saved selections and order of the source revision; reasons start empty (22.451875ms)
+✔ ac15 curation prefill: seed keeps a later choice and drops withdrawn support (0.307833ms)
+✔ ac15 an ID that starts with a digit is shown as a code; text that is not a code is not shown (9.4135ms)
+✔ ac13 query keys: canonical UUIDs and known views only; a bad value shows not found and sends no request (139.710292ms)
+✔ ac13 new brief: one R1 command with the exact brief document, then the interpretation view in one history entry (16.441834ms)
+✔ ac13 brief bounds (AC8) are hints only: the form shows them and still sends the value uncut (11.602583ms)
+✔ e60 KO draft with CJK and emoji survives the EN switch and a stale-head 409 with request ID and selection kept (14.536375ms)
+✔ ac13 a failure after a possible effect keeps the handle; only the person sends it again (50.127584ms)
+✔ ac13 interpretation view: explicit "use this interpretation", no preselected method, exact R4 and R5 bodies (16.632333ms)
+✔ ac13 campaign history: R10 and R11 newest first with cursor paging and links to the screens (19.0715ms)
+✔ e59 shortlist view: after a support withdrawal the next successful revalidation removes reason, rationale, gaps and evidence (9.653875ms)
+✔ ac13 shortlist view: governed values only while the lease is valid; expiry clears them and an error restores nothing (36.853167ms)
+✔ ac13 shortlist view: method, producer, constraints, coverage, each disposition and the successor links (57.476208ms)
+✔ ac13 not_recorded disposition: the retry action sends one R7 command and reads the shortlist again (14.46425ms)
+✔ ac13 full unknown list: R13 unknowns plus criterion:<id> for each unknown judgment, in criteria order (0.420792ms)
+✔ ac13 comparison view: criteria at the top, judgments by criterion ID, paging and the curation dialog with confirmation (17.302917ms)
+✔ ac13 curation: a confirmed empty selection is sent; a 409 keeps the selection and shows the heads (30.605291ms)
+✔ ac13 offer view: accept sends R8 with the brief, both heads and the explicitly chosen interpretation (17.116791ms)
+✔ ac13 screens build text nodes only and keep no value in browser storage (10.691167ms)
+✔ ac13 every module that entry.mjs loads is in the served bundled asset list of http.py (21.995375ms)
+✔ s12-r1-c8 shortlist view: labels come from the criteria at the top; next and previous load the selected pages (19.796834ms)
+✔ s12-r1-c8 the saved acknowledgements join the other codes and each acknowledged judgment, in criteria order (0.396375ms)
+✔ s12-r1-c8 readAllSelected reads every page of 23 in rank order and stops on the first failure (0.951875ms)
+✔ s12-r2-c2 readAllSelected follows pages that stop before 1 MiB with fewer than 23 items (0.190834ms)
+✔ s12-r1-c4 every malformed decision ID shows not found without a request, whichever screen the view selects (77.486791ms)
+✔ s12-r3-c4 readHeads uses the S12 history reads, not the S10 campaign read (26.882125ms)
+✔ s12-p1 new brief: the default catalog is filled, the other catalogs are offered and the choice is sent (R18) (9.591125ms)
+✔ s12-p1 new brief without a catalog shows the setup guidance and no form (8.05075ms)
+✔ s12-p1 new brief keeps a typed catalog when the options read is refused (12.669333ms)
+✔ s12-parity new brief offers the catalog brands and products and starts with the old starting document (R18) (19.454125ms)
+✔ s12-parity new brief keeps typed entry beside the catalog choices (32.16925ms)
+✔ s12-parity new brief says when a catalog list is truncated, and a catalog change reads the choices of that catalog (34.395375ms)
+✔ s12-parity a catalog change keeps a changed draft, and a brand-only catalog starts with a brand criterion (68.7815ms)
+✔ s12-parity the revise form offers the choices of the brief catalog and keeps the saved document (10.140125ms)
+✔ s12-p2 s12-p3 campaign screen: comparisons newest first with links and paging, and the ranking assessments (R19) (10.114791ms)
+✔ s12-gate8 campaign screen: a ranking configuration that the reply budget made unreadable shows the unreadable text (R19) (7.364792ms)
+✔ s12-parity interpretation screen: the route state (R9) and the model configuration, cost link and usage (R12) (25.865708ms)
+✔ s12-parity shortlist view: the discovery task state, outcome and reason (R14) (24.289458ms)
+✔ s12-parity offer view: a 409 keeps the request ID; reload reads the current context and the next accept is a new request (8.636959ms)
+✔ E41: the schema has leaves, and its code leaves are the literal list of this test (0.875375ms)
+✔ E41: every leaf shows null, unreadable, wrong type, unknown and each code through the catalog (en) (86.028833ms)
+✔ E41: no catalog text of a discovery map or label equals its code (en) (8.758125ms)
+✔ E41: every leaf shows null, unreadable, wrong type, unknown and each code through the catalog (ko) (52.679959ms)
+✔ E41: no catalog text of a discovery map or label equals its code (ko) (5.710417ms)
+✔ E39: an unknown code shows the fallback text, and its code stays only in the codes of the result (5.091583ms)
+✔ a record below an unreadable parent shows the unreadable text; a record shows only its declared fields (8.479416ms)
+✔ S16-G5: a time shows in the zone with its name; a zone that Intl refuses gives UTC (9.314625ms)
+✔ E72, P24-P26, P29: an unconfigured schedule shows the defaults, no allowance, no occurrence and no tick (91.017292ms)
+✔ AC10, E81: without the operator role the screen says so and enables no form control or action (34.158583ms)
+✔ AC10, E57, E73, E113: an occurrence links its task and opens the lineage inspector; revocation clears only the inspector (24.088375ms)
+✔ E109: times show in the accounting zone with its name; a zone that Intl refuses shows UTC with the note (21.554542ms)
+✔ E39: unknown codes show the fallback text and no code token in any element text (35.831ms)
+✔ AC3, E31, E69: each route facet is its own labelled value; a missing prerequisite code:name shows the text and the name (36.179292ms)
+✔ E101: without the pilot composition the facet slot says so; without the live route it says the route is absent (36.276375ms)
+✔ E100, AC9: a stopped instance shows its values as last recorded with no next due; a running one is current (15.025125ms)
+✔ E56, AC12: each revalidation reads each open key once and shows the new DR3 state; there is no other poll (45.412208ms)
+✔ E88: a failed DR3 read, or the stale bound with no answer, shows the panel as not current with every value last recorded (415.979166ms)
+✔ E55: another tab saves a new version; a clean form loads it, a dirty form keeps its edits and shows the newer version (49.543167ms)
+✔ E58: of two DR1 reads in flight, the newer stays shown when the older answers last (35.164083ms)
+✔ E62, P08, P27, E76: a save conflict keeps the edits and offers load current and keep mine; keep mine saves at the read version (26.079375ms)
+✔ E30, E92, E114: a request error with reason null shows the generic text and keeps the three edits (23.140167ms)
+✔ E91, E108: a lost activation offers only the check and the exact resend; a lost tick resends the same request (45.191458ms)
+✔ E90: another tab activates live; the dirty form sends nothing and shows the live block; after deactivation keep mine saves (53.903708ms)
+✔ E110: the tick result shows the created count or the no-occurrence text in EN and KO (199.138333ms)
+✔ E111: an out-of-date live authority shows the reason and the recovery, and offers only deactivation (8.550791ms)
+✔ E78, E107: beforeunload prevents leaving only while the form differs from the stored document (26.233875ms)
+✔ E89: pageshow, navigation, popstate and withhold keep the edits, the unknown command and the conflict; no command is sent (21.89675ms)
+✔ E96: an integer field keeps the typed text, shows the integer text and blocks the save (31.51325ms)
+✔ E97: stored values round-trip; a subject with a line break shows its note; only the edited query changes (20.878708ms)
+✔ P23, AC10: the history lists the newest versions with the count; a version opens its DR2 detail (13.98525ms)
+✔ R8: a locale switch relabels every text without a read and keeps the form (14.60775ms)
+✔ AC8: the selection basis shows the policy and the unknown trend; a null basis shows its empty text (20.897209ms)
+✔ P10, P11: the allowance panel shows used, remaining, each disposition count and the fewer-records note (13.529417ms)
+✔ E108b: after a save conflict, a lost command offers only the check and the resend (activate) (21.382375ms)
+✔ E108b: after a save conflict, a lost command offers only the check and the resend (deactivate) (39.025917ms)
+✔ E108b: after a save conflict, a lost command offers only the check and the resend (tick) (38.649709ms)
+✔ S16-R4-C4: in the state "version 0", each control is enabled only when the form offers it, and each offer shows (36.139583ms)
+✔ S16-R4-C4: in the state "no operator", each control is enabled only when the form offers it, and each offer shows (21.284292ms)
+✔ S16-R4-C4: in the state "unreadable mode", each control is enabled only when the form offers it, and each offer shows (28.068958ms)
+✔ S16-R4-C4: in the state "live mode", each control is enabled only when the form offers it, and each offer shows (12.878458ms)
+✔ S16-R4-C4: in the state "an unreadable keyword list", each control is enabled only when the form offers it, and each offer shows (19.280875ms)
+✔ S16-R4-C4: in the state "a save in flight", each control is enabled only when the form offers it, and each offer shows (27.079584ms)
+✔ S16-R4-C4: in the state "a lost save", each control is enabled only when the form offers it, and each offer shows (15.379125ms)
+✔ S16-R4-C4: in the state "a save conflict", each control is enabled only when the form offers it, and each offer shows (14.139666ms)
+✔ S16-R4-C4: in the state "a save conflict with its read open", each control is enabled only when the form offers it, and each offer shows (20.061125ms)
+✔ S16-R4-C4: in the state "a save conflict and a tick in flight", each control is enabled only when the form offers it, and each offer shows (26.236209ms)
+✔ S16-R4-C4: in the state "a save conflict and a lost tick", each control is enabled only when the form offers it, and each offer shows (22.966167ms)
+✔ S16-R4-C4: in the state "an activation conflict", each control is enabled only when the form offers it, and each offer shows (22.707292ms)
+✔ S16-Q10 lost checks: an offline or unconfigured schedule says live activation is disabled; the allowance panel shows the atomic enforcement (40.922583ms)
+✔ deadline clears rendered values despite failed revalidation and preserves human context (1.77525ms)
+✔ earlier actual expiry wins over poll interval (0.204625ms)
+✔ healthy slower reads coalesce instead of being aborted by the timer (0.215875ms)
+✔ delayed responses cannot acquire a fresh maximum-age allowance (3.67275ms)
+✔ old checked time cannot grant a lease even with a future deadline (0.189166ms)
+✔ backward wall changes never extend a monotonic deadline (0.37775ms)
+✔ invalid governed metadata withholds: {"frontier":null} (0.383709ms)
+✔ invalid governed metadata withholds: {"frontier":[]} (0.242833ms)
+✔ invalid governed metadata withholds: {"frontier":{}} (0.241375ms)
+✔ invalid governed metadata withholds: {"display_valid_until":null} (0.314084ms)
+✔ invalid governed metadata withholds: {"display_valid_until":"bad"} (0.098209ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-02-30T00:00:00Z"} (0.068667ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-11-08T00:00:01.000Z"} (0.057166ms)
+✔ invalid governed metadata withholds: {"content_state":"unknown"} (0.055208ms)
+✔ a newer tombstone defeats an earlier completion, even across pending reads (0.189791ms)
+✔ invalidation clears immediately and older values cannot replace a new successful read (0.119125ms)
+✔ focus, navigation, explicit and timer triggers use the real read port (0.255166ms)
+✔ pending work is finite; key changes and close ignore completions and dispose timers (0.411459ms)
+✔ close before read scheduling dispatches nothing (0.073416ms)
+✔ source-free status remains usable through errors and backward clocks (0.188917ms)
+✔ persisted page suspension clears copies and restoration resumes without disposing controls (0.127084ms)
+✔ locale changes do not renew a display allowance or lose safe selection/drafts (66.803792ms)
+✔ shorten: an earlier deadline of an applied page ends the lease then; a later one never makes it longer (0.246209ms)
+✔ shorten: withheld clears with its metadata; invalid metadata and a past deadline clear at once (0.18075ms)
+✔ shorten during a pending read: the lease that read sets ends no later than the bounded deadline (0.193333ms)
+✔ E46 each code of each graph code map has an EN and a KO text, and no text equals its code (1.06975ms)
+✔ E47 an unknown PR status, entity kind and predicate show graph.code.unknown with no raw code (0.337292ms)
+✔ E33 an entity kind [] or {} is unreadable and "robot" is unknown; no TypeError (0.341959ms)
+✔ E34 a relationship basis null or 7 shows a text, never the value (0.058333ms)
+✔ E31 attributes nested 5,000 levels show the unreadable text; no exception (0.340375ms)
+✔ E32 a metric value of 5,000 digits as a number is unreadable; no exception (0.111334ms)
+✔ AC12 identity: a source and a catalog shape show labelled parts; another shape is unreadable (0.076208ms)
+✔ AC12 unknowns: a field state, a declared field, a metric field and a fixed code show catalog texts (0.143292ms)
+✔ AC12 an attribute field metric:<name> shows the metric text; another field the other-field text (0.079959ms)
+✔ S18-GF3 E34 a null coded field that the owner always writes shows graph.code.unreadable, not graph.value.none (2.028375ms)
+✔ C8 AC13 a missing required code in a record shows the unreadable text (26.457875ms)
+✔ C8 AC13 every record and field list: a missing required code shows its label and the unreadable text, a missing optional field is omitted (1.768625ms)
+✔ E127 relationship layers: sources in layer 0, breadth-first distance, unreached entities in one final layer, ID order inside a layer (2.01ms)
+✔ E127 a seed entity with no edge is in layer 0; an entity that no source reaches is in the final layer (0.587667ms)
+✔ E127 compact layout: a square grid in entity ID order (0.157625ms)
+✔ E127 pins keep their coordinates in each layout (0.152083ms)
+✔ E127 expand A then B gives the coordinates of B then A; collapse A gives layers from the seed and the remaining root (5.738166ms)
+✔ E79 pages of A in the order 1, 2 give the coordinates of one page with the same IDs (5.869875ms)
+✔ E77 drag n (unpinned) then relayout moves n to its layout position (0.424292ms)
+✔ E78 pin n; relayout keeps it; reset positions clears the pin and moves n to the layout (0.5735ms)
+✔ E80 a wheel zoom at (300, 200) by deltaY -100 then +100 keeps the point under the pointer and returns to the start scale (0.1415ms)
+✔ E81 a pinch from distance 100 to 200 doubles the scale at the midpoint, clamped at 4 (0.113042ms)
+✔ E125 Fit: no entity gives (0, 0, 1); one entity is centred at scale 1; a pinned entity far away is centred at scale 1 (0.10425ms)
+✔ E125 Fit through the reducer: an empty seed gives the default camera (0.202958ms)
+✔ E126 zoom at scale 4 by 1.25 keeps scale 4 and the anchor; factor 0 and Infinity change nothing (0.06625ms)
+✔ E126 wheel deltaY -1e6 and 1e6 give no factor; deltaMode 1 deltaY 3 gives 1.1^(-0.48); a zoom never goes opposite to the wheel (0.053458ms)
+✔ E126 camera values stay finite for every event through the reducer (0.313625ms)
+✔ E83 arrow right from n with two candidates at equal distance goes to the lower ID (0.091791ms)
+✔ E130 arrow down with a candidate at dx 100, dy 1 does not move; no candidate gives null (0.059416ms)
+✔ AC10 keyboard order: by layout y, then x, then entity ID (0.0685ms)
+✔ S18-GF14 E127 expand A then B and B then A: existing unpinned positions stay before relayout; equal coordinates after relayout (5.081041ms)
+✔ S18-GF14 E65 collapse in the reverse order: n keeps its position before relayout; after relayout n has the E64 coordinates (1.736083ms)
+✔ AC15 the default profile explores depth 10 within the bounds and finds no broken rule (197172.918583ms)
+✔ AC15 one mutation for each rule R1-R15 makes the checker fail with that rule (2202.415917ms)
+✔ AC15 table: no search offers only newSearch; seed loading offers filters (0.381208ms)
+✔ AC15 table and E112: seed shown with a cursor, without it, empty, failed and restart (0.557042ms)
+✔ AC15 table: selected entity, branch states, selection unavailable, relationship selected, withheld, revalidating (0.592333ms)
+✔ E111 C7 400 offers reload; 404 not_found (same-read), 503 and a lost read offer retry (0.321208ms)
+✔ E76 each pair that offers does not hold changes nothing in a reached state (0.158125ms)
+✔ E64 E65 a shared entity stays visible with its selection and pin when one branch collapses, in both orders (0.532875ms)
+✔ E105 the root of an open branch stays visible with its branch root value after the branch that brought it collapses (0.170375ms)
+✔ E106 E09 E05 value precedence: the seed value wins in each arrival order; items merge by ID only (0.40975ms)
+✔ E70 a withdrawn selection stays selected with no substitute (0.176583ms)
+✔ E71 a language change keeps every fact and reads nothing (0.133167ms)
+✔ E119 select pushes; popstate applies with no push, also while withheld and for a collapsed item (0.11875ms)
+✔ E16 a pin keeps its coordinates across collapse, filters and revalidation (0.255042ms)
+✔ E17 E93 withdrawal hides a pinned entity and keeps its geometry record with the four keys only (0.130167ms)
+✔ E94 the geometry record constructor refuses any other key or type (0.271458ms)
+✔ E128 a drag of a pinned entity moves the pin; unpin and relayout return it to its layout position (0.239667ms)
+✔ E126 dragCancel puts the entity back at its start position and changes no fact (0.102958ms)
+✔ E15 three branch pages apply in order with no item twice (0.31025ms)
+✔ E19 E108 an expired cursor gives restart; Reload reads page 1 only and replaces the membership (0.29875ms)
+✔ E36 a page whose generation echo is a string or missing is ignored as stale (0.151333ms)
+✔ E62 S18-GF11 a revalidation while a branch page is pending supersedes it without an abort; the old page is ignored (0.139708ms)
+✔ E66 a late page 1 of A after a filter change is ignored (0.098125ms)
+✔ E67 a page 2 that arrives after the collapse of its branch is ignored (0.121792ms)
+✔ E68 a lost page 2 keeps the members of page 1; Retry sends the same cursor (0.168959ms)
+✔ E69 E107 restart removes n at once; a late older page with n is ignored; a late superseded restart only removes (0.278125ms)
+✔ E104 generations are per target (0.391ms)
+✔ E114 a superseded GR1 and a GC1 answer after Back open nothing (0.142208ms)
+✔ E35 a branch page with unreadable memberships applies no item and fails its target (0.1815ms)
+✔ E37 stored_state_unreadable keeps the members and offers retry (0.119125ms)
+✔ E63 E74 E116 withhold clears every value and keeps IDs, memberships and geometry; old pages and filters do nothing (0.138417ms)
+✔ E75 E109 a replay with a failing page keeps the old membership, fails the envelope and keeps F9 (0.270958ms)
+✔ E109 the replay envelope has the earliest times and one frontier entry for each applied page (0.342875ms)
+✔ E110 a policy page inside a replay ends only its target; F9 ends when every target has ended (0.203375ms)
+✔ E132 failure and withheld are announced; an unchanged replay is silent; a replay that adds 2 and removes 1 is announced once (0.211584ms)
+✔ E135 one trigger reads at most 200 pages; a trigger during the replay reads nothing (162.165541ms)
+✔ E21 a page that brings held entities from 1,990 to 2,040 applies 10 and sets bound_reached (18.083666ms)
+✔ E115 relationships are held only with both endpoints held, up to 2,000 (26.803ms)
+✔ E131 the list page index clamps to the last page after a withdrawal (1.031ms)
+✔ E8 a relationship with a UUID ID (an author assertion) is held, shown and kept by popstate (0.196542ms)
+✔ S18-GF1 E61 a replay where the branch of m gives root_unavailable removes every item that only that branch held (0.462375ms)
+✔ S18-GF1 a restart page 2 inside a replay keeps only the replayed page 1 of its target; k leaves (0.212ms)
+✔ S18-GF2 E20 24 open branches and 8 pages with a cursor are client bounds that stop an offer and have a notice (3.009ms)
+✔ S18-GF2 a cut of a held set (bound_reached) is a client bound notice of its target (13.334792ms)
+✔ S18-GF4 a failed first seed read keeps the error state F4 under withhold; retry runs the replay; F9 starts only after values were shown (0.197ms)
+✔ S18-GF4 E111 E37 the first seed read: 404 offers reload, stored_state_unreadable offers retry; a withhold before F11 keeps F4 (0.186458ms)
+✔ S18-GF7 each control event without its target changes nothing and throws nothing, in each state class (0.468625ms)
+✔ S18-GF11 a superseded page read is not aborted: filters and collapse supersede it, its late page only removes (0.329875ms)
+✔ S18-GF12 a second GC1 cannot start while the first has no answer; after a lost answer it can (0.070041ms)
+✔ S18-GF13 Back to a URL with no search closes the search, aborts the pending GR1 read and shows the empty form (0.144458ms)
+✔ S18 gatefix: one mutation of each gate fix makes the checker fail with the rule that holds it (4705.580084ms)
+✔ S18-GF15 a replay with no failed page ends the F4 of each target that it read, for each F4 kind, the seed and a branch (1.730541ms)
+✔ S18-GF15 a failed replay keeps the F4 of each target, also of a target whose pages it applied (1.1575ms)
+✔ S18-GF15 a withhold before F11 sets F4 of the seed; the replay that ends with no failed page ends it (0.084041ms)
+✔ S18 gatefix2: the mutation of S18-GF15 makes the checker fail with R10 (21.740958ms)
+✔ C1 R10 a collapse during a replay ends the replay entry of that branch (0.384542ms)
+✔ C1 R10 R15 a filter change during a replay ends the replay entries of the replaced branch keys (0.241916ms)
+✔ C1 R10 every event that removes or replaces a target, in every replay entry state: the replay ends when the remaining entries end (3.283ms)
+✔ C1 S18-G37 the replay announcement after a collapse counts only the changes of the replay (0.260666ms)
+✔ S18 round 1: the mutation of C1 makes the checker fail with R10 (178.1725ms)
+✔ C2 R9 a sibling page sent before a policy removal adds no removed ID (0.467167ms)
+✔ C2 R10 S18-GF1 buffered replay pages add no root that a sibling root_unavailable removed (0.6505ms)
+✔ C2 R9 every admission path and every removal: a page whose read was sent before the removal adds no removed ID (3.530041ms)
+✔ C2 R9 R10 a replay page answered before a sibling policy page adds no removed ID, for each policy status (0.616084ms)
+✔ C2 R9 open, close and popstate with no search end the barriers (0.252042ms)
+✔ S18 round 1: the mutation of C2 makes the checker fail with R9 (582.478708ms)
+✔ C7 R8 a not_found same-read error offers retry (0.40525ms)
+✔ C2 E105 R10 the root of a detached open branch is visible after F9 ends (0.756792ms)
+✔ C2 controls: a root_unavailable replay page removes the hidden root for good (0.394334ms)
+✔ S18 round 2: each mutation of C1 and C2 makes the checker fail with its rule (35297.573084ms)
+✔ C1 AC7 an applied ordinary page gives one lease effect with its envelope; a replay, stale, failed or late page gives none (0.6165ms)
+✔ S18-R3-C1 E109 E110 a policy page in a replay is in the replay envelope (0.598917ms)
+✔ S18-R3-C1 control: a target that leaves the replay after its policy page takes its entry with it (0.1845ms)
+✔ S18 round 3: the mutation of C1 makes the checker fail with R10 (4144.043958ms)
+✔ AC2 E22 E25 E29 E30 E39 E118 the URL keys search and select; each invalid or repeated key is dropped (2.835541ms)
+✔ E39 E30 an invalid search key opens no search and sends no read; E118 the locale key stays (65.405833ms)
+✔ AC4 AC7 opening a search reads GR1, then the freshness replay reads seed page 1; the header shows GR1 values (24.36625ms)
+✔ AC4 E102 a GR1 include_synthetic true sends synthetic=true on every PR read and shows the synthetic note (15.860333ms)
+✔ E101 the search form converts fields as the base form and refuses out-of-range values before a send (0.488334ms)
+✔ E100 AC3 a lost GC1 response keeps the request ID for the same payload; an edit makes a new one; a double click sends one (8.746583ms)
+✔ P03 AC3 a 400 with a GC1 reason keeps the inputs and shows the reason text with graph.search.retry (6.042375ms)
+✔ E101 a form value out of range shows graph.search.range on its field and sends nothing (31.980625ms)
+✔ E14 E129 list-only traversal: Expand A sends root A; the root row has Collapse; c on a non-root says notRoot and changes nothing (43.049292ms)
+✔ E129 Retry after a failed branch read is on the root row; it sends the same query and the announcement says retried (27.12175ms)
+✔ E84 E131 the list shows 50 rows a page, entities in keyboard order then relationships by ID, and clamps the page (45.520042ms)
+✔ E02 E03 E06 E122 labels show exactly; names and rows of equal labels differ by identity text (11.729667ms)
+✔ E63 E116 a withheld replay clears every label, edge, shape and name at once; one status text; camera controls only (47.454166ms)
+✔ E61 E117 a withdrawal: one replay on focus removes n, its edges and its inspector values; the focus moves to the canvas (22.96175ms)
+✔ E117 collapse of the branch of the focused node moves the focus to the canvas; a deep link to an unshown item shows the placeholder (28.226333ms)
+✔ E119 Back and Forward apply the select value with no push; Back while withheld changes the selection and shows the placeholder (9.645625ms)
+✔ E123 only an absolute http or https URL with a host and no user information is a source link (0.182791ms)
+✔ AC8 E123 E90 the entity and relationship inspectors show labelled values, conflicts, support dates and the safe source link (14.521ms)
+✔ E133 a pinned, expanded node name has its label, identity text and state words; a derived relationship name has its parts (9.499083ms)
+✔ AC11 E33 E34 shapes by kind and lines by basis; an unknown or unreadable value has its code text and the plain line (36.676333ms)
+✔ E13 E134 the filter panel checks each field before a read; a blank panel sends the saved neighbor limit as the base default (19.430833ms)
+✔ E80 E81 E126 E82 wheel and pinch zoom keep the anchor; Fit with reduced motion is one step and no animation frame (27.140708ms)
+✔ E126 E128 drag moves a node; pointercancel puts it back; a drag of a pinned node keeps the pin at the new place; pan moves the camera (7.926667ms)
+✔ E130 E83 arrows move the focus within 45 degrees; keys in a field or with Ctrl never act; Enter selects and p pins (15.111917ms)
+✔ E132 a failure and a withhold are announced; unchanged replays say nothing; a replay with changes says its net counts (15.59575ms)
+✔ E96 each graph module imports only ./<name>.mjs of a bundled module; workspace.mjs imports no graph module (1.275834ms)
+✔ E136 colours in the graph modules and the graph rules of review.css are only the four brand values (1.788916ms)
+✔ AC8 registerInspectorKind: a kind has one renderer; the workspace shows it only while no URL key of its own selects a kind (11.914708ms)
+✔ E72 two tabs of one search: a pin in tab 1 leaves tab 2 unchanged; no graph module uses browser storage (18.107917ms)
+✔ E73 two tabs with equal or different filters: each tab reads with its own generations; a filter change in one tab sends nothing in the other (18.044375ms)
+✔ E87 each PR status through the screen has one display state with its catalog text (62.657125ms)
+✔ E88 a first branch page with no item and a cursor shows graph.branch.noItemsMore and Load more (6.853834ms)
+✔ E91 each every-item assertion of the graph tests also asserts that its set is not empty (3.195084ms)
+✔ S18-GF1 E61 a replay where the branch of m gives root_unavailable removes q and mq from the canvas and the list (10.141209ms)
+✔ S18-GF2 E20 at 24 open branches the screen shows graph.notice.clientBound and no Expand; at 8 pages no Load more and the notice (123.536333ms)
+✔ S18-GF3 E34 a relationship whose basis is null shows graph.code.unreadable on the line, the name and the inspector, never None (17.218333ms)
+✔ S18-GF4 P72 E111 a failed first seed read shows the error state F4, not F9; Retry runs the replay and shows the seed (33.574125ms)
+✔ S18-GF4 after values were shown, the loss of the lease is F9 (the withheld status), not the error state (9.36025ms)
+✔ S18-GF5 E31 E32 a body that the transport refuses fails the whole read: members stay, Retry shows, nothing throws (25.269542ms)
+✔ S18-GF8 E134 a number field is trimmed first, then digits with no leading zero, in the form and in the filter panel (0.15575ms)
+✔ S18-GF12 E100 E114 Search is disabled and a second submit sends nothing while the first GC1 has no answer (6.8355ms)
+✔ S18-GF13 Back to a URL with no search closes the search, aborts the pending GR1 read and shows the empty form (13.106792ms)
+✔ S18-GF15 a good replay ends the F4 of a branch: its items show again and its Retry goes away (10.8435ms)
+✔ C1 R10 a collapse of a branch while its replay page is held ends the replay; the next focus reads again and Expand comes back (9.250459ms)
+✔ C3 E130 arrows act with focus on an entity list row; a relationship row has no arrow target (11.663083ms)
+✔ C4 AC2 S18-G23 workspace URL keys on a graph URL leave the graph inspector (89.442334ms)
+✔ C4 AC8 the workspace of a non-graph shell keeps its URL selection: ?candidate opens the candidate inspector (18.969292ms)
+✔ C6 S18-GF13 a history jump from a selection to no search clears the graph inspector (42.011958ms)
+✔ C8 AC13 the inspector shows a missing required attribute state as unreadable text with its label (21.21575ms)
+✔ C3 AC10 AC16 Enter on a list row button runs that button (141.46ms)
+✔ C3 controls: Enter on an entity row or a relationship row selects its item; Enter on a node still selects (10.190291ms)
+✔ C4 P37 a branch with one neighbour shows no empty notice (18.196292ms)
+✔ C4 E88 a first page with one neighbour and a cursor shows no noItemsMore notice (13.715125ms)
+✔ C4 controls: an empty membership shows branch_empty with no cursor and no_items_more with a cursor, in EN and KO (40.277417ms)
+✔ C2 E105 AC7 after 45 s with no network, a good replay shows the detached root m, q and their edge again (11.215542ms)
+✔ C1 AC7 an ordinary branch page with an earlier deadline ends the lease at that deadline (23.839167ms)
+✔ C1 control: an ordinary page with a later deadline does not make the lease longer (17.400583ms)
+✔ C1 R15 filters during a held replay: the new first page with the earlier deadline still ends the lease after the replay (22.885958ms)
+✔ C1 E63 an ordinary page with content_state withheld clears every governed value through the freshness view (F9) (18.877708ms)
+✔ R9 a withheld screen keeps no label function of a governed row (11.901125ms)
+✔ C6 R9 after a policy removal, a collapse and the close of a search no label function writes a governed value (30.829583ms)
+✔ P31 P71 a reached entity is not listed as an entity match (14.490334ms)
+✔ S18-SO1 P35 a label with markup is its exact text in the row and the inspector, and makes no element (7.932542ms)
+✔ S18-SO2 P17 a refused filter keeps the typed values and the shown rows; a refused branch read names the bounds and filters (7.171625ms)
+✔ registry module values are frozen and match the consumer maps (0.761917ms)
+✔ each registered error code keeps its translation (R62) (15.97125ms)
+✔ an unknown error code or retry kind shows the error.unavailable text (R63, R142) (6.213666ms)
+✔ each retry kind and next action is accepted; unknown values are rejected (R64, R65, R142) (0.295333ms)
+✔ actual catalogs and all discovered production UI references are complete (104.360334ms)
+✔ missing KO, placeholders, missing-both used keys and empty values fail (12.863708ms)
+✔ placeholder sets permit natural repeated names and interpolation stays plain text (0.173875ms)
+✔ unknown/runtime catalog errors never render keys or raw server values (8.461333ms)
+✔ actual reference discovery accepts whitespace and rejects hidden dynamic calls (9.177583ms)
+✔ unknown keys in spaced attributes and literal marker assignments are discovered (13.321ms)
+✔ E135 each recorded leaf is declared and each declared leaf occurs (3.284084ms)
+✔ E135 the failure of a task has a phase and a code text (0.344ms)
+✔ E137 each leaf shows a named text for an unknown code, null, the marker and each wrong type (4.071416ms)
+✔ E137 a record and a list of a wrong type show the unreadable text and never throw (0.172084ms)
+✔ E136 each code of each map has an EN and a KO text and no code shows raw (1.122125ms)
+✔ E139 a stored text with markup stays the same text (3.181667ms)
+✔ E236 the six state texts are the contract texts, and no uncertain text holds a failure word (0.359583ms)
+✔ E225 E230 the exact texts of AC16 (0.072875ms)
+✔ AC18, E142: the default profile explores each order of events to depth 7 with no broken rule (11047.898917ms)
+✔ AC18, E143: each of the 25 mutations breaks its own rule (851.455583ms)
+✔ AC17: no control before the first read; a failed first read has its own reason (0.3355ms)
+✔ E145: an uncertain NC1, NC2 or NC3 keeps its request; resend sends the same bytes and its result ends F4 (0.3435ms)
+✔ E146: a read that started before the command changes nothing after its result, also after the notice left (0.100791ms)
+✔ E148: a changed configuration gives the reason and one NR3 read; the next activation has the new digest and a new ID (0.107375ms)
+✔ AC17: the table rows for each channel state, reason and role (0.108792ms)
+✔ AC17: a delivery of NR2 and of NR3 is offered one time, and only in an active channel (0.089834ms)
+✔ AC19: a page is replaced in its place; another end of a page removes the later pages; a withheld page keeps the earlier ones (0.117ms)
+✔ AC17: each HTTP answer gives its event (0.209625ms)
+✔ AC17: the focus places of each control (0.106333ms)
+✔ AC17: an unknown event, an unknown command and an unknown target change nothing (0.066416ms)
+✔ the list shows the heading, the channel panel before the items and one item for each event (P1, P3, AC16) (51.593292ms)
+✔ E138 each outcome with each email state shows five labelled parts, and the email state does not change the outcome text (128.853458ms)
+✔ E140 the inspector kind outcome_link shows the content of /inbox/{id} with a link in place of "Send again" (226.97ms)
+✔ E141 an accepted delivery states that it is not received, and a simulated one that it was not sent (51.488959ms)
+✔ E225, E230 the panel shows the label of the unread count, the frontier disposition and the two sender texts (41.406541ms)
+✔ E144 the focus follows each row of the focus table (216.127208ms)
+✔ E144 a revalidation keeps the focus on each control (156.470833ms)
+✔ the focus stays in its region when the channel panel has a link to the same event (23.114208ms)
+✔ a command in progress shows its text and no command control, and an accepted one reads each open view one time (R2, R5) (48.605125ms)
+✔ each command sends its route and exact body (57.795583ms)
+✔ a refusal, a conflict and an answer with no reason each show a named text and never a code (152.087959ms)
+✔ E147 a language change in each control row keeps the facts and the offers and changes the texts (223.349583ms)
+✔ each of the rows C1 to C7 shows its named text and exactly its controls, and the links stay (100.937ms)
+✔ the rows C8, C9 and C10 show their named text and no channel command (65.377417ms)
+✔ E149 each read keeps its values after a failure until the lease ends, then withholds them (174.847917ms)
+✔ E149 the channel panel withholds at the end of its lease, offers no channel command then and shows again after a good read (36.250916ms)
+✔ E149 only a view with leaseSourceFree gives a source-free answer a lease, from the start of its read (0.458ms)
+✔ E149 a changed body replaces the values, and a 404 of NR2 clears them at once and shows not found (72.82525ms)
+✔ E150 a withdrawal removes the publication link, the facts and the offer from the list, the page and the inspector (262.979542ms)
+✔ E150 an older receipt read does not bring back withdrawn values in the inspector (55.22875ms)
+✔ an older receipt read does not replace the attention of a newer one in the inspector (105.397709ms)
+✔ while the read of the newest receipt waits, an older read does not change the inspector (66.982667ms)
+✔ an older not-found answer does not clear the newer values of the inspector, and an older body does not come back after one (214.443791ms)
+✔ an older receipt read does not clear the newer values (inspector, support ended) (54.0585ms)
+✔ an older receipt read does not clear the newer values (event, support ended) (34.618ms)
+✔ an older receipt read does not clear the newer values (list, support ended) (29.116458ms)
+✔ an older receipt read does not clear the newer values (inspector, withheld) (35.845083ms)
+✔ an older receipt read does not clear the newer values (event, withheld) (38.73925ms)
+✔ an older receipt read does not clear the newer values (list, withheld) (35.248459ms)
+✔ an older receipt read does not clear the newer values (channel, withheld) (32.085917ms)
+✔ the newest receipt read clears the values when it is withheld (inspector, withheld) (39.525584ms)
+✔ the newest receipt read clears the values when it is withheld (event, withheld) (28.313042ms)
+✔ the newest receipt read clears the values when it is withheld (list, withheld) (24.452083ms)
+✔ the newest receipt read clears the values when it is withheld (channel, withheld) (26.348542ms)
+✔ AC19 a receipt read shows no value without a lease and starts the read of its view again (inspector, the support ends) (51.444917ms)
+✔ AC19 a receipt read shows no value without a lease and starts the read of its view again (inspector, only the support of the late body ends) (37.75325ms)
+✔ AC19 a receipt read shows no value without a lease and starts the read of its view again (inspector, a newer answer is withheld) (47.691375ms)
+✔ AC19 a receipt read shows no value without a lease and starts the read of its view again (event, the support ends) (23.012542ms)
+✔ AC19 a receipt read shows no value without a lease and starts the read of its view again (event, only the support of the late body ends) (24.553084ms)
+✔ AC19 a receipt read shows no value without a lease and starts the read of its view again (event, a newer answer is withheld) (23.106041ms)
+✔ AC19 a receipt read shows no value without a lease and starts the read of its view again (list, the support ends) (23.84475ms)
+✔ AC19 a receipt read shows no value without a lease and starts the read of its view again (list, only the support of the late body ends) (19.665209ms)
+✔ AC19 a receipt read shows no value without a lease and starts the read of its view again (list, a newer answer is withheld) (27.498959ms)
+✔ AC19 a receipt read of the channel shows no value after the end of the lease (27.080667ms)
+✔ an older receipt read does not come back on the event page after a newer not-found answer (16.306375ms)
+✔ E139 a stored text with markup is one text node and adds no element (11.685042ms)
+✔ E151 "Load more" opens the next page with the focus on its first item, and a new event loads both pages again in order (27.668875ms)
+✔ a receipt reads each open page again in order, and a failed next page keeps the first page with its text (38.357334ms)
+✔ a withheld channel read shows its named text and no channel value (8.427916ms)
+✔ E152 the next channel revalidation shows a delivery that the runtime finished (19.185084ms)
+✔ E211 the panel shows the number of emails that are being sent, with its text (25.829334ms)
+✔ E236 the rendered email part of an uncertain delivery names no failure for each reason (265.638875ms)
+✔ E217 an ID that is not a canonical UUID and an unknown view show not found and send no read (35.113542ms)
+✔ the lost, truncated, unreadable and unavailable cases show their named texts (68.219458ms)
+✔ every unreadable leaf of the recorded bodies renders without an error (2057.080708ms)
+✔ E217 the entry gives the workspace of the inbox page an address with no query (0.446459ms)
+✔ the screen has no storage, no markup sink and no regenerate control (0.503917ms)
+✔ the tests of this file render each named text of the screen module (0.42925ms)
+✔ E46: each leaf of IR1–IR4 and of the two receipts as null, wrong type, unreadable marker and unknown code gives one catalog text in EN and KO (22.395ms)
+✔ E43: a reason, an item state, a finding and a freshness state that no map has show the unknown text; the code is only in data-value (0.166916ms)
+✔ E47: each member unknown of the installed mappers has an EN and a KO text; another field name shows the "another source field" text (0.2315ms)
+✔ AC13: each code of each map has an EN and a KO text; the KO text is not the EN text, and no text holds its code (1.570875ms)
+✔ AC13: the reason map holds exactly the 17 M2 reasons of the server, each with one text (1.367375ms)
+✔ E149: the diagnostic insufficient_single_character_cjk and the gap existing_kb_context_missing have their EN and KO texts (0.233542ms)
+✔ AC13: every key that the contract names exists, and the catalogs have no S22 key that no view uses (6.17075ms)
+{"states":181478,"transitions":932867,"depth":8,"exhausted":true,"seconds":20.8841215}
+row 1: none (56764 target states)
+row 2: resend, discardUncertain (21280 target states)
+row 3: select (11031 target states)
+row 4: select, unselect, clear, promote (7108 target states)
+row 5: unselect, clear, promote (2 target states)
+row 6: unselect, clear (19895 target states)
+row 7: none (284249 target states)
+row 8: setSynthetic, investigate (5293 target states)
+row 9: none (320494 target states)
+✔ E90, E87: the default profile is exhausted to depth 8 within 3,000,000 transitions with no broken rule (20885.800125ms)
+✔ E90: the checker exports 55 named mutations, 12 rules, 34 fact ends and 9 offer rows, and each text occurs one time (0.490917ms)
+✔ E90: the mutation rule "R1" breaks the checker (4.634917ms)
+✔ E90: the mutation rule "R2" breaks the checker (25.502916ms)
+✔ E90: the mutation rule "R3" breaks the checker (5.00725ms)
+✔ E90: the mutation rule "R4" breaks the checker (8.585792ms)
+✔ E90: the mutation rule "R5" breaks the checker (4.765375ms)
+✔ E90: the mutation rule "R6" breaks the checker (41.92425ms)
+✔ E90: the mutation rule "R7" breaks the checker (41.995209ms)
+✔ E90: the mutation rule "R8" breaks the checker (151.953667ms)
+✔ E90: the mutation rule "R9" breaks the checker (4.27375ms)
+✔ E90: the mutation rule "R10" breaks the checker (79.280291ms)
+✔ E90: the mutation rule "R11" breaks the checker (85.127083ms)
+✔ E90: the mutation rule "R12" breaks the checker (1.3545ms)
+✔ E90: the mutation end "F1: another view opens" breaks the checker (2.727792ms)
+✔ E90: the mutation end "F1: the screen closes" breaks the checker (4.324167ms)
+✔ E90: the mutation end "F2: unselect" breaks the checker (2.354541ms)
+✔ E90: the mutation end "F2: clear" breaks the checker (3.269834ms)
+✔ E90: the mutation end "F2: an applied page shows the ID as not promotable" breaks the checker (3.284375ms)
+✔ E90: the mutation end "F2: an accepted or duplicate answer to a body that holds the ID" breaks the checker (3.396417ms)
+✔ E90: the mutation end "F2: F1 ends" breaks the checker (10.308125ms)
+✔ E90: the mutation end "F3: setSynthetic false" breaks the checker (9.362417ms)
+✔ E90: the mutation end "F3: an accepted or duplicate answer" breaks the checker (36.329ms)
+✔ E90: the mutation end "F3: F1 ends" breaks the checker (9.121458ms)
+✔ E90: the mutation end "F4: accepted" breaks the checker (3.668333ms)
+✔ E90: the mutation end "F4: duplicate" breaks the checker (139.507ms)
+✔ E90: the mutation end "F4: refused" breaks the checker (9.86625ms)
+✔ E90: the mutation end "F4: uncertain" breaks the checker (8.465959ms)
+✔ E90: the mutation end "F5: resend" breaks the checker (4.300833ms)
+✔ E90: the mutation end "F5: discardUncertain" breaks the checker (46.244542ms)
+✔ E90: the mutation end "F6: a command starts" breaks the checker (38.613292ms)
+✔ E90: the mutation end "F6: select" breaks the checker (892.3255ms)
+✔ E90: the mutation end "F6: unselect" breaks the checker (62.857792ms)
+✔ E90: the mutation end "F6: clear" breaks the checker (58.470542ms)
+✔ E90: the mutation end "F6: setSynthetic" breaks the checker (49.09625ms)
+✔ E90: the mutation end "F6: F1 ends" breaks the checker (44.752708ms)
+✔ E90: the mutation end "F7: a newer applied answer that does not allow it" breaks the checker (27.84375ms)
+✔ E90: the mutation end "F7: the read is withheld" breaks the checker (20.728417ms)
+✔ E90: the mutation end "F7: its lease ends" breaks the checker (4.742208ms)
+✔ E90: the mutation end "F7: F1 ends" breaks the checker (2.715166ms)
+✔ E90: the mutation end "F8: the page is withheld" breaks the checker (24.781208ms)
+✔ E90: the mutation end "F8: its lease ends" breaks the checker (5.8935ms)
+✔ E90: the mutation end "F8: another page opens" breaks the checker (4.622833ms)
+✔ E90: the mutation end "F8: F1 ends" breaks the checker (2.711958ms)
+✔ E90: the mutation end "F9: a command starts" breaks the checker (3.7485ms)
+✔ E90: the mutation end "F9: select" breaks the checker (3.42525ms)
+✔ E90: the mutation end "F9: clear" breaks the checker (3.187208ms)
+✔ E90: the mutation end "F9: F1 ends" breaks the checker (269.336458ms)
+✔ E90: the mutation row "row 1" breaks the checker (2.927167ms)
+✔ E90: the mutation row "row 2" breaks the checker (5.383375ms)
+✔ E90: the mutation row "row 3" breaks the checker (1.148959ms)
+✔ E90: the mutation row "row 4" breaks the checker (0.947292ms)
+✔ E90: the mutation row "row 5" breaks the checker (3.55175ms)
+✔ E90: the mutation row "row 6" breaks the checker (6.683125ms)
+✔ E90: the mutation row "row 7" breaks the checker (1.055417ms)
+✔ E90: the mutation row "row 8" breaks the checker (3.952083ms)
+✔ E90: the mutation row "row 9" breaks the checker (0.993875ms)
+✔ AC12: each fixed order runs to its end on the reducer (2.601416ms)
+{"profile":"semantic_shift","states":181478,"transitions":932867,"depth":8,"exhausted":true,"seconds":21.072739375}
+✔ S24 AC14, E95: the profile semantic_shift is exhausted to depth 8 within 3,000,000 transitions with no broken rule (21074.128916ms)
+✔ S24 AC14, E95: the mutation S-M6 (the method removed from the key grammar) breaks the profile semantic_shift (6.976375ms)
+✔ S24 AC14, T13: no state of the default profile holds a semantic shift key (20142.514792ms)
+✔ E76: an MR5 page that started before a capture was removed and answers after the page that removed it changes nothing (1.458084ms)
+✔ E77: 20 selected IDs over two member pages; a 21st select is ignored and the 20 IDs stay in selection order (0.352916ms)
+✔ E78: select A, select B, unselect A, select A; promote sends [B, A] (1.3845ms)
+✔ E79: promote two times before the answer gives one command (0.4965ms)
+✔ E80: a lost answer, then resend, and the server saved the first one: the same request ID and body, duplicate, one open (0.793042ms)
+✔ E81: a lost answer, leave the window view and return: resend and discardUncertain show, the pending body stays, the selection is empty (0.3335ms)
+✔ E82: promote in window A, open window B, the answer of A comes: no view opens, the result names A, the selection of B stays (0.425917ms)
+✔ E83: accepted then a late uncertain result, and uncertain, resend, accepted: one result each, and F5 does not start again (0.600292ms)
+✔ E84: a language change while F4 holds, while F5 holds and with 3 selected IDs changes no fact and sends nothing (0.389042ms)
+✔ E85: the MR5 lease ends with 3 selected IDs, then the next read shows all three: the IDs stay and promote comes back (0.510875ms)
+✔ E85, R10: a withheld read keeps each F2 ID and removes only the controls that need F7 or F8 (0.394166ms)
+✔ E86: discardUncertain with 2 selected IDs, then promote: a new request ID and the same IDs (0.4105ms)
+✔ E87, R12: the state holds IDs, codes, flags and numbers only, also after a page with source text (0.695708ms)
+✔ E88: an uncertain IC1, the alert loses support, resend: the saved request gives duplicate and an unsaved one gives F6 (0.729625ms)
+✔ E89: each row of the offer table gives exactly its controls, the first matching row applies (0.578875ms)
+✔ E150: an uncertain IC1 with synthetic inputs and an uncertain IC2 with 3 IDs keep their bodies after leave and return (0.194583ms)
+✔ E151: X selected on page 1 and Y on page 2; X is withdrawn and page 2 loads again; promote sends X and Y; the answer ends F2 (0.103541ms)
+✔ R2: an applied page that shows a selected ID as not promotable removes it to F9; select, clear and a command end F9 (0.094125ms)
+✔ unknown events, foreign targets and inherited keys give the same state object and no effect (0.15025ms)
+✔ S24 AC14: the target key grammar accepts alert:semantic_shift with a canonical UUID and nothing near it (0.080125ms)
+✔ investigationEvent maps each IC1 and IC2 answer to its reducer event (0.087084ms)
+✔ E93: each legacy page is from the S22 base commit, with its status and its digest in the manifest (3.502208ms)
+✔ E91: each text node, link, field, control and empty state of each legacy page maps to one P row of its page (66.054292ms)
+✔ E91: the absence rows hold on the legacy pages, and the unreachable rows are on no legacy page (3.741208ms)
+✔ W: the M2 place of each window page row (84.670916ms)
+✔ W: the window states (P13, P14, P17, P18, P21, P27, P112–P114, P123) (120.786708ms)
+✔ A, C: the M2 place of the alert form rows (P28–P38) (78.053583ms)
+✔ A: the M2 place of the volume alert detail rows (P84–P102) (65.347ms)
+✔ C: the M2 place of the controversy alert detail rows (P103–P111) (39.006833ms)
+✔ I: the M2 place of each saved investigation row (P39–P71, P118–P121) (28.202209ms)
+✔ I: the investigation states (P44, P46, P53, P56, P57, P61, P62, P67, P69, P70, P71, P118, P119) (62.610042ms)
+✔ R: the M2 place of each promotion result row (P72–P80, P122) (34.903666ms)
+✔ X: the error and state rows (P82, P112–P117) (62.882125ms)
+✔ E91: each P row maps to its M2 place (P125 is checked on the shell by tests/test_s22_parity.py) (0.157625ms)
+✔ AC10, E116: the window view shows one MR5 page with a checkbox for each promotable capture of an operator, and one IR3 page (82.319125ms)
+✔ E45, E152: the client uses the MR5 state and has no second permission rule; IR4 shows each item state (64.925916ms)
+✔ E89: each row of the offer table enables exactly its controls with real elements (79.91125ms)
+✔ E77: 20 selected IDs over two member pages; a 21st select is ignored and the text states the limit (117.032542ms)
+✔ E69: a withdrawn selected capture leaves the document and the selection; F9 names it; the other ID stays (39.523833ms)
+✔ E115, AC10: an IC2 receipt opens the promotion view with one history entry and one IR4 read; Back reads the window again with an empty selection (27.594125ms)
+✔ AC10: an IC1 receipt opens the investigation view with its synthetic parameter, one history entry and one IR2 read (20.747083ms)
+✔ E150: an uncertain command keeps its pending body beside resend after leave and return; resend sends the same request ID and body (72.611375ms)
+✔ E108, E144: only one exact include_synthetic=yes sends synthetic=true; another form shows the reason and the link; the other views send no synthetic key (104.533458ms)
+✔ E68: a withdrawn KB source removes the member values and the explanation; the withheld text and the IDs show; no page load (25.206417ms)
+✔ E70, E72: the alert view loses support and then shows a new row of a second tab; the saved rows stay (18.77125ms)
+✔ E147: the IR1 lease of an alert view with 3 rows ends after a failed read; the topic wording and the support leave, investigate is not offered, the rows and the count stay (26.281417ms)
+✔ E71: the promotion view keeps the original result after the original is withdrawn, with the note about current support (8.381292ms)
+✔ E73: the MR8 lease and the IR2 lease end each at its own time (32.932375ms)
+✔ E74: each status of IR1, IR2, IR3 and MR5 shows its state text; retry reads again; a failed reload does not make the lease longer (259.259417ms)
+✔ E117: a window with zero captures, an alert with zero investigations and a window with zero promotions show one empty text each (28.876166ms)
+✔ E75: a withheld IR2, a language change, a rebuild and a focus event leave no withheld string in state, label functions or document (34.93025ms)
+✔ E118, E119: each line of the focus table (48.234ms)
+✔ E120: the focused promote button keeps the focus when the lease ends, has aria-disabled="true" and sends nothing (22.971125ms)
+✔ E121: a revalidation with equal data keeps the focus on a checkbox, a Remove button and a row link; the live region does not change (26.656ms)
+✔ E122: the M2 views in KO with one record of each state show no English catalog text, and source text stays unchanged (79.316208ms)
+✔ E149: the investigation view shows the EN and KO text of the CJK diagnostic and the gap (28.779584ms)
+✔ E43: an unknown item state shows the unknown text; the code is only in data-value (14.651583ms)
+✔ E87, R12: the screen state holds IDs, codes, flags and numbers only, never a source value (19.341917ms)
+✔ AC10: a malformed ID shows the not-found text and sends no read (62.581167ms)
+✔ AC10: the window view and the inspector use one MR5 key, and the alert view and the inspector use one MR8 key (51.814625ms)
+✔ AC10: the KO alert view keeps the source wording of the alert and labels the alert method (14.49475ms)
+✔ E127: each code of each map has its EN and KO catalog text, never the code itself and never a code token (23.70575ms)
+✔ E128: an unknown reason, label and quality show the unknown texts and never the raw code (11.898959ms)
+✔ E129: the schema leaves equal the wire leaves of the recording, and each leaf shows null, the marker and a wrong type as catalog text (119.095666ms)
+✔ E129: each text and ID leaf shows a number, a flag and an object as the unreadable text, and a string of digits as it is (12.278084ms)
+✔ P37: a plan fact shows null and the empty text as learning.value.unknown and the marker as learning.value.unreadable (4.966583ms)
+default profile: 459482 states, 2117254 transitions, exhausted true, 79.1 s
+✔ AC17, E115, E153: the default profile explores each order of events to depth 8 with no broken rule (79094.757291ms)
+✔ AC17, E116: the deep profile (depth 12, `--deep` of the checker command) has a budget for each event of the alphabet (2.08525ms)
+✔ AC17, E115: each of the 32 mutations fails the checker (8098.4355ms)
+✔ AC17: the checker fails when one e3 reason is not a clearing reason (261.619709ms)
+✔ E97: edit, submit and receipt proposed end F1 and F2 and start one LR1 read and one LR2 first-page read (0.581167ms)
+✔ E98: an edit before the receipt keeps the draft (R7) and ends F5 (e14); an edit after the receipt starts a new draft (0.157834ms)
+✔ E99: a lost response keeps F3; submit is not offered; resend sends the same request ID and body (R2) (0.12075ms)
+✔ E100: a version conflict keeps the draft; the next submit has a new request ID (R3) (0.158292ms)
+✔ E101: a note support, reference or shortlist refusal removes the note text and keeps the shortlist choice (e3) (0.244916ms)
+✔ E102: an LR1 read sent before the receipt and answered after it keeps base_head and F6 (R5) (0.17575ms)
+✔ E103: an open plan draft keeps expected_head 0 after LR1 head 1 (F7) (0.103125ms)
+✔ E104: with no draft, LR1 head 1 gives base_head 1 (0.060375ms)
+✔ E105: a plan answer while a note command is in flight changes no note fact (R6) (0.080708ms)
+✔ E106: a locale switch keeps each draft, F3 and request ID (R8) (0.051542ms)
+✔ E107: an LR3 withhold keeps the note draft and every fact (R9) (0.039042ms)
+✔ E108: two tabs at head 0 with equal texts get one receipt and one version conflict (R10) (0.103584ms)
+✔ E109: two tabs at head 0 with different texts get one receipt and one version conflict (R10) (0.064291ms)
+✔ E110: discard is not offered while F2 holds and changes nothing (0.063875ms)
+✔ E111: each control that offers does not give changes nothing (the checker probes each reached state) (0.172458ms)
+✔ E112: export S1 uncertain and export S2 submit: S2 sends and S1 keeps F3 (R6) (0.082875ms)
+✔ E113: a resend after a lost response gets duplicate with the first plan_id, ends F3 (e8), starts the R4 reads; no checkSaved (0.096334ms)
+✔ E114: a duplicate receipt with a lower head sets F6 from its new R4 read; base_head follows R5 (0.116625ms)
+✔ E117: after a rebuild the focus goes to the same control, else to its form heading, else to the status (0.195541ms)
+✔ E152: an R4 receipt read answered after a newer LR1 read applied changes nothing (0.076666ms)
+✔ E157: a blank optional field is sent as null; the valid-draft rule accepts null and blank optional texts (0.299167ms)
+✔ E158: the client offers submit exactly when the server accepts the sent value (code points, trim of plan texts) (0.704833ms)
+✔ E174: a stored plan above the bounds prefills in full, shows tooLong with the count and offers no submit (0.437541ms)
+✔ E175: products join with ", " and gaps with "\n"; save splits, trims and drops blank items; duplicates offer no submit (0.134292ms)
+✔ E181: an export of a shortlist with a packet needs confirmExport; each tab confirms and sends its own LC3 (0.101958ms)
+✔ E187: an untouched default gap is stored in the shown locale; it follows a locale change until the gap edit (0.19225ms)
+✔ E192: learningEvent gives refused for definite refusals, conflict for 409 and uncertain for a possible effect (0.108042ms)
+✔ E193: a new brief and a gone shortlist keep the plan draft; an export form leaves without F2 and stays with F2 (R11) (0.213834ms)
+✔ E194: an LC1 receipt reads the LR2 first page again, with no cursor (R4, S30-G41) (0.07225ms)
+✔ E195: an export receipt ends F2 and F8 (e20) and starts one LR1 and one LR4 read; edit and discard are not offered (0.072ms)
+✔ E196: one state per campaign keeps the draft and F3 across views and Back; a page load starts again (0.071416ms)
+✔ IMPLEM-015: export forms keyed by shortlist IDs that name Object.prototype members stay own entries (0.099167ms)
+✔ AC16: learningRead takes no head, offer or count from an unreadable value (0.105458ms)
+✔ E128: the error.reason leaf shows learning.reason.unknown for an unknown reason; the other code leaves keep learning.code.unknown (17.524958ms)
+✔ E172: with the current brief document damaged the screen shows learning.plan.briefUnreadable and offers no plan form (86.533334ms)
+✔ E174: a stored plan above the P1 bounds prefills the form, shows tooLong and tooMany with the counts, and offers no submit (30.602584ms)
+✔ the record: each fixture has its manifest hash, and the eight base states have their recorded status (1.449ms)
+✔ P01-P04, P47-P48: the header, the title and the notice; the P1 view is translated (86.4775ms)
+✔ P05-P08, P52, P55-P57, P65, P72: the plan form, its hidden values as LC1 keys and the refused plan (109.965083ms)
+✔ P09-P25, P54, P66, P67, P74: the plan fields, their rule, defaults, gaps and the submit (118.813083ms)
+✔ P26-P32, P64: the empty plan state and the note form (77.923083ms)
+✔ P33-P46, P59: the plan and note histories (55.997084ms)
+✔ P49-P51, P53, P58, P60-P62, P68-P70: the protections, the answers and the recovery steps (147.166166ms)
+✔ P63: an unknown or malformed campaign shows learning.notFound; a malformed one sends no read (22.091167ms)
+✔ E126, E197: each item of the parity map has its test; the drop decisions P63, P64 and P65 assert their rows (0.386125ms)
+screen profile: 2213 runs, 46.5 s
+✔ E102, E124, E195: each order of reads and receipts to depth 4 shows the applied read and reads the list again (46544.106833ms)
+✔ AC17: each screen mutation fails the check (2312.972208ms)
+✔ AC1, E03, E04: a malformed ID shows learning.notFound with no read; an unknown campaign or packet shows it after a 404 (82.809541ms)
+✔ AC14, AC19: the campaign view shows the context, both forms, both histories, the packets and one key for each open read (26.689458ms)
+✔ E97, E124: a plan receipt ends the draft and sends exactly one LR1 and one LR2 read, by URL (16.254208ms)
+✔ E113, E99: a lost plan answer offers only resend and discard; the resend sends the same bytes and gets duplicate; no checkSaved (20.044542ms)
+✔ E100: a version conflict keeps the draft and the reason text; the next submit has a new request ID (23.777834ms)
+✔ E101, P69: a note refused for its support, reference or shortlist loses its text in the state and the DOM and keeps the shortlist (40.45025ms)
+✔ E106, R8: a locale change keeps the drafts, the uncertain command and the focus in the note text (22.20075ms)
+✔ E107, E118, R9: after a support withdrawal the next focus removes the note texts, keeps the attribution and the note draft (30.509291ms)
+✔ E119, AC19: each timer tick reads each open key one time and nothing else (22.685167ms)
+✔ E120, E121: the packet view removes original texts and review items after a withdrawal; an older answer never replaces a newer one (44.811292ms)
+✔ E122: a withheld packet view does not clear the note history of the campaign (13.283458ms)
+✔ E123: when the lease of note page 1 ends before page 2, the whole history is withheld (16.133625ms)
+✔ E152: an R4 receipt read that answers after a newer LR1 read changes nothing (44.452083ms)
+✔ E102, R5: an LR1 read below the receipt floor changes nothing on the screen (186.827833ms)
+✔ E124, E195, R4: a receipt reads the first page again while an older read of that page is pending (735.299791ms)
+✔ E103, AC23: the conflict recovery of the user guide sends the current head (123.698875ms)
+✔ E187, S30-G33: untouched default gaps follow the locale and are stored as shown; an edited gap stays (23.84ms)
+✔ E191: the index shows 20 campaigns and "more" for 5, a damaged field as its catalog text, one read for each open key (31.254458ms)
+✔ E193, R11: a newer brief and a removed shortlist keep the plan draft and show both notes; an export form in flight stays (94.708667ms)
+✔ E194, R4: a receipt drops the later plan pages; "more" loads them again in order and no version is lost (57.268667ms)
+✔ E195: an export receipt ends the confirmation, reads LR1 and LR4 one time each, and offers no edit or discard (18.595042ms)
+✔ E196, S30-G43: the drafts and F3 stay across the packet view and Back and are gone after a page load (35.963333ms)
+✔ E117, AC18: after a rebuild the focus stays on the same control, else on the form heading, else on the status (124.500583ms)
+✔ E139, AC14: no view shows a number outside versions, counts, times and user values, and no control contacts, publishes or buys (43.595667ms)
+✔ AC19: the key of a list page (0.217458ms)
+✔ E60: each code of each code leaf has a text in EN and KO and no code token in it (37.660042ms)
+✔ E60: null, the unreadable value, a wrong type and an unknown code each have a text at each leaf (7.5215ms)
+✔ E56: an unknown attempt reason, outcome and limitation show the unknown text; the code is only in data-value (0.442792ms)
+✔ AC10: a count shows its bound, and an unknown bound is not a number (0.3435ms)
+✔ E92: each value of each recorded real body has its schema leaf, a text and no unknown or unreadable text (81.103458ms)
+✔ AC11: the health and capability values that M1 shows have their leaves (0.333ms)
+✔ E95, AC11: the engagement addresses give their views; a malformed ID shows not found and sends no request (83.220167ms)
+✔ E107: the stubs of MR1, MR7, MR8 and MC7 are the recorded real responses, with their keys, list shapes and types (1.151958ms)
+✔ AC11, E158 outcome 1: the topic view offers the engagement form only when the method is ready and MR2 offers assess_engagement (268.302666ms)
+✔ E158 outcome 2: a submitted pair sends MC7 with both windows and opens the detail view with both samples, the label and the limitations (98.195042ms)
+✔ E104 (client part): two tabs with equal window choices send equal payloads; different choices send different payloads (193.051417ms)
+✔ AC11: the detail view shows the outcome, both windows with their evidence, both samples, the label, the limitations and the result statement (24.510708ms)
+✔ AC11: the engagement list view shows the MR7 engagement rows, each with its link to the detail view (21.303833ms)
+✔ E85, E84 (screen), E105, E158 outcome 3: a withdrawn capture changes the open detail view to the withheld comparison without a reload (26.595834ms)
+✔ E105: a policy withdrawal while assessEngagement is pending: the response ends the pending state, and the detail shows the withheld comparison (99.752417ms)
+✔ E101: a pending assessEngagement stays across a language change, and its text changes language (100.925584ms)
+✔ E102: a lost assessEngagement response offers the resend, which sends the same request ID and body; the receipt is duplicate or assessed (158.364958ms)
+✔ E103: a refusal of assessEngagement shows its reason until the marketer edits a window choice (247.749042ms)
+✔ E156: the engagement form code adds no keydown listener; its controls are native and have no key handler (focus table of 0 rows) (43.31225ms)
+✔ E157: each of the six lease rows of the detail view gives the installed M1 outcome (75.234458ms)
+✔ E158 outcome 4, AC11: the history chart offers matched_age_likes with the value, the unit, the sample and the age; a young-age point says so (171.366709ms)
+✔ E98: a likes point with value null and no reason shows the unreadable text and no number in the chart, the summary and the table (97.552583ms)
+✔ E96, E152, AC13: each new code has an EN and a KO text; each map equals its owner set; an unknown code shows the fallback (1.191792ms)
+✔ E97, E100: an unknown limitation code of MR8 shows the installed fallback and keeps its code; each owner code arrives with its text (36.09375ms)
+✔ E86 (screen), AC11: a withdrawn or damaged value shows the source-free placeholder or the unreadable text, and the other values stay (21.251333ms)
+✔ AC11: the runtime health of M1 shows the engagement component when the instance has it (35.288584ms)
+✔ AC15, E87: the default profile explores each order of events to depth 8 with no broken rule (97464.214792ms)
+✔ AC15: each mutation of a rule or of an end event fails the checker (10585.374416ms)
+✔ S20-R2-C1: inherited topic keys have their own form state (0.407583ms)
+✔ S20-R2-C1: a topic with an inherited key is created, saved, activated and paused as each other topic (0.705875ms)
+✔ S20-GF4, R1: a read of a control that arrives after a newer read ends only its check, for each read purpose (0.758541ms)
+✔ S20-GF4: a control read that is older than the read of a receipt ends only its check (0.107917ms)
+✔ E88: a lost save of topic A stays unknown while topic B is saved, and nothing of A is sent again (0.108041ms)
+✔ E89, E146: a newer version closes the confirmation, and a confirmation sends exactly the two shown values (0.101209ms)
+✔ E90: keep mine saves the edits over the version of a second tab (0.101042ms)
+✔ R5: keep mine without the save action keeps the conflict and the edits (0.132583ms)
+✔ E130: the result of a pause names the activation of the tab, and the next read shows the new one (0.096042ms)
+✔ E141: only the request ID of the save proves it, not equal settings (0.126166ms)
+✔ S20-G18: a read proves an activation by its request and a pause by its disabled activation (0.136875ms)
+✔ E142: a lost collection offers the resend and the discard, and no check (0.086125ms)
+✔ E143: each accepted or duplicate result starts one read, a refusal starts none, and the next save uses the new version (0.334416ms)
+✔ E144, E145: an existing key offers only its topic, and the draft of the new topic stays (0.0965ms)
+✔ a new topic gives a later edit to its key and starts again (0.077375ms)
+✔ an integer setting takes only plain digits in its range, and an error stops the save and keeps the text (0.107167ms)
+✔ settings that cannot be read give empty fields and a save that repairs them (0.075583ms)
+✔ AC10: the panel holds its parts in order after the attempts, with a named SVG group and one read (106.777625ms)
+✔ E02, AC11: the table has the texts of each row, and its value is the value of the chart (75.382833ms)
+✔ E06, E90: a selection sets the address and the inspector, keeps "Latest", and reads MR10 no second time (183.5575ms)
+✔ E08, E09, E97: pages of the server show one at a time; the last page hides Older and gives its focus to the heading (63.42225ms)
+✔ E15, E20: a withdrawn window shows its reason; a revoked display right removes each value at the next timer read (130.318167ms)
+✔ E21, E166, FR4: a failed read keeps a page with a lease and shows no failure; with no lease it shows the failure state with a retry (1068.536667ms)
+✔ E79, E80, E165, FR1 to FR3: a refused read restarts one time, and posts with no cursor gives the failure state (237.322375ms)
+✔ E78, E85, E88: a late answer of another metric, of an old revalidation or of a topic that closed changes nothing (87.611417ms)
+✔ E89: each content state of the envelope has its panel state (135.157084ms)
+✔ AC10, S21-GF6: each data attribute in the panel starts with data-history, except data-value (200.613584ms)
+✔ E91: after the entry ends, no element, detached element, state or event holds a value or a support ID of it (528.212167ms)
+✔ E81, E82, E163, E164: the address selects; Back and Forward move the selection only (251.784417ms)
+✔ E163: the assessment control of the summary selects the assessment and ends the window selection (64.425833ms)
+✔ E92, E93, E94, E95, E167: the keys of a chart point (61.626375ms)
+✔ E96: a selector, a page button, the disclosure and a table button keep their own keys (69.026792ms)
+✔ E162: a click on the marker of a window selects it; a click on another marker, the band or a line does nothing (66.247917ms)
+✔ E83, E98: a new page keeps the focus on the same item; a lost item gives it to the heading; a field outside keeps it (496.043458ms)
+✔ E84, AC11: the disclosure stays open, and a language change changes texts only (134.393875ms)
+✔ E156, E168: in KO each text of the chart comes from the KO catalog, with the same numbers and UTC times (269.438542ms)
+✔ E18, E120: the ten result items, and a metric with no method (63.430333ms)
+✔ E66, S21-R1-C5: a row with an unknown status shows no number in the chart, the summary, the table and the accessible names (36.594167ms)
+✔ E101: a window that is latest and selected has both marks, also in the status lane (56.982334ms)
+✔ E131, AC15: a window with no start has no marker: the keys pass over it, the chart keeps one tab stop, and the table selects it (183.281875ms)
+✔ E121: an accepted collection starts no read of the history before the timer (89.936041ms)
+✔ E161: 49 windows on one page: the newest is on top, the keys reach the oldest, and the table has 49 buttons (78.4595ms)
+✔ AC9, AC14: a closed screen holds no page and starts no read (47.43525ms)
+✔ AC16, E87: each order of the events to the default depth keeps each rule (12677.880708ms)
+ℹ interval history checker: {"states":146654,"transitions":1439943,"depth":9,"seconds":12.676692667,"controls":{"metric":146206,"size":146206,"table":146206,"older":49948,"rows":50144,"points":50144,"retry":60081,"newest":39290}}
+✔ AC16, S21-R1-C2: the run writes the controls offered for each class of state (0.240208ms)
+ℹ closed: none: 448 states
+ℹ failure: metric, size, table, newest, retry: 16468 states
+ℹ failure: metric, size, table, retry: 43613 states
+ℹ loading: metric, size, table, newest: 12998 states
+ℹ loading: metric, size, table: 21969 states
+ℹ page: metric, size, table, newest, rows, points: 196 states
+ℹ page: metric, size, table, newest: 1014 states
+ℹ page: metric, size, table, older, newest, rows, points: 8614 states
+ℹ page: metric, size, table, older, rows, points: 41334 states
+✔ AC16, E87: the checker finds each mutation and names its rule (3694.639209ms)
+✔ AC16, S21-GF3: the checker finds a reducer that does not ignore an unknown event type (1.734833ms)
+✔ E77, E78: another metric clears the cursor and reads its newest page; only the answer of the current key shows (0.566416ms)
+✔ AC13, S21-GF3: an unknown event type gives the same state object and no effect in each kind of state (0.7785ms)
+✔ AC13, S21-GF2: each reason of `ended` sets the failure state with a retry; `failed` with a page shown changes nothing (0.189ms)
+✔ E79, E80: a refused page restarts at the newest page with the notice; a refused metric goes to posts, and a second refusal does not loop (0.154958ms)
+✔ E85, E86: a new topic starts with the initial facts; a late answer and a control that is not offered change nothing (0.128084ms)
+✔ E02, E19: the rows of H1 have the value texts of the contract and a reason in place of each missing number (2.482375ms)
+✔ E18: a metric with no method gives its reason in each row, and no tick, line or number (0.428333ms)
+✔ E66, AC11: a damaged or an unknown value has its text and is never a number (1.45625ms)
+✔ E66, S21-R1-C5: an unknown status alone draws no number (1.070291ms)
+✔ E101, E113: latest and selected are facts of the window ID and not of the order (0.18875ms)
+✔ E03, E04, E05: the lines, the points, the ticks and the labels of H1 (0.207041ms)
+✔ E08: the first page of three rows has no line and no point of an older row (0.065042ms)
+✔ E113: a line needs a value at both ends and `joins_previous` of the newer row (0.184375ms)
+✔ E41, E129, E130: one row fills the range; a row with no start has no point, and no start at all gives no chart (0.087708ms)
+✔ E99, E157: the ticks of the value axis (0.298083ms)
+✔ E100, E160: at most six time labels, each a multiple of its step in UTC, else the start and the end (3.054417ms)
+✔ E158, E159: the number and age texts are equal in EN and KO (0.825ms)
+✔ E65, E112: each code of each map has an EN and a KO text, and no text holds a code (0.357917ms)
+✔ E68: each leaf of the real answers has one kind in the schema, and each kind is total (11.392042ms)
+✔ AC11: an unknown metric key and an unknown version show the unknown text with the code (0.087875ms)
+✔ E102: the modules and the styles of the panel use four colours, no markup, no inline style and no network host (2.048416ms)
+✔ P24: an empty missing field list shows the none text through the path read (0.608541ms)
+✔ P24: a missing field list, an unreadable value and a missing parent keep their texts (0.637375ms)
+✔ T: the topics page (123.08225ms)
+✔ D: the topic page (473.556958ms)
+✔ O: the capture page (46.469084ms)
+✔ V: the volume history page and its form (235.941292ms)
+✔ S: the controversy history page and its form (251.888167ms)
+✔ W: the volume assessment page (150.705292ms)
+✔ C: the controversy assessment page (130.233375ms)
+✔ page 8: the topics page after a refused save (29.798792ms)
+✔ page 9: the topic page after a refused save and a refused poll (124.227583ms)
+✔ E83: the nine tests cover each item P01-P114 (0.248042ms)
+✔ E153, E97 (client), AC13: the shift addresses give their views; a malformed ID or an unknown alert kind shows not found and sends no request (109.74625ms)
+✔ E98: the stubs of MR1, MR2, MR7, MR8, MR10, IR1 and MC8 are recorded real answers, with their keys, list shapes and types (1.497583ms)
+✔ E109 outcome 1, AC13: the topic view offers the shift form only when the method is ready and MR2 offers assess_semantic_shift (429.805334ms)
+✔ E109 outcome 2: a pair sends MC8 with both windows and opens the detail view with both denominators and the change (110.261834ms)
+✔ E109 outcome 3: a snapshot sends a null baseline, and its detail view says that no change was assessed (86.587625ms)
+✔ E109 outcome 4, E62 (detail): a withdrawn unresolved post removes every code and the change from the open detail view with no page load (36.272584ms)
+✔ E62 (alert view and chart): after E59 the alert view and the chart show the withheld state with no page load (134.629167ms)
+✔ E62 (focus): a focus event of the window sends a new MR8 read, and the open detail view shows the withheld state with no page load (20.49175ms)
+✔ E62 (old response, detail): an MR8 answer made before E59 that arrives after the withdrawn answer restores no code (59.492375ms)
+✔ E62 (old response, alert view and chart): an answer made before E59 that arrives late restores no code and no value (154.65275ms)
+✔ E109 outcome 5, AC11: the alert view of a shift alert shows the evidence of MR8 and offers an investigation with existing knowledge only (18.346417ms)
+✔ AC13: the detail view shows its parts in the contract order, each judgment with its window, code, language, span and excerpt (32.068041ms)
+✔ E117: each language count and each judgment language of the detail views of E1 and E11 carries the language note, in EN and KO (101.4135ms)
+✔ E96 (detail view): each of the seven lease rows of MR8 and MR1 gives the installed M1 outcome (115.567417ms)
+✔ E96 (alert view): each of the eight lease rows of MR8 and IR1 gives the installed M2 outcome (106.40025ms)
+✔ E94 (client part): two tabs with equal window choices send equal payloads; different choices send different payloads (233.614417ms)
+✔ AC14: a lost MC8 response offers the resend, which sends the same request ID and body; the owner answers duplicate (94.904375ms)
+✔ AC14 focus rows: the shift form code adds no key listener; its controls are native and have no key handler (43.672708ms)
+✔ AC13: the list view shows the MR7 rows with status and reason, each with its link; the topics view links the list (27.587875ms)
+✔ AC12, AC13: the history chart offers coded_negative_share with the value, the numerator, the denominator and the unit (88.216125ms)
+✔ E89: each code of each shift owner set has an EN and a KO text, and each client map equals its owner set (0.52525ms)
+✔ AC13, AC15: the fixed texts, the view texts and the shared semantic texts follow the text rules (0.844292ms)
+✔ AC13: every named text shows on its view, in EN and KO (262.455709ms)
+✔ Gate lesson 5: each other monitoring.shift text shows on its view, in EN and KO (234.104959ms)
+✔ E111: each stored reason of CONTROVERSY_REASONS shows its text in the detail and list views; a cost code outside the set shows the fallback (1285.531083ms)
+✔ E90: an unknown limitation, judgment code and status show the installed fallback and no raw code, number or JSON (37.884959ms)
+✔ AC11: each address gives its view; a malformed key or ID gives null (1.142208ms)
+✔ E155: a malformed address shows the not-found text and sends no request (130.52775ms)
+✔ AC11, AC13: the topic view opens exactly one read for each of its keys (71.777958ms)
+✔ S20-R2-C1: the topic view mounts and loads for the key constructor (87.616875ms)
+✔ S20-R2-C1: the topic view mounts and loads for the key __proto__ (78.330458ms)
+✔ AC10, AC16: each view shows no failure text in EN and KO, and each text of an element comes from the catalog of its language (383.806625ms)
+✔ AC10: a saturated window, a synthetic window and a lower-bound comparison are named in every place (77.346709ms)
+✔ AC10: an assessment with no baseline shows no comparison, and lost support withholds the counts and the excerpts (35.05075ms)
+✔ AC10: a withdrawn capture shows its state and no text or metric (12.097958ms)
+✔ AC11: a control shows only with its action; without the operator role no form control is enabled (119.117584ms)
+✔ AC11, S20-G11, S20-G14: no policy and no controversy configuration replace the form with their text (117.635ms)
+✔ AC11: the polling states show their steps, the stalled reason and the attempt (447.058667ms)
+✔ AC11: a detection window pre-selects its available baseline; the marketer can remove it (101.142167ms)
+✔ AC14: a save sends the six settings and the stored version, shows one result and reads the topic one time (77.092541ms)
+✔ E84: one timer shows what a second writer changed, with one read for each key and no page load (156.106667ms)
+✔ E85: a governed view ends at the deadline of its own response; an error keeps it until then; a withheld envelope clears it (350.540125ms)
+✔ E86: a late answer of a closed or replaced key changes nothing (269.220875ms)
+✔ E88: an unknown save of topic A stays unknown while topic B is saved, and is not sent again without the resend (134.194416ms)
+✔ E89, E154: a newer version closes the confirmation, says so, sends nothing and moves the focus (157.442875ms)
+✔ E90: the second of two tabs gets the conflict, keeps its text and saves version 3 with keep mine (82.441ms)
+✔ E107, E108: a revocation removes every governed value, and no language switch, page or late answer brings one back (351.067167ms)
+✔ E109: Escape closes the open confirmation from each focus and returns to the opening control; without one it does nothing (496.888916ms)
+✔ E110: Enter in a field or a select starts no command and loads no page (116.789125ms)
+✔ E111: markup in stored text stays text (63.30375ms)
+✔ E112: each selection pushes one entry, the inspector follows the URL, and Back and Forward push nothing (174.863667ms)
+✔ E113: an invalid or repeated key selects nothing and sends no request; assessment and the workspace keys come first (263.224375ms)
+✔ E114: the two inspector links open in the shell and have the new text (331.960459ms)
+✔ E130: a pause of an activation that another tab replaced names the paused version one time; the next read shows the new one (94.790083ms)
+✔ E144, E145: an existing key keeps the draft and offers to open the topic; the key is read-only while its save is open (62.836ms)
+✔ S20-GF2: the opened topic shows the settings of the newer of the two reads, and no command is sent (44.872042ms)
+✔ AC14: a new topic opens its topic view with one history entry (15.026875ms)
+✔ R13: an accepted or duplicate new-topic save makes exactly one MR2 read of the new key (37.739ms)
+✔ R13: the one read of a new key is lost: the topic view shows the failure, and Retry reads again (14.993916ms)
+✔ E20: interval_blocked shows the state and the cost link of a blocking attempt older than the newest 100 (167.2715ms)
+✔ AC16: the KO topic view shows no English capability label (384.391375ms)
+✔ E146: the confirmation shows the version and the first interval as text and sends exactly them (73.822625ms)
+✔ E154: after each activation or pause result the focus is on the polling heading, and Escape goes there without the opening control (391.187417ms)
+✔ E148: a history has no form; its filter pushes one entry, starts one read and links the topic (26.295584ms)
+✔ AC13: a page control replaces the page with one read, and the first page returns (130.805375ms)
+✔ AC13: a collection result starts one topic read, and the result opens its window (119.620916ms)
+✔ AC11: the runtime health is current only inside its bound, then it shows as last recorded (253.768542ms)
+✔ AC14: a page unload asks only while a form differs from the stored settings (53.49775ms)
+✔ AC16: a language switch keeps the edit, the focus and the open confirmation, reads nothing and clears the live region (130.120625ms)
+✔ AC14: a wrong number stops the save, names its field and moves no text (76.366708ms)
+✔ sign-off: a stored unknown reason with markup makes no element and shows no raw text (48.851084ms)
+✔ sign-off: the controversy list names its results provisional, and lost support shows no position (45.530167ms)
+✔ sign-off: a refused assessment keeps the window IDs, shows its reason, and the next command has a new request ID (400.825333ms)
+✔ mount contract, approval state and subject parsing (2.361458ms)
+✔ E41 consumer part: each A1 reason, spending basis, uncertainty, allowed action and kind has a map entry and EN/KO text (88.271125ms)
+✔ S14-G1: the AR2 schema has a leaf for each scope review field; references and the profile supplement are data (0.166417ms)
+✔ E45: every code of every A1 leaf renders through the catalog in EN and KO; visited leaves equal the RESEARCH_DISPLAY leaves (4040.242458ms)
+ℹ RESEARCH_DISPLAY walk: 28 code leaves, 410 renders in EN and KO
+✔ E45: no code token shows in any element text, and no catalog text equals its code (4189.016125ms)
+✔ E46: null, the unreadable value, a number and an unknown code at each code leaf show the three value texts, never a raw value (1848.894083ms)
+✔ E62: the scope_review inspector clears on a known withhold, no stale response restores it, and only a governed read shows it again (14.618583ms)
+✔ scope_review inspector: the evidence button opens it; a supplied proposal shows the not-applicable text (22.183125ms)
+✔ AC2 then AC3: approval needs the explicit confirmation; each command has a fresh request ID; the controls follow allowed_actions (9.552416ms)
+✔ a result that is not known keeps the request ID for the retry; a 409 shows the A1 reason and offers no retry (15.326334ms)
+✔ AC1 form: the exact scope, the synthetic choice of the page, a kept draft and the exact-local-resume retry (32.19475ms)
+✔ AR1 list: rows link to the scope review and the task; next_cursor pages (21.721375ms)
+✔ AR4 follow-up: answer, later question, proposal, task and completion links; the pending scope note (12.593792ms)
+✔ the scope review shows the route description of its route and selection policy (106.029333ms)
+✔ not found: a malformed ID or view sends no request; 404 and 400 show the not-found text and the reason (54.047ms)
+✔ locale switch EN/KO/EN keeps element identity and draft values and starts no read (11.679625ms)
+✔ close disposes the views; the screen uses no browser storage, markup API or JSON text (9.837125ms)
+✔ scope version from the owner shows as text (16.908875ms)
+✔ an account-key finding value shows its fields (20.934084ms)
+✔ every finding value shape of the owners shows as labelled text in EN and KO, never as JSON or a code (270.374292ms)
+✔ the proposal list revalidates through shared freshness (7.301583ms)
+✔ owner gap purpose is localized in EN and KO (342.582375ms)
+✔ a purpose that holds markup shows as text on the scope review, the list and the follow-up, never as elements (48.7915ms)
+schedule-form-check E90: 711949 states
+load current takes the rejected read: R1: a value of a rejected older DR1 read reached the form
+keep mine saves at the rejected read: R1: a value of a rejected older DR1 read reached the form
+schedule-form-check S16-R1-C1: 5567 states
+schedule-form-check: 5850736 states
+keep mine drops the conflict when it sends nothing: R5: the form dropped the conflict after keep mine before a read allowed the save
+the release keeps the old base: R5: the read that released keep mine did not move the base to its version
+R3: the resend is inert: R3: the resend did not send the retained command
+R7: a read forgets the edit made after the send: R7: a DR1 read replaced an edit made after the send
+send resets the fact: R7: a DR1 read replaced an edit made after the send
+a stale read ends the fact or lowers the base: R6: an older DR1 result replaced a newer one
+a recovery read ignores the receipt version: R6: an older DR1 result replaced a newer one
+load current is offered while a result is not known: R3: a control other than the check and the resend is offered while a result is not known
+the resend is not offered: R3: the check or the resend is not offered while a result is not known
+the check is offered while its read is open: R3: the check or the resend is offered with no unknown result, or the check while its read is open
+save is offered while a command is in flight: R2: a command is offered while a command or a read of the form is open
+reload is offered for a save conflict: R4: a recovery is offered that does not match the conflict
+keep mine is offered while its read is open: R4, R5: the recovery of a conflict is not offered, or is offered while its read is open
+save is offered without configure_schedule: R9: a command is offered without its allowed action
+tick is never offered: R2, R9: a command with its allowed action is not offered while no command or form read is open
+remove is offered with no row: AC11: a row control does not match the keyword list
+the reducer acts on load current and keep mine while a result is not known: R2, R3: a control that is not offered started a read or a command, or changed the form
+a load current read resolves the conflict while a result is not known: R3: a recovery read resolved the conflict while a result was not known
+✔ parseInteger accepts only plain ASCII decimal digits inside the bounds (1.256625ms)
+✔ the canonical text sorts object keys and keeps list order (0.148459ms)
+✔ an unconfigured schedule starts from the defaults and is not dirty (0.215916ms)
+✔ an integer field keeps the typed text and blocks the save while it has an error (0.323583ms)
+✔ a subject field keeps a stored line break until it is edited, then splits at U+000A without empty lines (0.131209ms)
+✔ the add control stops at ten keywords and remove takes one row (0.409084ms)
+✔ R1 and R6: an older read changes nothing and a dirty form keeps its edits and base (0.343083ms)
+✔ R2 and R3: one command at a time; an unknown result offers only the check and the exact resend (0.449375ms)
+✔ E74: after a failed check, a save of the same document resends its request; a later changed save gets a new ID (1.797ms)
+✔ E77: while a save is in flight, activate, tick and a second save send nothing (0.456333ms)
+✔ R4 and R5: a save conflict keeps the edits; keep mine saves them at the version of its read with a new ID (0.537708ms)
+✔ E90, R5: keep mine while the schedule is live keeps the conflict and sends nothing; the deactivation read releases it (0.721375ms)
+✔ E90: without a keep-mine choice a later read that allows the save keeps the conflict and the base (0.350542ms)
+✔ E90: the checker finds no broken rule in every order of the keep-mine events to depth 10 (229178.787708ms)
+✔ R1, R6, R9: an older recovery read never replaces the newest applied read (0.367375ms)
+✔ S16-R1-C1: keepMine, a newer read with all actions, timer first (0.22675ms)
+✔ S16-R1-C1: keepMine, a newer read with live actions, timer first (0.110542ms)
+✔ S16-R1-C1: keepMine, a newer read with all actions, recovery first (0.088458ms)
+✔ S16-R1-C1: keepMine, a newer read with live actions, recovery first (0.11125ms)
+✔ S16-R1-C1: loadCurrent, a newer read with all actions, timer first (0.111916ms)
+✔ S16-R1-C1: loadCurrent, a newer read with live actions, timer first (0.100416ms)
+✔ S16-R1-C1: loadCurrent, a newer read with all actions, recovery first (0.080041ms)
+✔ S16-R1-C1: loadCurrent, a newer read with live actions, recovery first (0.09425ms)
+✔ S16-R1-C1: reload, a newer read with all actions, timer first (0.120792ms)
+✔ S16-R1-C1: reload, a newer read with live actions, timer first (0.093667ms)
+✔ S16-R1-C1: reload, a newer read with all actions, recovery first (0.069167ms)
+✔ S16-R1-C1: reload, a newer read with live actions, recovery first (0.069958ms)
+✔ S16-R1-C1: checkSaved, a newer read with all actions, timer first (0.104291ms)
+✔ S16-R1-C1: checkSaved, a newer read with live actions, timer first (0.100291ms)
+✔ S16-R1-C1: checkSaved, a newer read with all actions, recovery first (0.088959ms)
+✔ S16-R1-C1: checkSaved, a newer read with live actions, recovery first (0.079834ms)
+✔ S16-R1-C1: the checker finds the mutation: load current takes the rejected read (1170.617084ms)
+✔ S16-R1-C1: the checker finds the mutation: keep mine saves at the rejected read (1144.170208ms)
+✔ S16-R1-C1: the checker finds no broken rule in every order of the recovery events to depth 8 (1357.566833ms)
+✔ R4: load current takes the document of its read; another command offers one reload (0.253167ms)
+✔ E75, R7: a receipt ends the command at its version and keeps an edit made during it (0.112375ms)
+✔ R8: locale, withhold and navigation change no form field (0.099458ms)
+✔ R9: without configure_schedule a save and keep mine send nothing and show the live block (0.077333ms)
+✔ E79: the checker finds no broken rule in every order of the default budget and sees each event (1804498.127709ms)
+✔ E79: the checker finds the mutation of R1 (433.174083ms)
+✔ E79: the checker finds the mutation of R2 (15.523542ms)
+✔ E79: the checker finds the mutation of R3 (129.822167ms)
+✔ E79: the checker finds the mutation of R4 (1284.5035ms)
+✔ E79: the checker finds the mutation of R5 (18282.401ms)
+✔ E79: the checker finds the mutation of R6 (6738.905041ms)
+✔ E79: the checker finds the mutation of R7 (125.285666ms)
+✔ E79: the checker finds the mutation of R8 (1.470916ms)
+✔ E79: the checker finds the mutation of R9 (15.444958ms)
+✔ E79: the checker finds the mutation of dirty (0.95575ms)
+✔ E90: the checker finds the mutation: keep mine drops the conflict when it sends nothing (1200.327375ms)
+✔ E90: the checker finds the mutation: the release keeps the old base (30963.541708ms)
+✔ R3, E108: an explicit resend after an edit sends the retained command and keeps the edit (the edit after the unknown result) (0.27125ms)
+✔ R3, E108: an explicit resend after an edit sends the retained command and keeps the edit (the edit while the save is in flight) (0.088042ms)
+✔ R3: the resend of every command kind sends the retained command, whatever the form document is (0.198875ms)
+✔ R9: the resend of an unknown save without configure_schedule sends nothing and shows the live block (0.092625ms)
+✔ E75, R7: an edit back to the stored value during a save stays after the next DR1 read (accepted) (0.100958ms)
+✔ E75, R7: an edit back to the stored value during a save stays after the next DR1 read (duplicate) (0.062917ms)
+✔ E75, R7: an edit back to the stored value stays after a DR1 read while the save is in flight (0.07425ms)
+✔ S16-R2-C3: timezone changed back during a save stays after the read of the saved version (0.088583ms)
+✔ S16-R2-C3: daily_at changed back during a save stays after the read of the saved version (0.087ms)
+✔ S16-R2-C3: lookback_days changed back during a save stays after the read of the saved version (0.078125ms)
+✔ S16-R2-C3: daily_allowance changed back during a save stays after the read of the saved version (0.065ms)
+✔ S16-R2-C3: keyword key changed back during a save stays after the read of the saved version (0.108459ms)
+✔ S16-R2-C3: keyword query changed back during a save stays after the read of the saved version (0.075458ms)
+✔ S16-R2-C3: keyword subject_ids changed back during a save stays after the read of the saved version (0.076459ms)
+✔ S16-R2-C3: a removed row changed back during a save stays after the read of the saved version (0.087083ms)
+✔ S16-R2-C3: an added row changed back during a save stays after the read of the saved version (0.077875ms)
+✔ R7: an edit that equals the saved version is clean after its read, and a later read takes a newer version (0.097792ms)
+✔ S16-R2: the checker finds the mutation: R3: the resend is inert (127.422792ms)
+✔ S16-R2: the checker finds the mutation: R7: a read forgets the edit made after the send (5952.859625ms)
+✔ R7, S16-R2-C3: an edit after the receipt stays when another command starts before the post-receipt read (tick) (0.195375ms)
+✔ R7, S16-R2-C3: an edit after the receipt stays when another command starts before the post-receipt read (activate) (0.075625ms)
+✔ R7, S16-R2-C3: an edit after the receipt stays when another command starts before the post-receipt read (deactivate) (0.068667ms)
+✔ R7, S16-R2-C3: an edit after the receipt stays when another command starts before the post-receipt read (save) (0.074292ms)
+✔ R7, S16-R2-C3: a conflict of the second command does not end the edit fact of the first receipt (0.099375ms)
+✔ R7, S16-R2-C3: a refusal of the second command does not end the edit fact of the first receipt (0.072584ms)
+✔ R7, S16-R2-C3: after a failed post-receipt read, an edit stays through the next command, its receipt and its read (0.103209ms)
+✔ R7, R6: a read that started before the receipt neither ends the edit fact nor lowers the base (accepted) (0.098958ms)
+✔ R7, R6: a read that started before the receipt neither ends the edit fact nor lowers the base (duplicate) (0.06975ms)
+✔ R7, R6: a read that started before the receipt neither ends the edit fact nor lowers the base (exact resend after an unknown result) (0.08325ms)
+✔ S16-R3-C1: the checker finds the mutation: send resets the fact (32527.473708ms)
+✔ S16-R3-C1: the checker finds the mutation: a stale read ends the fact or lowers the base (6762.675541ms)
+✔ R5, R6: a keepMine read below the version of a later receipt counts as a failed read (S16-R3-C1) (0.175917ms)
+✔ R5, R6: a loadCurrent read below the version of a later receipt counts as a failed read (S16-R3-C1) (0.074375ms)
+✔ S16-R3-C1: the checker finds the mutation: a recovery read ignores the receipt version (535.366333ms)
+✔ S16-R4-C4: offers in the state "no command open, every action allowed" (0.128583ms)
+✔ S16-R4-C4: offers in the state "a save in flight" (0.048083ms)
+✔ S16-R4-C4: offers in the state "a save result unknown" (0.04425ms)
+✔ S16-R4-C4: offers in the state "a check read open" (0.049334ms)
+✔ S16-R4-C4: offers in the state "a save conflict" (0.068042ms)
+✔ S16-R4-C4: offers in the state "a save conflict with its read open" (0.052792ms)
+✔ S16-R4-C4: offers in the state "a save conflict and an activation in flight (R4, R5 unchanged)" (0.052208ms)
+✔ S16-R4-C4: offers in the state "a save conflict and an unknown activation (C4)" (0.0565ms)
+✔ S16-R4-C4: offers in the state "a save conflict and an unknown deactivation (C4)" (0.065ms)
+✔ S16-R4-C4: offers in the state "a save conflict and an unknown tick (C4)" (0.060708ms)
+✔ S16-R4-C4: offers in the state "an activation conflict" (0.036666ms)
+✔ S16-R4-C4: offers in the state "live mode (no configure_schedule)" (0.023791ms)
+✔ S16-R4-C4: offers in the state "version 0" (0.034542ms)
+✔ S16-R4-C4: offers in the state "no operator (no allowed action)" (0.02575ms)
+✔ S16-R4-C4: offers in the state "unreadable mode (only change_activation)" (0.023709ms)
+✔ S16-R4-C4: offers in the state "an unreadable keyword list" (0.02625ms)
+✔ S16-R4-C4: offers in the state "ten keywords" (0.077125ms)
+✔ S16-R4-C4: in every state of the table, a control that is not offered starts nothing and changes no field (2.537416ms)
+✔ S16-R4-C4: after a save conflict, an unknown activate result ignores load current and keep mine; the check shows them again (0.165792ms)
+✔ S16-R4-C4: after a save conflict, an unknown deactivate result ignores load current and keep mine; the check shows them again (0.114125ms)
+✔ S16-R4-C4: after a save conflict, an unknown tick result ignores load current and keep mine; the check shows them again (0.110292ms)
+✔ S16-R4-C4: an unknown result also ignores reload of a command conflict (0.068792ms)
+✔ S16-R4-C4: a loadCurrent read that resolves after the command result became unknown keeps the edits and the conflict (0.09625ms)
+✔ S16-R4-C4: a keepMine read that resolves after the command result became unknown keeps the edits and the conflict (0.072875ms)
+✔ S16-R4-C4: the checker finds the mutation: load current is offered while a result is not known (6928.37275ms)
+✔ S16-R4-C4: the checker finds the mutation: the resend is not offered (21.241458ms)
+✔ S16-R4-C4: the checker finds the mutation: the check is offered while its read is open (128.005209ms)
+✔ S16-R4-C4: the checker finds the mutation: save is offered while a command is in flight (2.405083ms)
+✔ S16-R4-C4: the checker finds the mutation: reload is offered for a save conflict (559.380333ms)
+✔ S16-R4-C4: the checker finds the mutation: keep mine is offered while its read is open (2142.049792ms)
+✔ S16-R4-C4: the checker finds the mutation: save is offered without configure_schedule (1076.78175ms)
+✔ S16-R4-C4: the checker finds the mutation: tick is never offered (0.874666ms)
+✔ S16-R4-C4: the checker finds the mutation: remove is offered with no row (6.319625ms)
+✔ S16-R4-C4: the checker finds the mutation: the reducer acts on load current and keep mine while a result is not known (18157.452459ms)
+✔ S16-R4-C4: the checker finds the mutation: a load current read resolves the conflict while a result is not known (255.75275ms)
+✔ S26-GF5: each COST_CODES text is a spending.code.* key in EN and KO; no spending.costCode.* key stays (2.25175ms)
+✔ E126: an entry reason that is a cost code shows its spending.code.* text; other text shows as stored (14.948833ms)
+✔ G17: GUARD_REASONS is exported and is the map SPENDING_MAPS.guardReason (one list) (0.498167ms)
+✔ E164 (S26-GF4): each trusted operation shows its catalog text in EN and KO; the text may name the CLI command and differs from the code (9.122083ms)
+✔ S26 post-review fix: the commercial charge of a synthetic operation shows No; null and the unreadable marker keep their texts (36.020833ms)
+✔ S26 post-review fix: each boolean of each recorded S1 read has a yes or no leaf (0.743125ms)
+✔ E162, S26-GF1: a read with a changed digest after the 409 cost_scope_conflict gives row C5 with acceptCurrent, and the draft stays (3.723709ms)
+✔ E162 control, S26-GF1: a read with the same digest after the 409 cost_scope_conflict keeps F5 and row C6 (0.334625ms)
+✔ E162, S26-GF1: a read with a changed digest after the 409 cost_scope_request_conflict gives row C5 with acceptCurrent, and the draft stays (0.237167ms)
+✔ E162 control, S26-GF1: a read with the same digest after the 409 cost_scope_request_conflict keeps F5 and row C6 (0.176625ms)
+✔ E162 control, S26-GF1: an F5 of cost_definition_changed (row C5) stays as it is after a read with another digest (0.249333ms)
+✔ AC17, S26-GF1: the default profile reaches the rule through the positive oracle and finds no broken rule (382.8265ms)
+✔ AC17, S26-GF1: the mutation M26 (F5 of row C6 stays after a changed digest) fails the checker (246.343208ms)
+✔ AC17, E86, E92: the default profile explores each order of events to depth 8 with no broken rule (452.859625ms)
+✔ AC17: each of the 25 mutations fails the checker (282.09825ms)
+✔ AC16: before the first read and without the role, no control is offered (0.292042ms)
+✔ AC16 R5, R6: submit sends the body once; a receipt starts exactly one SR1 read and the receipt ends at that read (0.156875ms)
+✔ AC16 R4, R8, e10: an uncertain result keeps the request; resend sends it unchanged; a late result changes nothing (0.110958ms)
+✔ AC16 R5, R10: a changed digest keeps the selection; acceptCurrent takes the newest read and sends nothing (0.106333ms)
+✔ AC16 F5: an applied read with another digest of the selected definition starts the conflict with CHANGED_READ (0.06025ms)
+✔ AC16 R1, R2: an older read changes nothing; a read without the selected definition shows it gone and offers no submit (0.072875ms)
+✔ AC16: spendingRead takes no digest or authority from an unreadable value (0.061958ms)
+✔ E87: tab B configured alpha; tab A submits alpha, gets unchanged with its own request ID, keeps F2 and starts one read (0.112125ms)
+✔ E88: two tabs with two definitions each keep their own receipt, ended by their own read floor (0.09275ms)
+✔ E89, E148: the file changes while a result is not known; resend keeps the request and the digest change shows in row C2 (0.077167ms)
+✔ E90: a read sent before the receipt and answered after it keeps F6; the next read ends it (0.057708ms)
+✔ E91: a late accepted for a discarded request ID changes nothing (0.044208ms)
+✔ E149: no role, no definition to configure, before the first read and after a failed first read: rows C4, C9, C3, C3 (0.062417ms)
+✔ AC1, E147: a missing or malformed ID shows the not-found text and sends no read (45.7355ms)
+✔ AC1: SR3 404 shows spending.notFound; SR4 404 shows spending.task.notFound (40.417667ms)
+✔ AC14, AC15: each recorded read renders as text with no code of a code leaf, no field name and no JSON text (65.094ms)
+✔ AC15: null, the unreadable marker, a wrong type and an unknown code each have a catalog text; codeOrText shows stored text (10.430417ms)
+✔ AC18, E159: one open overview, 5 intervals and 1 focus read each key 6 times and send no other fetch (147.256959ms)
+✔ AC14, AC16 R6, E150: select and submit send one SC1; the receipt starts one SR1 read and focus moves to the status (70.929459ms)
+✔ AC16 R5: a conflict keeps the selection and shows its reason; a csrf refusal shows the reload text (92.199ms)
+✔ AC16 R4: a lost response keeps the request; resend sends the same request ID and body (59.664667ms)
+✔ AC14: without the role the form shows spending.operatorRequired and no control (21.061917ms)
+✔ S26-G20: each SC1 answer of the recording gives its event (0.487125ms)
+✔ AC18, E140, E141 (S26-G30, G31): Load more opens the next page key; another first next_cursor reloads the later pages in order (75.426416ms)
+✔ AC14: the task view opens the task_lineage inspector through history (14.274958ms)
+✔ AC14: a locale change renders the KO texts and keeps the selection (29.13725ms)
+✔ AC15, E98: each key of each recorded S1 body and SC1 answer has a leaf in SPENDING_DISPLAY (1.514542ms)
+✔ AC14, E150 (G40): a revalidation rebuilds the form and the focus stays on the rebuilt select control (35.284083ms)
+✔ AC18, E82: another process records a commitment; focus and then the timer show the new outstanding amount, one read each (63.123209ms)
+✔ AC10, AC18, E83: reconcile_usage settles the open operation; the timer shows the reconciliation with no page load (16.81475ms)
+✔ AC18, E84: SR1 read 1 sent, read 2 sent and answered, then read 1 answered: the overview keeps read 2 (83.700417ms)
+✔ AC18, E85: with the lineage inspector open, the S1 task view stays and S1 itself sends no TR4 read (13.359417ms)
+✔ AC14, E93: S1 has no key handler; a key on each control sends nothing and changes nothing (33.114167ms)
+✔ AC16, E130: a router refusal keeps F2 and the next submit has a new request ID; a 502 and a timeout are uncertain (105.908083ms)
+✔ sign-off: stored markup in an assumption or an admission reason shows as text and makes no element (22.346667ms)
+✔ E108: each value of each owner set shows its EN and KO text and no code (2053.033917ms)
+✔ E108: the visited leaves equal the coded leaves of the schema (0.62375ms)
+✔ E108: a statement shows its ten items in order, with the coded data in both languages (89.213667ms)
+✔ AC12: a step shows its members in the contract order, with the estimate, bounds and charge texts (6.755334ms)
+✔ E109: an unknown code shows the unknown text and a damaged value the unreadable text (228.38ms)
+✔ E110: a revalidation shows the new state of a step in the open section (9.737375ms)
+✔ E111: a language change relabels the section and starts no read (14.564375ms)
+✔ E112 E214: each plan state shows its own text at the place after the daily allowance; a null plan shows no section (90.845209ms)
+✔ E222: the two failure reasons say that the step did not finish and not that the source failed (0.401167ms)
+✔ P1: the section has the title "Acquisition plan" in place of "Selective supplementation" (23.063667ms)
+✔ P2: the detail step shows each base state with its text and code (74.683958ms)
+✔ P3: the detail step shows each base decision with the same text (31.540291ms)
+✔ P4: each base reason keeps its text; a shared reason uses the shared text (163.117417ms)
+✔ P5: each step shows its current support count and its available count (18.284458ms)
+✔ P6: a null plan shows no section (10.726375ms)
+✔ P7: an unreadable plan, step and member show the unreadable text (48.662625ms)
+✔ T8 sign-off: the codes "recorded" and "registered" show in no text of the plan section (164.207375ms)
+✔ path and query parsing: canonical task IDs, list filters and the lineage selection (2.289916ms)
+✔ E23 E24: every phase, state and code has EN and KO text; the maps equal the owner lists (15.425209ms)
+✔ element text contract: state, facts, events, route note and stored text as text only (39.655458ms)
+✔ E25: an unknown phase or code shows the unknown text and does not throw (10.55525ms)
+✔ E49: completion, offer, cost, publication and proposal links; no accept control (34.339667ms)
+✔ E50: a reset drops the rows, shows the reset text and rebuilds from the returned events (11.081542ms)
+✔ E79: one revalidation follows each cursor to the head; the next starts from the head (11.72325ms)
+✔ E80: acceptance from the submission time with the removed or not-recorded history note (16.765375ms)
+✔ not found: 404, 400 and a malformed ID show only the not-found text (31.0595ms)
+✔ interpretation, discovery history, daily allowance and acquisition plan panels (14.226292ms)
+✔ C7: the state, decision and reason of a plan step render through the catalog in EN and KO (15.860625ms)
+✔ E47: task lineage in the shared inspector; a left-out item goes on revalidation; withheld clears (18.469375ms)
+✔ the inspector links only a publication with current available support, with the synthetic query of the read (21.788958ms)
+✔ task lineage without `synthetic=true` reads synthetic=false; a malformed lineage ID shows not found (20.100292ms)
+✔ list screen: filters in the URL query and next_cursor paging (20.265334ms)
+✔ T1 renders status, outcome and origin through the catalog in KO (11.669458ms)
+✔ C12: the T1 facts and the inspector stages render through the catalog in KO (10.903542ms)
+✔ C12 class: the waiting fact, discovery outcome, recorded phases, run wait and authority origin render through the catalog in KO (9.828167ms)
+✔ every coded leaf of T1 and the inspector renders through the catalog in EN and KO (TASK_DISPLAY walk) (10391.946375ms)
+ℹ TASK_DISPLAY walk: 73 code leaves, 1570 renders in EN and KO
+✔ R4-C9: no code token shows anywhere in T1 or the inspector, and no catalog text equals its code (8994.552084ms)
+✔ locale switch EN/KO/EN keeps element identity and relabels every task text (5.746666ms)
+✔ close disposes the task view and the popstate listener (5.273416ms)
+✔ T1 and the inspector use no browser storage and no markup API (2.5965ms)
+✔ every finite map entry has EN and KO text and unknown codes fall back (16.275875ms)
+✔ selection query: canonical UUIDs, invalid values and absence (0.279541ms)
+✔ index parity: heads, links, guidance, empty, no more, unreadable and literal markup (40.932833ms)
+✔ detail: actions, candidates entry point, URL push, Back and not-found states (28.441209ms)
+✔ inspector loading, governed bases, separate dates and literal source text (7.237959ms)
+✔ revocation on the next revalidation removes the member values; old responses restore nothing (9.101958ms)
+✔ withheld, synthetic, invalid metadata, stale, errors with a valid lease and unknown codes (32.761125ms)
+✔ empty, truncated, review-required states and navigation/invalidation text (26.389583ms)
+✔ locale switch relabels screens, keeps values and starts no read (5.595083ms)
+✔ shell saves the locale with the head, one save in flight, and shows unsaved on failure (11.810291ms)
+✔ an expiry 20 ms after the checked time clears at that instant; a database failure shows unsaved (15.725208ms)
+✔ a KO key removed from the new namespaces fails catalog validation (11.862667ms)
+✔ an older revalidation that completes after a newer partial response restores nothing (5.569334ms)
+✔ unknown availability shows the unavailable state (5.310292ms)
+✔ detail links to the campaign page that holds the comparison and recommendation actions (5.096084ms)
+✔ inspector: a caption has the translation-pending note beside the original source link (4.972ms)
+ℹ tests 1125
+ℹ suites 0
+ℹ pass 1125
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2187989.886292
+........................................................................ [  0%]
+........................................................................ [  1%]
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+........................................................................ [  3%]
+........................................................................ [  4%]
+........................................................................ [  4%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+........................................................................ [  8%]
+........................................................................ [  8%]
+........................................................................ [  9%]
+........................................................................ [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 11%]
+........................................................................ [ 12%]
+...........................................................F............ [ 13%]
+..............F......................................................... [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+........................................................................ [ 16%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+........................................................................ [ 21%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+........................................................................ [ 24%]
+........................................................................ [ 25%]
+........................................................................ [ 26%]
+........................................................................ [ 26%]
+........................................................................ [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 29%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+........................................................................ [ 33%]
+........................................................................ [ 33%]
+........................................................................ [ 34%]
+........................................................................ [ 34%]
+........................................................................ [ 35%]
+........................................................................ [ 36%]
+........................................................................ [ 36%]
+........................................................................ [ 37%]
+........................................................................ [ 38%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 41%]
+........................................................................ [ 42%]
+.............F.......................................................... [ 43%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 46%]
+........................................................................ [ 46%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+........................................................................ [ 53%]
+........................................................................ [ 54%]
+........................................................................ [ 54%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+........................................................................ [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 59%]
+........................................................................ [ 59%]
+........................................................................ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+........................................................................ [ 64%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+........................................................................ [ 66%]
+........................................................................ [ 66%]
+........................................................................ [ 67%]
+........................................................................ [ 67%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+........................................................................ [ 69%]
+........................................................................ [ 70%]
+........................................................................ [ 71%]
+........................................................................ [ 71%]
+........................................................................ [ 72%]
+........................................................................ [ 72%]
+........................................................................ [ 73%]
+........................................................................ [ 74%]
+........................................................................ [ 74%]
+........................................................................ [ 75%]
+........................................................................ [ 76%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 79%]
+........................................................................ [ 79%]
+........................................................................ [ 80%]
+........................................................................ [ 81%]
+........................................................................ [ 81%]
+........................................................................ [ 82%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................................................................ [ 84%]
+........................................................................ [ 84%]
+........................................................................ [ 85%]
+........................................................................ [ 86%]
+........................................................................ [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 87%]
+........................................................................ [ 88%]
+........................................................................ [ 89%]
+........................................................................ [ 89%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+........................................................................ [ 91%]
+........................................................................ [ 92%]
+........................................................................ [ 92%]
+........................................................................ [ 93%]
+........................................................................ [ 94%]
+........................................................................ [ 94%]
+........................................................................ [ 95%]
+........................................................................ [ 96%]
+....................................F.....FFF........................... [ 96%]
+........................................................................ [ 97%]
+........................................................................ [ 97%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+........................................................................ [ 99%]
+...........................                                              [100%]
+=================================== FAILURES ===================================
+________ test_e16_undecodable_manifest_state_fails_closed[depth_10000] _________
+tests/test_graph_pages.py:712: in test_e16_undecodable_manifest_state_fails_closed
+    result = f1.page(root_id=f1.ids['A1'], traversal=GraphTraversal(max_hops=3, relationship_limit=1), cursor=first['cursor'])
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_graph_pages.py:162: in page
+    return self.graph.page(self.search_id, kwargs.pop('actor', HUMAN), **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_knowledge/graph/store.py:464: in page
+    return run_page(self, search_id, actor, root_id=root_id, traversal=traversal, cursor=cursor, generation=generation,
+src/smi_knowledge/graph/pages.py:229: in run_page
+    return _Page(graph, connection, actor, request).run()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_knowledge/graph/pages.py:339: in run
+    manifest = self._manifest() if request['cursor'] else None
+               ^^^^^^^^^^^^^^^^
+src/smi_knowledge/graph/pages.py:368: in _manifest
+    raise EvidenceError('invalid_graph_cursor')
+E   smi_ingestion.evidence.EvidenceError: invalid_graph_cursor
+_ test_e53_e57_unreadable_stored_json_fails_the_whole_page_closed[depth_10000-knowledge_query_results-coverage] _
+tests/test_graph_pages.py:925: in test_e53_e57_unreadable_stored_json_fails_the_whole_page_closed
+    assert set(result) == {'search_id', 'workspace_id', 'status', 'checked_at'}
+E   AssertionError: assert {'bounds', 'b...xpiries', ...} == {'checked_at'...workspace_id'}
+E     
+E     Extra items in the left set:
+E     'cursor'
+E     'bounds'
+E     'limitations'
+E     'seed_pages'
+E     'seed_ordinal'...
+E     
+E     ...Full output truncated (23 lines hidden), use '-vv' to show
+______ test_composed_and_derived_long_paths_keep_unsupported_path[status] ______
+tests/test_role_worktrees_round3.py:89: in test_composed_and_derived_long_paths_keep_unsupported_path
+    code=cli.main(args);response=json.loads(capsys.readouterr().err)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Users/makinarocks/.local/share/uv/python/cpython-3.14.9-macos-aarch64-none/lib/python3.14/json/__init__.py:352: in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Users/makinarocks/.local/share/uv/python/cpython-3.14.9-macos-aarch64-none/lib/python3.14/json/decoder.py:345: in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/Users/makinarocks/.local/share/uv/python/cpython-3.14.9-macos-aarch64-none/lib/python3.14/json/decoder.py:363: in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+E   json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+_ test_e71_a_coverage_value_of_a_wrong_type_is_unreadable_and_the_reads_return[nested-depth-10000] _
+tests/test_task_status.py:395: in test_e71_a_coverage_value_of_a_wrong_type_is_unreadable_and_the_reads_return
+    assert status['historical_coverage'] == {'state': 'unreadable', 'code': 'task_value_unreadable'}
+E   AssertionError: assert {'requested_inputs': None} == {'state': 'un...e_unreadable'}
+E     
+E     Left contains 1 more item:
+E     {'requested_inputs': None}
+E     Right contains 2 more items:
+E     {'code': 'task_value_unreadable', 'state': 'unreadable'}
+E     Use -v to get more diff
+_ test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty[depth-10000-publication_support] _
+tests/test_task_status.py:422: in test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty
+    assert read['attempts'][0][column] == expected
+E   assert [[[[[[[...]]]]]]] == None
+_ test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty[depth-10000-phases] _
+tests/test_task_status.py:422: in test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty
+    assert read['attempts'][0][column] == expected
+E   assert [[[[[[[...]]]]]]] == []
+E     
+E     Left contains one more item: [[[[[[[...]]]]]]]
+E     Use -v to get more diff
+_ test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty[depth-10000-resumed_by] _
+tests/test_task_status.py:422: in test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty
+    assert read['attempts'][0][column] == expected
+E   assert [[[[[[[...]]]]]]] == []
+E     
+E     Left contains one more item: [[[[[[[...]]]]]]]
+E     Use -v to get more diff
+================================ tests coverage ================================
+_______________ coverage: platform darwin, python 3.14.9-final-0 _______________
+
+Coverage XML written to file /var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/smi-check-gzdutg5i/coverage.xml
+=========================== short test summary info ============================
+FAILED tests/test_graph_pages.py::test_e16_undecodable_manifest_state_fails_closed[depth_10000]
+FAILED tests/test_graph_pages.py::test_e53_e57_unreadable_stored_json_fails_the_whole_page_closed[depth_10000-knowledge_query_results-coverage]
+FAILED tests/test_role_worktrees_round3.py::test_composed_and_derived_long_paths_keep_unsupported_path[status]
+FAILED tests/test_task_status.py::test_e71_a_coverage_value_of_a_wrong_type_is_unreadable_and_the_reads_return[nested-depth-10000]
+FAILED tests/test_task_status.py::test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty[depth-10000-publication_support]
+FAILED tests/test_task_status.py::test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty[depth-10000-phases]
+FAILED tests/test_task_status.py::test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty[depth-10000-resumed_by]
+7 failed, 11540 passed in 12436.38s (3:27:16)
