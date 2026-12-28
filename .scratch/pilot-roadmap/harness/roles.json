@@ -7,22 +7,22 @@
     "agent": "claude"
   },
   "implementor": {
-    "handle": "t7g",
+    "handle": "t8k",
     "where": "smi / Implementor",
     "agent": "claude"
   },
   "answerer": {
-    "handle": "t73",
+    "handle": "t8j",
     "where": "smi / Answerer",
     "agent": "claude"
   },
   "validator": {
-    "handle": "t8h",
+    "handle": "t8p",
     "where": "smi / Validator",
     "agent": "claude"
   },
   "review_lead": {
-    "handle": "t8g",
+    "handle": "t8n",
     "where": "smi / Reviewer",
     "agent": "codex"
   }
