@@ -7,7 +7,7 @@ cd "$R" || exit 1
 for i in $(seq 1 120); do
   git add .scratch/pilot-roadmap >/dev/null 2>&1; git commit -q -m "chore(scratch): records
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_018YnhK1FAFk6rfCjAKALEmt" >/dev/null 2>&1
   out=$(.scratch/pilot-roadmap/tools/dispatch.sh "$role" ".scratch/pilot-roadmap/tools/tickets/$id.txt" "$phase" 2>&1)
   echo "$out" | grep -v "^PASS" | cut -c1-160 | head -3 | sed "s/^/DISPATCH try $i: /"
