@@ -63,20 +63,23 @@ def readiness(config, *, environ=None, database=None):
                 missing.append(str(errors[reference]))
         if database_reason and setting.enabled:
             missing.append(database_reason)
-        installed = name != 'email'
+        installed = True  # Each route has a transport since S29. The state set keeps `uninstalled` for a route that has none.
         if name == 'model' and setting.enabled:
             missing.extend([catalog_reason] if catalog_reason else [])
             if config.model_route is None:
                 missing.append('model_contract_required')
         if name == 'brightdata_keyword' and setting.enabled and setting.mode == 'simulated' and config.offline_route is None:
             missing.append('offline_keyword_fixture_required')
-        if name == 'email':
-            missing.append('email_transport_uninstalled')
+        if name == 'email' and setting.enabled:
+            if config.notification_channel is None:
+                missing.append('email_configuration_required')
+            if setting.scope_id is not None:
+                missing.append('email_cost_accounting_uninstalled')
         if setting.enabled and setting.mode == 'provider':
             for key, reason in (('credential_env', 'credential_reference_required'),
                                 ('operation_authorized', 'operation_authorization_required'),
                                 ('source_use_authorized', 'source_use_authorization_required')):
-                if name == 'model' and key != 'credential_env':
+                if (name == 'model' and key != 'credential_env') or (name == 'email' and key == 'source_use_authorized'):
                     continue
                 if not getattr(setting, key):
                     missing.append(reason)

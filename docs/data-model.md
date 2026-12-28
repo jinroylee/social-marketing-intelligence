@@ -21,10 +21,11 @@ These modules own the physical schemas:
 - [knowledge answers](../src/smi_assistant/schema.sql)
 - [saved conversations](../src/smi_assistant/conversations/schema.sql)
 - [assistant enrichment linkage](../src/smi_tasks/assistant/schema.sql)
+- [inbox attention and email delivery](../src/smi_notifications/schema.sql)
 
 A campaign is a marketing effort in which a brand asks creators to promote a product. In this system, a campaign is an internal planning record that a marketer (the end user) creates. A creator is a person, group or organization that publishes content on social platforms. Monitoring (market monitoring) is the continuous observation of public social media evidence about a market. Monitoring is independent of campaigns. The [glossary](../GLOSSARY.md) gives the full definitions of these terms.
 
-The diagrams cover all 107 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
+The diagrams cover all 114 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
 
 ```mermaid
 erDiagram
@@ -830,7 +831,7 @@ The [quantitative alert schema](../src/smi_monitoring/alerts/schema.sql) pins ex
 
 This schema stores no copied caption, metric or numerical comparison. Current claims reopen the original windows through a public read of the recent owner. This read uses the transaction of the caller and occurs under the policy lock of the owner. Thus, a source denial, expiry or withdrawal hides the whole comparison but keeps the history.
 
-The alert owner does not read task tables or recent tables privately. Notifications go into the browser inbox through public composition. See [the quantitative contract](monitoring.md#configured-quantitative-volume-assessments) for the finite caps on history and requests.
+The alert owner does not read task tables or recent tables privately. The inbox N1 shows the alerts through public composition. See [the quantitative contract](monitoring.md#configured-quantitative-volume-assessments) for the finite caps on history and requests.
 
 S23 note: the [engagement schema](../src/smi_monitoring/engagement/schema.sql) adds three tables and changes no installed table. `monitoring_engagement_assessments` pins the detection window, the nullable baseline window, the pair digest, the method document (the version and the eleven fields of the definition), the input digest, the outcome (`significant_change`, `no_change` or `not_assessable`), the limitations and the attribution. Uniqueness on workspace and pair digest gives one assessment for one pair and method document. `monitoring_engagement_requests` keeps one receipt for each workspace and request ID. `monitoring_engagement_alerts` has one alert and one unique notification ID for each `significant_change` assessment, in the same transaction. The tables store no metric value, text, author or native ID: a read calculates the median likes again from the current windows. See [the engagement contract](monitoring.md#matched-age-native-engagement).
 
@@ -971,9 +972,102 @@ erDiagram
 
 `runtime_instances` has one row for each started process. The row keeps the configured automation, the configuration digest, the enabled components, the interval, the PostgreSQL backend that holds the instance session lock, the heartbeat, the last tick and the last tick with zero failed items. A clean stop sets `stopped_at`. A process death leaves `stopped_at` empty and releases the session lock, so health reports the instance as `stale`.
 
-`runtime_component_states` has one row for each component name of each instance: `schedule`, `tasks`, `polling`, `volume`, `engagement` and `maintenance`. The state and the reason come from the closed runtime registry. A disabled component has the state `disabled`.
+`runtime_component_states` has one row for each component name of each instance: `schedule`, `tasks`, `polling`, `volume`, `engagement`, `notifications` and `maintenance`. The state and the reason come from the closed runtime registry. A disabled component has the state `disabled`.
 
 `runtime_maintenance_runs` records each maintenance run with its counts of changed items, `remaining` and the dataset cursor of the knowledge stage. The newest successful run sets the next maintenance time. None of these tables has a JSON column, a source value, a payload path, a DSN or a credential.
+
+## Inbox attention and email delivery tables
+
+The [notification schema](../src/smi_notifications/schema.sql) has seven tables (S29). The owner is `smi_notifications`. An event row names the event of another owner by its kind and ID and has no foreign key to that owner.
+
+```mermaid
+erDiagram
+    notification_events ||--|| notification_attention : "has a read state"
+    notification_events ||--o{ notification_deliveries : "gets emails"
+    notification_deliveries o|--o{ notification_deliveries : "is sent again as"
+    notification_deliveries ||--o{ notification_attempts : "is tried by"
+    notification_preferences {
+        text workspace_id PK
+        integer version PK
+        text state
+        jsonb document
+        text configuration_digest
+        timestamptz frontier_at
+        text recorded_by
+        timestamptz recorded_at
+    }
+    notification_sources {
+        text workspace_id PK
+        text owner_kind PK
+        text sweep_before
+        timestamptz sweep_started_at
+        timestamptz sweep_completed_at
+        text reason
+    }
+    notification_events {
+        uuid id PK
+        text workspace_id
+        text owner_kind
+        uuid owner_event_id
+        timestamptz event_created_at
+        text outcome
+        uuid subject_id
+        text email_disposition
+        timestamptz registered_at
+    }
+    notification_attention {
+        uuid event_id PK,FK
+        text state
+        text changed_by
+        timestamptz changed_at
+    }
+    notification_deliveries {
+        uuid id PK
+        uuid event_id FK
+        text channel
+        text delivery_key UK
+        text message_id UK
+        text kind
+        uuid original_id FK
+        integer number
+        integer preference_version
+        text template_version
+        text body_digest
+        text state
+        text reason
+        integer attempt_count
+        timestamptz next_attempt_at
+        text requested_by
+        timestamptz created_at
+        timestamptz finished_at
+    }
+    notification_attempts {
+        uuid delivery_id PK,FK
+        integer number PK
+        text state
+        text code
+        jsonb receipt
+        timestamptz prepared_at
+        timestamptz dispatched_at
+        timestamptz finished_at
+    }
+    notification_requests {
+        text workspace_id PK
+        text request_id PK
+        text command
+        text request_digest
+        jsonb receipt
+        text actor_id
+        timestamptz recorded_at
+    }
+```
+
+- An event is unique by workspace, owner kind and owner event ID, and also by workspace and owner event ID. A second registration changes nothing.
+- A partial unique index permits one delivery of the kind `original` for each event and channel. A reissue names its original and has the next number.
+- `delivery_key` and `message_id` are unique. A delivery pins the preference version, the template version and the digest of its message.
+- A preference version is a new row. The newest version of a workspace is the current one. `frontier_at` is the activation frontier.
+- Only `notification_preferences.document` holds the two email addresses. No table of this owner holds a credential, a source text, a query, a task purpose, a server reply text or a rendered message.
+- The retention removes attempt rows and send-again request rows after `retention_days`. The event, attention, delivery and preference rows stay, so an old event gets no second planned email.
 
 ## Monitoring and planning tables
 
@@ -2258,8 +2352,22 @@ Owner: [`smi_runtime`](../src/smi_runtime/schema.sql).
 | Table | What one row stores | Example |
 | --- | --- | --- |
 | `runtime_instances` | One started runtime process: the automation, the configuration digest, the enabled components, the interval, the PostgreSQL backend that holds the session lock, the heartbeat, the tick times and the stop time. | A process that starts with a 60-second interval writes one row; a clean stop sets `stopped_at`. |
-| `runtime_component_states` | The state of one component (`schedule`, `tasks`, `polling`, `volume`, `engagement` or `maintenance`) of one instance, with the reason and the attempt, success and due times. | A disabled `polling` component has the state `disabled`. |
+| `runtime_component_states` | The state of one component (`schedule`, `tasks`, `polling`, `volume`, `engagement`, `notifications` or `maintenance`) of one instance, with the reason and the attempt, success and due times. | A disabled `polling` component has the state `disabled`. |
 | `runtime_maintenance_runs` | One maintenance run of one instance, with its counts of changed items, `remaining` and the dataset cursor of the knowledge stage. | A run that purges two interpretations records `purged_interpretations = 2`. |
+
+### Inbox attention and email delivery — 7 tables
+
+Owner: [`smi_notifications`](../src/smi_notifications/schema.sql).
+
+| Table | What one row stores | Example |
+| --- | --- | --- |
+| `notification_preferences` | One version of the email channel: active or disabled, a copy of the channel document, its digest, the frontier, the person and the time. | The operator activates the channel; version 1 is `active`. |
+| `notification_sources` | The position of the slow walk through the full history of one event owner, with the last problem of that owner. | The walk of `volume` completed at 09:00. |
+| `notification_events` | One registered event of a task or an alert, with its outcome and its email decision. | A finished task has the outcome `usable_update` and the decision `planned`. |
+| `notification_attention` | The read state of one event, with the person and the time of the last change. | The marketer marks an alert as `read`. |
+| `notification_deliveries` | One planned email of one event: its identities, its pinned versions, its state and its number of attempts. | A delivery waits for its second attempt after `server_deferred`. |
+| `notification_attempts` | One attempt of one delivery: the times before and after the content left, the code and a receipt with the reply number. | Attempt 1 has the code `accepted` and the reply 250. |
+| `notification_requests` | One request ID of an inbox or channel command, with its digest and its receipt. | A repeated activation reads its saved receipt. |
 
 ### Literal retrieval storage
 

@@ -288,8 +288,9 @@ def test_e145_a_database_without_the_engagement_tables(stack, tmp_path):
     assert (found[b]['value'], found[w]['value']) == (3, 15) and found[w]['comparison'] == NO_COMPARISON
     assert 'assess_engagement' not in read(app, '/monitoring/topics/cushion')['allowed_actions']
     with served(app) as client:
-        status, _, page = request(client.url, path='/inbox')
-    assert status == 200 and 'X engagement alert' not in page
+        from s29_support import open_inbox
+        inbox = open_inbox(client.url)
+    assert inbox.status == 200 and inbox.items == [] and 'X engagement alert' not in inbox.everything
     assert env.rows('SELECT count(*) AS n FROM unnest(%s::text[]) t WHERE to_regclass(t) IS NOT NULL', list(TABLES))[0]['n'] == 0
 
 
@@ -307,11 +308,15 @@ def test_e94_the_inbox_lists_engagement_after_volume_and_semantic(stack, tmp_pat
     app = app_of(env)
     saved = mc7(app, w, b)
     with served(app) as client:
-        status, _, page = request(client.url, path='/inbox')
-    assert status == 200
-    labels = re.findall(r'<a href="([^"]*)">(X volume alert|Semantic X alert|X engagement alert) ', page)
-    assert [label for _, label in labels] == ['X volume alert', 'Semantic X alert', 'X engagement alert']
-    assert labels[2][0] == '/monitoring/engagement-assessments/' + saved['assessment_id']
+        from s29_support import open_inbox
+        inbox = open_inbox(client.url)
+    assert inbox.status == 200
+    # S29 AC13: one list of all kinds, newest first, then the greatest event ID (the clock of this fixture gives equal times).
+    assert [item['event_id'] for item in inbox.items] == [item['event_id'] for item in
+        sorted(inbox.items, key=lambda item: (item['created_at'], item['event_id']), reverse=True)]
+    labels = [(href, label) for href, text in inbox.page['links'] for label in re.findall(r'^(X volume alert|Semantic X alert|X engagement alert) ', text)]
+    assert sorted(label for _, label in labels) == ['Semantic X alert', 'X engagement alert', 'X volume alert']
+    assert [href for href, label in labels if label == 'X engagement alert'] == ['/monitoring/engagement-assessments/' + saved['assessment_id']]
 
 
 SENTENCES = {
@@ -321,6 +326,14 @@ SENTENCES = {
              '(age is an upper bound from the receipt time). Market coverage is unknown.'),
     'half': 'Synthetic sample engagement threshold crossed: median likes 2.5 → 10.5. Market coverage is unknown.',
     'withdrawn': 'Retained X engagement alert. Current support unavailable; no current engagement claim.',
+}
+
+
+# S29 AC20: the facts that each sentence states: the sample, the post age and the two medians.
+FACTS = {
+    'v1': ('Synthetic sample', 'Measured post age', '3', '15'), 'synthetic': ('Synthetic sample', 'Measured post age', '3', '15'),
+    'live': ('Supplied X sample', 'Young posts; the age is an upper bound from the receipt time', '3', '30'),
+    'half': ('Synthetic sample', 'Measured post age', '2.5', '10.5'), 'withdrawn': None,
 }
 
 
@@ -343,8 +356,14 @@ def test_e151_the_four_sentences_on_the_inbox(stack, tmp_path, case):
     [notice] = app.engagement_alerts.notifications(OPERATOR)
     assert notice['message'] == SENTENCES[case]
     with served(app) as client:
-        status, _, page = request(client.url, path='/inbox')
-    assert status == 200 and page.count('X engagement alert ') == 1 and SENTENCES[case] in page
+        from s29_support import open_inbox
+        inbox = open_inbox(client.url)
+    assert inbox.status == 200 and sum(label.startswith('X engagement alert ') for _, label in inbox.page['links']) == 1
+    shown = [inbox.value(label) for label in ('Sample', 'Post age', 'Baseline window, median likes', 'Detection window, median likes')]
+    if case == 'withdrawn':
+        assert shown == [[]] * 4 and 'Current support unavailable; no current claim' in inbox.page['text']
+    else:
+        assert shown == [[value] for value in FACTS[case]] and 'Market coverage is unknown.' in inbox.page['text']
 
 
 @pytest.mark.parametrize('created_at', ['10000-01-01T00:00:00Z', '0001-01-01T00:00:00+05:00', '9999-12-31T23:59:59-05:00', 'infinity'])
@@ -363,8 +382,9 @@ def test_ac7_a_damaged_alert_time_keeps_the_inbox(stack, tmp_path, created_at):
     [notice] = app.engagement_alerts.notifications(OPERATOR)
     assert notice == {**control, 'created_at': STORED_UNREADABLE}
     with served(app) as client:
-        status, _, page = request(client.url, path='/inbox')
-    assert status == 200 and page.count('X engagement alert ') == 1 and control['href'] in page
+        from s29_support import open_inbox
+        inbox = open_inbox(client.url)
+    assert inbox.status == 200 and sum(label.startswith('X engagement alert ') for _, label in inbox.page['links']) == 1 and control['href'] in inbox.hrefs
 
 
 # AC11: the shell addresses (E95); AC15: the installed M2 refusal (E93) and the volume answers (E122).

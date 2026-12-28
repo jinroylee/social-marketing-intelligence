@@ -501,7 +501,12 @@ def test_r86_installed_views_render_a_live_page_assessment(stack, tmp_path):
         assert status == 200
         assert read['data']['limitations'] == ['collection_saturated']
         assert read['data']['method_document']['version'] == 'distinct-post-volume-live-page-v1'
-        status, _, page = request(client.url, path='/inbox')
-        assert status == 200
-        assert ('X recent-search sample volume threshold crossed: 2 → at least 10 distinct X posts '
-                '(lower bound; more provider results were not collected). Market coverage is unknown.') in page
+        # S29 AC20: NR1 and the N1 render hold the facts of the retired sentence.
+        from s29_support import open_inbox
+        assert request(client.url, path='/inbox')[0] == 200
+        inbox = open_inbox(client.url)
+        assert [item['availability']['facts'] for item in inbox.items] == [
+            {'sample': 'supplied', 'baseline_posts': 2, 'detection_posts': 10, 'count_bound': 'lower_bound'}]
+        assert [inbox.value(label) for label in ('Sample', 'Baseline window, distinct X posts', 'Detection window, distinct X posts', 'Detection count')] == [
+            ['Supplied X sample'], ['2'], ['10'], ['At least this number (lower bound); more provider results were not collected']]
+        assert 'Market coverage is unknown.' in inbox.page['text']

@@ -85,10 +85,15 @@ def test_e62_the_inbox_and_the_alert_page_name_the_lower_bound(served_app, tmp_p
     second = save_live_window(recent, OPERATOR, DETECTION_END, posts_in(DETECTION_END, 10, first=2000), pagination_remaining=True)
     lower = live.detect(second, first, OPERATOR, request_id='e62-lower')
     assert (exact['outcome'], lower['outcome']) == ('significant_change', 'significant_change')
-    status, _, inbox = request(client.url, path='/inbox')
-    assert status == 200 and inbox.count('X volume alert') == 2
-    assert 'Synthetic sample volume threshold crossed: 2 → 8 distinct X posts. Market coverage is unknown.' in inbox
-    assert '2 → at least 10 distinct X posts (lower bound; more provider results were not collected)' in inbox
+    # S29 AC20: the inbox address serves the shell; NR1 and the N1 render hold the facts of the two retired sentences.
+    from s29_support import open_inbox
+    inbox = open_inbox(client.url)
+    assert inbox.status == 200 and sum(label.startswith('X volume alert ') for _, label in inbox.page['links']) == 2
+    facts = {item['href']: item['availability']['facts'] for item in inbox.items}
+    assert facts == {'/monitoring/alerts/' + exact['alert_id']: {'sample': 'synthetic', 'baseline_posts': 2, 'detection_posts': 8, 'count_bound': 'exact'},
+                     '/monitoring/alerts/' + lower['alert_id']: {'sample': 'supplied', 'baseline_posts': 2, 'detection_posts': 10, 'count_bound': 'lower_bound'}}
+    assert sorted(inbox.value('Detection window, distinct X posts')) == ['10', '8'] and inbox.page['text'].count('Market coverage is unknown.') == 2
+    assert 'At least this number (lower bound); more provider results were not collected' in inbox.page['text']
     # S22 AC15: the alert address serves the shell; MR8 gives the counts and their bound to the alert view.
     for record in (exact, lower):
         status, _, page = request(client.url, path='/monitoring/alerts/' + record['alert_id'])
@@ -172,6 +177,9 @@ def test_s20_r1_c4_the_kept_alert_pages_render_damaged_values(served_app, alerts
     for path in pages:
         status, _, page = request(client.url, path=path)
         assert status == 200 and '9' * 5000 not in page, path
+    from s29_support import open_inbox
+    shown = open_inbox(client.url)
+    assert len(shown.items) == 2 and '9' * 5000 not in shown.everything
     # S22 AC15: the M1 and M2 reads give the integer that the reader cannot hold as the unreadable value and keep the other values.
     found = reads(client, window, receipts, investigation)
     shown = [found['window'], found['volume']['windows']['detection'], found['controversy']['windows']['window']]
@@ -186,8 +194,12 @@ def test_s20_r1_c4_the_kept_alert_pages_render_damaged_values(served_app, alerts
     for path in pages:
         status, _, page = request(client.url, path=path)
         assert status == 200 and 'DAMAGED' not in page, path
-    status, _, page = request(client.url, path='/inbox')
-    assert '&lt;unreadable stored json&gt;' in page
+    # S29 AC13: both alerts stay in NR1. The damaged assessments give no fact, and the screen shows the named texts.
+    inbox = open_inbox(client.url)
+    assert inbox.status == 200 and 'DAMAGED' not in inbox.everything
+    assert {item['owner_kind']: item['availability'] for item in inbox.items} == {
+        'volume': {'current_support': 'available', 'facts': None}, 'controversy': {'current_support': 'unavailable', 'facts': None}}
+    assert {'Current support unavailable; no current claim', 'The current finding of this alert cannot be read.'} <= set(inbox.page['text'])
     found = reads(client, window, receipts, investigation)
     assert 'DAMAGED' not in json.dumps(found)
     assert [member['captured_at'] for member in found['window']['members']] == [UNREADABLE] * 10

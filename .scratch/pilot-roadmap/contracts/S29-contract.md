@@ -812,8 +812,10 @@ Found with `git grep` at `f4dc6fc1` (coord); not run for this plan. Line numbers
 | T26 | `tests/test_client_foundation.py:69,96` | the bootstrap `capabilities` | the installed case stays `['monitoring_operator']`; a case with the flag true gives `['monitoring_operator', 'notification_operator']` in ascending order |
 | T27 | `tests/test_s23_engagement_docs.py:15-16,110,114,119-121` (coord) | the component list `NAMES`, the count 101, the two phrases of `docs/data-model.md` | adds `notifications` before `maintenance`; the count of T19 |
 | T28 | `tests/test_s27_docs.py:77` | "all 101 installed tables" | the count of T19 |
+| T31 | `tests/test_task_reads_http.py:485-489` (S29-D7) | the count 10 and the files of the `compose_governed` calls | the count 11; adds `smi_review/inbox_reads.py`; the `request_time` assertion stays |
+| T32 | `tests/client/discovery.test.mjs:299` (S29-D7) | the 7 runtime components with a recorded time | the count 8 (adds `notifications`) |
 
-T20 to T26 are in S29-D1. T27 and T28, and each table-count or component-list test that S24 adds, are not in S29-Q0 or S29-D1: they need the same approval of the product owner before their edit. The implement ticket names them.
+T29 and T30 are in S29-D6. T31 and T32 are in S29-D7. T20 to T26 are in S29-D1. T27 and T28, and each table-count or component-list test that S24 adds, are not in S29-Q0 or S29-D1: they need the same approval of the product owner before their edit. The implement ticket names them.
 
 These tests stay without a change: `tests/test_runtime_config.py:118-119` (`delivery` and `inbox` are still not component names), `tests/test_pilot_configuration.py:116-125,461-466` (the email credential codes stay), `tests/test_decisions_docs.py:48,172,249` (the retired regeneration address stays in the documents), `tests/test_conversation_http.py:152`, `tests/test_decisions_retirement.py:52`, and the client tests that assert links to `/inbox` (`monitoring-parity`, `investigation-parity`, `research`, `tasks`).
 

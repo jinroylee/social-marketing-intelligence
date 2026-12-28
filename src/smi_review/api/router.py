@@ -31,7 +31,8 @@ class Route:
     registration cannot be supplied by HTTP. The production command routes are the
     locale preference and the S12 campaign decision commands. With ``reasons``, every
     error envelope of a request to this method and pattern has ``error.reason``, also
-    for a refusal before the route parser runs (CSRF, body size, depth).
+    for a refusal before the route parser runs (CSRF, body size, depth). With ``post_only``,
+    a GET of the path of a command answers 405 in place of 404 (S29).
     """
 
     method: str
@@ -40,6 +41,7 @@ class Route:
     execute: Callable[[RequestContext, Any], ApiRead]
     no_query: bool = False
     reasons: bool = False
+    post_only: bool = False
 
     def __post_init__(self):
         if self.method not in {'GET', 'POST'} or not self.pattern.startswith('/'):
@@ -136,7 +138,8 @@ class ApiRouter:
                     projecting = True
                     now = result.request_time or self.clock()
                     return json_response(envelope(result, context, now=now, settings=self.presentation, request_id=identity))
-            raise ApiFault(api_codes.NOT_FOUND, 404)
+            other = any(r.post_only and method == 'GET' and re.fullmatch(r.pattern, path) for r in self.routes)
+            raise ApiFault(api_codes.NOT_FOUND, 405 if other else 404)
         except ApiFault as failure:
             projected = ApiFault(api_codes.UNAVAILABLE, 503, api_codes.RETRY_UNKNOWN_EXTERNAL_RESPONSE) if projecting and method == 'POST' else failure
             return json_response(error_envelope(projected, context, self.clock(), request_id=identity, reasons=reasons), projected.status)

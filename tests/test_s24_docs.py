@@ -272,9 +272,9 @@ def test_e104_each_count_in_the_documents_names_the_s24_set():
         text = read(path)
         assert all(found == '55' for found in re.findall(r'`M1_REASONS` (?:\(|stays at )(\d+) codes', text)), path
         assert all(found == '17' for found in re.findall(r'serves the (\d+) routes below', text)), path
-        assert all(found == '107' for found in re.findall(r'all (\d+) installed tables', text)), path
+        assert all(found == '114' for found in re.findall(r'all (\d+) installed tables', text)), path
     model = read('docs/data-model.md')
-    assert 'all 107 installed tables' in model
+    assert 'all 114 installed tables' in model
     assert '### Recent X evidence, alerts and context — 20 tables' in model
 
 

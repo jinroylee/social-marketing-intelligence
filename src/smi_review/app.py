@@ -37,11 +37,13 @@ from smi_monitoring.engagement import EngagementAlerts, EngagementDefinition
 from smi_monitoring.semantic import ControversyThreshold, SemanticAlerts
 from smi_monitoring.semantic import shift
 from smi_monitoring.semantic.shift import SemanticShift, SemanticShiftDefinition
+from smi_notifications import ChannelSettings, Notifications
+from smi_notifications import codes as notification_codes
 from smi_runtime import RuntimeStore
 from smi_tasks.schedules import ScheduledDiscovery
 from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, CompletionInbox, EnrichmentProposal, OfflineRoute, TaskAuthority, ProfileSupplement
 
-from . import inbox_views, monitoring_views, proposal_views, publication_views, query_views, task_views, views
+from . import monitoring_views, proposal_views, publication_views, query_views, task_views, views
 from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
@@ -55,6 +57,7 @@ from .learning_reads import LearningReads
 from .quality import OperationalReviews
 from .schedule_reads import ScheduleReads
 from .research_reads import ResearchReads
+from .inbox_reads import InboxReads
 from .task_reads import TaskReads
 from .graph_routes import graph_page_routes, graph_search_routes
 from .preferences import LocalePreferences
@@ -81,7 +84,8 @@ class ReviewApp:
                  display_max_age_seconds: int = 30, revalidation_interval_seconds: int = 15, conversations: ConversationSettings | None = None,
                  runtime_interval_seconds: int = 60, spending_operator: bool = False, cost_scopes: tuple[tuple[str, CostScope], ...] = (),
                  monitoring_engagement_definition: EngagementDefinition | None = None,
-                 monitoring_semantic_shift_definition: SemanticShiftDefinition | None = None):
+                 monitoring_semantic_shift_definition: SemanticShiftDefinition | None = None,
+                 notification_channel: ChannelSettings | None = None, notification_operator: bool = False, notification_sender: bool = False):
         # S16 AC9: the D1 shell gives the client the configured runtime tick interval (1 to 3,600 s, as `LocalRuntime`) and the
         # revalidation interval, so the screen stale bound of the runtime health panel is 3 x runtime + revalidation.
         if type(runtime_interval_seconds) is not int or not 1 <= runtime_interval_seconds <= 3600:
@@ -135,6 +139,10 @@ class ReviewApp:
         self.schedule_operator = schedule_operator
         self.recommendations = CampaignRecommendations(self.campaigns, self.tasks)
         self.inbox = CompletionInbox(db, workspace_id)
+        # S29 AC2: the composition gives the event owners as ports. The channel holds no credential value (AC15).
+        self.notifications = Notifications(db, workspace_id, channel=notification_channel, operator=notification_operator, owners={
+            notification_codes.TASK_COMPLETION: self.inbox, notification_codes.VOLUME: self.alerts, notification_codes.CONTROVERSY: self.semantic_alerts,
+            notification_codes.ENGAGEMENT: self.engagement_alerts, notification_codes.SEMANTIC_SHIFT: self.semantic_shift})
         self.lineage = TaskLineage(db, workspace_id)
         self.costs = UsageAccounting(db, workspace_id, task_attribution=self.tasks.resolve_cost_attribution)
         self.csrf = secrets.token_urlsafe(32)
@@ -156,11 +164,12 @@ class ReviewApp:
                     *InvestigationReads(self.recent, self.alert_investigations, self.promotions, lambda: self.actor, monitoring_operator=monitoring_operator).routes(),
                     *SpendingReads(self.costs, self.tasks, lambda: self.actor, cost_scopes=cost_scopes,
                                    spending_operator=spending_operator).routes(),
-                    *LearningReads(self.planning, self.reviews, lambda: self.actor).routes()),
+                    *LearningReads(self.planning, self.reviews, lambda: self.actor).routes(),
+                    *InboxReads(self.notifications, lambda: self.actor, sender_configured=notification_sender).routes()),
             preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
                 ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator),
-                ('spending_operator', spending_operator)) if enabled),
+                ('spending_operator', spending_operator), ('notification_operator', notification_operator)) if enabled),
             presentation=PresentationSettings(display_max_age_seconds, revalidation_interval_seconds))
 
     def page(self, title: str, content: str, status: int = 200, *, translated: bool = False) -> Response:
@@ -253,15 +262,11 @@ class ReviewApp:
         if re.fullmatch(r"/tasks/[^/]+/lineage", path):
             # S13 AC12: the legacy lineage page is retired; TR4 and the shared inspector show the task lineage.
             raise EvidenceError("record_not_found")
-        if path == "/inbox":
-            # S23 AC7: the engagement notifications come after the volume and semantic notifications.
-            # S24 AC9: the semantic shift notifications come after the engagement notifications.
-            notifications = (self.alerts.notifications(self.actor) + self.semantic_alerts.notifications(self.actor)
-                             + self.engagement_alerts.notifications(self.actor) + self.semantic_shift.notifications(self.actor))
-            return self.page("Completion inbox", inbox_views.index(self.inbox.list(self.actor), notifications))
-        match = re.fullmatch(r"/inbox/([^/]+)", path)
-        if match:
-            return self.page("Task completion", inbox_views.detail(self.inbox.read(identifier(match[1]), self.actor)))
+        inbox = views.inbox_mount(path)
+        if inbox is not None:
+            # S29 AC16: the inbox screen N1; an unknown or malformed ID also gets the shell (the screen shows not found).
+            title, *mount = inbox
+            return self.page(title, views.inbox_shell(*mount), translated=True)
         if path == "/proposals/new":
             return self.page("Supply enrichment proposal", proposal_views.supplied_form(self.csrf, self.tasks.route, live_enabled=self.tasks.live_discovery_enabled))
         shell = views.research_mount(path)

@@ -29,7 +29,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/smi_assistant", "src/smi_ingestion", "src/smi_knowledge", "src/smi_campaigns", "src/smi_monitoring", "src/smi_review", "src/smi_tasks", "src/smi_costs", "src/smi_runtime"]
+packages = ["src/smi_assistant", "src/smi_ingestion", "src/smi_knowledge", "src/smi_campaigns", "src/smi_monitoring", "src/smi_review", "src/smi_tasks", "src/smi_costs", "src/smi_runtime", "src/smi_notifications"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -237,7 +237,7 @@ relative_files = true
 [tool.importlinter]
 # Forbidden-import contracts taken from the AGENTS.md and docs dependency rules (H5 contract AC7).
 root_packages = ["smi_assistant", "smi_campaigns", "smi_costs", "smi_ingestion", "smi_knowledge", "smi_monitoring",
-                 "smi_review", "smi_runtime", "smi_tasks"]
+                 "smi_notifications", "smi_review", "smi_runtime", "smi_tasks"]
 exclude_type_checking_imports = true
 
 [[tool.importlinter.contracts]]
@@ -285,7 +285,7 @@ unmatched_ignore_imports_alerting = "none"
 name = "I7 domain owners import no review code except the entry points' configuration"
 type = "forbidden"
 source_modules = ["smi_ingestion", "smi_knowledge", "smi_campaigns", "smi_tasks", "smi_monitoring", "smi_costs",
-                  "smi_assistant", "smi_runtime"]
+                  "smi_assistant", "smi_runtime", "smi_notifications"]
 forbidden_modules = ["smi_review"]
 ignore_imports = ["smi_ingestion.cli -> smi_review.configuration", "smi_ingestion.cli -> smi_review.configuration.**",
                   "smi_runtime.cli -> smi_review.configuration", "smi_runtime.cli -> smi_review.configuration.**"]
@@ -321,3 +321,11 @@ forbidden_modules = ["smi_tasks", "smi_tasks.contracts", "smi_tasks.execution", 
                      "smi_tasks.lineage.**", "smi_tasks.notifications", "smi_tasks.notifications.**",
                      "smi_tasks.supplementation", "smi_tasks.supplementation.**"]
 as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "I12 the notification owner imports no product package except smi_ingestion"
+type = "forbidden"
+source_modules = ["smi_notifications"]
+forbidden_modules = ["smi_assistant", "smi_campaigns", "smi_costs", "smi_knowledge", "smi_monitoring", "smi_review",
+                     "smi_runtime", "smi_tasks"]
+allow_indirect_imports = true

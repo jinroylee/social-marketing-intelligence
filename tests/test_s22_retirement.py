@@ -138,10 +138,11 @@ def test_e142_other_methods_on_the_form_routes_and_the_five_addresses(retired):
 
 def test_e112_the_inbox_links_of_both_methods_open_the_shell(retired):
     _, app, client, ids = retired
-    status, _, inbox = request(client.url, path='/inbox')
-    assert status == 200
+    from s29_support import open_inbox
+    inbox = open_inbox(client.url)
+    assert inbox.status == 200
     links = {f'/monitoring/alerts/{ids["alerts"]}', f'/monitoring/semantic-alerts/{ids["semantic-alerts"]}'}
-    assert links <= set(re.findall(r'href="(/monitoring/[^"]+)"', inbox))
+    assert links <= {item['href'] for item in inbox.items} and links <= set(inbox.hrefs)
     for path in links:
         assert_shell(client, app, path)
 

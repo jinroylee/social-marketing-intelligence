@@ -100,7 +100,9 @@ def test_http_gap_review_approval_status_completion_and_later_ask_survive_restar
         assert len(journey.tasks.list(HUMAN)) == 1
     OfflineTaskWorker(journey.tasks.db, evidence.root).run_one(task_id, WORKER)
     with running(ReviewApp(journey.tasks.db, actor_id=HUMAN.actor_id)) as url:
+        from s29_support import open_inbox
         page = HttpApi(None, url).get(saved_path)[1]['data']
+        assert open_inbox(url, f"/inbox/{page['completion']['event_id']}").items[0]['event_id'] == page['completion']['event_id']
         assert page['completion']['outcome'] == 'usable_update' and request(url, path=f"/inbox/{page['completion']['event_id']}")[0] == 200 and page['later_question_href'] == '/knowledge/questions'
         assert 'Daily sunscreen review' not in json.dumps(page)
         # S15: the answer page and the question form are retired; CR4, AR3 and the K1 commands carry the same facts.
@@ -231,7 +233,10 @@ def test_partial_completion_and_current_source_withdrawal_keep_original_answer_a
     with running(ReviewApp(journey.tasks.db, actor_id=HUMAN.actor_id)) as url:
         page = HttpApi(None, url).get(f'/assistant-enrichments/{saved["journey_id"]}')[1]['data']
         assert page['completion']['outcome'] == 'partial_update' and page['completion']['available_count'] == 0
-        inbox = request(url, path=f'/inbox/{event["event_id"]}')[2]
+        from s29_support import open_inbox
+        opened = open_inbox(url, f'/inbox/{event["event_id"]}')
+        assert [item['event_id'] for item in opened.items] == [event['event_id']]
+        inbox = request(url, path=f'/inbox/{event["event_id"]}')[2] + opened.everything
         assert 'Daily sunscreen review' not in inbox and f'/knowledge/publications/{completed["publication_ids"][0]}' not in inbox
 
 

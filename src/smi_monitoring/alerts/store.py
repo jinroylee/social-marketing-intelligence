@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.stored_json import DAMAGED, as_text, bounded, marked_cursor
+from smi_monitoring.alert_events import alert_item, alert_refs, alert_source, sample
 from smi_monitoring.contracts import require
 from smi_monitoring.recent import RecentMonitoring, live_page_sample
 from smi_monitoring.recent.documents import iso, recorded_window, window_readable
@@ -187,6 +188,19 @@ def _message(assessment):
         return (f'{kind} volume threshold crossed: {comparison["baseline_posts"]} → at least {comparison["detection_posts"]} distinct X posts '
                 '(lower bound; more provider results were not collected). Market coverage is unknown.')
     return f'{kind} volume threshold crossed: {comparison["baseline_posts"]} → {comparison["detection_posts"]} distinct X posts. Market coverage is unknown.'
+
+
+def _event_facts(assessment):
+    """The values that `_message` states, as keys (S29); None when it states no value."""
+    comparison = assessment['comparison']
+    if not comparison:
+        return None
+    synthetic = assessment['method']['version'] == V1 or assessment['windows']['detection']['acquisition'].get('synthetic') is True
+    return {'sample': sample(synthetic), 'baseline_posts': comparison['baseline_posts'], 'detection_posts': comparison['detection_posts'],
+            'count_bound': comparison.get('detection_count_bound', 'exact')}
+
+
+_EVENTS = alert_source('monitoring_alerts', 'monitoring_volume_assessments')
 
 
 class QuantitativeAlerts:
@@ -432,3 +446,11 @@ class QuantitativeAlerts:
                     'created_at': assessment['recorded_at'], 'href': '/monitoring/alerts/' + assessment['alert_id'],
                     'message': message, 'current_support': assessment['current_support']})
             return result
+
+    def event_refs(self, actor, *, before=None, limit):
+        """Return `{refs, next_before}`: one page of source-free alert references, newest first; no table gives no reference (S29)."""
+        return alert_refs(self, _EVENTS, actor, before=before, limit=limit)
+
+    def event_item(self, event_id, actor):
+        """Return the inbox item of one notification ID with the facts of its message, or None for an unknown ID (S29)."""
+        return alert_item(self, _EVENTS, actor, event_id, kind='volume', href='/monitoring/alerts/', read=self._read, facts=_event_facts)

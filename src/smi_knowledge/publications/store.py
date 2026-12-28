@@ -15,6 +15,7 @@ from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.support import IngestedEvidence, SupportReference
+from smi_ingestion.support.reader import VALIDITY_LIMIT
 
 from ..store import KnowledgeStore
 
@@ -240,3 +241,45 @@ class KnowledgePublications:
                 'current_coverage': {'available_members': sum(m['availability'] == 'available' for m in members),
                                      'unavailable_members': sum(m['availability'] != 'available' for m in members),
                                      'superseded_members': sum(m['support_status'] != 'current' for m in members)}}
+
+    def current_members(self, publication_ids, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> dict[str, Any]:
+        """Count the available and the unavailable members of each named publication of the workspace, with no source value (S29).
+
+        A member is available when its source permits display now and its derivation is current, as in ``read``. The result is
+        ``{publications, owner}``: ``publications`` maps an ID to ``{available_members, unavailable_members}`` and leaves out
+        an unknown ID; ``owner`` is the freshness metadata of the source check, or None when no member was checked. A member
+        that the workspace does not have, or whose stored policy cannot be read, is unavailable.
+        """
+        actor.require_workspace(self.workspace_id)
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            known = connection.execute('SELECT id::text AS id FROM knowledge_publications WHERE workspace_id=%s AND id=ANY(%s::uuid[])',
+                                       (self.workspace_id, list(publication_ids))).fetchall()
+            rows = connection.execute('SELECT publication_id::text AS publication_id,observation_id::text AS observation_id,derivation_id::text AS derivation_id '
+                                      'FROM knowledge_publication_support WHERE publication_id=ANY(%s::uuid[]) ORDER BY observation_id,derivation_id',
+                                      ([row['id'] for row in known],)).fetchall()
+            pairs = self.evidence.known_pairs(dict.fromkeys((r['observation_id'], r['derivation_id']) for r in rows), actor,
+                                              include_synthetic=include_synthetic, connection=connection)
+            answers = [(call, self.evidence.validity(call, actor, include_synthetic=include_synthetic, connection=connection)) for call in _calls(pairs)]
+        available = {pair for call, answer in answers for pair in call
+                     if answer['members'][pair[0]]['can_display'] and answer['members'][pair[0]]['current']}
+        publications = {row['id']: {'available_members': 0, 'unavailable_members': 0} for row in known}
+        for row in rows:
+            state = 'available_members' if (row['observation_id'], row['derivation_id']) in available else 'unavailable_members'
+            publications[row['publication_id']][state] += 1
+        owner = {'checked_at': min(answer['checked_at'] for _, answer in answers),
+                 'frontier': hashlib.sha256(json.dumps([answer['frontier'] for _, answer in answers]).encode()).hexdigest(),
+                 'expiries': [expiry for _, answer in answers for expiry in answer['expiries']]} if answers else None
+        return {'publications': publications, 'owner': owner}
+
+
+def _calls(pairs: tuple[tuple[str, str], ...]) -> list[list[tuple[str, str]]]:
+    """Split pairs into validity calls of at most ``VALIDITY_LIMIT`` pairs, each observation at most one time in a call."""
+    turns: list[list[tuple[str, str]]] = []
+    seen: dict[str, int] = {}
+    for pair in pairs:
+        turn = seen.get(pair[0], 0)
+        seen[pair[0]] = turn + 1
+        if turn == len(turns):
+            turns.append([])
+        turns[turn].append(pair)
+    return [turn[start:start + VALIDITY_LIMIT] for turn in turns for start in range(0, len(turn), VALIDITY_LIMIT)]

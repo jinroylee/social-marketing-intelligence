@@ -165,3 +165,10 @@ footer { max-width: none; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+/* S29 inbox: only #E6002A, #F4ABAF, #3E3A39 and #FFFFFF; each state is text. */
+[data-inbox-channel] { padding: 16px 0; border-top: 1px solid #F4ABAF; border-bottom: 1px solid #F4ABAF; }
+[data-inbox-list], [data-inbox-needed], [data-inbox-deliveries] ul { list-style: none; padding: 0; }
+[data-inbox-item], [data-inbox-delivery] { padding: 12px 0; border-bottom: 1px solid #F4ABAF; }
+[data-inbox-item]:focus { outline: 3px solid #E6002A; }
+[data-inbox-facts] { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0; }
+[data-inbox-facts] dd { margin: 0; overflow-wrap: anywhere; }

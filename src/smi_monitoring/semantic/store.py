@@ -15,6 +15,7 @@ from smi_costs import UsageAccounting
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.stored_json import DAMAGED, as_text, bounded, marked_cursor
+from smi_monitoring.alert_events import SUPPLIED, alert_item, alert_refs, alert_source
 from smi_monitoring.contracts import require
 from smi_monitoring.recent import RecentMonitoring
 from smi_monitoring.recent.documents import iso, recorded_window, window_readable
@@ -32,6 +33,15 @@ MAX_ASSESSMENTS = 5000
 MAX_REQUESTS = 20000
 _OMITTED = object()
 SATURATED_MESSAGE_SUFFIX = ' Counts are lower bounds; more provider results were not collected.'
+
+
+def _event_facts(assessment: dict) -> dict | None:
+    """The value that the notification message states (S29): a supplied sample; None when the finding is not usable now."""
+    judgments = assessment['judgments']
+    return {'sample': SUPPLIED} if assessment['usable'] and judgments is not DAMAGED and DAMAGED not in judgments else None
+
+
+_EVENTS = alert_source('monitoring_semantic_alerts', 'monitoring_semantic_assessments')
 
 
 class SemanticAlerts:
@@ -345,6 +355,14 @@ class SemanticAlerts:
                         if assessment['usable'] else 'Retained semantic X alert. Current derived finding unavailable; original input support was lost.'),
                     'current_support': assessment['current_support']})
             return result
+
+    def event_refs(self, actor, *, before=None, limit):
+        """Return `{refs, next_before}`: one page of source-free alert references, newest first; no table gives no reference (S29)."""
+        return alert_refs(self, _EVENTS, actor, before=before, limit=limit)
+
+    def event_item(self, event_id, actor):
+        """Return the inbox item of one notification ID with the facts of its message, or None for an unknown ID (S29)."""
+        return alert_item(self, _EVENTS, actor, event_id, kind='controversy', href='/monitoring/semantic-alerts/', read=self._read, facts=_event_facts)
 
 
 def model_refusal(route: ResponsesRoute | None, transport: ResponsesTransport | None, credential: str | None) -> str | None:

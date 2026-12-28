@@ -14,6 +14,7 @@ from psycopg.types.json import Jsonb
 
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.stored_json import DAMAGED, as_text, marked_cursor
+from smi_monitoring.alert_events import alert_item, alert_refs, alert_source, sample
 from smi_monitoring.alerts import codes as volume_codes
 from smi_monitoring.contracts import require
 from smi_monitoring.recent import RecentMonitoring
@@ -90,6 +91,19 @@ def history_comparison(assessment: dict | None) -> dict[str, Any]:
         return {'state': _WITHHELD, 'outcome': None, 'assessment_id': assessment['assessment_id'], 'baseline_window_id': None}
     state = _NOT_ASSESSABLE if outcome == codes.NOT_ASSESSABLE else _AVAILABLE
     return {'state': state, 'outcome': outcome, 'assessment_id': assessment['assessment_id'], 'baseline_window_id': baseline and baseline['window_id']}
+
+
+def _event_facts(assessment: dict) -> dict[str, Any] | None:
+    """The values that `message` states, as keys (S29); None when it states no value."""
+    comparison = assessment['comparison']
+    if not comparison:
+        return None
+    synthetic = stored_version(assessment['method']) == V1 or assessment['windows']['detection']['acquisition'].get('synthetic') is True
+    return {'sample': sample(synthetic), 'age_basis': comparison['age_basis'], 'baseline_median': comparison['baseline']['value'],
+            'detection_median': comparison['detection']['value']}
+
+
+_EVENTS = alert_source('monitoring_engagement_alerts', 'monitoring_engagement_assessments')
 
 
 class EngagementAlerts:
@@ -400,3 +414,11 @@ class EngagementAlerts:
                                'href': '/monitoring/engagement-assessments/' + assessment['assessment_id'], 'message': message(assessment),
                                'current_support': assessment['current_support'], 'kind': 'engagement'})
             return result
+
+    def event_refs(self, actor, *, before=None, limit):
+        """Return `{refs, next_before}`: one page of source-free alert references, newest first; no table gives no reference (S29)."""
+        return alert_refs(self, _EVENTS, actor, before=before, limit=limit)
+
+    def event_item(self, event_id, actor):
+        """Return the inbox item of one notification ID with the facts of its message, or None for an unknown ID (S29)."""
+        return alert_item(self, _EVENTS, actor, event_id, kind='engagement', href='/monitoring/engagement-assessments/', subject='assessment_id', read=self._read, facts=_event_facts)

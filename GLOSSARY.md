@@ -208,3 +208,18 @@ An exact saved recommendation, knowledge answer or semantic alert that is select
 
 **Operational quality review record**:
 An attributable review of explicit packet members. It keeps the reviewer and translation method, labels, denominator and material errors or corrections. Its recorded translation-assisted judgments, original-language validation and marketer usefulness stay different from technical verification and from one another.
+
+**Attention**:
+The read state of one inbox event in one workspace: read or unread. A person changes it. It says nothing about the email of the event, its outcome or its current support.
+
+**Delivery**:
+One planned email for one inbox event, with a stable identity, a limited number of attempts and one state. An accepted delivery shows that the mail server took the message. It does not show that a person received or read it.
+
+**Uncertain result**:
+The state of a delivery when the message content can have left and no readable answer came back. The message can be in the mailbox or not. The system does not send it again on its own.
+
+**Send again**:
+An explicit human command that plans a new delivery for an event after a failed, cancelled or uncertain one. The new message has its own identity and says that an earlier message can exist.
+
+**Activation frontier**:
+The database time at which a person activated the email channel. An event at or before this time gets no email, so an activation does not send the old history.

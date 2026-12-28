@@ -268,7 +268,9 @@ An HTTP boundary error tells the user that the server did not save the request. 
 | `GET /proposals/new`, `POST /proposals` | Supply an immutable scope (purpose, intent, subject, search and configuration) before acquisition; the save redirects to the A1 address |
 | `GET /proposals`, `GET /proposals/{id}`, `GET /knowledge/answers/{id}/enrichment/new`, `GET /assistant-enrichments/{id}` | Shell with the A1 screen: proposal list, scope review, approval, submission and the journey ([A1](#research-proposals-and-the-a1-screen)) |
 | `GET /costs`, `GET /costs/{id}`, `GET /tasks/{id}/costs` | Shell with the S1 spending screen: the overview with the scope selection, the operation view and the task view ([S1](#spending-and-the-s1-screen)). An unknown, foreign or malformed ID also gets the shell (HTTP 200), and the screen shows the not-found text |
-| `GET /inbox`, `GET /inbox/{id}` | Durable completion messages in the workspace scope, actual coverage and publication links under the current policy. A regeneration offer links to the offer screen |
+| `GET /inbox`, `GET /inbox/{id}` | Shell with the inbox screen N1: the list of the task completions and the monitoring alerts, the view of one event and the email channel ([N1](#inbox-and-email-channel-n1)). An unknown or malformed ID also gets the shell (HTTP 200), and the screen shows the not-found text |
+| NR1 to NR3: `GET /api/v1/inbox`, `GET /api/v1/inbox/{event_id}`, `GET /api/v1/notifications/channel` | S29 inbox and channel reads ([N1](#inbox-and-email-channel-n1)) |
+| NC1 to NC3: `POST /api/v1/inbox/{event_id}/attention`, `POST /api/v1/notifications/channel`, `POST /api/v1/notifications/deliveries/{delivery_id}/reissue` | S29 read state, channel and send-again commands ([N1](#inbox-and-email-channel-n1)) |
 | `GET /knowledge/questions`, `GET /knowledge/conversations/{id}`, `GET /knowledge/answers/{id}` | Shell with the conversation screen: the rail, the log, the composer, the sources of each turn and the standalone answer ([conversations](#conversations-and-the-k1-screen)). An unknown or malformed ID also gets the shell (HTTP 200), and the screen shows the not-found text |
 | CR1 to CR4: `GET /api/v1/conversations`, `GET /api/v1/conversations/{conversation_id}`, `GET /api/v1/conversation-turns/{turn_id}`, `GET /api/v1/answers/{answer_id}` | S15 conversation reads ([K1 reads](#k1-reads)) |
 | CC1 to CC6: `POST /api/v1/conversations`, `POST /api/v1/conversations/{conversation_id}/turns`, `POST /api/v1/conversation-turns/{turn_id}/answer`, `POST /api/v1/conversation-turns/{turn_id}/cancellation`, `POST /api/v1/conversations/{conversation_id}/draft`, `POST /api/v1/conversations/{conversation_id}/deletion` | S15 conversation commands ([K1 commands](#k1-commands)) |
@@ -340,7 +342,7 @@ To execute at most one admitted task, run `smi-ingest run-offline-task TASK_ID` 
 
 If many workers compete, each task keeps one owner, and other tasks progress independently. A disconnected worker cannot commit late local effects. **Inbox** reopens one durable completion for each terminal task at `/inbox` or `/inbox/EVENT_ID`. It separates usable, partial, no-update and failure results, the historical publication coverage and the current permitted support. It withholds unavailable publication links, but the task history stays navigable. It stores no copied source wording or purpose text.
 
-Migration and reconciliation cover older terminal tasks. External transports stay later work. Configured synthetic monetary admission shows the waiting reasons and the allowance in the task progress. **Costs** shows the separate source-free synthetic accounting below. See [the owning task contract](tasks.md).
+Migration and reconciliation cover older terminal tasks. The optional email channel sends source-free messages about these events ([N1](#inbox-and-email-channel-n1)). Configured synthetic monetary admission shows the waiting reasons and the allowance in the task progress. **Costs** shows the separate source-free synthetic accounting below. See [the owning task contract](tasks.md).
 
 
 **Proposals** opens the list and the form for supplied proposals. A save of the purpose, the intent (refresh, fill or expansion) and the subject and search fields commits an immutable revision. This revision has the configured fixture route, the exact references and the limits, and the save submits no task. `/proposals/ID` visibly reopens the workspace, the proposer, the scope digest and the bounds. The search scope can extend outside the scheduled keywords. The supplied-reference capability reports why keyword discovery is unavailable.
@@ -377,6 +379,47 @@ The operation view and the task view show the known charge bounds, the current b
 The one browser form is the S1 scope selection, which records one named trusted definition. There is no rate, ceiling or measurement form and no recovery form, and the screen starts no paid calls or worker execution. Configure and record through the trusted public [accounting operations](costs.md). Migration installs their schema.
 
 The reads go through the shared freshness controller: one key for SR1, one key for each open SR2 page, one for SR3 and one for SR4. The pure reducer `reduceSpending` of `spending-form.mjs` and its `offers` give the form state. An SC1 result that is not known keeps its request ID and body until the operator sends the same request again or discards it.
+
+## Inbox and email channel (N1)
+
+S29 replaces the English inbox pages with the screen N1. `GET /inbox` and `GET /inbox/{id}` serve the shell `views.inbox_shell` (`[data-inbox]` with `data-inbox-view` `list` or `event` and `data-event-id`). The shell reads the segment with `uuid.UUID`, looks up nothing and holds no event value. An unknown or malformed ID gets HTTP 200, and the screen shows the not-found text. `/inbox/{id}` accepts the ID of a task completion event and the notification ID of an alert.
+
+N1 shows one list of the five event owners, newest first, in pages of 25: the task completions and the volume, controversy, engagement and semantic shift alerts. Each event has five separate parts: the outcome, the history, the current availability, the read state and the email. A change of one part does not change another part. A failure of one owner shows a note, and the events of the other owners stay.
+
+| Route | Result |
+| --- | --- |
+| `GET /api/v1/inbox` (NR1) | One page of events with `next_cursor` and the state of each event owner. The one query key is `cursor` |
+| `GET /api/v1/inbox/{event_id}` (NR2) | One event with its deliveries, their attempts and the result statement |
+| `GET /api/v1/notifications/channel` (NR3) | The channel state, the addresses, the counts and at most 25 deliveries that need a person |
+| `POST /api/v1/inbox/{event_id}/attention` (NC1) | Set one event to `read` or `unread` |
+| `POST /api/v1/notifications/channel` (NC2) | Activate the running channel configuration, or disable the channel (notification operator) |
+| `POST /api/v1/notifications/deliveries/{delivery_id}/reissue` (NC3) | Plan one new delivery (notification operator) |
+
+NR1 and NR2 are governed reads over the owner metadata of their items. NR3 and each receipt are source-free. Only NR3 gives the sender and the recipient address. When NR3 fails, N1 keeps the last channel values until the maximum display age ends, and then it withholds them and offers no channel command. No reply gives the host, the port, the user name or the credential. A stored value that cannot be read is `{state: "unreadable", code: "inbox_value_unreadable"}`. No read writes a row, and no command opens a connection to a mail server.
+
+A command body is `{request_id, payload}`. The payload of NC1 is `{state}`. The payload of NC2 is `{action, configuration_digest, expected_version}`. The payload of NC3 is empty. An equal repeated request gives the saved receipt with the status `duplicate`. Another body with the same request ID gives 409.
+
+| Reason | HTTP status |
+| --- | --- |
+| `notification_operator_required` | 503, for NC2 and NC3 |
+| `invalid_notification_payload` | 400 |
+| `inbox_event_not_found` | 404, for NR2 and NC1 |
+| `delivery_not_found` | 404, for NC3 |
+| `notification_request_conflict` | 409 |
+| `channel_version_changed` | 409, for NC2 |
+| `channel_configuration_changed` | 409, for NC2 |
+| `channel_not_configured` | 409, for NC2 |
+| `channel_not_active` | 409, for NC2 `disable` and for NC3 |
+| `channel_route_disabled` | 409, for NC2 `activate` |
+| `channel_operation_unauthorized` | 409, for NC2 `activate` |
+| `channel_credential_missing` | 409, for NC2 `activate` |
+| `channel_cost_accounting_uninstalled` | 409, for NC2 `activate` |
+| `delivery_not_reissuable` | 409, for NC3 |
+| `reissue_limit_reached` | 409, for NC3 |
+
+The inspector kind `outcome_link` shows one event beside the list. It shows the same parts as the event view, and a link to the event view in place of the **Send again** control. The channel panel shows the state, the version, the frontier, the two addresses, the counts and the controls that apply. Without the notification operator setting, it shows the state and no control.
+
+The screen says that an email was accepted, not that it arrived. An accepted email is not proof of receipt. Actual delivery validation belongs to S31. The [operator guide](user-guide.md#25-inbox-and-email-notifications) gives the states, the reasons and the steps. The [task contract](tasks.md#durable-completion-inbox) gives the completion events.
 
 ## Measurement and learning and the P1 screen
 
@@ -868,7 +911,7 @@ Policy mutation and native withdrawal stay explicit trusted Python operations. S
 
 ## Quantitative X assessments and alert inbox
 
-The topic view of M1 links to `/monitoring/assessments`. The alert view of [M2](#alert-investigation-and-promotion-m2) links to the topic view of its alert, `/monitoring/topics/{topic_key}`, which has **Assess volume**. Migrations install the independent alert schema together with recent evidence. Existing inboxes that have only tasks still work before the optional monitoring migration. A read-only startup reopens the assessment and alert history and `/inbox`, without a fixture route or a detection configuration. The inbox composes the latest 100 task completions and the latest 100 notifications for each monitoring method. It reads each list separately through its owning public reader.
+The topic view of M1 links to `/monitoring/assessments`. The alert view of [M2](#alert-investigation-and-promotion-m2) links to the topic view of its alert, `/monitoring/topics/{topic_key}`, which has **Assess volume**. Migrations install the independent alert schema together with recent evidence. The inbox N1 also works before the optional monitoring migration. A read-only startup reopens the assessment and alert history and `/inbox`, without a fixture route or a detection configuration. The inbox N1 lists the task completions and the alerts of each monitoring method in one list, newest first. It reads each event through its owning public reader.
 
 Detection needs the trusted `--monitoring-operator` opt-in and an explicit configuration, for example `--monitoring-volume-threshold '{"minimum_baseline_posts":1,"minimum_increase_posts":3,"minimum_ratio":3}'`. These example values are local sample choices for a signal (a sign that the interest or the behavior of buyers changes). They are not statistically calibrated thresholds or production recommendations. The constructor equivalent is `monitoring_threshold=VolumeThreshold(...)`.
 
@@ -880,17 +923,17 @@ The volume form is in the topic view. It shows that server configuration. The ma
 | `POST /api/v1/monitoring/assessments/volume` (MC5) | Assess an exact frozen window pair with the configured distinct-post volume method |
 | `GET /monitoring/assessments/{id}` | M1 view of one assessment: the exact saved method, configuration and outcome, and the current original support |
 | `GET /monitoring/alerts/{id}` | The M2 alert view: the exact retained alert and its local notification identity, also outside the newest-100 lists |
-| `GET /inbox` | Short governed monitoring messages next to independent task completions |
+| `GET /inbox` | The volume alerts in the one list of [N1](#inbox-and-email-channel-n1) |
 
 When a supported value crosses the threshold, the system creates one alert and one local notification atomically. An exact retry reopens the saved assessment. A new request for the same pair, method and configuration keeps its first result and notification. Changed inputs, configuration or actor under one request cause a conflict. A refusal, a conflict or a lost response keeps the selected window IDs. A command body cannot carry a threshold, method version, actor, query, scope, policy, search or campaign authority.
 
 No detection action submits tasks, creates campaigns or acquires source or model evidence.
 
-The topic view also has **Assess engagement** when MR2 offers `assess_engagement`. MC7 sends only the two window IDs and the request identity. `/inbox` lists the engagement notifications after the volume and the semantic notifications, with the label "X engagement alert" and a link to `/monitoring/engagement-assessments/{id}`. See [the engagement contract](monitoring.md#matched-age-native-engagement).
+The topic view also has **Assess engagement** when MR2 offers `assess_engagement`. MC7 sends only the two window IDs and the request identity. The inbox N1 (`/inbox`) lists the engagement alerts by time in its one list, with the label "X engagement alert" and a link to `/monitoring/engagement-assessments/{id}`. See [the engagement contract](monitoring.md#matched-age-native-engagement).
 
 The detail page shows the method version, the exact threshold configuration, the original windows, query, revisions, sampling, limits and coverage, the original source capture, publication, measurement and import times, and the governed evidence. Complete synthetic fixture coverage is not complete market coverage or an independent statistical proof. An inadequate, missing, partial or incomparable baseline has no numerical spike claim. Missing engagement fields stay explicit and do not become zero metrics. Engagement is the measured interaction of users with a post, for example likes, comments and shares.
 
-A withdrawal, an expiry or a current process, display or retention denial withholds the whole numerical comparison. The historical alert identity and outcome and the visible support limitations stay. Inbox messages contain no copied captions or source metrics. Source-free lineage and dynamic evidence rendering follow [the monitoring contract](monitoring.md#configured-quantitative-volume-assessments). No external notification transport is installed.
+A withdrawal, an expiry or a current process, display or retention denial withholds the whole numerical comparison. The historical alert identity and outcome and the visible support limitations stay. Inbox messages contain no copied captions or source metrics. Source-free lineage and dynamic evidence rendering follow [the monitoring contract](monitoring.md#configured-quantitative-volume-assessments). The email of an alert holds no finding and no count ([N1](#inbox-and-email-channel-n1)).
 
 ## Provisional semantic X assessments and alerts
 
@@ -902,7 +945,7 @@ The topic view of M1 links to `/monitoring/semantic-assessments`, independently 
 | `POST /api/v1/monitoring/assessments/controversy` (MC6) | One bounded provisional quality-controversy assessment, or a saved no-call or failure outcome |
 | `GET /monitoring/semantic-assessments/{id}` | M1 view of one assessment: the original method, model and bounds, all prepared input IDs and the digest, exact governed excerpts, source timing and coverage, and attributable cost |
 | `GET /monitoring/semantic-alerts/{id}` | The M2 alert view of an exact retained semantic alert. The unavailable history stays preserved |
-| `GET /inbox` | Distinct semantic and volume messages next to task completions, up to 100 notifications for each method |
+| `GET /inbox` | The semantic and the volume alerts, with separate labels, in the one list of [N1](#inbox-and-email-channel-n1) |
 
 The payload of MC6 is only `window_id`. The current server actor, topic, threshold, model and rates, policy, tools and research authority cannot come from a command body. When the threshold or the model is not configured, the screen shows a configuration text in place of the form. A read reopens the policy-aware history and makes no model or collection request. Identical retries and new requests for the same configured window never cause a reissue. This is also true after a lost response or a failed final alert commit.
 
@@ -914,7 +957,7 @@ If any actual input is lost, also unresolved text, the public reader withholds a
 
 These local operations do not submit research or tasks, create campaigns, expand topics or promote recent evidence into the KB.
 
-The separate semantic shift method (S24) has its own M1 addresses `/monitoring/semantic-shift-assessments` and `/monitoring/semantic-shift-assessments/{id}`, its command MC8, the action `assess_semantic_shift` and its M2 alert view `/monitoring/semantic-shift-alerts/{id}`. `/inbox` lists its notifications after the engagement notifications, with the label "Semantic shift X alert". See [M1](#monitoring-workspace-and-the-m1-screen) and the [semantic shift contract](monitoring.md#provisional-semantic-shift-with-a-baseline).
+The separate semantic shift method (S24) has its own M1 addresses `/monitoring/semantic-shift-assessments` and `/monitoring/semantic-shift-assessments/{id}`, its command MC8, the action `assess_semantic_shift` and its M2 alert view `/monitoring/semantic-shift-alerts/{id}`. The inbox N1 (`/inbox`) lists its alerts by time in its one list, with the label "Semantic shift X alert". See [M1](#monitoring-workspace-and-the-m1-screen) and the [semantic shift contract](monitoring.md#provisional-semantic-shift-with-a-baseline).
 
 ## Existing-KB alert investigations
 
@@ -1220,7 +1263,7 @@ S13 adds the selection kind `task_lineage` to the shared inspector of `workspace
 | Legacy HTML of `GET /tasks/{id}` | Replaced: the route serves the T1 shell | T1 timeline with TR2 and TR3 |
 | `GET /tasks/{id}/lineage`, also with `?include_synthetic=yes` | 404 `record_not_found`, writes nothing | The `task_lineage` inspector kind (`?lineage=<id>`, `&synthetic=true`) with TR4 |
 
-`GET /campaigns/{id}/tasks/new`, `POST /campaigns/{id}/tasks`, the inbox pages and the proposal pages stay. `GET /tasks/{id}/costs` stays as an address; since S26 it serves the S1 shell.
+`GET /campaigns/{id}/tasks/new`, `POST /campaigns/{id}/tasks`, the inbox addresses and the proposal pages stay. S29 serves the inbox addresses with the N1 shell. `GET /tasks/{id}/costs` stays as an address; since S26 it serves the S1 shell.
 
 ### T1 browser checklist
 
@@ -1398,7 +1441,7 @@ S04 shipped source-free endpoints and a tested governed controller, not invented
 | S21 monitoring history | Installed in S21. MR10 is a governed read over the validity of the recent owner. The panel opens one `createFreshness` view (`monitoring-history:<topic>:<metric>:<limit>:<cursor>`), and the chart, the summary and the table depend on its lease. `monitoring-history.mjs` owns the reducer, the rows and the geometry, and `smi_monitoring.history` owns the method registration and the denominators. The catalog has the `monitoring.history*` keys |
 | S22 investigation and promotion | Installed in S22. IR1, IR2 and IR3 are governed reads over the validity of the recent owner, and IR2 adds the ingestion and knowledge validity ports for the KB values that it shows; IR4 and the receipts are source-free. The M2 views open one view of the shared `createFreshness` controller for each open read, and the window view and the inspector share one MR5 key. At the end of an IR1 or IR3 lease, the source-free rows stay; a withheld IR2 removes all its values. `investigation-form.mjs` owns the selection and command state. The catalog has the `investigation.*` and `promotion.*` namespaces |
 | S26 spending | Adapt the actual owner controls and reconciliation explicitly, and keep the distinct retry, health and liability semantics. Partition source-free accounting from governed support |
-| S29 inbox/email | Separate source-free attention and channel state from governed publication links. No lease or failure can authorize delivery or a task reissue |
+| S29 inbox/email | Installed in S29. NR1 and NR2 are governed reads over the owner metadata of their items; NR3 and the receipts are source-free. N1 keeps the read state and the channel state apart from the governed publication links. No lease or failure authorizes a delivery or a repeated task |
 | S30 measurement and learning | Installed in S30. LR3 and LR5 are governed reads over the owner validity ports; LR1, LR2, LR4 and the receipts are source-free. The P1 screen opens one view of the shared `createFreshness` controller for each open read. It clears the note texts, original texts and review items on withhold, and it keeps the drafts. `learning-form.mjs` owns the form state. The catalog has the `learning.*` namespace |
 
 Each consumer adds EN/KO keys, replaces only its own legacy routes after parity and supplies its S25/S35 human checklist. See the [client human review checklist](client-review-checklist.md). Node tests, element-contract tests and HTTP tests prove technical behavior. They do not establish the layout, the actual enforcement of browser security, the pointer and focus behavior, the CJK quality at narrow widths or the human acceptance of language. U5 continues to decline browser automation.

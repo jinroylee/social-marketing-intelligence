@@ -331,14 +331,14 @@ The fixture model does not understand prose, judge relevance or establish the qu
 | `database` | `url_env` (optional exact environment reference), `schema` (optional existing schema). If there is no URL reference and no explicit DSN, use the documented local development connection |
 | `local` | `actor_id = "local-marketer"`, `workspace_id = "local"`, `evidence_dir = ".evidence"`, optional registered `catalog_id` |
 | `cost_scopes.NAME` | Optional named `CostScope` definition. The loader validates it also when no command selects it. Required strings: `scope_id`, `provider`, `service`, `classification`, `currency`, `period_start`, `period_end`. Metered definitions also need `unit`, `rate_version` and an exact `unit_rate` string or integer. The optional `measurement_basis` has the default `synthetic`. Unknown keys, floats and implicit application are not permitted |
-| `review` | `port = 8765` (0–65535: zero selects a free local port), `schedule_operator = false`, `monitoring_operator = false`, `spending_operator = false` (S26: the S1 scope selection; the flag `--spending-operator` sets it), `display_max_age_seconds = 30`, `revalidation_interval_seconds = 15` (strict 1..300, and the interval must not be greater than the maximum age) |
+| `review` | `port = 8765` (0–65535: zero selects a free local port), `schedule_operator = false`, `monitoring_operator = false`, `spending_operator = false` (S26: the S1 scope selection; the flag `--spending-operator` sets it), `notification_operator = false` (S29: the email channel commands; the flag `--notification-operator` sets it, and the key joins the digest only when it is true), `display_max_age_seconds = 30`, `revalidation_interval_seconds = 15` (strict 1..300, and the interval must not be greater than the maximum age) |
 | `routes` | Exactly `model`, `x_recent`, `brightdata_keyword`, `brightdata_profile`, `email` |
 | Each route | `mode` is `simulated` or `provider`. `enabled`, `operation_authorized` and `source_use_authorized` are independent strict booleans with the default false. Optional keys: `credential_env`, `scope_id`, `fixture` |
 | `routes.model` | Also `contract` with the existing `ResponsesRoute` fields, except `execution_mode`, which comes from `mode`. For enabled fixture simulation, `criteria` is 1–20 valid criteria that are fully specified. It needs the fixture model and revision names above |
 | `routes.x_recent` | Enabled simulated mode needs a local `fixture`. Provider mode rejects a fixture. The installed live caps stay at one page, one request and ten posts. Unsupported cap keys fail validation |
 | `routes.brightdata_keyword` | Enabled simulation needs the installed `offline-keyword-json` manifest through `offline.manifest`. Provider mode uses the existing gated task worker. No fixture relabels a provider collector |
 | `routes.brightdata_profile` | Enabled simulated profile collection is not installed, and validation rejects it. Provider credentials go to the direct supplied-profile collector and to the approved nickname supplementation of tasks. Their existing scope and cost contracts stay distinct |
-| `routes.email` | Only the classification and an optional secret reference. Readiness reports `email_transport_uninstalled`. S02 sends no email |
+| `routes.email` | The email route (S29). An enabled route needs the table `[notifications.email]`, else readiness reports `email_configuration_required`. The mode `provider` also needs `credential_env` and `operation_authorized = true`. The mode `simulated` opens no connection. `source_use_authorized` and `fixture` have no effect. A `scope_id` gives `email_cost_accounting_uninstalled` |
 | `sources` | Optional. Only `capability_registry`, and its only accepted value is `"source-capabilities-v1"`. Another value stops loading with `capability_registry_mismatch`. Another key stops loading with `unknown_key` |
 | `offline` | Optional `manifest`, `version = "offline-fixture-v1"`, `limits`, `supplementation`, `selection`. When this section configures them, manifest commands can omit their repeated CLI flag |
 | `offline.limits` | Strict positive 64-bit integers `max_requests`, `max_pages`, `max_records`, `max_bytes`. The existing task owner enforces its smaller hard limits. Only the supplied keys override each consumer. Omitted or empty fields keep the task defaults (ten records) and the general ingestion defaults (100 records). `max_requests = 3` does not change those record defaults |
@@ -346,10 +346,11 @@ The fixture model does not understand prose, judge relevance or establish the qu
 | `offline.supplementation` | Only the existing `SupplementationPolicy` keys: `version`, `field`, `route`, `max_capture_age_seconds`, `expected_information_value`, `minimum_information_value`. Owner validation keeps the scope to nicknames only |
 | `monitoring` | Optional `volume` with `minimum_baseline_posts`, `minimum_increase_posts`, `minimum_ratio`. Optional `controversy` with `minimum_concern_posts`, `minimum_counterposition_posts`. Optional `engagement` with exactly the ten keys of the [engagement definition](monitoring.md#matched-age-native-engagement), each necessary; a bad key gives `invalid_engagement_definition`. Without `engagement`, the configuration digest does not change. Optional `semantic_shift` with exactly the four keys `minimum_resolved_posts`, `maximum_unresolved_percent`, `minimum_change_points` and `maximum_language_difference_points` of the [shift definition](monitoring.md#provisional-semantic-shift-with-a-baseline), each necessary; a bad key gives `invalid_semantic_shift_definition`. Without `semantic_shift`, the configuration digest does not change. The existing owner bounds apply |
 | `defaults` | `topic_cadence_minutes = 60` (1–1440), `topic_window_minutes = 120` (1–10080), `topic_max_records = 50` (1–100), `topic_retention_hours = 24` (1–720), `runtime_interval_seconds = 60` (1–3600). Topic values fill only new topic forms. `runtime_interval_seconds` is the time between two ticks of `smi-runtime run` |
-| `runtime` | Optional. Without it, `smi-runtime tick` and `smi-runtime run` exit 1 with `runtime_unconfigured`. When present, every key is required and has no default: `automation_id` (a text that is not `local.actor_id`), `components` (a non-empty list of distinct names from `schedule`, `tasks`, `polling`, `volume`, `engagement`, `maintenance`; `engagement` needs the table `monitoring.engagement`, else `engagement_definition_unconfigured`), `restart_policy` (`on-failure`, `always` or `never`) and `max_backoff_seconds` (60–86400) |
+| `runtime` | Optional. Without it, `smi-runtime tick` and `smi-runtime run` exit 1 with `runtime_unconfigured`. When present, every key is required and has no default: `automation_id` (a text that is not `local.actor_id`), `components` (a non-empty list of distinct names from `schedule`, `tasks`, `polling`, `volume`, `engagement`, `notifications`, `maintenance`; `engagement` needs the table `monitoring.engagement`, else `engagement_definition_unconfigured`), `restart_policy` (`on-failure`, `always` or `never`) and `max_backoff_seconds` (60–86400) |
 | `runtime.tick` | Required with `runtime`: `max_tasks` (1–100), `max_polls` (1–50), `max_concurrency` (1–8), `max_seconds` (1–3600) |
 | `conversations` | Optional. When present, every key is required and has no default: `enabled` (boolean), `retention_days` (1–3,650), `draft_retention_days` (1 to `retention_days`), `max_context_turns` (0–10), `max_context_bytes` (0–16,384). See [conversation settings](#conversation-settings) |
 | `runtime.maintenance` | Required when `components` contains `maintenance`, and refused otherwise: `cadence_seconds` (60–86400), `max_items` (1–10000). Each of the four maintenance stages has its own `max_items` bound, counted in items changed. Thus one run can change up to 4 × `max_items` items |
+| `notifications` | Optional. Only the table `[notifications.email]`, with exactly the 15 keys of the [email channel](#email-channel-keys), each necessary |
 
 The bound catalog is the default for new campaign and investigation forms. The catalog must exist in the trusted workspace. There is no automatic registration or substitution. An older valid saved brief keeps its own catalog and stays usable when the default changes. A brief (campaign brief) is the input record that a marketer (the end user) writes to start campaign planning. File edits never rewrite the history of admitted tasks, windows, occurrences, topics or schedules.
 
@@ -376,6 +377,32 @@ Obey these rules:
 - A change of `retention_days` or `draft_retention_days` applies at once to the saved rows: the effective expiry is the earlier of the stored date and the last activity plus the current retention. A change of the context bounds applies only to new turns. Each turn keeps the bounds of its acceptance.
 
 `smi-ingest migrate` installs the four conversation tables and the column `knowledge_answers.question_removed_at`.
+
+### Email channel keys
+
+The optional table `[notifications.email]` configures the email channel (S29). A present table needs each key, and no key has a default. The seven operational keys are an operator value: the product gives no recommended number. The [operator guide](user-guide.md#25-inbox-and-email-notifications) gives the activation steps.
+
+| Key of `[notifications.email]` | Rule |
+| --- | --- |
+| `sender` | One ASCII address `local@domain`, at most 254 characters |
+| `recipient` | One ASCII address, with the same rule |
+| `link_base` | `http://127.0.0.1:<port>`, `http://localhost:<port>`, `http://[::1]:<port>` or `https://<host>` with an optional port; no path and no slash at the end |
+| `language` | `en` or `ko`, the language of the email |
+| `host` | One ASCII host name or IP address of the mail server, with no scheme |
+| `port` | 1–65535 |
+| `security` | `starttls` or `implicit_tls` |
+| `username` | 1–254 printable ASCII characters, with no space at the start or end |
+| `timeout_seconds` | operator value, 1–300: the longest time of one submission |
+| `max_attempts` | operator value, 1–10: attempts of one delivery |
+| `retry_base_seconds` | operator value, 1–86400: the wait after the first attempt; it doubles after each attempt |
+| `retry_max_seconds` | operator value, `retry_base_seconds`–604800: the longest wait |
+| `max_reissues` | operator value, 0–10: how many times a person can send the email of one event again |
+| `batch_size` | operator value, 1–100: attempts in one turn, and the row limit of the registration and of the deletion |
+| `retention_days` | operator value, 1–3650: how long the attempt details of an ended delivery stay |
+
+An absent key, or a text that breaks its rule, stops loading with `ConfigurationError('invalid_notification_configuration', 'notifications.email.<key>')`. An integer outside its range stops loading with `invalid_bound`. An unknown key stops loading with `unknown_key`. The error names the key and holds no value. The document joins the configuration digest only when the table is present.
+
+The credential is the value of `routes.email.credential_env`. It is not in the document, a digest, a table, a log or a response. The review application gets only the fact that a credential is present. A `scope_id` on `routes.email` blocks the channel, because cost accounting for email is not installed.
 
 ### Exact secret references and legacy precedence
 

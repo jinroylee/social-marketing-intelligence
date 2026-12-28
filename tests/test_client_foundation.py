@@ -102,6 +102,13 @@ def test_bootstrap_is_source_free_no_store_and_production_has_no_command(api_app
     assert calls == []
 
 
+def test_s29_the_capabilities_hold_the_notification_operator_when_it_is_set(campaigns):
+    app = ReviewApp(campaigns[0].db, 'foundation-human', monitoring_operator=True, notification_operator=True)
+    with running(app) as url:
+        status, _, raw = exchange(url, path='/api/v1/bootstrap?locale=en')
+    assert status == 200 and json.loads(raw)['data']['capabilities'] == ['monitoring_operator', 'notification_operator']
+
+
 @pytest.mark.parametrize('path,headers,expected', [
     ('/api/v1/bootstrap', {'Host': 'foreign.invalid'}, 403),
     ('/api/v1/bootstrap?locale=jp', {}, 400),

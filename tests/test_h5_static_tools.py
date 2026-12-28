@@ -489,12 +489,12 @@ def broken(result: subprocess.CompletedProcess) -> list[str]:
     return re.findall(r'^(I\d+) .*?BROKEN\b', result.stdout, flags=re.MULTILINE)
 
 
-def test_ac7_the_real_tree_keeps_all_eleven_contracts(source_copy):
+def test_ac7_the_real_tree_keeps_all_twelve_contracts(source_copy):
     contracts = PYPROJECT['tool']['importlinter']['contracts']
-    assert [contract['name'].split()[0] for contract in contracts] == [f'I{n}' for n in range(1, 12)]
+    assert [contract['name'].split()[0] for contract in contracts] == [f'I{n}' for n in range(1, 13)]
     assert PYPROJECT['tool']['importlinter']['exclude_type_checking_imports'] is True
     result = lint_imports(source_copy)
-    assert result.returncode == 0 and 'Contracts: 11 kept, 0 broken.' in result.stdout, result.stdout[-3000:]
+    assert result.returncode == 0 and 'Contracts: 12 kept, 0 broken.' in result.stdout, result.stdout[-3000:]
 
 
 def test_r37_an_import_that_breaks_a_contract_fails_and_names_it(source_copy):

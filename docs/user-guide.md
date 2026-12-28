@@ -21,7 +21,7 @@ You choose the request IDs, for example `guide-campaign-1`. Keep them for retrie
 | Frozen and current-KB comparisons | [9](#9-compare-frozen-or-current-knowledge) | Deterministic comparisons without rank, with explicit gaps |
 | Automatically saved recommendations, model order, human curation | [10](#10-save-recommendations-and-optionally-curate-them) | Automatic generated revisions. The browser saves only a confirmed human curation |
 | Coverage discovery and explicit regeneration | [11](#11-coverage-triggered-discovery-and-explicit-regeneration) | Saves first, acknowledges a bounded task and never runs it implicitly |
-| Supplied proposals, queued work, worker recovery and inbox | [12](#12-proposals-task-acknowledgment-worker-and-recovery) | Explicit execution of one task. Local durable completion messages |
+| Supplied proposals, queued work, worker recovery and inbox | [12](#12-proposals-task-acknowledgment-worker-and-recovery) | Explicit execution of one task. Durable completion events in the inbox N1, with an optional email ([2.5](#25-inbox-and-email-notifications)) |
 | Free-form KB questions, saved conversations and approved gap enrichment | [13](#13-ask-knowledge-and-follow-a-gap-to-a-new-answer) | Extractive model selection. Exact human approval of acquisition |
 | Registered keyword configuration, due ticks and day allowance | [14](#14-configure-keywords-and-acknowledge-due-work) | At most ten registrations. Shared admission of unique new posts |
 | Independent frozen investigations | [15](#15-investigate-a-frozen-snapshot-without-a-campaign) | Literal snapshot summaries. No trend baseline |
@@ -112,7 +112,7 @@ cadence_seconds = 3600
 max_items = 10
 ```
 
-This example enables `schedule`, `tasks`, `polling`, `volume`, `maintenance`. Add `engagement` to `components` only together with a [`[monitoring.engagement]` table](monitoring.md#matched-age-native-engagement); without the table, the load stops with `engagement_definition_unconfigured`.
+This example enables `schedule`, `tasks`, `polling`, `volume`, `maintenance`. Add `engagement` to `components` only together with a [`[monitoring.engagement]` table](monitoring.md#matched-age-native-engagement); without the table, the load stops with `engagement_definition_unconfigured`. Add `notifications` to register inbox events and to send emails ([2.5](#25-inbox-and-email-notifications)).
 
 Run `uv run --locked smi-ingest --config pilot.toml migrate` first. Then use one of these commands:
 
@@ -124,7 +124,7 @@ Run `uv run --locked smi-ingest --config pilot.toml migrate` first. Then use one
 
 All three accept `--dsn` and `--schema`. Spell flags and subcommands completely: an abbreviation exits 2 with `{"status": "failed", "code": "invalid_arguments"}`.
 
-Each tick runs the enabled components in the order `schedule`, `tasks`, `polling`, `volume`, `engagement`, `maintenance`. The `tasks` component starts at most `max_tasks` task executions, with at most `max_concurrency` at the same time, and does not wait for them. Nothing new starts after `max_seconds`. A slow source therefore holds one task slot only. The tick result has the counts `attempted`, `busy`, `waiting` and `failed`, `next_due`, and one entry for each component with its state and reason. A component state is one of `healthy`, `waiting`, `busy`, `failing`, `blocked`, `disabled` or `never_run`. A local database or file error in a component call gives `failing` and a capped exponential retry. An owner refusal in a component call gives `blocked` with the owner code until the next process start. An exception from one item call, which is one task execution (`run_one`), one volume detection (`detect`) or one engagement assessment (`assess`), fails only that item: the component counts it as `failed` and stays in its state, and the tick continues with the other items. The reason is the owner code of an `EvidenceError`, otherwise `runtime_item_failed`. A reason is always a registered code, so the tick result and `health` show the same value: an owner code outside the runtime registry is shown as `runtime_item_failed` (an item), `runtime_component_failed` (a component call) or `runtime_wait_unrecognized` (a wait). A volume detection or an engagement assessment that raised is not called again by that process. A maintenance stage error stays a component error.
+Each tick runs the enabled components in the order `schedule`, `tasks`, `polling`, `volume`, `engagement`, `notifications`, `maintenance`. The `tasks` component starts at most `max_tasks` task executions, with at most `max_concurrency` at the same time, and does not wait for them. Nothing new starts after `max_seconds`. A slow source therefore holds one task slot only. The tick result has the counts `attempted`, `busy`, `waiting` and `failed`, `next_due`, and one entry for each component with its state and reason. A component state is one of `healthy`, `waiting`, `busy`, `failing`, `blocked`, `disabled` or `never_run`. A local database or file error in a component call gives `failing` and a capped exponential retry. An owner refusal in a component call gives `blocked` with the owner code until the next process start. An exception from one item call, which is one task execution (`run_one`), one volume detection (`detect`), one engagement assessment (`assess`), or the registration or the clean-up of the inbox events, fails only that item: the component counts it as `failed` and stays in its state, and the tick continues with the other items. The reason is the owner code of an `EvidenceError`, otherwise `runtime_item_failed`. A reason is always a registered code, so the tick result and `health` show the same value: an owner code outside the runtime registry is shown as `runtime_item_failed` (an item), `runtime_component_failed` (a component call) or `runtime_wait_unrecognized` (a wait). A volume detection or an engagement assessment that raised is not called again by that process. A maintenance stage error stays a component error.
 
 The runtime authority is the configured automation, not the browser human. The runtime can tick schedules, list and resume eligible tasks, call `run_due`, call volume detection and call engagement assessment. It cannot configure schedules, activate or deactivate topics, approve scope or change policies. To pause a topic, deactivate it. To pause a schedule, save it with zero keywords. Both stop future admission only. Work that is already admitted keeps its original day, activation and scope. A change to the configuration file takes effect when the process starts again. Each instance records its configuration digest.
 
@@ -184,6 +184,151 @@ WantedBy=default.target
 ```
 
 Set the environment references of the configuration in the service environment. Never put a secret value in these files. A restart of `smi-review` does not stop the runtime.
+
+### 2.5 Inbox and email notifications
+
+The inbox screen N1 at `/inbox` lists each task completion and each monitoring alert, newest first. The email channel can also send a short email for each new event. The email holds the outcome, the time and a link to the inbox event. It holds no post text, account, topic, query, campaign name or count. An accepted email is not proof of receipt. Actual delivery validation belongs to S31.
+
+**Configure.** Add the table `[notifications.email]` and enable `routes.email`. Add `notifications` to `runtime.components`. The [key table](development.md#email-channel-keys) gives the rule of each key. Seven keys are an operator value: they have no default, and you must choose them for your mail server.
+
+| Key | What you choose |
+| --- | --- |
+| `timeout_seconds` | operator value: the longest time of one submission |
+| `max_attempts` | operator value: the largest number of attempts of one delivery |
+| `retry_base_seconds` | operator value: the wait after the first failed attempt; the wait doubles after each attempt |
+| `retry_max_seconds` | operator value: the longest wait between two attempts |
+| `batch_size` | operator value: the largest number of attempts in one runtime turn |
+| `max_reissues` | operator value: how many times a person can send the email of one event again |
+| `retention_days` | operator value: how long the details of old attempts stay |
+
+Run `uv run --locked smi-ingest --config pilot.toml migrate` one time after the installation. To let the named human change the channel, set `[review].notification_operator = true` or start the server with `--notification-operator`. Without the component `notifications` in the runtime configuration, no email leaves.
+
+**Activate.** Open **Inbox** and select **Activate the email channel** (KO: **이메일 채널 활성화**). The screen shows the sender, the recipient, the mode and the link base before you activate. The activation records a frontier. The frontier is the database time of the activation, and an event at or before it gets no email. The event time comes from the clock of its owner and the frontier is database time, so a clock difference can move an event across the frontier. When you change `[notifications.email]` later, the channel stops with `configuration_changed` until you activate the new configuration.
+
+| Channel state | Meaning |
+| --- | --- |
+| `not_configured` | The file has no `[notifications.email]` |
+| `not_activated` | The configuration is present, and no person activated it |
+| `disabled` | A person disabled the channel |
+| `configuration_changed` | The file differs from the activated version. No email leaves |
+| `blocked` | A block reason applies. No email leaves |
+| `active` | The runtime sends due emails |
+
+| Block reason | What to do |
+| --- | --- |
+| `channel_route_disabled` | Set `routes.email.enabled = true` |
+| `channel_operation_unauthorized` | Set `routes.email.operation_authorized = true` for the mode `provider` |
+| `channel_credential_missing` | Set `routes.email.credential_env` and its environment variable |
+| `channel_cost_accounting_uninstalled` | Remove `routes.email.scope_id`. Cost accounting for email is not installed |
+
+**Email decision.** The system decides one time whether an event gets an email. A later activation does not change this decision.
+
+| Email decision | Meaning |
+| --- | --- |
+| `planned` | The event has an email delivery |
+| `before_frontier` | The event is from before the activation |
+| `channel_inactive` | The channel had no active version at the registration |
+| `event_time_unreadable` | The stored event time cannot be read |
+| `not_registered` | The runtime did not register the event yet |
+
+**Delivery states.** One delivery is one planned email. The runtime makes a limited number of attempts for it.
+
+| Delivery state | Meaning |
+| --- | --- |
+| `waiting` | The next attempt starts at or after its time |
+| `sending` | An attempt is open |
+| `accepted` | The mail server accepted the message |
+| `failed` | The attempts ended without an acceptance |
+| `uncertain` | The message content can have left, and the result is not known |
+| `cancelled` | The channel was disabled, or the recipient changed, before a send |
+
+| Delivery reason | Meaning |
+| --- | --- |
+| `connection_failed` | The mail server could not be reached |
+| `tls_failed` | A protected connection was not possible |
+| `authentication_refused` | The mail server refused the login |
+| `protocol_unsupported` | The mail server has no STARTTLS or no usable login method |
+| `server_deferred` | The mail server asked for a later attempt |
+| `sender_refused` | The mail server refused the sender |
+| `recipient_refused` | The mail server refused the recipient |
+| `message_refused` | The mail server refused the message, or the stored message is not valid |
+| `interrupted_before_dispatch` | The process stopped before the content left |
+| `acceptance_unknown` | The content left, and no readable answer came back |
+| `interrupted_after_dispatch` | The process stopped after the content started to leave |
+| `accepted` | The mail server accepted the message |
+| `attempt_limit_reached` | The delivery used `max_attempts` attempts |
+| `recipient_disabled` | A person disabled the channel before the send |
+| `recipient_replaced` | A person activated another recipient before the send |
+
+A refused login is tried one time for each turn for each due delivery up to `max_attempts`, and the operator can disable the channel to stop these attempts.
+
+**Uncertain result.** An `uncertain` delivery stays uncertain. No timer, restart or activation sends it again, because the first message can be in the mailbox. Look in the mailbox first. Then select **Send again** (KO: **다시 보내기**) only when a second message is acceptable.
+
+**Send again.** The control shows for the newest delivery of an event when that delivery is `failed`, `uncertain`, or `cancelled` before a send, the channel is `active` and `max_reissues` permits it. The command plans a new delivery with its own message identity, and the runtime sends it in a later turn. The new message says that an earlier message about this event can exist. Two messages can then arrive.
+
+**Disable.** Select **Disable the email channel** (KO: **이메일 채널 비활성화**). Each waiting delivery becomes `cancelled`. An open attempt ends with its own result. The inbox and the task and alert records do not change.
+
+**Read state.** **Mark as read** and **Mark as unread** change the read state of one event for this workspace. They have no effect on an email, a task or an alert.
+
+The runtime component `notifications` registers new events, sends due emails and deletes old attempt details, in this order. Its tick entry can show a channel state, a block reason or `delivery_busy` (another process holds the send lock). When one event source has a problem, the component counts one failed item for it, and the other sources continue.
+
+| Item reason | Meaning |
+| --- | --- |
+| `owner_unavailable` | The task owner or an alert owner could not be read |
+| `notification_event_conflict` | Two event owners use one event ID |
+| `notification_reference_invalid` | An event has an identity, a time or an outcome that is not valid |
+
+#### Try the channel in the simulated mode
+
+The mode `simulated` opens no connection and needs no credential. The screen says that the delivery was simulated. Add these tables to a configuration file for a local test:
+
+```toml
+version = 1
+
+[review]
+notification_operator = true
+
+[routes.email]
+mode = "simulated"
+enabled = true
+
+[notifications.email]
+sender = "alerts@sender.example.invalid"
+recipient = "reader@example.invalid"
+link_base = "http://127.0.0.1:8765"
+language = "en"
+host = "mail.example.invalid"
+port = 587
+security = "starttls"
+username = "alerts"
+timeout_seconds = 10
+max_attempts = 3
+retry_base_seconds = 60
+retry_max_seconds = 3600
+max_reissues = 1
+batch_size = 10
+retention_days = 30
+
+[runtime]
+automation_id = "local-runtime"
+components = ["notifications"]
+restart_policy = "on-failure"
+max_backoff_seconds = 600
+
+[runtime.tick]
+max_tasks = 1
+max_polls = 1
+max_concurrency = 1
+max_seconds = 60
+```
+
+1. Run the migration, start the review server and open `/inbox`. Result: `not_activated` is the channel state.
+2. Select **Activate the email channel**. Result: `active` is the channel state.
+3. Let a task finish. Then run `uv run --locked smi-runtime tick --config pilot.toml`. Result: `accepted` is the delivery state, with the simulated note.
+4. Let another task finish and do not start the runtime. Select **Mark as read** on its event. Result: `waiting` is the delivery state, because this command also registers the event.
+5. Select **Disable the email channel**. Result: `cancelled` is the delivery state.
+6. Activate the channel again. Open the event and select **Send again**. Result: `recorded` is the status of the command.
+7. Run the tick again. Result: `accepted` is the state of the new delivery.
 
 ## 3. Understand actors, IDs and time
 
@@ -652,9 +797,9 @@ uv run --locked smi-ingest inspect-completion EVENT_ID --actor local-marketer
 uv run --locked smi-ingest reconcile-completions --actor local-marketer
 ```
 
-`CompletionInbox.read_task(task_id, human)` finds an exact event outside the bounds of the recent list. `/inbox` and `/inbox/EVENT_ID` show durable messages without source content. They show the original actual counts separately from the current usability of the publication. Reconciliation repairs missing local completion events. It does not execute acquisition.
+`CompletionInbox.read_task(task_id, human)` finds an exact event outside the bounds of the recent list. The inbox screen N1 at `/inbox` and `/inbox/EVENT_ID` shows the durable events without source content. It shows the original actual counts separately from the current usability of the publication. Reconciliation repairs missing local completion events. It does not execute acquisition.
 
-A source withdrawal can remove current links without a change to the historical outcome. There is no email or Slack delivery transport. [Full task contract](tasks.md).
+A source withdrawal can remove current links without a change to the historical outcome. The optional [email channel](#25-inbox-and-email-notifications) sends source-free emails. There is no Slack transport. [Full task contract](tasks.md).
 
 ## 13. Ask knowledge and follow a gap to a new answer
 
@@ -1342,7 +1487,7 @@ Explicit flags override the corresponding file fields and update the effective n
 
 The shipped fixture model demonstrates three local workflows with published support and synthetic accounting. It returns additive criteria that the operator configures. It keeps the deterministic candidate order and selects the first exact support ID. Treat these as composition checks. They do not show language understanding, recommendation quality or a useful semantic answer.
 
-The independent validators that exist, the source policy and the explicit interpretation selection stay authoritative. Email transmission is still not installed.
+The independent validators that exist, the source policy and the explicit interpretation selection stay authoritative. The [email channel](#25-inbox-and-email-notifications) is installed, and it stays off until a person activates it.
 
 ### 24.1 Explicit local simulated model setup
 
@@ -1535,6 +1680,7 @@ For a focused investigation, run the relevant files. Each file still needs its s
 | --- | --- |
 | Import, exact support, publication and query | `tests/test_evidence_sets.py`, `tests/test_knowledge.py`, `tests/test_publications.py`, `tests/test_knowledge_queries.py` |
 | Current comparisons, generated and model recommendations, and curation | `tests/test_current_comparisons.py`, `tests/test_recommendations.py`, `tests/test_criteria_interpretation.py`, `tests/test_ranked_recommendations.py`, `tests/test_shortlist_curation.py` |
+| Inbox screen and email channel | `tests/test_s29_reads.py`, `tests/test_s29_commands.py`, `tests/test_s29_notifications.py`, `tests/test_s29_delivery.py`, `tests/test_s29_transport.py`, `tests/test_s29_runtime.py`, `tests/test_s29_screen.py`, `tests/test_s29_docs.py` |
 | Coverage and regeneration, worker fencing and recovery, and inbox | `tests/test_campaign_coverage.py`, `tests/test_campaign_regeneration.py`, `tests/test_tasks.py`, `tests/test_task_concurrency.py`, `tests/test_completion_inbox.py` |
 | Assistant gap journey and publication before answer | `tests/test_assistant.py`, `tests/test_assistant_enrichment.py` |
 | Schedule and day accounting, avoidance and gated live work | `tests/test_schedules.py`, `tests/test_schedule_allowance.py`, `tests/test_discovery_history.py`, `tests/test_live_discovery.py`, `tests/test_live_schedules.py`, `tests/test_supplementation.py` |

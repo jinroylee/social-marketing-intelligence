@@ -192,10 +192,10 @@ def test_e127_the_drift_test_sees_a_new_guard_literal_in_a_copy_of_a_store(tmp_p
 # S26-G18: the digests of these sets at the ticket base 7987374 (sorted JSON, SHA-256; catalog keys of the EN and KO blocks).
 BASE_DIGESTS = {
     'COST_CODES': ('3fa694fb330774a4530cfb755e304601b9bec2a407dacc9e8cd5ce6642e6e301', 62),
-    'STORED_REASONS': ('6efb90b9b41f283f1bf6031707833c908dc423cdd5fa9f496cc9260fbaae8eb7', 211),
+    'STORED_REASONS': ('4b8a0239820be54100fa1e101a6c95c7882503034daa34658627efff6b65f70a', 226),
     'CONTROVERSY_REASONS': ('35da30b6e1e5dab7d4ce54c4c1b620d13e640e66b992a2abfbfcc4a066ceb7be', 87),
-    'discovery.runtimeReason.': ('68e58cace91a2da15b09bd317093eab836ac796910efbfba9aa5b9ac448679c7', 422),
-    'monitoring.storedReason.': ('0198099c4508282abec785e425dd3a655d17878102589b58c1af560ddd00b418', 472),
+    'discovery.runtimeReason.': ('c45e200e3687870e2bcb7aac43c9704d0ba47cfbbf3721d52b1c655e62aa94b7', 452),
+    'monitoring.storedReason.': ('f5547433ca9abaf1e446adf9232c9e0ceb1306f1fa874507c04e9723e97a9257', 502),
 }
 
 

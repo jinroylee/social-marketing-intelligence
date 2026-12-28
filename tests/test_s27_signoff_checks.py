@@ -123,9 +123,9 @@ def test_t9_no_module_of_the_plan_owner_writes_a_cost_code_as_a_literal(monkeypa
 
 
 # The digests and counts of `tests/test_s26_client_display.py` without S27: the S23 values, because the merged tree (I1) holds S23.
-BASE = {'stored': ('3e47ca3b0e635b61cd5ed5a3e3423f38a13bae26b176364731722d5da695c294', 210),
-        'discovery.runtimeReason.': ('084e3c1deda8f655eeac3ad07f881d6716aaabdcc058ff62175e21d106772221', 420),
-        'monitoring.storedReason.': ('6597d288fca7e251e8f214c5ec88d84440272144ff5ee9b7f065a0e05808319a', 470)}
+BASE = {'stored': ('2505cb31e4e064dbfe170b40af96bda3abb9c4d217a57b58a2999bdc38a3fe18', 225),
+        'discovery.runtimeReason.': ('b1e9733850fa2a05ea8b793e6e728d0d73262feed510898c21bd5d8a2a88e376', 450),
+        'monitoring.storedReason.': ('aea53ce5788f8425761c7828458ac4f1272ca9a711a64b339be19f5046b24f45', 500)}
 
 
 def test_t15_without_the_new_code_the_three_sets_equal_the_base():

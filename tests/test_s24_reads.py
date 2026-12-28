@@ -192,7 +192,7 @@ def test_an_omitted_version_is_v1_and_a_definition_must_be_the_dataclass(env):
 
 
 def test_e57_the_runtime_components_are_the_base_components():
-    assert runtime_codes.COMPONENTS == ('schedule', 'tasks', 'polling', 'volume', 'engagement', 'maintenance')
+    assert runtime_codes.COMPONENTS == ('schedule', 'tasks', 'polling', 'volume', 'engagement', 'notifications', 'maintenance')
 
 
 def test_e58_reads_make_no_call_and_no_operation(env):

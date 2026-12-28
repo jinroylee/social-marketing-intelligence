@@ -28,6 +28,7 @@ from smi_costs import UsageAccounting
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.stored_json import DAMAGED, as_text, bounded, marked_cursor
+from smi_monitoring.alert_events import alert_item, alert_refs, alert_source, sample
 from smi_monitoring.alerts import codes as volume_codes
 from smi_monitoring.contracts import require
 from smi_monitoring.recent import RecentMonitoring
@@ -170,6 +171,22 @@ def _null_point(reason: str, *, assessment_id: str | None = None, comparison: di
     return {'value': None, 'unit': 'percent', 'bound': None, 'numerator': None, 'denominator': None, 'support_ids': [],
             'measurement_age_seconds': None, 'reason': reason, 'assessment_id': assessment_id,
             'comparison': comparison or {'state': 'not_assessed', 'outcome': None, 'assessment_id': None, 'baseline_window_id': None}}
+
+
+def _event_facts(assessment: dict) -> dict[str, Any] | None:
+    """The values that `message` states, as keys (S29); None when it states no value."""
+    comparison = assessment['comparison']
+    if assessment['support_purged'] or not assessment['usable'] or comparison['state'] != codes.ASSESSED:
+        return None
+    baseline, detection = assessment['coding'][codes.BASELINE], assessment['coding'][codes.DETECTION]
+    synthetic = assessment['method']['version'] == codes.V1 or assessment['windows'][codes.DETECTION]['acquisition'].get('synthetic') is True
+    return {'sample': sample(synthetic), 'direction': comparison['direction'],
+            'baseline_share': baseline['negative_share'], 'detection_share': detection['negative_share'],
+            'baseline_negative': baseline[codes.NEGATIVE], 'baseline_valid': baseline['resolved'],
+            'detection_negative': detection[codes.NEGATIVE], 'detection_valid': detection['resolved']}
+
+
+_EVENTS = alert_source('monitoring_semantic_shift_alerts', 'monitoring_semantic_shift_assessments')
 
 
 class SemanticShift:
@@ -670,6 +687,14 @@ class SemanticShift:
                                'message': message(assessment), 'direction': assessment['comparison']['direction'] if assessment['usable'] else None,
                                'current_support': assessment['current_support']})
             return result
+
+    def event_refs(self, actor, *, before=None, limit):
+        """Return `{refs, next_before}`: one page of source-free alert references, newest first; no table gives no reference (S29)."""
+        return alert_refs(self, _EVENTS, actor, before=before, limit=limit)
+
+    def event_item(self, event_id, actor):
+        """Return the inbox item of one notification ID with the facts of its message, or None for an unknown ID (S29)."""
+        return alert_item(self, _EVENTS, actor, event_id, kind='semantic_shift', href='/monitoring/semantic-shift-alerts/', read=self._read, facts=_event_facts)
 
 
 def _validated(response: dict, observations: list[dict]) -> dict[str, Any]:

@@ -65,6 +65,7 @@ def effective_config(args):
                 ('port', 'review', 'port'), ('schedule_operator', 'review', 'schedule_operator'),
                 ('monitoring_operator', 'review', 'monitoring_operator'),
                 ('spending_operator', 'review', 'spending_operator'),
+                ('notification_operator', 'review', 'notification_operator'),
                 ('offline_manifest', 'offline', 'manifest'), ('offline_route_version', 'offline', 'version')]
     for attr, section, key in mappings:
         if hasattr(args, attr) and (not args.config or explicit(attr)):

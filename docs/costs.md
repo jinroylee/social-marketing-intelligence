@@ -315,6 +315,8 @@ Its trusted full-input policy guard runs after the contention for shared account
 
 The semantic shift caller (S24) uses the same route, admission and settlement. Its operation request is `semantic-shift:` followed by the assessment ID. Its cost actor is the human monitoring operator who started the assessment; no automation starts it, and the runtime has no shift component. The operation records the selected method version (`coded-negative-share-shift-live-page-v1` in the product; `coded-negative-share-shift-v1` when the argument is omitted). One assessment makes at most one model call for a pair, a method and a model configuration, and no status gives a second call. A cost refusal gives `blocked` with the code of the cost owner and no liability.
 
+The email channel (S29) starts no cost operation. The system records no charge of a mail server. A `scope_id` on `routes.email` blocks the channel with `channel_cost_accounting_uninstalled`, so no email leaves without the accounting that the file asks for.
+
 The minimum route output bound for a pair of 40 captures is `max_output_tokens` 4,000 and `max_response_bytes` 200,000. The token value is an estimate of 100 tokens for each judgment with a short quote, not a measurement. Each valid answer in compact JSON fits in 200,000 bytes. An oversize answer is not a valid result: an answer larger than `max_response_bytes` ends `meter_failure`, and the liability stays and the cost owner stops metered dispatch of the scope. An answer cut by `max_output_tokens` ends `incomplete`, and the usage settles. [Semantic shift](monitoring.md#provisional-semantic-shift-with-a-baseline) owns the support of the assessment and the alert.
 
 ## Official X recent-search commitments
