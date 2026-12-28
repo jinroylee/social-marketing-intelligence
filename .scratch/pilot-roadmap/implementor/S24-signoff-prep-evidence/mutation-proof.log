@@ -1,0 +1,29 @@
+== before the mutation (HEAD product code)
+✔ S24 AC14, T13: no state of the default profile holds a semantic shift key (23577.7835ms)
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+== mutation M1: closeOpen keeps a semantic shift key of a controversy alert
+--- a/src/smi_review/static/client/investigation-form.mjs
++++ b/src/smi_review/static/client/investigation-form.mjs
+-  return {state: {...left, open: null}};
++  return {state: {...left, open: null, last: state.open.replace('alert:controversy:', 'alert:semantic_shift:')}};
+== new test on the mutation
+    actual: [ 'alert:semantic_shift:00000000-0000-4000-c000-000000000002' ],
+  +   'alert:semantic_shift:00000000-0000-4000-c000-000000000002'
+ℹ fail 1
+✖ failing tests:
+ℹ pass 0
+✖ S24 AC14, T13: no state of the default profile holds a semantic shift key (24709.0615ms)
+ℹ tests 1
+== reverted
+ M tests/client/investigation-form-shift.test.mjs
+✔ S24 AC14, E95: the profile semantic_shift is exhausted to depth 8 within 3,000,000 transitions with no broken rule (18824.848333ms)
+✔ S24 AC14, E95: the mutation S-M6 (the method removed from the key grammar) breaks the profile semantic_shift (10.06725ms)
+✔ S24 AC14, T13: no state of the default profile holds a semantic shift key (21472.525625ms)
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
+== the same mutation against the base checker and the head checker
+base checker, default profile: {"R12: the state holds a value that is not an ID, a code, a flag or a number":1}
+head checker, default profile: {}

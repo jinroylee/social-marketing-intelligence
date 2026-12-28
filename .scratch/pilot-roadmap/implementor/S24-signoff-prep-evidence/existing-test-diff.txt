@@ -1,0 +1,2383 @@
+diff --git a/tests/client/investigation-form-check.mjs b/tests/client/investigation-form-check.mjs
+index 6d5d6180..b99c3fe5 100644
+--- a/tests/client/investigation-form-check.mjs
++++ b/tests/client/investigation-form-check.mjs
+@@ -30,0 +31,3 @@
++ * S24 (AC14): the profile `semantic_shift` (`targets: PROFILES.semantic_shift`) runs the same world with the semantic shift alert `a3`
++ * in place of `a2`. `SHIFT_MUTATIONS` holds S-M6, which removes the method from the key grammar; it fails that profile.
++ *
+@@ -45,4 +48,6 @@ export const A1 = `alert:volume:${uuid('c000', 1)}`, A2 = `alert:controversy:${u
+-const TARGETS = [W1, W2, A1, A2];
+-const LABEL = {[W1]: 'w1', [W2]: 'w2', [A1]: 'a1', [A2]: 'a2'};
+-const SIBLING = {[W1]: W2, [W2]: W1, [A1]: A2, [A2]: A1};
+-const KIND = {[W1]: 'window', [W2]: 'window', [A1]: 'alert', [A2]: 'alert'};
++/** S24 AC14: the semantic shift alert that takes the place of `a2` in the profile `semantic_shift`. */
++export const A3 = `alert:semantic_shift:${uuid('c000', 3)}`;
++/** The four targets of each profile, in the order windows then alerts. Each profile has the same world and the same values. */
++export const PROFILES = Object.freeze({default: Object.freeze([W1, W2, A1, A2]), semantic_shift: Object.freeze([W1, W2, A1, A3])});
++const LABEL = {[W1]: 'w1', [W2]: 'w2', [A1]: 'a1', [A2]: 'a2', [A3]: 'a3'};
++const KIND = {[W1]: 'window', [W2]: 'window', [A1]: 'alert', [A2]: 'alert', [A3]: 'alert'};
+@@ -236 +241 @@ const BLANK_STATE = {selected: [], synthetic: false, in_flight: null, uncertain:
+-const ID_TEXT = /^(?:(?:window:|alert:(?:volume|controversy):)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z][a-z0-9_]{0,79})$/;
++const ID_TEXT = /^(?:(?:window:|alert:(?:volume|controversy|semantic_shift):)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z][a-z0-9_]{0,79})$/;
+@@ -334,0 +340,5 @@ export const MUTATIONS = Object.freeze([
++/** S24 AC14: one mutation of the target key grammar; it fails the profile `semantic_shift`. */
++export const SHIFT_MUTATIONS = Object.freeze([
++  Object.freeze({name: 'S-M6', kind: 'method', from: '^alert:(volume|controversy|semantic_shift):', to: '^alert:(volume|controversy):'}),
++]);
++
+@@ -337 +347 @@ export const MUTATIONS = Object.freeze([
+-export function checkInvestigation(module, {depth = 8, limit = 3_000_000, firstOnly = false} = {}) {
++export function checkInvestigation(module, {depth = 8, limit = 3_000_000, firstOnly = false, targets = PROFILES.default} = {}) {
+@@ -338,0 +349,2 @@ export function checkInvestigation(module, {depth = 8, limit = 3_000_000, firstO
++  const TARGETS = targets, [w1, w2, a1, a2] = targets;
++  const SIBLING = {[w1]: w2, [w2]: w1, [a1]: a2, [a2]: a1};
+@@ -684 +696 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
+-  const at = process.argv.indexOf('--depth');
++  const at = process.argv.indexOf('--depth'), named = process.argv.indexOf('--profile');
+@@ -687 +699,2 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
+-  const {violations, paths, seen, table, ...values} = checkInvestigation(module, {depth, limit: depth > 8 ? 50_000_000 : 3_000_000});
++  const targets = PROFILES[named > 0 ? process.argv[named + 1] : 'default'];
++  const {violations, paths, seen, table, ...values} = checkInvestigation(module, {depth, limit: depth > 8 ? 50_000_000 : 3_000_000, targets});
+diff --git a/tests/client/investigation-form.test.mjs b/tests/client/investigation-form.test.mjs
+index 0217f370..71aae187 100644
+--- a/tests/client/investigation-form.test.mjs
++++ b/tests/client/investigation-form.test.mjs
+@@ -356,0 +357,14 @@ test('unknown events, foreign targets and inherited keys give the same state obj
++test('S24 AC14: the target key grammar accepts alert:semantic_shift with a canonical UUID and nothing near it', () => {
++  const id = uuid('c000', 3);
++  assert.equal(alertTarget('semantic_shift', id), `alert:semantic_shift:${id}`);
++  assert.equal(targetKind(alertTarget('semantic_shift', id)), 'alert');
++  for (const near of [`alert:semantic_shift:${id.toUpperCase()}`, `alert:semantic-shift:${id}`, `alert:semantic_shiftx:${id}`, `alert:shift:${id}`,
++    `alert:semantic_shift:${id} `, `alert:semantic_shift:${id.replaceAll('-', '')}`, 'alert:semantic_shift:x']) assert.equal(targetKind(near), null, near);
++  const s = screen();
++  const target = alertTarget('semantic_shift', id);
++  const {state, effects} = reduceInvestigation(s.state, {type: 'open', target});
++  assert.equal(state.open, target);
++  assert.deepEqual(effects, []);
++  assert.deepEqual(offers(state, target), Object.fromEntries(CONTROLS.map(name => [name, false])));
++});
++
+diff --git a/tests/client/monitoring-form-check.mjs b/tests/client/monitoring-form-check.mjs
+index d0a115d4..f162966b 100644
+--- a/tests/client/monitoring-form-check.mjs
++++ b/tests/client/monitoring-form-check.mjs
+@@ -26,0 +27,4 @@
++ * S24: `assessSemanticShift` is one more command of topic `a`, with its own selected detection window and no baseline. Only topic `a`
++ * has the action `assess_semantic_shift`, so the control table of topic `b` shows that the reducer offers the control only with its
++ * action. The oracle takes each rule from the AC14 text of S20, as for the other assessment kinds.
++ *
+@@ -40 +44 @@ const REQUESTING = {save: 'save', confirmActivation: 'activate', pause: 'pause',
+-  assessControversy: 'assessControversy'};
++  assessControversy: 'assessControversy', assessSemanticShift: 'assessSemanticShift'};
+@@ -43 +47 @@ const ALL_CONTROLS = ['edit', 'save', 'loadCurrent', 'keepMine', 'reload', 'open
+-  'pause', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy', 'resend', 'checkSaved', 'discardUncertain'];
++  'pause', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy', 'assessSemanticShift', 'resend', 'checkSaved', 'discardUncertain'];
+@@ -60 +64 @@ export const DEEP = Object.freeze({openTopic: 1, leaveTopic: 1, timerRead: 1, ed
+-  collect: 0, assessVolume: 0, assessEngagement: 0, assessControversy: 0, refused: 1, readFailed: 1, lostRequest: 1, lostResponse: 1, writerRevision: 1, writerActivation: 1,
++  collect: 0, assessVolume: 0, assessEngagement: 0, assessControversy: 0, assessSemanticShift: 0, refused: 1, readFailed: 1, lostRequest: 1, lostResponse: 1, writerRevision: 1, writerActivation: 1,
+@@ -73 +77 @@ function ownerRead(server, topic) {
+-    ...(topic === 'a' ? ['assess_engagement'] : []), 'assess_controversy'];
++    ...(topic === 'a' ? ['assess_engagement'] : []), 'assess_controversy', ...(topic === 'a' ? ['assess_semantic_shift'] : [])];
+@@ -137 +141,2 @@ function table(o, topic) {
+-  return [...list, 'collect', 'assessVolume', ...(can('assess_engagement') ? ['assessEngagement'] : []), 'assessControversy'];
++  return [...list, 'collect', 'assessVolume', ...(can('assess_engagement') ? ['assessEngagement'] : []), 'assessControversy',
++    ...(can('assess_semantic_shift') ? ['assessSemanticShift'] : [])];
+@@ -283,0 +289,4 @@ const ORACLE = {
++  // S24 AC14: the shift form sends the pair; its empty baseline is null.
++  assessSemanticShift(o, {topic, requestId: id}) {
++    if (topic === 'a') o.start(topic, 'assessSemanticShift', id, {request_id: id, payload: {detection_window_id: 'd', baseline_window_id: null}});
++  },
+@@ -451 +460 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
+-        if (name === 'edit' || !offer[name] || open === 'b' && ['openActivation', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy'].includes(name)) continue;
++        if (name === 'edit' || !offer[name] || open === 'b' && ['openActivation', 'collect', 'assessVolume', 'assessEngagement', 'assessControversy', 'assessSemanticShift'].includes(name)) continue;
+@@ -505 +514 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
+-    for (const [field, value] of [['detection_window_id', 'd'], ['engagement_detection_window_id', 'd'], ['window_id', 'w']]) w.st = freeze(reduceMonitoring(w.st, {type: 'edit', topic: 'a', field, value}).state);
++    for (const [field, value] of [['detection_window_id', 'd'], ['engagement_detection_window_id', 'd'], ['window_id', 'w'], ['shift_detection_window_id', 'd']]) w.st = freeze(reduceMonitoring(w.st, {type: 'edit', topic: 'a', field, value}).state);
+diff --git a/tests/client/monitoring-form.test.mjs b/tests/client/monitoring-form.test.mjs
+index eb2688bb..e2fac281 100644
+--- a/tests/client/monitoring-form.test.mjs
++++ b/tests/client/monitoring-form.test.mjs
+@@ -51 +51,10 @@ const MUTATIONS = [
+-  ['E-M5', "for (const kind of ['collect', 'assessVolume', 'assessEngagement', 'assessControversy'])", "for (const kind of ['collect', 'assessVolume', 'assessControversy'])"]];
++  ['E-M5', "'assessSemanticShift', 'assessVolume', 'assessEngagement', 'assessControversy']) {", "'assessSemanticShift', 'assessVolume', 'assessControversy']) {"],
++  // S24 AC14: one mutation for each new reducer site of `assessSemanticShift`.
++  ['S-M1', "'collect', 'assessSemanticShift', 'assessVolume', 'assessEngagement', 'assessControversy']);\n/** AC14",
++    "'collect', 'assessVolume', 'assessEngagement', 'assessControversy']);\n/** AC14"],
++  ['S-M2', "assessSemanticShift: 'assess_semantic_shift'", "assessSemanticShift: 'assess_controversy'"],
++  ['S-M3', "['pause', 'collect', 'assessSemanticShift', 'assessVolume', 'assessEngagement', 'assessControversy'].filter(allowed);",
++    "['pause', 'collect', 'assessSemanticShift', 'assessVolume', 'assessEngagement', 'assessControversy'].filter(name => name === 'assessSemanticShift' || allowed(name));"],
++  ['S-M4', "  assessSemanticShift: pair('shift_detection_window_id', 'shift_baseline_window_id'),",
++    "  assessSemanticShift: inputs => (inputs.shift_detection_window_id === '' ? null : {detection_window_id: inputs.shift_detection_window_id}),"],
++  ['S-M5', "for (const kind of ['collect', 'assessSemanticShift',", "for (const kind of ['collect',"]];
+@@ -55 +64,2 @@ test('AC15: each mutation of a rule or of an end event fails the checker', async
+-    'R1 loadCurrent', 'R1 keepMine', 'R1 checkSaved', 'R1 openExisting', 'R14', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'E-M1', 'E-M2', 'E-M3', 'E-M4', 'E-M5']);
++    'R1 loadCurrent', 'R1 keepMine', 'R1 checkSaved', 'R1 openExisting', 'R14', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'E-M1', 'E-M2', 'E-M3', 'E-M4', 'E-M5',
++    'S-M1', 'S-M2', 'S-M3', 'S-M4', 'S-M5']);
+diff --git a/tests/client/monitoring-values.mjs b/tests/client/monitoring-values.mjs
+index e6e4a2e7..f61951fe 100644
+--- a/tests/client/monitoring-values.mjs
++++ b/tests/client/monitoring-values.mjs
+@@ -65,0 +66,5 @@ export const RECORDED = {
++    },
++    "semantic_shift": {
++     "version": "coded-negative-share-shift-live-page-v1",
++     "definition": null,
++     "model_ready": false
+@@ -149,0 +155,5 @@ export const RECORDED = {
++    },
++    "semantic_shift": {
++     "version": "coded-negative-share-shift-live-page-v1",
++     "definition": null,
++     "model_ready": false
+@@ -330,0 +341,5 @@ export const RECORDED = {
++    },
++    "semantic_shift": {
++     "version": "coded-negative-share-shift-live-page-v1",
++     "definition": null,
++     "model_ready": false
+@@ -716,0 +732,5 @@ export const RECORDED = {
++    },
++    "semantic_shift": {
++     "version": "coded-negative-share-shift-live-page-v1",
++     "definition": null,
++     "model_ready": false
+@@ -800,0 +821,5 @@ export const RECORDED = {
++    },
++    "semantic_shift": {
++     "version": "coded-negative-share-shift-live-page-v1",
++     "definition": null,
++     "model_ready": false
+@@ -4682,0 +4708,5 @@ export const RECORDED = {
++    },
++    "semantic_shift": {
++     "version": "coded-negative-share-shift-live-page-v1",
++     "definition": null,
++     "model_ready": false
+@@ -5074 +5104 @@ export const RECORDED = {
+- "notFound": {
++ "topicsShift": {
+@@ -5076,5 +5106,103 @@ export const RECORDED = {
+-  "kind": "error",
+-  "correlation_id": "3d9a74cd-1885-42e0-9c4b-64c52075e5b9",
+-  "data": {},
+-  "allowed_actions": [],
+-  "checked_at": "2026-12-23T19:55:56.888779+00:00",
++  "kind": "read",
++  "correlation_id": "dfb5cde8-fe19-49fd-a1bb-123ea174a846",
++  "data": {
++   "topics": [
++    {
++     "topic_key": "cushion",
++     "version": 1,
++     "query": "cushion",
++     "polling_state": "paused",
++     "last_collection": {
++      "window_id": "208509ac-246d-44c1-81cc-d79450d54ee6",
++      "window_end": "2026-10-28T09:00:00+00:00",
++      "imported_at": "2026-10-28T13:01:00+00:00",
++      "metrics_retrieved_at": null,
++      "collection_saturated": null,
++      "sample_kind": "synthetic_sample"
++     }
++    },
++    {
++     "topic_key": "serum",
++     "version": 1,
++     "query": "serum",
++     "polling_state": "not_activated",
++     "last_collection": null
++    }
++   ],
++   "topic_count": 2,
++   "topics_truncated": false,
++   "defaults": {
++    "query": "cushion",
++    "cadence_minutes": 60,
++    "window_minutes": 120,
++    "max_records": 50,
++    "retention_hours": 24,
++    "source_policy_id": "offline-x"
++   },
++   "policies": [
++    {
++     "context_id": "offline-x",
++     "version": 1,
++     "can_process": true,
++     "can_display": true,
++     "can_retain": true,
++     "revoked": false,
++     "expires_at": null
++    }
++   ],
++   "policy_count": 1,
++   "policies_truncated": false,
++   "methods": {
++    "volume": {
++     "version": "distinct-post-volume-live-page-v1",
++     "threshold": {
++      "minimum_baseline_posts": 1,
++      "minimum_increase_posts": 3,
++      "minimum_ratio": 3
++     }
++    },
++    "controversy": {
++     "version": "bounded-quality-controversy-live-page-v1",
++     "threshold": {
++      "minimum_concern_posts": 2,
++      "minimum_counterposition_posts": 2
++     },
++     "model_ready": true
++    },
++    "engagement": {
++     "version": "matched-age-engagement-live-page-v1",
++     "definition": {
++      "platform": "x",
++      "metric": "like_count",
++      "unit": "likes",
++      "statistic": "median",
++      "reference_age_seconds": 9000,
++      "age_tolerance_seconds": 5400,
++      "indexing_delay_seconds": 3600,
++      "minimum_sample_posts": 3,
++      "minimum_increase": 5,
++      "minimum_ratio": 2,
++      "missing_value_policy": "exclude"
++     },
++     "state": "ready",
++     "reason": null
++    },
++    "semantic_shift": {
++     "version": "coded-negative-share-shift-live-page-v1",
++     "definition": {
++      "minimum_resolved_posts": 2,
++      "maximum_unresolved_percent": 50,
++      "minimum_change_points": 20,
++      "maximum_language_difference_points": 100
++     },
++     "model_ready": true
++    }
++   },
++   "monitoring_operator": true,
++   "offline_route": true,
++   "campaign_required": false
++  },
++  "allowed_actions": [
++   "configure_topic"
++  ],
++  "checked_at": "2026-12-27T09:49:09.137199+00:00",
+@@ -5083,8 +5211 @@ export const RECORDED = {
+-  "content_state": "source_free",
+-  "error": {
+-   "code": "not_found",
+-   "phase": "request",
+-   "retry_kind": "same-read",
+-   "next_action": "retry-read",
+-   "reason": "monitoring_topic_not_found"
+-  }
++  "content_state": "source_free"
+@@ -5092 +5213 @@ export const RECORDED = {
+- "volumeLost": {
++ "topicShift": {
+@@ -5095 +5216 @@ export const RECORDED = {
+-  "correlation_id": "8296f216-6c27-4109-a766-a092d5b306e5",
++  "correlation_id": "8fd85e81-4ca9-48cb-892b-c29320ba6016",
+@@ -5097,18 +5218,11 @@ export const RECORDED = {
+-   "assessment_id": "1cb7870e-61fb-4da1-823e-0c4db80411d3",
+-   "method": "volume",
+-   "alert_id": "7f6b417c-d3a2-47ce-88ed-4c153ac81628",
+-   "notification_id": "7d50829d-14a6-4c7d-80f3-33a8534d6ace",
+-   "outcome": "significant_change",
+-   "current_support": "unavailable",
+-   "limitations": [
+-    "collection_saturated",
+-    "source_support_unavailable"
+-   ],
+-   "method_document": {
+-    "name": "distinct_native_post_volume",
+-    "version": "distinct-post-volume-live-page-v1",
+-    "significance": "configured_threshold_signal",
+-    "configuration": {
+-     "minimum_baseline_posts": 1,
+-     "minimum_increase_posts": 3,
+-     "minimum_ratio": 3
++   "topic_key": "cushion",
++   "version": 1,
++   "current": {
++    "version": 1,
++    "settings": {
++     "query": "cushion",
++     "cadence_minutes": 60,
++     "window_minutes": 120,
++     "max_records": 10,
++     "retention_hours": 24,
++     "source_policy_id": "offline-x"
+@@ -5116,2 +5230,3 @@ export const RECORDED = {
+-    "metric": "metric_distinct_posts",
+-    "uncertainty": "uncertainty_volume_live_page"
++    "request_id": "topic-1",
++    "recorded_by": "monitoring-operator",
++    "recorded_at": "2026-10-28T12:00:00+00:00"
+@@ -5119,6 +5234,4 @@ export const RECORDED = {
+-   "windows": {
+-    "baseline": {
+-     "window_id": "20fa8963-4bfc-4892-8a4d-37c55084ae21",
+-     "topic_key": "cushion",
+-     "topic_version": 1,
+-     "configuration": {
++   "revisions": [
++    {
++     "version": 1,
++     "settings": {
+@@ -5132,53 +5245,30 @@ export const RECORDED = {
+-     "window_start": "2026-10-28T06:00:00+00:00",
+-     "window_end": "2026-10-28T08:00:00+00:00",
+-     "coverage": {
+-      "collection_status": "partial",
+-      "market_coverage": "unknown",
+-      "scanned_records": 2,
+-      "unassessable_records": 0,
+-      "duplicate_records": 0,
+-      "withdrawn_records": 0,
+-      "record_limit_reached": false,
+-      "selected_records": 2,
+-      "query": "cushion",
+-      "field_coverage": "partial",
+-      "publication_from": "2026-10-28T06:00:00+00:00",
+-      "publication_before": "2026-10-28T08:00:00+00:00",
+-      "baseline": null,
+-      "limits": "limits_live_page"
+-     },
+-     "acquisition": {
+-      "route": "x-recent-search",
+-      "version": "x-recent-search-v1",
+-      "synthetic": false,
+-      "declared_coverage": "partial",
+-      "response_id": "c85bd403-2db4-43da-bde8-1380f5f156ba",
+-      "response_sha256": "229c34f206df47f5b3b81b55e8d8e9c05223190ea67ca552ce1bd9672a4ab9e5",
+-      "requests": 1,
+-      "bytes_read": 345,
+-      "request_bytes": 222,
+-      "response_status": 200,
+-      "cooldown_seconds": 0,
+-      "elapsed_seconds": 0.25,
+-      "returned_records": 2,
+-      "pagination_remaining": false,
+-      "retrieved_at": "2026-10-28T10:01:00+00:00",
+-      "policy_context_id": "offline-x",
+-      "policy_version": 1,
+-      "max_records": 10,
+-      "sampling": {
+-       "method": "literal-query-recent-page-v1",
+-       "record_schema": "x-api-v2-recent-v1",
+-       "file_record_limit": 10,
+-       "file_byte_limit": 65536,
+-       "max_seconds": 20
+-      },
+-      "bounds": {
+-       "max_requests": 1,
+-       "max_records": 10,
+-       "max_response_bytes": 65536,
+-       "max_request_bytes": 2048,
+-       "minimum_interval_seconds": 2,
+-       "max_elapsed_seconds": 20,
+-       "socket_timeout_seconds": 15
+-      }
++     "request_id": "topic-1",
++     "recorded_by": "monitoring-operator",
++     "recorded_at": "2026-10-28T12:00:00+00:00"
++    }
++   ],
++   "revision_count": 1,
++   "revisions_truncated": false,
++   "policy": {
++    "context_id": "offline-x",
++    "version": 1,
++    "can_process": true,
++    "can_display": true,
++    "can_retain": true,
++    "revoked": false,
++    "expires_at": null
++   },
++   "methods": {
++    "volume": {
++     "version": "distinct-post-volume-live-page-v1",
++     "threshold": {
++      "minimum_baseline_posts": 1,
++      "minimum_increase_posts": 3,
++      "minimum_ratio": 3
++     }
++    },
++    "controversy": {
++     "version": "bounded-quality-controversy-live-page-v1",
++     "threshold": {
++      "minimum_concern_posts": 2,
++      "minimum_counterposition_posts": 2
+@@ -5186,6 +5276,1146 @@ export const RECORDED = {
+-     "sample_kind": "live_page_sample",
+-     "collected_by": "monitoring-operator",
+-     "imported_at": "2026-10-28T10:01:00+00:00",
+-     "collection_saturated": false,
+-     "metrics_retrieved_at": "2026-10-28T10:01:00+00:00",
+-     "retrieval_bound_seconds": 0.25,
++     "model_ready": true
++    },
++    "engagement": {
++     "version": "matched-age-engagement-live-page-v1",
++     "definition": {
++      "platform": "x",
++      "metric": "like_count",
++      "unit": "likes",
++      "statistic": "median",
++      "reference_age_seconds": 9000,
++      "age_tolerance_seconds": 5400,
++      "indexing_delay_seconds": 3600,
++      "minimum_sample_posts": 3,
++      "minimum_increase": 5,
++      "minimum_ratio": 2,
++      "missing_value_policy": "exclude"
++     },
++     "state": "ready",
++     "reason": null
++    },
++    "semantic_shift": {
++     "version": "coded-negative-share-shift-live-page-v1",
++     "definition": {
++      "minimum_resolved_posts": 2,
++      "maximum_unresolved_percent": 50,
++      "minimum_change_points": 20,
++      "maximum_language_difference_points": 100
++     },
++     "model_ready": true
++    }
++   },
++   "polling_state": "paused",
++   "stalled_reason": null,
++   "activations": [
++    {
++     "activation_id": "1643ed6c-2796-4bb1-80c4-cd01e8554f44",
++     "topic_version": 1,
++     "request_id": "m1:activation:ced14498-e709-4083-9571-55c53c39c147",
++     "next_window_end": "2026-10-28T13:00:00+00:00",
++     "activated_by": "monitoring-operator",
++     "activated_at": "2026-10-28T10:01:00+00:00",
++     "enabled": false,
++     "checked_at": "2026-12-27T09:49:08.399343+00:00"
++    }
++   ],
++   "activation_count": 1,
++   "activations_truncated": false,
++   "attempts": [
++    {
++     "occurrence_id": "5cbc6398-d04b-4f80-b025-98c402dd141c",
++     "activation_id": "1643ed6c-2796-4bb1-80c4-cd01e8554f44",
++     "operation_id": "b04c8536-eecf-4c0b-80b3-47e5d09b8fb4",
++     "window_id": null,
++     "window_end": "2026-10-28T13:00:00+00:00",
++     "topic_version": 1,
++     "state": "uncertain",
++     "reason": "live_x_pending_or_http_uncertain",
++     "recorded_at": "2026-10-28T13:01:00+00:00",
++     "requests": 1,
++     "bytes_read": 2,
++     "response_status": 500,
++     "cooldown_seconds": 0
++    },
++    {
++     "occurrence_id": "f1086342-0e34-4e03-b302-2ca3a9dbaa7f",
++     "activation_id": "1643ed6c-2796-4bb1-80c4-cd01e8554f44",
++     "operation_id": "49d0b703-732c-4112-b1ce-b042f0a82165",
++     "window_id": "d15f61d8-fc99-4a6e-9367-54058486aef9",
++     "window_end": "2026-10-28T12:00:00+00:00",
++     "topic_version": 1,
++     "state": "collected",
++     "reason": null,
++     "recorded_at": "2026-10-28T12:01:00+00:00",
++     "requests": 1,
++     "bytes_read": 510,
++     "response_status": 200,
++     "cooldown_seconds": 0
++    },
++    {
++     "occurrence_id": "c58146f1-7989-4451-8f8f-e4e90466e5d3",
++     "activation_id": "1643ed6c-2796-4bb1-80c4-cd01e8554f44",
++     "operation_id": "ca4bc3fe-04e0-497a-8144-7ae63e6ecc74",
++     "window_id": "74e2aa5d-b987-49ba-b67c-fcc6a10f30a5",
++     "window_end": "2026-10-28T11:00:00+00:00",
++     "topic_version": 1,
++     "state": "collected",
++     "reason": null,
++     "recorded_at": "2026-10-28T11:01:00+00:00",
++     "requests": 1,
++     "bytes_read": 510,
++     "response_status": 200,
++     "cooldown_seconds": 0
++    }
++   ],
++   "attempt_count": 3,
++   "attempts_truncated": false,
++   "blocking_attempt": null,
++   "last_collection": {
++    "window_id": "208509ac-246d-44c1-81cc-d79450d54ee6",
++    "window_end": "2026-10-28T09:00:00+00:00",
++    "imported_at": "2026-10-28T13:01:00+00:00",
++    "metrics_retrieved_at": null,
++    "collection_saturated": null,
++    "sample_kind": "synthetic_sample"
++   },
++   "suggested_first_window_end": "2026-10-28T14:00:00+00:00",
++   "activation_blockers": [],
++   "window_count": 7
++  },
++  "allowed_actions": [
++   "configure_topic",
++   "activate_topic",
++   "collect_offline",
++   "assess_volume",
++   "assess_engagement",
++   "assess_controversy",
++   "assess_semantic_shift"
++  ],
++  "checked_at": "2026-12-27T09:49:09.161923+00:00",
++  "frontier": null,
++  "display_valid_until": null,
++  "content_state": "source_free"
++ },
++ "assessedSemanticShift": {
++  "api_version": 1,
++  "kind": "command",
++  "correlation_id": "5de268c8-4bfb-4b51-8b39-1144366a9c42",
++  "data": {
++   "status": "assessed",
++   "topic_key": null,
++   "version": null,
++   "activation_id": null,
++   "window_id": "e7dda742-0fa3-4527-a157-57eb22841120",
++   "assessment_id": "671c9716-ec7c-4835-b714-dafcbbda2a7f",
++   "alert_id": "daee3a0c-b9cc-4cf9-b251-7004ba8b9172",
++   "outcome": "possible_semantic_shift"
++  },
++  "allowed_actions": [],
++  "checked_at": "2026-12-27T09:49:09.277078+00:00",
++  "frontier": null,
++  "display_valid_until": null,
++  "content_state": "source_free",
++  "request_id": "56e13fa7-f955-458c-9804-e054596a8528",
++  "receipt": {
++   "status": "assessed",
++   "topic_key": null,
++   "version": null,
++   "activation_id": null,
++   "window_id": "e7dda742-0fa3-4527-a157-57eb22841120",
++   "assessment_id": "671c9716-ec7c-4835-b714-dafcbbda2a7f",
++   "alert_id": "daee3a0c-b9cc-4cf9-b251-7004ba8b9172",
++   "outcome": "possible_semantic_shift"
++  }
++ },
++ "assessedShiftSnapshot": {
++  "api_version": 1,
++  "kind": "command",
++  "correlation_id": "c6dd144f-c902-4ade-aadc-7e61a34e73e4",
++  "data": {
++   "status": "assessed",
++   "topic_key": null,
++   "version": null,
++   "activation_id": null,
++   "window_id": "e7dda742-0fa3-4527-a157-57eb22841120",
++   "assessment_id": "472d6352-6425-4d4c-a50c-e2379a01a143",
++   "alert_id": null,
++   "outcome": "snapshot_only"
++  },
++  "allowed_actions": [],
++  "checked_at": "2026-12-27T09:49:09.387783+00:00",
++  "frontier": null,
++  "display_valid_until": null,
++  "content_state": "source_free",
++  "request_id": "228f86f1-f9b6-44d3-809e-58d7930dc33f",
++  "receipt": {
++   "status": "assessed",
++   "topic_key": null,
++   "version": null,
++   "activation_id": null,
++   "window_id": "e7dda742-0fa3-4527-a157-57eb22841120",
++   "assessment_id": "472d6352-6425-4d4c-a50c-e2379a01a143",
++   "alert_id": null,
++   "outcome": "snapshot_only"
++  }
++ },
++ "historySemanticShift": {
++  "api_version": 1,
++  "kind": "read",
++  "correlation_id": "6c7f2620-f951-42a0-9397-100c8fe25687",
++  "data": {
++   "method": "semantic_shift",
++   "topic_key": null,
++   "assessments": [
++    {
++     "assessment_id": "671c9716-ec7c-4835-b714-dafcbbda2a7f",
++     "alert_id": "daee3a0c-b9cc-4cf9-b251-7004ba8b9172",
++     "outcome": "possible_semantic_shift",
++     "status": "succeeded",
++     "reason": null,
++     "current_support": "available",
++     "method_version": "coded-negative-share-shift-live-page-v1",
++     "limitations": [
++      "language_and_usefulness_not_human_validated",
++      "not_complete_market_coverage",
++      "provisional_automated_interpretation",
++      "semantic_entailment_not_verified",
++      "source_claims_not_independent_verification"
++     ],
++     "window_id": "e7dda742-0fa3-4527-a157-57eb22841120",
++     "baseline_window_id": "419090a2-822b-4f1f-9df2-72f9950d311a",
++     "recorded_by": "monitoring-operator",
++     "actor_kind": "human",
++     "recorded_at": "2026-10-28T13:01:00+00:00"
++    },
++    {
++     "assessment_id": "472d6352-6425-4d4c-a50c-e2379a01a143",
++     "alert_id": null,
++     "outcome": "snapshot_only",
++     "status": "succeeded",
++     "reason": null,
++     "current_support": "available",
++     "method_version": "coded-negative-share-shift-live-page-v1",
++     "limitations": [
++      "baseline_missing",
++      "language_and_usefulness_not_human_validated",
++      "not_complete_market_coverage",
++      "provisional_automated_interpretation",
++      "semantic_entailment_not_verified",
++      "source_claims_not_independent_verification"
++     ],
++     "window_id": "e7dda742-0fa3-4527-a157-57eb22841120",
++     "baseline_window_id": null,
++     "recorded_by": "monitoring-operator",
++     "actor_kind": "human",
++     "recorded_at": "2026-10-28T13:01:00+00:00"
++    }
++   ],
++   "assessment_count": 2,
++   "next_cursor": null
++  },
++  "allowed_actions": [],
++  "checked_at": "2026-12-27T09:49:09.410036+00:00",
++  "frontier": null,
++  "display_valid_until": null,
++  "content_state": "source_free"
++ },
++ "semanticShift": {
++  "api_version": 1,
++  "kind": "read",
++  "correlation_id": "e4b40107-c5bc-4c5f-81f7-4704ad476d4b",
++  "data": {
++   "assessment_id": "671c9716-ec7c-4835-b714-dafcbbda2a7f",
++   "method": "semantic_shift",
++   "alert_id": "daee3a0c-b9cc-4cf9-b251-7004ba8b9172",
++   "notification_id": "fb0116a2-3190-4026-bdfe-5f5b9fcb617b",
++   "outcome": "possible_semantic_shift",
++   "current_support": "available",
++   "limitations": [
++    "language_and_usefulness_not_human_validated",
++    "not_complete_market_coverage",
++    "provisional_automated_interpretation",
++    "semantic_entailment_not_verified",
++    "source_claims_not_independent_verification"
++   ],
++   "method_document": {
++    "name": "coded_negative_share_shift",
++    "version": "coded-negative-share-shift-live-page-v1",
++    "vocabulary": "post-attitude-codes-v1",
++    "schema_version": "post-attitude-coding-v1",
++    "prompt_version": "post-attitude-prompt-v1",
++    "prompt_digest": "a1a344325d495ab027ab9779cd06c3b3f87f8ad7187ef8b7baabda15a9805d1e",
++    "validator_version": "shift-output-validator-v1",
++    "definition": {
++     "minimum_resolved_posts": 2,
++     "maximum_unresolved_percent": 50,
++     "minimum_change_points": 20,
++     "maximum_language_difference_points": 100
++    },
++    "unresolved_limit_counts": "ambiguous and unresolved posts",
++    "significance": "configured_threshold_signal",
++    "uncertainty": "provisional_coding_not_public_opinion",
++    "input_limit": 20,
++    "context_byte_limit": 131072
++   },
++   "windows": {
++    "detection": {
++     "window_id": "e7dda742-0fa3-4527-a157-57eb22841120",
++     "topic_key": "cushion",
++     "topic_version": 1,
++     "configuration": {
++      "query": "cushion",
++      "cadence_minutes": 60,
++      "window_minutes": 120,
++      "max_records": 10,
++      "retention_hours": 24,
++      "source_policy_id": "offline-x"
++     },
++     "window_start": "2026-10-28T04:00:00+00:00",
++     "window_end": "2026-10-28T06:00:00+00:00",
++     "coverage": {
++      "collection_status": "partial",
++      "market_coverage": "unknown",
++      "scanned_records": 3,
++      "unassessable_records": 0,
++      "duplicate_records": 0,
++      "withdrawn_records": 0,
++      "record_limit_reached": false,
++      "selected_records": 3,
++      "query": "cushion",
++      "field_coverage": "partial",
++      "publication_from": "2026-10-28T04:00:00+00:00",
++      "publication_before": "2026-10-28T06:00:00+00:00",
++      "baseline": null,
++      "limits": "limits_live_page"
++     },
++     "acquisition": {
++      "route": "x-recent-search",
++      "version": "x-recent-search-v1",
++      "synthetic": false,
++      "declared_coverage": "partial",
++      "response_id": "93ff8bf7-971e-45a1-b48a-26a35c27f0c5",
++      "response_sha256": "8d3222f741b1f8a17951868587c5353cdeef72698214868e4f4252f8a90d4adc",
++      "requests": 1,
++      "bytes_read": 507,
++      "request_bytes": 222,
++      "response_status": 200,
++      "cooldown_seconds": 0,
++      "elapsed_seconds": 0.25,
++      "returned_records": 3,
++      "pagination_remaining": false,
++      "retrieved_at": "2026-10-28T07:00:00+00:00",
++      "policy_context_id": "offline-x",
++      "policy_version": 1,
++      "max_records": 10,
++      "sampling": {
++       "method": "literal-query-recent-page-v1",
++       "record_schema": "x-api-v2-recent-v1",
++       "file_record_limit": 10,
++       "file_byte_limit": 65536,
++       "max_seconds": 20
++      },
++      "bounds": {
++       "max_requests": 1,
++       "max_records": 10,
++       "max_response_bytes": 65536,
++       "max_request_bytes": 2048,
++       "minimum_interval_seconds": 2,
++       "max_elapsed_seconds": 20,
++       "socket_timeout_seconds": 15
++      }
++     },
++     "sample_kind": "live_page_sample",
++     "collected_by": "monitoring-operator",
++     "imported_at": "2026-10-28T13:01:00+00:00",
++     "collection_saturated": false,
++     "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
++     "retrieval_bound_seconds": 0.25,
++     "sample_class": "complete_sample",
++     "current_permissions": {
++      "process": true,
++      "display": true,
++      "retain": true
++     },
++     "support_permitted": true,
++     "member_count": 3
++    },
++    "baseline": {
++     "window_id": "419090a2-822b-4f1f-9df2-72f9950d311a",
++     "topic_key": "cushion",
++     "topic_version": 1,
++     "configuration": {
++      "query": "cushion",
++      "cadence_minutes": 60,
++      "window_minutes": 120,
++      "max_records": 10,
++      "retention_hours": 24,
++      "source_policy_id": "offline-x"
++     },
++     "window_start": "2026-10-28T02:00:00+00:00",
++     "window_end": "2026-10-28T04:00:00+00:00",
++     "coverage": {
++      "collection_status": "partial",
++      "market_coverage": "unknown",
++      "scanned_records": 3,
++      "unassessable_records": 0,
++      "duplicate_records": 0,
++      "withdrawn_records": 0,
++      "record_limit_reached": false,
++      "selected_records": 3,
++      "query": "cushion",
++      "field_coverage": "partial",
++      "publication_from": "2026-10-28T02:00:00+00:00",
++      "publication_before": "2026-10-28T04:00:00+00:00",
++      "baseline": null,
++      "limits": "limits_live_page"
++     },
++     "acquisition": {
++      "route": "x-recent-search",
++      "version": "x-recent-search-v1",
++      "synthetic": false,
++      "declared_coverage": "partial",
++      "response_id": "150969b5-698b-40a0-852d-89bdefcb2199",
++      "response_sha256": "3d1c259b41afc8106a732c82deaa85383324c48d75b92bf3155c8c0d30cdab8d",
++      "requests": 1,
++      "bytes_read": 504,
++      "request_bytes": 222,
++      "response_status": 200,
++      "cooldown_seconds": 0,
++      "elapsed_seconds": 0.25,
++      "returned_records": 3,
++      "pagination_remaining": false,
++      "retrieved_at": "2026-10-28T07:00:00+00:00",
++      "policy_context_id": "offline-x",
++      "policy_version": 1,
++      "max_records": 10,
++      "sampling": {
++       "method": "literal-query-recent-page-v1",
++       "record_schema": "x-api-v2-recent-v1",
++       "file_record_limit": 10,
++       "file_byte_limit": 65536,
++       "max_seconds": 20
++      },
++      "bounds": {
++       "max_requests": 1,
++       "max_records": 10,
++       "max_response_bytes": 65536,
++       "max_request_bytes": 2048,
++       "minimum_interval_seconds": 2,
++       "max_elapsed_seconds": 20,
++       "socket_timeout_seconds": 15
++      }
++     },
++     "sample_kind": "live_page_sample",
++     "collected_by": "monitoring-operator",
++     "imported_at": "2026-10-28T13:01:00+00:00",
++     "collection_saturated": false,
++     "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
++     "retrieval_bound_seconds": 0.25,
++     "sample_class": "complete_sample",
++     "current_permissions": {
++      "process": true,
++      "display": true,
++      "retain": true
++     },
++     "support_permitted": true,
++     "member_count": 3
++    }
++   },
++   "recorded_by": "monitoring-operator",
++   "actor_kind": "human",
++   "recorded_at": "2026-10-28T13:01:00+00:00",
++   "status": "succeeded",
++   "reason": null,
++   "usable": true,
++   "support_purged": false,
++   "validation": {
++    "checks": {
++     "spans": "passed",
++     "bounds": "passed",
++     "baseline": "passed",
++     "coverage": "passed",
++     "membership": "passed"
++    },
++    "version": "shift-output-validator-v1"
++   },
++   "judgments": [
++    {
++     "observation_id": "39313f18-6523-4456-9a42-68a4192a8674",
++     "window": "detection",
++     "native_id": "801",
++     "code": "negative",
++     "language": "en",
++     "start": 0,
++     "end": 16,
++     "excerpt": "cushion live 801"
++    },
++    {
++     "observation_id": "6a7162cf-91ac-4790-bab3-a77e663848ef",
++     "window": "baseline",
++     "native_id": "702",
++     "code": "neutral",
++     "language": "ja",
++     "start": null,
++     "end": null,
++     "excerpt": null
++    },
++    {
++     "observation_id": "84543b3e-e075-4a24-af96-a22e70e12ede",
++     "window": "detection",
++     "native_id": "800",
++     "code": "negative",
++     "language": "ko",
++     "start": 0,
++     "end": 16,
++     "excerpt": "cushion live 800"
++    },
++    {
++     "observation_id": "b8056ce3-6a3a-4a2a-859f-624253971fb4",
++     "window": "baseline",
++     "native_id": "701",
++     "code": "positive",
++     "language": "en",
++     "start": 0,
++     "end": 16,
++     "excerpt": "cushion live 701"
++    },
++    {
++     "observation_id": "bf63cbad-3b3e-42ff-83ab-aa81f495b56a",
++     "window": "detection",
++     "native_id": "802",
++     "code": "ambiguous",
++     "language": "undetermined",
++     "start": 0,
++     "end": 16,
++     "excerpt": "cushion live 802"
++    },
++    {
++     "observation_id": "fe60d687-bb04-40f8-b9e3-5ee4d9f8c625",
++     "window": "baseline",
++     "native_id": "700",
++     "code": "positive",
++     "language": "ko",
++     "start": 0,
++     "end": 16,
++     "excerpt": "cushion live 700"
++    }
++   ],
++   "judgment_count": 6,
++   "judgments_truncated": false,
++   "coding": {
++    "detection": {
++     "negative": 2,
++     "positive": 0,
++     "neutral": 0,
++     "ambiguous": 1,
++     "unresolved": 0,
++     "resolved": 2,
++     "coded": 3,
++     "negative_share": 100,
++     "languages": {
++      "ko": 1,
++      "ja": 0,
++      "en": 1,
++      "other": 0,
++      "undetermined": 1
++     }
++    },
++    "baseline": {
++     "negative": 0,
++     "positive": 2,
++     "neutral": 1,
++     "ambiguous": 0,
++     "unresolved": 0,
++     "resolved": 3,
++     "coded": 3,
++     "negative_share": 0,
++     "languages": {
++      "ko": 1,
++      "ja": 1,
++      "en": 1,
++      "other": 0,
++      "undetermined": 0
++     }
++    }
++   },
++   "comparison": {
++    "state": "assessed",
++    "baseline_window_id": "419090a2-822b-4f1f-9df2-72f9950d311a",
++    "change_points": 100,
++    "direction": "increase"
++   },
++   "configuration": {
++    "model": "synthetic-responses-model-v1",
++    "model_version": "synthetic-model-revision-v1",
++    "scope_id": "shift-model",
++    "rate_version": "synthetic-rates-v1",
++    "input_weight": "1",
++    "cached_weight": "0.5",
++    "cache_write_weight": "1.5",
++    "output_weight": "2",
++    "measurement_policy": "synthetic-transport-input-bound-v1",
++    "execution_mode": "simulated",
++    "max_input_tokens": 200000,
++    "max_output_tokens": 10000,
++    "max_request_bytes": 1000000,
++    "max_response_bytes": 1000000,
++    "timeout_seconds": 2,
++    "model_contract_version": null
++   },
++   "input_observation_ids": {
++    "baseline": [
++     "6a7162cf-91ac-4790-bab3-a77e663848ef",
++     "b8056ce3-6a3a-4a2a-859f-624253971fb4",
++     "fe60d687-bb04-40f8-b9e3-5ee4d9f8c625"
++    ],
++    "detection": [
++     "39313f18-6523-4456-9a42-68a4192a8674",
++     "84543b3e-e075-4a24-af96-a22e70e12ede",
++     "bf63cbad-3b3e-42ff-83ab-aa81f495b56a"
++    ]
++   },
++   "input_digest": "2d5f562a5c136fb907d3c8ecd3d2859fda285f53cbef94d7b1978d8a0ea6e432",
++   "generated_by": {
++    "actor_id": "monitoring-shift-model",
++    "kind": "automation"
++   },
++   "operation_id": "3efc318a-5a79-429f-905e-791ded8be21e",
++   "usage": {
++    "input_tokens": 100,
++    "output_tokens": 40,
++    "total_tokens": 140,
++    "cached_tokens": 20,
++    "cache_write_tokens": 10,
++    "reasoning_tokens": 12
++   },
++   "finished_at": "2026-10-28T13:01:00+00:00",
++   "result_statement": {
++    "decision": {
++     "code": "possible_semantic_shift",
++     "data": {
++      "outcome": "possible_semantic_shift"
++     }
++    },
++    "population": {
++     "code": "distinct_x_posts_coded",
++     "data": {
++      "topic_key": "cushion"
++     }
++    },
++    "market_coverage": {
++     "code": "unknown",
++     "data": {}
++    },
++    "source_coverage": {
++     "code": "complete_sample",
++     "data": {
++      "sample_kind": "live_page_sample",
++      "collection_status": "partial",
++      "baseline_sample_class": "complete_sample"
++     }
++    },
++    "time_window": {
++     "code": "baseline_and_detection",
++     "data": {
++      "baseline_start": "2026-10-28T02:00:00+00:00",
++      "baseline_end": "2026-10-28T04:00:00+00:00",
++      "start": "2026-10-28T04:00:00+00:00",
++      "end": "2026-10-28T06:00:00+00:00"
++     }
++    },
++    "method_versions": {
++     "code": "registered",
++     "data": {
++      "version": "coded-negative-share-shift-live-page-v1"
++     }
++    },
++    "evidence": {
++     "code": "coded_counts",
++     "data": {
++      "baseline_negative": 0,
++      "baseline_resolved": 3,
++      "baseline_coded": 3,
++      "detection_negative": 2,
++      "detection_resolved": 2,
++      "detection_coded": 3
++     }
++    },
++    "uncertainty": {
++     "code": "provisional_coding_not_public_opinion",
++     "data": {}
++    },
++    "freshness": {
++     "code": "receipt_upper_bound",
++     "data": {
++      "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
++      "retrieval_bound_seconds": 0.25,
++      "recorded_at": "2026-10-28T13:01:00+00:00"
++     }
++    },
++    "limits": {
++     "code": "listed",
++     "data": {
++      "limitations": [
++       "language_and_usefulness_not_human_validated",
++       "not_complete_market_coverage",
++       "provisional_automated_interpretation",
++       "semantic_entailment_not_verified",
++       "source_claims_not_independent_verification"
++      ]
++     }
++    }
++   }
++  },
++  "allowed_actions": [],
++  "checked_at": "2026-10-28T13:01:00+00:00",
++  "frontier": {
++   "recent_x": "6a04a0ca6eeaadbf7e3a43d6db3f55c7a5efd8039fee200c0696ef658edee70a"
++  },
++  "display_valid_until": "2026-10-28T13:01:30+00:00",
++  "content_state": "governed"
++ },
++ "semanticShiftSnapshot": {
++  "api_version": 1,
++  "kind": "read",
++  "correlation_id": "7e43b0f7-7b89-4556-93d2-72f50840aa85",
++  "data": {
++   "assessment_id": "472d6352-6425-4d4c-a50c-e2379a01a143",
++   "method": "semantic_shift",
++   "alert_id": null,
++   "notification_id": null,
++   "outcome": "snapshot_only",
++   "current_support": "available",
++   "limitations": [
++    "baseline_missing",
++    "language_and_usefulness_not_human_validated",
++    "not_complete_market_coverage",
++    "provisional_automated_interpretation",
++    "semantic_entailment_not_verified",
++    "source_claims_not_independent_verification"
++   ],
++   "method_document": {
++    "name": "coded_negative_share_shift",
++    "version": "coded-negative-share-shift-live-page-v1",
++    "vocabulary": "post-attitude-codes-v1",
++    "schema_version": "post-attitude-coding-v1",
++    "prompt_version": "post-attitude-prompt-v1",
++    "prompt_digest": "a1a344325d495ab027ab9779cd06c3b3f87f8ad7187ef8b7baabda15a9805d1e",
++    "validator_version": "shift-output-validator-v1",
++    "definition": {
++     "minimum_resolved_posts": 2,
++     "maximum_unresolved_percent": 50,
++     "minimum_change_points": 20,
++     "maximum_language_difference_points": 100
++    },
++    "unresolved_limit_counts": "ambiguous and unresolved posts",
++    "significance": "configured_threshold_signal",
++    "uncertainty": "provisional_coding_not_public_opinion",
++    "input_limit": 20,
++    "context_byte_limit": 131072
++   },
++   "windows": {
++    "detection": {
++     "window_id": "e7dda742-0fa3-4527-a157-57eb22841120",
++     "topic_key": "cushion",
++     "topic_version": 1,
++     "configuration": {
++      "query": "cushion",
++      "cadence_minutes": 60,
++      "window_minutes": 120,
++      "max_records": 10,
++      "retention_hours": 24,
++      "source_policy_id": "offline-x"
++     },
++     "window_start": "2026-10-28T04:00:00+00:00",
++     "window_end": "2026-10-28T06:00:00+00:00",
++     "coverage": {
++      "collection_status": "partial",
++      "market_coverage": "unknown",
++      "scanned_records": 3,
++      "unassessable_records": 0,
++      "duplicate_records": 0,
++      "withdrawn_records": 0,
++      "record_limit_reached": false,
++      "selected_records": 3,
++      "query": "cushion",
++      "field_coverage": "partial",
++      "publication_from": "2026-10-28T04:00:00+00:00",
++      "publication_before": "2026-10-28T06:00:00+00:00",
++      "baseline": null,
++      "limits": "limits_live_page"
++     },
++     "acquisition": {
++      "route": "x-recent-search",
++      "version": "x-recent-search-v1",
++      "synthetic": false,
++      "declared_coverage": "partial",
++      "response_id": "93ff8bf7-971e-45a1-b48a-26a35c27f0c5",
++      "response_sha256": "8d3222f741b1f8a17951868587c5353cdeef72698214868e4f4252f8a90d4adc",
++      "requests": 1,
++      "bytes_read": 507,
++      "request_bytes": 222,
++      "response_status": 200,
++      "cooldown_seconds": 0,
++      "elapsed_seconds": 0.25,
++      "returned_records": 3,
++      "pagination_remaining": false,
++      "retrieved_at": "2026-10-28T07:00:00+00:00",
++      "policy_context_id": "offline-x",
++      "policy_version": 1,
++      "max_records": 10,
++      "sampling": {
++       "method": "literal-query-recent-page-v1",
++       "record_schema": "x-api-v2-recent-v1",
++       "file_record_limit": 10,
++       "file_byte_limit": 65536,
++       "max_seconds": 20
++      },
++      "bounds": {
++       "max_requests": 1,
++       "max_records": 10,
++       "max_response_bytes": 65536,
++       "max_request_bytes": 2048,
++       "minimum_interval_seconds": 2,
++       "max_elapsed_seconds": 20,
++       "socket_timeout_seconds": 15
++      }
++     },
++     "sample_kind": "live_page_sample",
++     "collected_by": "monitoring-operator",
++     "imported_at": "2026-10-28T13:01:00+00:00",
++     "collection_saturated": false,
++     "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
++     "retrieval_bound_seconds": 0.25,
++     "sample_class": "complete_sample",
++     "current_permissions": {
++      "process": true,
++      "display": true,
++      "retain": true
++     },
++     "support_permitted": true,
++     "member_count": 3
++    },
++    "baseline": null
++   },
++   "recorded_by": "monitoring-operator",
++   "actor_kind": "human",
++   "recorded_at": "2026-10-28T13:01:00+00:00",
++   "status": "succeeded",
++   "reason": null,
++   "usable": true,
++   "support_purged": false,
++   "validation": {
++    "checks": {
++     "spans": "passed",
++     "bounds": "passed",
++     "baseline": "not_run",
++     "coverage": "passed",
++     "membership": "passed"
++    },
++    "version": "shift-output-validator-v1"
++   },
++   "judgments": [
++    {
++     "observation_id": "39313f18-6523-4456-9a42-68a4192a8674",
++     "window": "detection",
++     "native_id": "801",
++     "code": "negative",
++     "language": "en",
++     "start": 0,
++     "end": 16,
++     "excerpt": "cushion live 801"
++    },
++    {
++     "observation_id": "84543b3e-e075-4a24-af96-a22e70e12ede",
++     "window": "detection",
++     "native_id": "800",
++     "code": "negative",
++     "language": "ko",
++     "start": 0,
++     "end": 16,
++     "excerpt": "cushion live 800"
++    },
++    {
++     "observation_id": "bf63cbad-3b3e-42ff-83ab-aa81f495b56a",
++     "window": "detection",
++     "native_id": "802",
++     "code": "ambiguous",
++     "language": "undetermined",
++     "start": 0,
++     "end": 16,
++     "excerpt": "cushion live 802"
++    }
++   ],
++   "judgment_count": 3,
++   "judgments_truncated": false,
++   "coding": {
++    "detection": {
++     "negative": 2,
++     "positive": 0,
++     "neutral": 0,
++     "ambiguous": 1,
++     "unresolved": 0,
++     "resolved": 2,
++     "coded": 3,
++     "negative_share": 100,
++     "languages": {
++      "ko": 1,
++      "ja": 0,
++      "en": 1,
++      "other": 0,
++      "undetermined": 1
++     }
++    },
++    "baseline": null
++   },
++   "comparison": {
++    "state": "not_assessed",
++    "baseline_window_id": null,
++    "change_points": null,
++    "direction": null
++   },
++   "configuration": {
++    "model": "synthetic-responses-model-v1",
++    "model_version": "synthetic-model-revision-v1",
++    "scope_id": "shift-model",
++    "rate_version": "synthetic-rates-v1",
++    "input_weight": "1",
++    "cached_weight": "0.5",
++    "cache_write_weight": "1.5",
++    "output_weight": "2",
++    "measurement_policy": "synthetic-transport-input-bound-v1",
++    "execution_mode": "simulated",
++    "max_input_tokens": 200000,
++    "max_output_tokens": 10000,
++    "max_request_bytes": 1000000,
++    "max_response_bytes": 1000000,
++    "timeout_seconds": 2,
++    "model_contract_version": null
++   },
++   "input_observation_ids": {
++    "baseline": null,
++    "detection": [
++     "39313f18-6523-4456-9a42-68a4192a8674",
++     "84543b3e-e075-4a24-af96-a22e70e12ede",
++     "bf63cbad-3b3e-42ff-83ab-aa81f495b56a"
++    ]
++   },
++   "input_digest": "5a56dca6375115ba948b97afb168d48842a0eb9072a8c0d5779dd3f334ce3aca",
++   "generated_by": {
++    "actor_id": "monitoring-shift-model",
++    "kind": "automation"
++   },
++   "operation_id": "2d4e6793-ec31-41ff-be0f-8c65b2bfcfc1",
++   "usage": {
++    "input_tokens": 100,
++    "output_tokens": 40,
++    "total_tokens": 140,
++    "cached_tokens": 20,
++    "cache_write_tokens": 10,
++    "reasoning_tokens": 12
++   },
++   "finished_at": "2026-10-28T13:01:00+00:00",
++   "result_statement": {
++    "decision": {
++     "code": "snapshot_only",
++     "data": {
++      "outcome": "snapshot_only"
++     }
++    },
++    "population": {
++     "code": "distinct_x_posts_coded",
++     "data": {
++      "topic_key": "cushion"
++     }
++    },
++    "market_coverage": {
++     "code": "unknown",
++     "data": {}
++    },
++    "source_coverage": {
++     "code": "complete_sample",
++     "data": {
++      "sample_kind": "live_page_sample",
++      "collection_status": "partial",
++      "baseline_sample_class": null
++     }
++    },
++    "time_window": {
++     "code": "detection_only",
++     "data": {
++      "baseline_start": null,
++      "baseline_end": null,
++      "start": "2026-10-28T04:00:00+00:00",
++      "end": "2026-10-28T06:00:00+00:00"
++     }
++    },
++    "method_versions": {
++     "code": "registered",
++     "data": {
++      "version": "coded-negative-share-shift-live-page-v1"
++     }
++    },
++    "evidence": {
++     "code": "coded_counts",
++     "data": {
++      "baseline_negative": null,
++      "baseline_resolved": null,
++      "baseline_coded": null,
++      "detection_negative": 2,
++      "detection_resolved": 2,
++      "detection_coded": 3
++     }
++    },
++    "uncertainty": {
++     "code": "provisional_coding_not_public_opinion",
++     "data": {}
++    },
++    "freshness": {
++     "code": "receipt_upper_bound",
++     "data": {
++      "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
++      "retrieval_bound_seconds": 0.25,
++      "recorded_at": "2026-10-28T13:01:00+00:00"
++     }
++    },
++    "limits": {
++     "code": "listed",
++     "data": {
++      "limitations": [
++       "baseline_missing",
++       "language_and_usefulness_not_human_validated",
++       "not_complete_market_coverage",
++       "provisional_automated_interpretation",
++       "semantic_entailment_not_verified",
++       "source_claims_not_independent_verification"
++      ]
++     }
++    }
++   }
++  },
++  "allowed_actions": [],
++  "checked_at": "2026-10-28T13:01:00+00:00",
++  "frontier": {
++   "recent_x": "dc4a9a834d29f92a0181531d693f3e7dcec8c1c7b6c0f0125b44f9ed44e80274"
++  },
++  "display_valid_until": "2026-10-28T13:01:30+00:00",
++  "content_state": "governed"
++ },
++ "notFound": {
++  "api_version": 1,
++  "kind": "error",
++  "correlation_id": "3d9a74cd-1885-42e0-9c4b-64c52075e5b9",
++  "data": {},
++  "allowed_actions": [],
++  "checked_at": "2026-12-23T19:55:56.888779+00:00",
++  "frontier": null,
++  "display_valid_until": null,
++  "content_state": "source_free",
++  "error": {
++   "code": "not_found",
++   "phase": "request",
++   "retry_kind": "same-read",
++   "next_action": "retry-read",
++   "reason": "monitoring_topic_not_found"
++  }
++ },
++ "volumeLost": {
++  "api_version": 1,
++  "kind": "read",
++  "correlation_id": "8296f216-6c27-4109-a766-a092d5b306e5",
++  "data": {
++   "assessment_id": "1cb7870e-61fb-4da1-823e-0c4db80411d3",
++   "method": "volume",
++   "alert_id": "7f6b417c-d3a2-47ce-88ed-4c153ac81628",
++   "notification_id": "7d50829d-14a6-4c7d-80f3-33a8534d6ace",
++   "outcome": "significant_change",
++   "current_support": "unavailable",
++   "limitations": [
++    "collection_saturated",
++    "source_support_unavailable"
++   ],
++   "method_document": {
++    "name": "distinct_native_post_volume",
++    "version": "distinct-post-volume-live-page-v1",
++    "significance": "configured_threshold_signal",
++    "configuration": {
++     "minimum_baseline_posts": 1,
++     "minimum_increase_posts": 3,
++     "minimum_ratio": 3
++    },
++    "metric": "metric_distinct_posts",
++    "uncertainty": "uncertainty_volume_live_page"
++   },
++   "windows": {
++    "baseline": {
++     "window_id": "20fa8963-4bfc-4892-8a4d-37c55084ae21",
++     "topic_key": "cushion",
++     "topic_version": 1,
++     "configuration": {
++      "query": "cushion",
++      "cadence_minutes": 60,
++      "window_minutes": 120,
++      "max_records": 10,
++      "retention_hours": 24,
++      "source_policy_id": "offline-x"
++     },
++     "window_start": "2026-10-28T06:00:00+00:00",
++     "window_end": "2026-10-28T08:00:00+00:00",
++     "coverage": {
++      "collection_status": "partial",
++      "market_coverage": "unknown",
++      "scanned_records": 2,
++      "unassessable_records": 0,
++      "duplicate_records": 0,
++      "withdrawn_records": 0,
++      "record_limit_reached": false,
++      "selected_records": 2,
++      "query": "cushion",
++      "field_coverage": "partial",
++      "publication_from": "2026-10-28T06:00:00+00:00",
++      "publication_before": "2026-10-28T08:00:00+00:00",
++      "baseline": null,
++      "limits": "limits_live_page"
++     },
++     "acquisition": {
++      "route": "x-recent-search",
++      "version": "x-recent-search-v1",
++      "synthetic": false,
++      "declared_coverage": "partial",
++      "response_id": "c85bd403-2db4-43da-bde8-1380f5f156ba",
++      "response_sha256": "229c34f206df47f5b3b81b55e8d8e9c05223190ea67ca552ce1bd9672a4ab9e5",
++      "requests": 1,
++      "bytes_read": 345,
++      "request_bytes": 222,
++      "response_status": 200,
++      "cooldown_seconds": 0,
++      "elapsed_seconds": 0.25,
++      "returned_records": 2,
++      "pagination_remaining": false,
++      "retrieved_at": "2026-10-28T10:01:00+00:00",
++      "policy_context_id": "offline-x",
++      "policy_version": 1,
++      "max_records": 10,
++      "sampling": {
++       "method": "literal-query-recent-page-v1",
++       "record_schema": "x-api-v2-recent-v1",
++       "file_record_limit": 10,
++       "file_byte_limit": 65536,
++       "max_seconds": 20
++      },
++      "bounds": {
++       "max_requests": 1,
++       "max_records": 10,
++       "max_response_bytes": 65536,
++       "max_request_bytes": 2048,
++       "minimum_interval_seconds": 2,
++       "max_elapsed_seconds": 20,
++       "socket_timeout_seconds": 15
++      }
++     },
++     "sample_kind": "live_page_sample",
++     "collected_by": "monitoring-operator",
++     "imported_at": "2026-10-28T10:01:00+00:00",
++     "collection_saturated": false,
++     "metrics_retrieved_at": "2026-10-28T10:01:00+00:00",
++     "retrieval_bound_seconds": 0.25,
+@@ -6462,6 +7692,291 @@ export const RECORDED = {
+-   "metric_definitions": [
+-    "like_count",
+-    "repost_count",
+-    "reply_count",
+-    "view_count"
+-   ]
++   "metric_definitions": [
++    "like_count",
++    "repost_count",
++    "reply_count",
++    "view_count"
++   ]
++  },
++  "allowed_actions": [],
++  "checked_at": "2026-10-28T13:01:00+00:00",
++  "frontier": {
++   "recent_x": "739afc36865349c0fd8c2a6a975e94d20881a712ac91590e9415bd73541e84c9"
++  },
++  "display_valid_until": "2026-10-28T13:01:30+00:00",
++  "content_state": "governed"
++ },
++ "engagementLost": {
++  "api_version": 1,
++  "kind": "read",
++  "correlation_id": "f4f5d7f2-e796-48fe-bd28-e9883d6f0af8",
++  "data": {
++   "assessment_id": "1b9aed22-8691-4ea1-a971-b402816b632c",
++   "method": "engagement",
++   "alert_id": "d1873755-3b69-425e-9949-dfa250268bce",
++   "notification_id": "db5a5957-a5fb-4182-b5b6-c44baa4dbb52",
++   "outcome": "significant_change",
++   "current_support": "unavailable",
++   "limitations": [
++    "source_support_unavailable"
++   ],
++   "method_document": {
++    "name": "matched_age_native_engagement",
++    "version": "matched-age-engagement-live-page-v1",
++    "definition": {
++     "platform": "x",
++     "metric": "like_count",
++     "unit": "likes",
++     "statistic": "median",
++     "reference_age_seconds": 9000,
++     "age_tolerance_seconds": 5400,
++     "indexing_delay_seconds": 3600,
++     "minimum_sample_posts": 3,
++     "minimum_increase": 5,
++     "minimum_ratio": 2,
++     "missing_value_policy": "exclude"
++    },
++    "significance": "configured_threshold_signal",
++    "uncertainty": "sample_not_population"
++   },
++   "windows": {
++    "baseline": {
++     "window_id": "14fa4817-21f6-4ba3-b2aa-5929afbde3e6",
++     "topic_key": "cushion",
++     "topic_version": 1,
++     "configuration": {
++      "query": "cushion",
++      "cadence_minutes": 60,
++      "window_minutes": 120,
++      "max_records": 10,
++      "retention_hours": 24,
++      "source_policy_id": "offline-x"
++     },
++     "window_start": "2026-10-28T02:00:00+00:00",
++     "window_end": "2026-10-28T04:00:00+00:00",
++     "coverage": {
++      "collection_status": "partial",
++      "market_coverage": "unknown",
++      "scanned_records": 3,
++      "unassessable_records": 0,
++      "duplicate_records": 0,
++      "withdrawn_records": 0,
++      "record_limit_reached": false,
++      "selected_records": 3,
++      "query": "cushion",
++      "field_coverage": "partial",
++      "publication_from": "2026-10-28T02:00:00+00:00",
++      "publication_before": "2026-10-28T04:00:00+00:00",
++      "baseline": null,
++      "limits": "limits_live_page"
++     },
++     "acquisition": {
++      "route": "x-recent-search",
++      "version": "x-recent-search-v1",
++      "synthetic": false,
++      "declared_coverage": "partial",
++      "response_id": "5d39f357-22bd-4f1f-81cd-b9512d3b0e68",
++      "response_sha256": "3d1c259b41afc8106a732c82deaa85383324c48d75b92bf3155c8c0d30cdab8d",
++      "requests": 1,
++      "bytes_read": 504,
++      "request_bytes": 222,
++      "response_status": 200,
++      "cooldown_seconds": 0,
++      "elapsed_seconds": 0.25,
++      "returned_records": 3,
++      "pagination_remaining": false,
++      "retrieved_at": "2026-10-28T07:00:00+00:00",
++      "policy_context_id": "offline-x",
++      "policy_version": 1,
++      "max_records": 10,
++      "sampling": {
++       "method": "literal-query-recent-page-v1",
++       "record_schema": "x-api-v2-recent-v1",
++       "file_record_limit": 10,
++       "file_byte_limit": 65536,
++       "max_seconds": 20
++      },
++      "bounds": {
++       "max_requests": 1,
++       "max_records": 10,
++       "max_response_bytes": 65536,
++       "max_request_bytes": 2048,
++       "minimum_interval_seconds": 2,
++       "max_elapsed_seconds": 20,
++       "socket_timeout_seconds": 15
++      }
++     },
++     "sample_kind": "live_page_sample",
++     "collected_by": "monitoring-operator",
++     "imported_at": "2026-10-28T13:01:00+00:00",
++     "collection_saturated": false,
++     "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
++     "retrieval_bound_seconds": 0.25,
++     "sample_class": "complete_sample",
++     "current_permissions": {
++      "process": true,
++      "display": true,
++      "retain": true
++     },
++     "support_permitted": true,
++     "member_count": 3
++    },
++    "detection": {
++     "window_id": "86659f2a-ca84-4ae8-abb1-3317f432ad98",
++     "topic_key": "cushion",
++     "topic_version": 1,
++     "configuration": {
++      "query": "cushion",
++      "cadence_minutes": 60,
++      "window_minutes": 120,
++      "max_records": 10,
++      "retention_hours": 24,
++      "source_policy_id": "offline-x"
++     },
++     "window_start": "2026-10-28T04:00:00+00:00",
++     "window_end": "2026-10-28T06:00:00+00:00",
++     "coverage": {
++      "collection_status": "partial",
++      "market_coverage": "unknown",
++      "scanned_records": 3,
++      "unassessable_records": 0,
++      "duplicate_records": 0,
++      "withdrawn_records": 0,
++      "record_limit_reached": false,
++      "selected_records": 3,
++      "query": "cushion",
++      "field_coverage": "partial",
++      "publication_from": "2026-10-28T04:00:00+00:00",
++      "publication_before": "2026-10-28T06:00:00+00:00",
++      "baseline": null,
++      "limits": "limits_live_page"
++     },
++     "acquisition": {
++      "route": "x-recent-search",
++      "version": "x-recent-search-v1",
++      "synthetic": false,
++      "declared_coverage": "partial",
++      "response_id": "bdaad435-0fc9-448a-a82f-5f144a6a0683",
++      "response_sha256": "8d3222f741b1f8a17951868587c5353cdeef72698214868e4f4252f8a90d4adc",
++      "requests": 1,
++      "bytes_read": 507,
++      "request_bytes": 222,
++      "response_status": 200,
++      "cooldown_seconds": 0,
++      "elapsed_seconds": 0.25,
++      "returned_records": 3,
++      "pagination_remaining": false,
++      "retrieved_at": "2026-10-28T07:00:00+00:00",
++      "policy_context_id": "offline-x",
++      "policy_version": 1,
++      "max_records": 10,
++      "sampling": {
++       "method": "literal-query-recent-page-v1",
++       "record_schema": "x-api-v2-recent-v1",
++       "file_record_limit": 10,
++       "file_byte_limit": 65536,
++       "max_seconds": 20
++      },
++      "bounds": {
++       "max_requests": 1,
++       "max_records": 10,
++       "max_response_bytes": 65536,
++       "max_request_bytes": 2048,
++       "minimum_interval_seconds": 2,
++       "max_elapsed_seconds": 20,
++       "socket_timeout_seconds": 15
++      }
++     },
++     "sample_kind": "live_page_sample",
++     "collected_by": "monitoring-operator",
++     "imported_at": "2026-10-28T13:01:00+00:00",
++     "collection_saturated": false,
++     "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
++     "retrieval_bound_seconds": 0.25,
++     "sample_class": "complete_sample",
++     "current_permissions": {
++      "process": true,
++      "display": true,
++      "retain": true
++     },
++     "support_permitted": true,
++     "member_count": 3
++    }
++   },
++   "recorded_by": "monitoring-operator",
++   "actor_kind": "human",
++   "recorded_at": "2026-10-28T13:01:00+00:00",
++   "comparison": null,
++   "result_statement": {
++    "decision": {
++     "code": "support_unavailable",
++     "data": {
++      "outcome": "significant_change"
++     }
++    },
++    "population": {
++     "code": "distinct_x_posts_in_age_band",
++     "data": {
++      "topic_key": "cushion",
++      "reference_age_seconds": 9000,
++      "age_tolerance_seconds": 5400
++     }
++    },
++    "market_coverage": {
++     "code": "unknown",
++     "data": {}
++    },
++    "source_coverage": {
++     "code": "complete_sample",
++     "data": {
++      "sample_kind": "live_page_sample",
++      "collection_status": "partial",
++      "baseline_sample_class": "complete_sample"
++     }
++    },
++    "time_window": {
++     "code": "baseline_and_detection",
++     "data": {
++      "baseline_start": "2026-10-28T02:00:00+00:00",
++      "baseline_end": "2026-10-28T04:00:00+00:00",
++      "start": "2026-10-28T04:00:00+00:00",
++      "end": "2026-10-28T06:00:00+00:00"
++     }
++    },
++    "method_versions": {
++     "code": "registered",
++     "data": {
++      "version": "matched-age-engagement-live-page-v1"
++     }
++    },
++    "evidence": {
++     "code": "counts_unavailable",
++     "data": {
++      "baseline_sample": null,
++      "baseline_missing": null,
++      "baseline_out_of_band": null,
++      "detection_sample": null,
++      "detection_missing": null,
++      "detection_out_of_band": null
++     }
++    },
++    "uncertainty": {
++     "code": "sample_not_population",
++     "data": {}
++    },
++    "freshness": {
++     "code": "receipt_upper_bound",
++     "data": {
++      "age_basis": "receipt_upper_bound",
++      "metrics_retrieved_at": "2026-10-28T07:00:00+00:00",
++      "retrieval_bound_seconds": 0.25,
++      "recorded_at": "2026-10-28T13:01:00+00:00"
++     }
++    },
++    "limits": {
++     "code": "listed",
++     "data": {
++      "limitations": [
++       "source_support_unavailable"
++      ]
++     }
++    }
++   }
+@@ -6472 +7987 @@ export const RECORDED = {
+-   "recent_x": "739afc36865349c0fd8c2a6a975e94d20881a712ac91590e9415bd73541e84c9"
++   "recent_x": "353c67c52a65911ad689459a0aa2931400cb3133cba10e03fbb15d3795ce2b18"
+@@ -6477 +7992 @@ export const RECORDED = {
+- "engagementLost": {
++ "semanticShiftLost": {
+@@ -6480 +7995 @@ export const RECORDED = {
+-  "correlation_id": "f4f5d7f2-e796-48fe-bd28-e9883d6f0af8",
++  "correlation_id": "fe25c080-f7c2-4509-ac22-77c00b36a7d0",
+@@ -6482,5 +7997,5 @@ export const RECORDED = {
+-   "assessment_id": "1b9aed22-8691-4ea1-a971-b402816b632c",
+-   "method": "engagement",
+-   "alert_id": "d1873755-3b69-425e-9949-dfa250268bce",
+-   "notification_id": "db5a5957-a5fb-4182-b5b6-c44baa4dbb52",
+-   "outcome": "significant_change",
++   "assessment_id": "671c9716-ec7c-4835-b714-dafcbbda2a7f",
++   "method": "semantic_shift",
++   "alert_id": "daee3a0c-b9cc-4cf9-b251-7004ba8b9172",
++   "notification_id": "fb0116a2-3190-4026-bdfe-5f5b9fcb617b",
++   "outcome": "possible_semantic_shift",
+@@ -6489 +8004,6 @@ export const RECORDED = {
+-    "source_support_unavailable"
++    "language_and_usefulness_not_human_validated",
++    "not_complete_market_coverage",
++    "provisional_automated_interpretation",
++    "semantic_entailment_not_verified",
++    "semantic_input_support_unavailable",
++    "source_claims_not_independent_verification"
+@@ -6492,2 +8012,7 @@ export const RECORDED = {
+-    "name": "matched_age_native_engagement",
+-    "version": "matched-age-engagement-live-page-v1",
++    "name": "coded_negative_share_shift",
++    "version": "coded-negative-share-shift-live-page-v1",
++    "vocabulary": "post-attitude-codes-v1",
++    "schema_version": "post-attitude-coding-v1",
++    "prompt_version": "post-attitude-prompt-v1",
++    "prompt_digest": "a1a344325d495ab027ab9779cd06c3b3f87f8ad7187ef8b7baabda15a9805d1e",
++    "validator_version": "shift-output-validator-v1",
+@@ -6495,11 +8020,4 @@ export const RECORDED = {
+-     "platform": "x",
+-     "metric": "like_count",
+-     "unit": "likes",
+-     "statistic": "median",
+-     "reference_age_seconds": 9000,
+-     "age_tolerance_seconds": 5400,
+-     "indexing_delay_seconds": 3600,
+-     "minimum_sample_posts": 3,
+-     "minimum_increase": 5,
+-     "minimum_ratio": 2,
+-     "missing_value_policy": "exclude"
++     "minimum_resolved_posts": 2,
++     "maximum_unresolved_percent": 50,
++     "minimum_change_points": 20,
++     "maximum_language_difference_points": 100
+@@ -6506,0 +8025 @@ export const RECORDED = {
++    "unresolved_limit_counts": "ambiguous and unresolved posts",
+@@ -6508 +8027,3 @@ export const RECORDED = {
+-    "uncertainty": "sample_not_population"
++    "uncertainty": "provisional_coding_not_public_opinion",
++    "input_limit": 20,
++    "context_byte_limit": 131072
+@@ -6511,2 +8032,2 @@ export const RECORDED = {
+-    "baseline": {
+-     "window_id": "14fa4817-21f6-4ba3-b2aa-5929afbde3e6",
++    "detection": {
++     "window_id": "e7dda742-0fa3-4527-a157-57eb22841120",
+@@ -6523,2 +8044,2 @@ export const RECORDED = {
+-     "window_start": "2026-10-28T02:00:00+00:00",
+-     "window_end": "2026-10-28T04:00:00+00:00",
++     "window_start": "2026-10-28T04:00:00+00:00",
++     "window_end": "2026-10-28T06:00:00+00:00",
+@@ -6536,2 +8057,2 @@ export const RECORDED = {
+-      "publication_from": "2026-10-28T02:00:00+00:00",
+-      "publication_before": "2026-10-28T04:00:00+00:00",
++      "publication_from": "2026-10-28T04:00:00+00:00",
++      "publication_before": "2026-10-28T06:00:00+00:00",
+@@ -6546,2 +8067,2 @@ export const RECORDED = {
+-      "response_id": "5d39f357-22bd-4f1f-81cd-b9512d3b0e68",
+-      "response_sha256": "3d1c259b41afc8106a732c82deaa85383324c48d75b92bf3155c8c0d30cdab8d",
++      "response_id": "93ff8bf7-971e-45a1-b48a-26a35c27f0c5",
++      "response_sha256": "8d3222f741b1f8a17951868587c5353cdeef72698214868e4f4252f8a90d4adc",
+@@ -6549 +8070 @@ export const RECORDED = {
+-      "bytes_read": 504,
++      "bytes_read": 507,
+@@ -6592,2 +8113,2 @@ export const RECORDED = {
+-    "detection": {
+-     "window_id": "86659f2a-ca84-4ae8-abb1-3317f432ad98",
++    "baseline": {
++     "window_id": "419090a2-822b-4f1f-9df2-72f9950d311a",
+@@ -6604,2 +8125,2 @@ export const RECORDED = {
+-     "window_start": "2026-10-28T04:00:00+00:00",
+-     "window_end": "2026-10-28T06:00:00+00:00",
++     "window_start": "2026-10-28T02:00:00+00:00",
++     "window_end": "2026-10-28T04:00:00+00:00",
+@@ -6617,2 +8138,2 @@ export const RECORDED = {
+-      "publication_from": "2026-10-28T04:00:00+00:00",
+-      "publication_before": "2026-10-28T06:00:00+00:00",
++      "publication_from": "2026-10-28T02:00:00+00:00",
++      "publication_before": "2026-10-28T04:00:00+00:00",
+@@ -6627,2 +8148,2 @@ export const RECORDED = {
+-      "response_id": "bdaad435-0fc9-448a-a82f-5f144a6a0683",
+-      "response_sha256": "8d3222f741b1f8a17951868587c5353cdeef72698214868e4f4252f8a90d4adc",
++      "response_id": "150969b5-698b-40a0-852d-89bdefcb2199",
++      "response_sha256": "3d1c259b41afc8106a732c82deaa85383324c48d75b92bf3155c8c0d30cdab8d",
+@@ -6630 +8151 @@ export const RECORDED = {
+-      "bytes_read": 507,
++      "bytes_read": 504,
+@@ -6677 +8198,72 @@ export const RECORDED = {
+-   "comparison": null,
++   "status": "succeeded",
++   "reason": null,
++   "usable": false,
++   "support_purged": true,
++   "validation": {
++    "checks": {
++     "spans": "passed",
++     "bounds": "passed",
++     "baseline": "passed",
++     "coverage": "passed",
++     "membership": "passed"
++    },
++    "version": "shift-output-validator-v1"
++   },
++   "judgments": [],
++   "judgment_count": 0,
++   "judgments_truncated": false,
++   "coding": {
++    "baseline": null,
++    "detection": null
++   },
++   "comparison": {
++    "state": "withheld",
++    "baseline_window_id": "419090a2-822b-4f1f-9df2-72f9950d311a",
++    "change_points": null,
++    "direction": null
++   },
++   "configuration": {
++    "model": "synthetic-responses-model-v1",
++    "model_version": "synthetic-model-revision-v1",
++    "scope_id": "shift-model",
++    "rate_version": "synthetic-rates-v1",
++    "input_weight": "1",
++    "cached_weight": "0.5",
++    "cache_write_weight": "1.5",
++    "output_weight": "2",
++    "measurement_policy": "synthetic-transport-input-bound-v1",
++    "execution_mode": "simulated",
++    "max_input_tokens": 200000,
++    "max_output_tokens": 10000,
++    "max_request_bytes": 1000000,
++    "max_response_bytes": 1000000,
++    "timeout_seconds": 2,
++    "model_contract_version": null
++   },
++   "input_observation_ids": {
++    "baseline": [
++     "6a7162cf-91ac-4790-bab3-a77e663848ef",
++     "b8056ce3-6a3a-4a2a-859f-624253971fb4",
++     "fe60d687-bb04-40f8-b9e3-5ee4d9f8c625"
++    ],
++    "detection": [
++     "39313f18-6523-4456-9a42-68a4192a8674",
++     "84543b3e-e075-4a24-af96-a22e70e12ede",
++     "bf63cbad-3b3e-42ff-83ab-aa81f495b56a"
++    ]
++   },
++   "input_digest": "2d5f562a5c136fb907d3c8ecd3d2859fda285f53cbef94d7b1978d8a0ea6e432",
++   "generated_by": {
++    "actor_id": "monitoring-shift-model",
++    "kind": "automation"
++   },
++   "operation_id": "3efc318a-5a79-429f-905e-791ded8be21e",
++   "usage": {
++    "input_tokens": 100,
++    "output_tokens": 40,
++    "total_tokens": 140,
++    "cached_tokens": 20,
++    "cache_write_tokens": 10,
++    "reasoning_tokens": 12
++   },
++   "finished_at": "2026-10-28T13:01:00+00:00",
+@@ -6682 +8274 @@ export const RECORDED = {
+-      "outcome": "significant_change"
++      "outcome": "possible_semantic_shift"
+@@ -6686 +8278 @@ export const RECORDED = {
+-     "code": "distinct_x_posts_in_age_band",
++     "code": "distinct_x_posts_coded",
+@@ -6688,3 +8280 @@ export const RECORDED = {
+-      "topic_key": "cushion",
+-      "reference_age_seconds": 9000,
+-      "age_tolerance_seconds": 5400
++      "topic_key": "cushion"
+@@ -6717 +8307 @@ export const RECORDED = {
+-      "version": "matched-age-engagement-live-page-v1"
++      "version": "coded-negative-share-shift-live-page-v1"
+@@ -6723,6 +8313,6 @@ export const RECORDED = {
+-      "baseline_sample": null,
+-      "baseline_missing": null,
+-      "baseline_out_of_band": null,
+-      "detection_sample": null,
+-      "detection_missing": null,
+-      "detection_out_of_band": null
++      "baseline_negative": null,
++      "baseline_resolved": null,
++      "baseline_coded": null,
++      "detection_negative": null,
++      "detection_resolved": null,
++      "detection_coded": null
+@@ -6732 +8322 @@ export const RECORDED = {
+-     "code": "sample_not_population",
++     "code": "provisional_coding_not_public_opinion",
+@@ -6738 +8327,0 @@ export const RECORDED = {
+-      "age_basis": "receipt_upper_bound",
+@@ -6748 +8337,6 @@ export const RECORDED = {
+-       "source_support_unavailable"
++       "language_and_usefulness_not_human_validated",
++       "not_complete_market_coverage",
++       "provisional_automated_interpretation",
++       "semantic_entailment_not_verified",
++       "semantic_input_support_unavailable",
++       "source_claims_not_independent_verification"
+@@ -6757 +8351 @@ export const RECORDED = {
+-   "recent_x": "353c67c52a65911ad689459a0aa2931400cb3133cba10e03fbb15d3795ce2b18"
++   "recent_x": "e43529eb1018567dc2c93127748b10d662ffa46119543df859657e568be03c4e"
+diff --git a/tests/client/monitoring.test.mjs b/tests/client/monitoring.test.mjs
+index 531ed6d0..8f373611 100644
+--- a/tests/client/monitoring.test.mjs
++++ b/tests/client/monitoring.test.mjs
+@@ -62 +62 @@ test('AC11, AC13: the topic view opens exactly one read for each of its keys', a
+-  assert.deepEqual(panels, ['header', 'message', 'settings', 'polling', 'polling-state', 'attempts', 'stream', 'last-collection', 'collect', 'volume', 'controversy', 'windows',
++  assert.deepEqual(panels, ['header', 'message', 'settings', 'polling', 'polling-state', 'attempts', 'stream', 'last-collection', 'collect', 'volume', 'controversy', 'semantic-shift', 'windows',
+diff --git a/tests/s20_support.py b/tests/s20_support.py
+index fcc74baa..59b4151c 100644
+--- a/tests/s20_support.py
++++ b/tests/s20_support.py
+@@ -136,0 +137 @@ class M1:
++        self.semantic_shift = None
+@@ -142 +143,2 @@ class M1:
+-                               monitoring_operator=self.operator, topic_defaults=self.defaults, engagement=self.engagement)
++                               monitoring_operator=self.operator, topic_defaults=self.defaults, engagement=self.engagement,
++                               semantic_shift=self.semantic_shift)
+diff --git a/tests/test_conversation_docs.py b/tests/test_conversation_docs.py
+index 96cb262e..37239c9f 100644
+--- a/tests/test_conversation_docs.py
++++ b/tests/test_conversation_docs.py
+@@ -41 +41 @@ def test_e30_the_s15_numbers_are_stated_with_the_installed_values():
+-    assert len(installed) == 104 and f'all {len(installed)} installed tables' in model
++    assert len(installed) == 107 and f'all {len(installed)} installed tables' in model
+diff --git a/tests/test_decisions_commands.py b/tests/test_decisions_commands.py
+index 8437339d..a287a681 100644
+--- a/tests/test_decisions_commands.py
++++ b/tests/test_decisions_commands.py
+@@ -414 +414,2 @@ S20_ROUTES = {('GET', '/monitoring/topics'), ('GET', '/monitoring/topics/(?P<top
+-              ('POST', '/monitoring/assessments/volume'), ('POST', '/monitoring/assessments/controversy'), ('POST', '/monitoring/assessments/engagement')}
++              ('POST', '/monitoring/assessments/volume'), ('POST', '/monitoring/assessments/controversy'), ('POST', '/monitoring/assessments/engagement'),
++              ('POST', '/monitoring/assessments/semantic_shift')}
+diff --git a/tests/test_graph_pages.py b/tests/test_graph_pages.py
+index 8b6a0018..dbdfd9ee 100644
+--- a/tests/test_graph_pages.py
++++ b/tests/test_graph_pages.py
+@@ -1268 +1268 @@ def test_e21_absence_phrases_are_replaced():
+-    assert 'all 86 installed tables' not in model and 'all 104 installed tables' in model
++    assert 'all 86 installed tables' not in model and 'all 107 installed tables' in model
+@@ -1836 +1836 @@ def test_c6_data_model_count_and_dictionary_match_installed_tables():
+-    assert len(installed) == 104 and {'knowledge_query_pages', 'runtime_instances', 'runtime_component_states',
++    assert len(installed) == 107 and {'knowledge_query_pages', 'runtime_instances', 'runtime_component_states',
+diff --git a/tests/test_s19_regression_docs.py b/tests/test_s19_regression_docs.py
+index a3dd561d..b6215e42 100644
+--- a/tests/test_s19_regression_docs.py
++++ b/tests/test_s19_regression_docs.py
+@@ -28 +28 @@ MONITORING_HEADINGS = ['# Independent monitoring', '## Scope and preparation', '
+-    '## Matched-age native engagement', '## Existing-KB alert investigations', '## Selected recent evidence promotion', '## Accepted future X anomaly path',
++    '## Matched-age native engagement', '## Provisional semantic shift with a baseline', '## Existing-KB alert investigations', '## Selected recent evidence promotion', '## Accepted future X anomaly path',
+@@ -85,2 +85,2 @@ def test_r15_r19_no_cli_flag_or_path_input_selects_a_method_version():
+-            assert text.count('method_version') == 3
+-            for owner in ('alerts', 'semantic', 'engagement'):
++            assert text.count('method_version') == 4
++            for owner in ('alerts', 'semantic', 'engagement', 'shift'):
+diff --git a/tests/test_s20_client_display.py b/tests/test_s20_client_display.py
+index d9fec2b3..1b20701a 100644
+--- a/tests/test_s20_client_display.py
++++ b/tests/test_s20_client_display.py
+@@ -24,0 +25 @@ from smi_monitoring.semantic import method as controversy_method
++from smi_monitoring.semantic.shift import codes as shift_codes
+@@ -34 +35,2 @@ OWNER_SETS = {
+-    'limitation': set(volume_codes.VOLUME_LIMITATIONS | controversy_codes.CONTROVERSY_LIMITATIONS | engagement_codes.ENGAGEMENT_LIMITATIONS),
++    'limitation': set(volume_codes.VOLUME_LIMITATIONS | controversy_codes.CONTROVERSY_LIMITATIONS | engagement_codes.ENGAGEMENT_LIMITATIONS
++                      | shift_codes.SHIFT_LIMITATIONS),
+@@ -58 +60 @@ OWNER_SETS = {
+-    'outcome': set(volume_codes.VOLUME_OUTCOMES | controversy_codes.CONTROVERSY_OUTCOMES),
++    'outcome': set(volume_codes.VOLUME_OUTCOMES | controversy_codes.CONTROVERSY_OUTCOMES | shift_codes.SHIFT_OUTCOMES),
+@@ -63,3 +65,3 @@ OWNER_SETS = {
+-    'methodName': {'distinct_native_post_volume', 'possible_quality_controversy', 'matched_age_native_engagement'},
+-    'methodVersion': {*volume_method.METHOD_VERSIONS, *controversy_method.METHOD_VERSIONS, *engagement.METHOD_VERSIONS},
+-    'schemaVersion': {'exact-post-quality-position-v1'},
++    'methodName': {'distinct_native_post_volume', 'possible_quality_controversy', 'matched_age_native_engagement', shift_codes.METHOD_NAME},
++    'methodVersion': {*volume_method.METHOD_VERSIONS, *controversy_method.METHOD_VERSIONS, *engagement.METHOD_VERSIONS, *shift_codes.METHOD_VERSIONS},
++    'schemaVersion': {'exact-post-quality-position-v1', shift_codes.SCHEMA_VERSION},
+@@ -76,0 +79,9 @@ OWNER_SETS = {
++    # S24 AC15: the owner sets of `smi_monitoring.semantic.shift.codes`.
++    'attitudeCode': set(shift_codes.ATTITUDE_CODES),
++    'postLanguage': set(shift_codes.POST_LANGUAGES),
++    'validationCheck': set(shift_codes.VALIDATION_CHECKS),
++    'checkState': set(shift_codes.CHECK_STATES),
++    'shiftState': set(shift_codes.SHIFT_STATES),
++    'shiftDirection': set(shift_codes.SHIFT_DIRECTIONS),
++    'windowRole': set(shift_codes.WINDOW_ROLES),
++    'definitionVersion': {shift_codes.VOCABULARY, shift_codes.PROMPT_VERSION, shift_codes.VALIDATOR_VERSION},
+@@ -79,2 +90,2 @@ STATEMENT_CODES = {
+-    'decision': {'significant_change', 'no_change', 'not_assessable', 'possible_controversy', 'no_signal', 'support_unavailable'},
+-    'population': {'distinct_x_posts', 'distinct_x_posts_in_age_band'},
++    'decision': {'significant_change', 'no_change', 'not_assessable', 'possible_controversy', 'no_signal', 'support_unavailable', *shift_codes.SHIFT_OUTCOMES},
++    'population': {'distinct_x_posts', 'distinct_x_posts_in_age_band', 'distinct_x_posts_coded'},
+@@ -85,2 +96,3 @@ STATEMENT_CODES = {
+-    'evidence': {'counts_exact', 'counts_lower_bound', 'counts_unavailable'},
+-    'uncertainty': {'uncertainty_volume_fixture', 'uncertainty_volume_live_page', 'uncertainty_controversy', 'sample_not_population'},
++    'evidence': {'counts_exact', 'counts_lower_bound', 'counts_unavailable', 'coded_counts'},
++    'uncertainty': {'uncertainty_volume_fixture', 'uncertainty_volume_live_page', 'uncertainty_controversy', 'sample_not_population',
++                    'provisional_coding_not_public_opinion'},
+@@ -108 +120 @@ def test_e55_e57_e124_each_client_map_equals_its_owner_set(client_maps):
+-    assert len(M1_REASONS) == len(set(M1_REASONS)) == 54 and 'invalid_monitoring_head' in M1_REASONS
++    assert len(M1_REASONS) == len(set(M1_REASONS)) == 55 and 'invalid_monitoring_head' in M1_REASONS
+diff --git a/tests/test_s20_client_values.py b/tests/test_s20_client_values.py
+index f85d7d85..234fcab2 100644
+--- a/tests/test_s20_client_values.py
++++ b/tests/test_s20_client_values.py
+@@ -17,0 +18 @@ from s20_support import M1, NEUTRAL, live_topic
++from s24_support import coder, shift
+@@ -19,0 +21 @@ from smi_monitoring.recent.route import instant
++from smi_monitoring.semantic.shift import PRODUCT_METHOD_VERSION, SemanticShiftDefinition
+@@ -33,0 +36,5 @@ ENGAGEMENT = EngagementDefinition(platform='x', metric='like_count', unit='likes
++# S24 (T11): the shift definition of the recorded pair. With three posts in each window, two resolved posts are enough.
++SHIFT = SemanticShiftDefinition(minimum_resolved_posts=2, maximum_unresolved_percent=50, minimum_change_points=20, maximum_language_difference_points=100)
++# The code and the language of each post of the engagement pair: B has no negative post, W has two of two resolved posts.
++SHIFT_PLAN = {'cushion live 700': ('positive', 'ko'), 'cushion live 701': ('positive', 'en'), 'cushion live 702': ('neutral', 'ja'),
++              'cushion live 800': ('negative', 'ko'), 'cushion live 801': ('negative', 'en'), 'cushion live 802': ('ambiguous', 'undetermined')}
+@@ -115,0 +123,10 @@ def record(m1, tmp_path, monkeypatch):
++    # S24 (T11): MR1, MR2, MC8, MR7 and MR8 with a configured semantic shift owner over the same pair, then a snapshot of W.
++    m1.semantic_shift, _, model = shift(recent, definition=SHIFT, version=PRODUCT_METHOD_VERSION)
++    model.output = coder(SHIFT_PLAN)
++    get('topicsShift', '/topics')
++    get('topicShift', '/topics/cushion')
++    shifted = post('assessedSemanticShift', '/assessments/semantic_shift', {'detection_window_id': pair[1], 'baseline_window_id': pair[0]})
++    snapshot = post('assessedShiftSnapshot', '/assessments/semantic_shift', {'detection_window_id': pair[1], 'baseline_window_id': None})
++    get('historySemanticShift', '/assessments?method=semantic_shift')
++    get('semanticShift', '/assessments/semantic_shift/' + shifted['assessment_id'])
++    get('semanticShiftSnapshot', '/assessments/semantic_shift/' + snapshot['assessment_id'])
+@@ -123,0 +141 @@ def record(m1, tmp_path, monkeypatch):
++    get('semanticShiftLost', '/assessments/semantic_shift/' + shifted['assessment_id'])
+diff --git a/tests/test_s20_docs.py b/tests/test_s20_docs.py
+index feb93e71..2792f213 100644
+--- a/tests/test_s20_docs.py
++++ b/tests/test_s20_docs.py
+@@ -41 +41 @@ COMMANDS = {'MC1': 'POST /api/v1/monitoring/topics/{topic_key}/revisions', 'MC2'
+-            'MC7': 'POST /api/v1/monitoring/assessments/engagement'}
++            'MC7': 'POST /api/v1/monitoring/assessments/engagement', 'MC8': 'POST /api/v1/monitoring/assessments/semantic_shift'}
+@@ -76 +76,2 @@ def test_e46_the_route_tables_list_the_reads_the_commands_the_shells_and_the_kep
+-        'GET /monitoring/engagement-assessments', 'GET /monitoring/engagement-assessments/{id}']
++        'GET /monitoring/engagement-assessments', 'GET /monitoring/engagement-assessments/{id}',
++        'GET /monitoring/semantic-shift-assessments', 'GET /monitoring/semantic-shift-assessments/{id}']
+@@ -129,2 +130,2 @@ def test_e52_each_number_in_the_changed_docs_equals_the_code():
+-    assert f'serves the {len(routes)} routes below' in text and len(routes) == 16
+-    assert f'`M1_REASONS` ({len(M1_REASONS)} codes)' in text and len(M1_REASONS) == 54
++    assert f'serves the {len(routes)} routes below' in text and len(routes) == 17
++    assert f'`M1_REASONS` ({len(M1_REASONS)} codes)' in text and len(M1_REASONS) == 55
+@@ -140 +141 @@ def test_e52_each_number_in_the_changed_docs_equals_the_code():
+-    assert len(installed) == 104 and f'all {len(installed)} installed tables' in read('docs/data-model.md')
++    assert len(installed) == 107 and f'all {len(installed)} installed tables' in read('docs/data-model.md')
+diff --git a/tests/test_s20_monitoring_limits.py b/tests/test_s20_monitoring_limits.py
+index 62242de5..5ee5f2ef 100644
+--- a/tests/test_s20_monitoring_limits.py
++++ b/tests/test_s20_monitoring_limits.py
+@@ -190 +190 @@ def test_e158_each_owner_exception_and_code_gives_its_fault():
+-    assert [statuses.count(status) for status in (404, 409, 400, 503)] == [6, 19, 19, 9]
++    assert [statuses.count(status) for status in (404, 409, 400, 503)] == [6, 19, 19, 10]
+@@ -203 +203 @@ def test_e64_the_application_starts_with_no_connection():
+-    assert sum(route.pattern.startswith('/monitoring/') for route in app.api.routes) == 23
++    assert sum(route.pattern.startswith('/monitoring/') for route in app.api.routes) == 24
+diff --git a/tests/test_s20_monitoring_reads.py b/tests/test_s20_monitoring_reads.py
+index 29d87dc4..4f92a91c 100644
+--- a/tests/test_s20_monitoring_reads.py
++++ b/tests/test_s20_monitoring_reads.py
+@@ -50 +50,2 @@ def test_ac1_the_topic_list(m1, pair):
+-                    'engagement': {'version': 'matched-age-engagement-live-page-v1', 'definition': None, 'state': 'unconfigured', 'reason': 'engagement_definition_unconfigured'}},
++                    'engagement': {'version': 'matched-age-engagement-live-page-v1', 'definition': None, 'state': 'unconfigured', 'reason': 'engagement_definition_unconfigured'},
++                    'semantic_shift': {'version': 'coded-negative-share-shift-live-page-v1', 'definition': None, 'model_ready': False}},
+diff --git a/tests/test_s20_monitoring_routes.py b/tests/test_s20_monitoring_routes.py
+index 24d9a289..a4aac71d 100644
+--- a/tests/test_s20_monitoring_routes.py
++++ b/tests/test_s20_monitoring_routes.py
+@@ -81 +81,2 @@ def test_each_route_registers_through_the_reply_path_with_its_shape():
+-        ('POST', '/monitoring/assessments/volume'), ('POST', '/monitoring/assessments/controversy'), ('POST', '/monitoring/assessments/engagement')]
++        ('POST', '/monitoring/assessments/volume'), ('POST', '/monitoring/assessments/controversy'), ('POST', '/monitoring/assessments/engagement'),
++        ('POST', '/monitoring/assessments/semantic_shift')]
+@@ -100 +101 @@ def test_e55_the_closed_reason_list_has_53_codes():
+-    assert len(M1_REASONS) == len(set(M1_REASONS)) == 54
++    assert len(M1_REASONS) == len(set(M1_REASONS)) == 55
+diff --git a/tests/test_s21_client_display.py b/tests/test_s21_client_display.py
+index 8b55c948..b53ab082 100644
+--- a/tests/test_s21_client_display.py
++++ b/tests/test_s21_client_display.py
+@@ -13,0 +14 @@ from smi_monitoring.semantic.method import METHOD_VERSIONS
++from smi_monitoring.semantic.shift import PRODUCT_METHOD_VERSION as SHIFT_VERSION
+@@ -30 +31 @@ def test_e65_each_map_equals_its_owner_set():
+-    keys, versions = {item['metric_key'] for item in metrics}, ({item['version'] for item in metrics} - {None}) | {engagement.PRODUCT_METHOD_VERSION}
++    keys, versions = {item['metric_key'] for item in metrics}, ({item['version'] for item in metrics} - {None}) | {engagement.PRODUCT_METHOD_VERSION, SHIFT_VERSION}
+@@ -35 +36 @@ def test_e65_each_map_equals_its_owner_set():
+-    assert len(keys) == 4 and len(versions) == 3 and all(expected.values())
++    assert len(keys) == 4 and len(versions) == 4 and all(expected.values())
+diff --git a/tests/test_s21_docs.py b/tests/test_s21_docs.py
+index 9c28302d..b4922cd7 100644
+--- a/tests/test_s21_docs.py
++++ b/tests/test_s21_docs.py
+@@ -96 +96 @@ def test_e105_the_data_model_shows_the_stop_time():
+-    assert '`disabled_at`' in row and '`disabled_at`' in changes and 'all 104 installed tables' in text
++    assert '`disabled_at`' in row and '`disabled_at`' in changes and 'all 107 installed tables' in text
+@@ -101 +101 @@ def test_e106_each_number_equals_its_constant():
+-    assert (MAX_LIMIT, DEFAULT_LIMIT, MAX_SUPPORT_IDS, len(M1_REASONS)) == (50, 12, 200, 54)
++    assert (MAX_LIMIT, DEFAULT_LIMIT, MAX_SUPPORT_IDS, len(M1_REASONS)) == (50, 12, 200, 55)
+diff --git a/tests/test_s21_history_read.py b/tests/test_s21_history_read.py
+index 4c881277..4cd1ba9b 100644
+--- a/tests/test_s21_history_read.py
++++ b/tests/test_s21_history_read.py
+@@ -117 +117 @@ def test_mr10_adds_no_reason_code():
+-    assert len(M1_REASONS) == 54 and codes.INVALID_MONITORING_CURSOR in M1_REASONS
++    assert len(M1_REASONS) == 55 and codes.INVALID_MONITORING_CURSOR in M1_REASONS
+diff --git a/tests/test_s21_history_routes.py b/tests/test_s21_history_routes.py
+index a337715a..2db84933 100644
+--- a/tests/test_s21_history_routes.py
++++ b/tests/test_s21_history_routes.py
+@@ -19 +19 @@ def test_e01_e76_the_application_serves_mr10_and_keeps_the_installed_pages(stack
+-    assert len([pattern for _, pattern in routes if pattern.startswith('/monitoring')]) == 23
++    assert len([pattern for _, pattern in routes if pattern.startswith('/monitoring')]) == 24
+diff --git a/tests/test_s22_docs.py b/tests/test_s22_docs.py
+index 21f05962..365d58c9 100644
+--- a/tests/test_s22_docs.py
++++ b/tests/test_s22_docs.py
+@@ -34 +34 @@ ADDRESSES = ['GET /monitoring/windows/{id}', 'GET /monitoring/alerts/{id}', 'GET
+-             'GET /monitoring/alert-investigations/{id}', 'GET /monitoring/promotions/{id}']
++             'GET /monitoring/semantic-shift-alerts/{id}', 'GET /monitoring/alert-investigations/{id}', 'GET /monitoring/promotions/{id}']
+@@ -103 +103 @@ def test_e36_each_count_in_the_documents_equals_the_code():
+-    assert len(installed) == 104 and 'all 104 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
++    assert len(installed) == 107 and 'all 107 installed tables' in read('docs/data-model.md') and 'S22 adds no table' in read('docs/architecture.md')
+@@ -233,0 +234,18 @@ S23_DEVELOPMENT_INSERTIONS = (
++# The S24 insertion of the optional `semantic_shift` table in the `monitoring` row of the same document (S24-D6), in the same form.
++S24_DEVELOPMENT_INSERTIONS = (
++    ('Without `engagement`, the configuration digest does not change. Optional `semantic_shift` with exactly the four keys `minimum_resolved_posts`, '
++     '`maximum_unresolved_percent`, `minimum_change_points` and `maximum_language_difference_points` of the '
++     '[shift definition](monitoring.md#provisional-semantic-shift-with-a-baseline), each necessary; a bad key gives `invalid_semantic_shift_definition`. '
++     'Without `semantic_shift`, the configuration digest does not change. The existing',
++     'Without `engagement`, the configuration digest does not change. The existing'),)
++# The S24 paragraph of `src/smi_monitoring/semantic/AGENTS.md` (S24-D6): the file equals the S22 base without it.
++S24_SEMANTIC_AGENTS_PARAGRAPH = (
++    '\nS24 adds the sibling owner `shift/` (`SemanticShift`): the provisional semantic shift method with a comparable baseline. It calls '
++    '`window_limitations` of `method.py` and `model_refusal` and `refusal_status` of `store.py` and copies none; it uses the controversy sets '
++    '`CONTROVERSY_STATUSES` and `CONTROVERSY_REASONS`, and its two version literals are `SHIFT_METHOD_VERSION` and `SHIFT_LIVE_PAGE_VERSION` in '
++    '`codes.py`. This owner keeps its method, tables, rows and model input unchanged. Read [the shift guidance](shift/AGENTS.md).\n')
++# The S24 amendment of `docs/adr/0021-pinned-local-alert-context.md` (S24-D8, T23): the file equals the S22 base without it.
++S24_ADR_0021_AMENDMENT = (
++    '\nAmendment (S24, semantic shift): S24 adds the third retained alert method. An alert investigation now composes one of three '
++    'retained alert methods: volume, controversy and semantic shift. A semantic shift alert uses the same bounded literal query, the same '
++    'pinned dependencies and the same lifecycle rules. See [ADR 0029](0029-jointly-coded-semantic-shift.md).\n')
+@@ -261,2 +279 @@ def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
+-    pinned = ('docs/adr/0021-pinned-local-alert-context.md', 'docs/adr/0022-promoted-source-lifecycle-inheritance.md',
+-              'src/smi_monitoring/recent/AGENTS.md', 'src/smi_monitoring/alerts/AGENTS.md', 'src/smi_monitoring/semantic/AGENTS.md')
++    pinned = ('docs/adr/0022-promoted-source-lifecycle-inheritance.md', 'src/smi_monitoring/recent/AGENTS.md', 'src/smi_monitoring/alerts/AGENTS.md')
+@@ -263,0 +281,8 @@ def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
++    # S24-D8: docs/adr/0021-pinned-local-alert-context.md stays pinned. Only the one S24 amendment may differ.
++    adr = read('docs/adr/0021-pinned-local-alert-context.md')
++    assert adr.count(S24_ADR_0021_AMENDMENT) == 1
++    assert adr.replace(S24_ADR_0021_AMENDMENT, '') == git('show', f'{BASE}:docs/adr/0021-pinned-local-alert-context.md')
++    # S24-D6: src/smi_monitoring/semantic/AGENTS.md stays pinned. Only the one S24 paragraph may differ.
++    semantic = read('src/smi_monitoring/semantic/AGENTS.md')
++    assert semantic.count(S24_SEMANTIC_AGENTS_PARAGRAPH) == 1
++    assert semantic.replace(S24_SEMANTIC_AGENTS_PARAGRAPH, '') == git('show', f'{BASE}:src/smi_monitoring/semantic/AGENTS.md')
+@@ -267 +292 @@ def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
+-    for inserted, base_text in (*S23_DEVELOPMENT_INSERTIONS, *S27_DEVELOPMENT_CHANGES):
++    for inserted, base_text in (*S24_DEVELOPMENT_INSERTIONS, *S23_DEVELOPMENT_INSERTIONS, *S27_DEVELOPMENT_CHANGES):
+diff --git a/tests/test_s23_engagement_docs.py b/tests/test_s23_engagement_docs.py
+index 0ae0cbde..d1815e7c 100644
+--- a/tests/test_s23_engagement_docs.py
++++ b/tests/test_s23_engagement_docs.py
+@@ -122,3 +122,3 @@ def test_e112_each_count_in_the_documents_names_the_s23_set():
+-        assert all(found == '54' for found in re.findall(r'`M1_REASONS` (?:\(|stays at )(\d+) codes', text)), path
+-        assert all(found == '16' for found in re.findall(r'serves the (\d+) routes below', text)), path
+-        assert all(found == '104' for found in re.findall(r'all (\d+) installed tables', text)), path
++        assert all(found == '55' for found in re.findall(r'`M1_REASONS` (?:\(|stays at )(\d+) codes', text)), path
++        assert all(found == '17' for found in re.findall(r'serves the (\d+) routes below', text)), path
++        assert all(found == '107' for found in re.findall(r'all (\d+) installed tables', text)), path
+@@ -128 +128 @@ def test_e112_each_count_in_the_documents_names_the_s23_set():
+-    assert 'all 104 installed tables' in read('docs/data-model.md')
++    assert 'all 107 installed tables' in read('docs/data-model.md')
+@@ -164 +164 @@ def test_e115_the_erd_shows_the_three_tables_with_their_keys():
+-    assert '### Recent X evidence, alerts and context — 17 tables' in text
++    assert '### Recent X evidence, alerts and context — 20 tables' in text
+@@ -192,2 +192,2 @@ def test_ac14_each_document_states_the_sentence_of_its_row():
+-                                     '| `GET /monitoring/engagement-assessments/{id}` |', '`M1_REASONS` (54 codes)', '`methods.engagement`',
+-                                     '`assess_engagement`', 'serves the 16 routes below', '"X engagement alert"'],
++                                     '| `GET /monitoring/engagement-assessments/{id}` |', '`M1_REASONS` (55 codes)', '`methods.engagement`',
++                                     '`assess_engagement`', 'serves the 17 routes below', '"X engagement alert"'],
+@@ -204 +204 @@ def test_ac14_each_document_states_the_sentence_of_its_row():
+-            'src/smi_review/AGENTS.md': ['S23 adds the engagement method to M1.', '`M1_REASONS` (54 codes)', '`EngagementAlerts`) beside the `CompletionInbox`'],
++            'src/smi_review/AGENTS.md': ['S23 adds the engagement method to M1.', '`M1_REASONS` (55 codes)', '`EngagementAlerts`) beside the `CompletionInbox`'],
+diff --git a/tests/test_s23_m1_routes.py b/tests/test_s23_m1_routes.py
+index 88c64ab7..ba4725e9 100644
+--- a/tests/test_s23_m1_routes.py
++++ b/tests/test_s23_m1_routes.py
+@@ -202 +202 @@ def test_e71_mr1_and_mr2_with_the_configured_definition(env):
+-    assert list(m1.data('/topics')['methods']) == ['volume', 'controversy', 'engagement']
++    assert list(m1.data('/topics')['methods']) == ['volume', 'controversy', 'engagement', 'semantic_shift']
+diff --git a/tests/test_s27_docs.py b/tests/test_s27_docs.py
+index deb6ef4a..ab233d0a 100644
+--- a/tests/test_s27_docs.py
++++ b/tests/test_s27_docs.py
+@@ -102 +102 @@ def test_e146_the_data_model_counts_and_describes_the_three_tables():
+-    assert 'all 104 installed tables' in model and 'all 98 installed tables' not in model
++    assert 'all 107 installed tables' in model and 'all 98 installed tables' not in model
