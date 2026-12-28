@@ -536,10 +536,11 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
   }
 
   // Freshness views ------------------------------------------------------------------------------------------------------
-  /** Open the freshness view of an entry. `started()` gives the number of a read, `show(seq, data)` applies an answer and `lost(gap)` ends it. */
-  function open(key, entry, {started, show, lost}) {
+  /** Open the freshness view of an entry. `started()` gives the number of a read, `show(seq, data)` applies an answer and `lost(gap)` ends it.
+   * `leaseSourceFree` is the option of `freshness.open`. */
+  function open(key, entry, {started, show, lost, leaseSourceFree = false}) {
     const current = () => !closed && views.get(key)?.entry === entry;
-    const handle = freshness.open({key,
+    const handle = freshness.open({key, leaseSourceFree,
       async read({signal}) {
         const seq = started();
         entry.seq = seq;
@@ -621,7 +622,7 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
     const channel = {path: PATHS.channel, state: GAPS.LOADING, seq: 0};
     openPage(null);
     open('inbox-channel', channel, {started: itemsStarted, show: (seq, data) => apply({type: 'channelLoaded', seq, data}),
-      lost: reason => apply({type: 'channelWithheld', reason})});
+      lost: reason => apply({type: 'channelWithheld', reason}), leaseSourceFree: true});  // AC19: NR3 is source-free and has a lease
   }
   render();
   const unsubscribe = translator.subscribe?.(() => dispatch({type: 'localeChanged'}));

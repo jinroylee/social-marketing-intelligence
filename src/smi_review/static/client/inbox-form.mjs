@@ -201,7 +201,7 @@ export function inboxEvent(answer) {
   const error = plain(answer?.error) ? answer.error : {};
   const reason = typeof error.reason === 'string' ? error.reason : null, code = error.code ?? null;
   if (code === ERROR.CONFLICT) return {type: CONFLICT_EVENT, reason, code};
-  const definite = [ERROR.INVALID_REQUEST, ERROR.CSRF_REQUIRED, ERROR.NOT_FOUND].includes(code) || (code === ERROR.CONFIGURATION_REQUIRED && reason !== null);
+  const definite = [ERROR.INVALID_REQUEST, ERROR.CSRF_REQUIRED, ERROR.NOT_FOUND].includes(code) || ([ERROR.CONFIGURATION_REQUIRED, ERROR.UNAVAILABLE].includes(code) && reason !== null);
   return definite ? {type: 'refused', reason, code} : {type: 'uncertain'};
 }
 

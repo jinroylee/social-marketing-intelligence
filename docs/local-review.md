@@ -395,7 +395,7 @@ N1 shows one list of the five event owners, newest first, in pages of 25: the ta
 | `POST /api/v1/notifications/channel` (NC2) | Activate the running channel configuration, or disable the channel (notification operator) |
 | `POST /api/v1/notifications/deliveries/{delivery_id}/reissue` (NC3) | Plan one new delivery (notification operator) |
 
-NR1 and NR2 are governed reads over the owner metadata of their items. NR3 and each receipt are source-free. Only NR3 gives the sender and the recipient address. No reply gives the host, the port, the user name or the credential. A stored value that cannot be read is `{state: "unreadable", code: "inbox_value_unreadable"}`. No read writes a row, and no command opens a connection to a mail server.
+NR1 and NR2 are governed reads over the owner metadata of their items. NR3 and each receipt are source-free. Only NR3 gives the sender and the recipient address. When NR3 fails, N1 keeps the last channel values until the maximum display age ends, and then it withholds them and offers no channel command. No reply gives the host, the port, the user name or the credential. A stored value that cannot be read is `{state: "unreadable", code: "inbox_value_unreadable"}`. No read writes a row, and no command opens a connection to a mail server.
 
 A command body is `{request_id, payload}`. The payload of NC1 is `{state}`. The payload of NC2 is `{action, configuration_digest, expected_version}`. The payload of NC3 is empty. An equal repeated request gives the saved receipt with the status `duplicate`. Another body with the same request ID gives 409.
 

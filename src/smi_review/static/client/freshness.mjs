@@ -20,7 +20,9 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
   events?.addEventListener('smi:navigation', navigation);
   events?.addEventListener('pageshow', restored);
 
-  function open({key: initialKey, read, show, withhold}) {
+  /** Open one view. `leaseSourceFree` gives each source-free answer a lease of the maximum age from the start of its read; without it a
+   * source-free answer stays until a later answer (S29 AC19). */
+  function open({key: initialKey, read, show, withhold, leaseSourceFree = false}) {
     const validKey = key => typeof key === 'string' && key.length > 0 && key.length <= 500;
     if (disposed || !validKey(initialKey) || ![read, show, withhold].every(value => typeof value === 'function')) throw new Error('invalid_view');
     views.get(initialKey)?.close();
@@ -54,6 +56,13 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
     function remaining() {
       if (!lease || !validClock()) return 0;
       return Math.min(lease.wallDeadline - clock.wall(), lease.monoDeadline - clock.mono());
+    }
+    /** Start the lease of an applied answer and its timer. */
+    function hold(now, monoNow, budget, wallDeadline) {
+      clearDeadline();
+      sourceFree = false;
+      lease = {wallDeadline, monoDeadline: monoNow + budget, wallAt: now, monoAt: monoNow};
+      deadlineTimer = timers.set(expire, budget);
     }
     function expire() {
       if (closed || !lease) return;
@@ -92,9 +101,15 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
           return;
         }
         if (response?.content_state === 'source_free') {
-          clearDeadline();
-          lease = null;
-          sourceFree = true;
+          if (leaseSourceFree) {
+            if (!validClock() || now < wallStart || elapsed < 0) { clear('invalid_metadata'); return; }
+            if (elapsed >= maxAgeMs) { clear('expired'); return; }
+            hold(now, monoNow, maxAgeMs - elapsed, now + maxAgeMs - elapsed);
+          } else {
+            clearDeadline();
+            lease = null;
+            sourceFree = true;
+          }
           show(response.data);
           return;
         }
@@ -108,12 +123,8 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
         if (cap?.token === token) budget = Math.min(budget, cap.wall - now, cap.mono - monoNow);
         cap = null;
         if (budget <= 0) { clear('expired'); return; }
-        clearDeadline();
-        sourceFree = false;
-        lease = {wallDeadline: Math.min(deadline, now + budget), monoDeadline: monoNow + budget,
-          wallAt: now, monoAt: monoNow};
+        hold(now, monoNow, budget, Math.min(deadline, now + budget));
         show(response.data);
-        deadlineTimer = timers.set(expire, budget);
       }).catch(() => {
         if (!closed && token === generation && !sourceFree && (!lease || remaining() <= 0)) clear(UNAVAILABLE, {error: null});
       }).finally(() => {

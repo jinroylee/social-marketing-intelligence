@@ -61,13 +61,25 @@ const MUTATIONS = [
   ['M25', 'e15', DISMISS, 'put(state, {notice: null})'],
 ];
 
-test('AC18, E143: each of the 25 mutations fails the checker', async () => {
+/** The first broken rule of each mutation: the fact or the row that the mutation ends wrongly, and the event that shows it. */
+const F1 = 'F1 (R1, R8, e1, e2)', F2 = 'F2 (R1, R8, e3, e4)', F3 = 'F3 (R2, R3, R7, e5-e9)', F4 = 'F4 (R3, e10, e11)', F5 = 'F5 (R4, e12, e13)', F6 = 'F6 (e14, e15)';
+const after = (fact, event) => `${fact} differs after ${event}`;
+const BROKEN = {
+  M01: after('F7 (R1)', 'itemsLoaded(older)'), M02: 'the control table: C4 instead of C1', M03: after(F3, 'resend'), M04: after(F5, 'refused'),
+  M05: 'R5: the effects differ after accepted', M06: 'R6: localeChanged changed the state', M07: after(F3, 'lateResult'), M08: after(F4, 'channelWithheld'),
+  M09: after(F3, 'disable'), M10: 'the control table: resend is offered for [] and not for [] in C2', M11: after(F1, 'itemsLoaded(newer)'),
+  M12: after(F1, 'itemsWithheld'), M13: after(F2, 'channelLoaded(newer)'), M14: after(F2, 'channelWithheld'), M15: after(F3, 'accepted'),
+  M16: after(F3, 'duplicate'), M17: after(F3, 'refused'), M18: after(F3, 'conflict'), M19: after(F3, 'uncertain'), M20: after(F4, 'accepted'),
+  M21: after(F4, 'discardUncertain'), M22: after(F5, 'markRead(a)'), M23: after(F5, 'dismissNotice'), M24: after(F6, 'markRead(a)'), M25: after(F6, 'dismissNotice'),
+};
+
+test('AC18, E143: each of the 25 mutations breaks its own rule', async () => {
   assert.deepEqual(MUTATIONS.map(([id]) => id), Array.from({length: 25}, (_, i) => `M${String(i + 1).padStart(2, '0')}`));
   for (const [id, rule, from, to] of MUTATIONS) {
     assert.equal(SOURCE.split(from).length, 2, `${id} ${rule}: the text to change occurs one time`);
     const mutated = await import('data:text/javascript;base64,' + Buffer.from(SOURCE.replace(from, () => to)).toString('base64'));
     const report = checkInbox(mutated, {firstOnly: true});
-    assert.equal(Object.keys(report.violations).length, 1, `${id} ${rule}: the checker found no broken rule`);
+    assert.deepEqual(Object.keys(report.violations), [BROKEN[id]], `${id} ${rule}`);
   }
 });
 
@@ -119,6 +131,7 @@ test('E145: an uncertain NC1, NC2 or NC3 keeps its request; resend sends the sam
     t.items(page([item('a', 'read')]));  // a read does not end F4
     const [again] = t.send('resend');
     assert.equal(JSON.stringify(again), JSON.stringify(first));
+    assert.equal(JSON.stringify(again.body), JSON.stringify({request_id: 'r1', payload}));
     assert.deepEqual(t.send('duplicate', {requestId: 'r1', status: 'duplicate'}).map(effect => effect.read), ['items', 'channel']);
     assert.deepEqual([t.state.uncertain, t.state.receipt.command, t.state.receipt.status], [null, command, 'duplicate']);
   }
@@ -196,7 +209,10 @@ test('AC17: each HTTP answer gives its event', () => {
   assert.deepEqual(inboxEvent({kind: 'command', data: {status: 'duplicate'}}), {type: 'duplicate', status: 'duplicate'});
   assert.deepEqual(inboxEvent(error('conflict', 'channel_not_active')), {type: 'conflict', reason: 'channel_not_active', code: 'conflict'});
   for (const code of ['invalid_request', 'csrf_required', 'not_found']) assert.deepEqual(inboxEvent(error(code)), {type: 'refused', reason: null, code});
-  assert.equal(inboxEvent(error('configuration_required', 'notification_operator_required')).type, 'refused');
+  // A 503 with a reason is an answer of the owner: the command had no effect.
+  for (const [code, reason] of [['configuration_required', 'notification_operator_required'], ['unavailable', 'notification_storage_uninstalled']]) {
+    assert.deepEqual(inboxEvent(error(code, reason)), {type: 'refused', reason, code});
+  }
   for (const answer of [error('unavailable'), error('response_too_large'), error('new_code'), {kind: 'command', data: {status: 'new'}}, {kind: 'command', data: {status: 'toString'}},
     error('configuration_required'), {}, null, undefined]) assert.deepEqual(inboxEvent(answer), {type: 'uncertain'});
 });

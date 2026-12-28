@@ -5,7 +5,9 @@ import test from 'node:test';
 import {catalogs} from '../../src/smi_review/static/client/catalogs.mjs';
 import {INBOX_MAPS} from '../../src/smi_review/static/client/inbox-display.mjs';
 import {controlRows} from '../../src/smi_review/static/client/inbox-form.mjs';
+import {createFreshness} from '../../src/smi_review/static/client/freshness.mjs';
 import {OUTCOME_LINK, itemKey, pageKey} from '../../src/smi_review/static/client/inbox.mjs';
+import {clockAt} from './graph-dom.mjs';
 import {askedKeys, setupInbox} from './inbox-render.mjs';
 import {RECORDED} from './inbox-values.mjs';
 
@@ -85,7 +87,7 @@ test('E140 the inspector kind outcome_link shows the content of /inbox/{id} with
     });
     await list({}, async page => {
       await page.click('showBeside', item.event_id);
-      assert.equal(page.aside.getAttribute('data-inspector-kind') ?? OUTCOME_LINK, OUTCOME_LINK);
+      assert.equal(page.aside.getAttribute('data-inspector-kind'), OUTCOME_LINK);
       assert.ok(page.keys.includes(itemKey(item.event_id)));
       const kind = catalogs.en[`inbox.ownerKind.${item.owner_kind}`];
       const text = page.texts(page.aside).filter(value => value !== en('inbox.deliveries.sendAgainLink'));
@@ -199,6 +201,31 @@ test('E144 the focus follows each row of the focus table', async () => {
   });
 });
 
+test('E144 a revalidation keeps the focus on each control', async () => {
+  const kept = async (page, name, target = null) => {
+    const node = page.control(name, target);
+    node.focus();
+    const reads = page.reads.length, where = page.focused();
+    assert.equal(where, `${name}:${target ?? ''}`);
+    await page.act({tick: 15_000});
+    assert.ok(page.reads.length > reads, name);
+    assert.equal(page.focused(), where);
+  };
+  await list(world({marked: true}).routes, async page => {
+    await kept(page, 'markUnread', TASK.event_id);
+    await kept(page, 'disable');
+    await kept(page, 'reissue', UNCERTAIN.delivery_id);
+  });
+  await list(world({disabled: true}).routes, page => kept(page, 'activate'));
+  await list(world().routes, async page => { await page.click('markRead', TASK.event_id); await kept(page, 'dismissNotice'); });
+  await list({[MARK]: NETWORK}, async page => {
+    await page.click('markRead', TASK.event_id);
+    await kept(page, 'resend');
+    await kept(page, 'discardUncertain');
+  });
+  await list(paged(ITEMS).routes, page => kept(page, 'loadMore'));
+});
+
 test('the focus stays in its region when the channel panel has a link to the same event', () => list({}, async page => {
   const target = `/inbox/${TASK.event_id}`, place = page.root.querySelector(`[data-inbox-item="${TASK.event_id}"]`);
   place.querySelectorAll('a').find(node => node.getAttribute('href') === target).focus();
@@ -300,10 +327,46 @@ test('E147 a language change in each control row keeps the facts and the offers 
   }
 });
 
+test('each of the rows C1 to C7 shows its named text and exactly its controls, and the links stay', async () => {
+  const gate = held(RECORDED.markedRead), pages = paged(ITEMS).routes, mark = en('inbox.control.markRead');
+  let waiting = 0;
+  const commands = ['markRead', 'markUnread', 'activate', 'disable', 'reissue', 'resend', 'discardUncertain', 'loadMore'];
+  const click = page => page.click('markRead', TASK.event_id);
+  const off = channel => ({'/inbox': RECORDED.inboxEmpty, '/notifications/channel': channel});
+  const reissues = RECORDED.channelActive.data.attention_needed.filter(row => row.can_reissue).map(() => 'reissue');
+  const cases = [
+    ['C1', {...pages, [MARK]: () => { waiting = 1; return gate.answer().finally(() => { waiting = 0; }); }}, click, en('inbox.status.inFlight', {command: mark}), ['loadMore']],
+    ['C2', {...pages, [MARK]: NETWORK}, click, en('inbox.status.uncertain', {command: mark}), ['resend', 'discardUncertain', 'loadMore']],
+    ['C3', {'/inbox': FAILED, '/notifications/channel': FAILED}, null, en('inbox.readFailed'), []],
+    ['C5', off(RECORDED.channelNotActivated), null, en('inbox.control.activate'), ['activate']],
+    ['C5', off(RECORDED.channelDisabled), null, en('inbox.control.activate'), ['activate']],
+    ['C6', off(RECORDED.channelChanged), null, en('inbox.control.disable'), ['activate', 'disable']],
+    ['C7', off(RECORDED.channelActive), null, en('inbox.control.reissue'), ['disable', ...reissues]],
+  ];
+  assert.ok(reissues.length > 0);
+  for (const [row, routes, act, text, expected] of cases) {
+    await list(routes, async page => {
+      await act?.(page);
+      const shown = page.snapshot();
+      assert.ok(controlRows(page.screen.state).includes(row), row);
+      assert.ok(shown.text.includes(text) || shown.status.includes(text), `${row}: ${text}`);
+      assert.deepEqual(shown.controls.filter(name => commands.includes(name)).sort(), [...expected].sort(), row);
+      if (row === 'C1' || row === 'C2') assert.ok(shown.items.every(item => item.links.some(([href]) => href === `/inbox/${item.id}`)), 'the links stay');
+      if (row === 'C1') { gate.release(); await page.settle(); }
+    }, {held: () => waiting});
+  }
+  await list({'/inbox': () => new Promise(() => {}), '/notifications/channel': () => new Promise(() => {})}, page => {  // both reads never end
+    assert.deepEqual(controlRows(page.screen.state), ['C3']);
+    assert.ok(page.snapshot().text.includes(en('inbox.loading')));
+    assert.deepEqual(page.snapshot().controls.filter(name => commands.includes(name)), []);
+  }, {held: () => 2});
+});
+
 test('the rows C8, C9 and C10 show their named text and no channel command', async () => {
   const cases = [[changed('channelActive', data => { data.notification_operator = false; }), en('inbox.channel.operatorRequired'), []],
     [changed('channelNotConfigured', data => { data.notification_operator = true; }), en('inbox.channel.configurationRequired'), []],
-    [RECORDED.channelBlocked, en('inbox.channelReason.channel_route_disabled'), ['disable']]];
+    ...[['active', ['disable']], ['configuration_changed', ['disable']], ['not_activated', []], ['disabled', []]].map(([state, controls]) => [
+      state === 'active' ? RECORDED.channelBlocked : changed('channelBlocked', data => { data.state = state; }), en('inbox.channelReason.channel_route_disabled'), controls])];
   for (const [answer, text, controls] of cases) {
     await list({'/notifications/channel': answer}, page => {
       assert.ok(page.snapshot().text.includes(text), text);
@@ -325,8 +388,7 @@ test('E149 each read keeps its values after a failure until the lease ends, then
         await page.act({tick: 15_000});
         assert.equal(gone(page), full, `${address} keeps its values while the lease holds`);
         await page.act({tick: 45_000});
-        // NR3 is source-free: its envelope has no lease, so its last values stay (freshness.mjs).
-        if (ROUTES[address].content_state === 'governed') assert.equal(gone(page), 0, `${address} withholds`);
+        assert.equal(gone(page), 0, `${address} withholds`);
         assert.ok(page.snapshot().text.includes(en(stays)), 'the other read stays');
       });
     }
@@ -338,6 +400,39 @@ test('E149 each read keeps its values after a failure until the lease ends, then
       assert.ok(!JSON.stringify(page.screen.state.items).includes(TASK.subject_id));
     });
   }
+});
+
+test('E149 the channel panel withholds at the end of its lease, offers no channel command then and shows again after a good read', async () => {
+  const answers = [RECORDED.channelActive, FAILED, FAILED, RECORDED.channelActive], commands = page => page.snapshot().controls.filter(name => ['disable', 'reissue'].includes(name));
+  await list({'/notifications/channel': answers}, async page => {
+    await page.act({tick: 29_999});
+    assert.ok(commands(page).includes('disable') && commands(page).includes('reissue'));
+    await page.act({tick: 1});
+    assert.deepEqual([commands(page), page.screen.state.channel], [[], null]);
+    assert.ok(!page.snapshot().text.includes(RECORDED.channelActive.data.recipient), 'the addresses leave the screen');
+    await page.act({tick: 15_000});
+    assert.ok(commands(page).includes('disable') && page.snapshot().text.includes(RECORDED.channelActive.data.recipient));
+  });
+});
+
+test('E149 only a view with leaseSourceFree gives a source-free answer a lease, from the start of its read', async () => {
+  const time = clockAt(Date.parse('2026-12-28T06:00:00Z')), factory = createFreshness({clock: time, timers: time, events: new EventTarget(), intervalMs: 30_000});
+  const seen = {leased: [], plain: [], late: []};
+  let answer;
+  const late = new Promise(resolve => { answer = resolve; });
+  const view = (key, options, read = async () => (seen[key].includes('shown') ? FAILED : RECORDED.channelActive)) => factory.open({key, read, ...options,
+    show: () => seen[key].push('shown'), withhold: outcome => seen[key].push(outcome.reason)}).refresh();
+  await Promise.all([view('leased', {leaseSourceFree: true}), view('plain', {})]);
+  const reading = view('late', {leaseSourceFree: true}, () => late);
+  await time.tick(29_999);
+  assert.deepEqual([seen.leased.at(-1), seen.plain.at(-1)], ['shown', 'shown']);
+  await time.tick(1);
+  assert.ok(seen.leased.includes('expired') && seen.leased.at(-1) !== 'shown');
+  assert.equal(seen.plain.at(-1), 'shown');
+  answer(RECORDED.channelActive);  // the answer is as old as the maximum age
+  await reading;
+  assert.ok(!seen.late.includes('shown') && seen.late.includes('expired'));
+  factory.close();
 });
 
 test('E149 a changed body replaces the values, and a 404 of NR2 clears them at once and shows not found', async () => {
@@ -373,12 +468,12 @@ test('E150 a withdrawal removes the publication link, the facts and the offer fr
     const before = page.snapshot(), facts = () => page.root.querySelectorAll('[data-inbox-field="sample"]').length;
     assert.deepEqual([has(before.links), has(before.inspector.links)], [[true, true], [true, true]]);
     assert.equal(facts(), ALERTS.length);
-    const kept = ['outcome', 'attention', 'email'].map(name => part(page, name));
+    const kept = ['outcome', 'history', 'attention', 'email'].map(name => part(page, name));
     await page.act({tick: 15_000});
     const after = page.snapshot();
     assert.deepEqual([has(after.links), has(after.inspector.links)], [[false, false], [false, false]]);
-    assert.ok(facts() < ALERTS.length);
-    assert.deepEqual(['outcome', 'attention', 'email'].map(name => part(page, name)), kept);
+    assert.equal(facts(), RECORDED.inboxWithdrawn.data.items.filter(item => item.availability.facts).length);
+    assert.deepEqual(['outcome', 'history', 'attention', 'email'].map(name => part(page, name)), kept);
     assert.equal(page.document.querySelector('[data-inbox]'), page.root, 'no page load');
   });
   await opened(id, routes, async page => {
@@ -386,6 +481,35 @@ test('E150 a withdrawal removes the publication link, the facts and the offer fr
     await page.act({tick: 15_000});
     assert.deepEqual(has(page.snapshot().links), [false, false]);
     assert.ok(page.snapshot().text.includes(en('inbox.outcome.usable_update')));
+  });
+  for (const alert of ALERTS) {  // the facts of an alert, on its page and in the inspector
+    const path = `/inbox/${alert.event_id}`, sample = node => node.querySelectorAll('[data-inbox-field="sample"]').length;
+    const lost = changed(`event_${alert.owner_kind}`, data => { data.item.availability = {current_support: 'unavailable', facts: null}; });
+    await opened(alert.event_id, {[path]: [ROUTES[path], lost]}, async page => {
+      const kept = ['outcome', 'attention', 'email'].map(name => part(page, name));
+      assert.equal(sample(page.root), 1);
+      await page.act({tick: 15_000});
+      assert.equal(sample(page.root), 0);
+      assert.ok(page.snapshot().text.includes(en('inbox.support.unavailable')));
+      assert.deepEqual(['outcome', 'attention', 'email'].map(name => part(page, name)), kept);
+    });
+    await list({[path]: [ROUTES[path], lost]}, async page => {
+      await page.click('showBeside', alert.event_id);
+      assert.equal(sample(page.aside), 1);
+      await page.act({tick: 15_000});
+      assert.equal(sample(page.aside), 0);
+    });
+  }
+});
+
+test('E139 a stored text with markup is one text node and adds no element', async () => {
+  const markup = '<img src=x onerror=1>', needed = changed('channelActive', data => { data.sender = markup; });
+  const elements = page => page.root.descendants().length;
+  const plain = await list({'/inbox': RECORDED.inboxEmpty}, elements);
+  await list({'/inbox': RECORDED.inboxEmpty, '/notifications/channel': needed}, page => {
+    assert.ok(page.snapshot().text.includes(markup));
+    assert.equal(elements(page), plain);
+    assert.equal(page.root.querySelectorAll('img').length, 0);
   });
 });
 
@@ -453,6 +577,29 @@ test('E152 the next channel revalidation shows a delivery that the runtime finis
   assert.equal(page.control('reissue', UNCERTAIN.delivery_id), null);
   assert.ok(page.snapshot().text.includes(en('inbox.channel.noneNeeded')));
 }));
+
+test('E211 the panel shows the number of emails that are being sent, with its text', async () => {
+  const sending = changed('channelActive', data => { Object.assign(data.counts, {unread: 0, waiting: 0, sending: 1, failed: 0, uncertain: 0}); });
+  for (const locale of ['en', 'ko']) {
+    await list({'/notifications/channel': sending}, page => {
+      const text = page.snapshot().text, label = catalogs[locale]['inbox.channel.sending'];
+      assert.equal(text[text.indexOf(label) + 1], '1', label);
+    }, {locale});
+  }
+});
+
+test('E236 the rendered email part of an uncertain delivery names no failure for each reason', async () => {
+  for (const reason of Object.keys(INBOX_MAPS.deliveryReason)) {
+    const items = inbox(data => { data.items = [{...data.items[0], email: {...data.items[0].email, disposition: 'planned', state: 'uncertain', reason}}]; });
+    for (const locale of ['en', 'ko']) {
+      await list({'/inbox': items}, page => {
+        const text = part(page, 'email');
+        assert.ok(text.includes(catalogs[locale]['inbox.deliveryState.uncertain']) && text.length > 2, reason);
+        for (const line of text) assert.doesNotMatch(line, /fail|error|실패|오류/i);
+      }, {locale});
+    }
+  }
+});
 
 test('E217 an ID that is not a canonical UUID and an unknown view show not found and send no read', async () => {
   for (const [view, id] of [['event', 'not-a-uuid'], ['event', '%3Cscript%3E'], ['event', TASK.event_id.toUpperCase()], ['event', null], ['other', TASK.event_id]]) {
