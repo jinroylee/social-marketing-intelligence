@@ -864,3 +864,9 @@ UPDATE 14:40 (H3-record attempt 1 BLOCKED: one timing test)
 UPDATE 15:05 (H3 GREEN RECORD DONE; waits for the owner's "approved")
 - H3-record attempt 1 (51164c8): CHECK_FAILED on one load-dependent timing test (ratio 3.74 vs 3). Attempt 2 (--rerun, head 50cab75, .scratch-only change): record 50cab759…json valid true, exit 0, label H3-final, 4098 python passed, node 53 pass, no guard diagnostic. Product diff 2a87ad2..integration (non-.scratch) is empty (verified from the repo root). Incident logged in the ledger.
 - NEXT: after the owner says "approved": mark H3 closed in the state table, completed-ticket row 8 and counter 8, then start H4 (see harness-v2 section 5).
+
+UPDATE 2026-12-28 18:30 (S24 CLOSED; counter 25)
+- S24 closed: sign-off head c9907d36, approval commit 0b4bbb8b (decision S24-signoff-2026-12-28, trust store 25 approvals), pack reviews/S24-signoff-pack.md, green record VALID (see reviews/S24-closure-note.md). 2 MINOR known issues (reviews/S24-known-issues.md). Counter 25 (S29 next -> 26).
+- The reboot of 2026-12-28 ~08:52 was recovered: Docker/Postgres restarted, all five role agents respawned (answerer t8j, implementor t8k, implementor2 t8m, review_lead t8r, validator t8s; reader generations review 2a1726ad and validator 7e7e4b96 at the S29 code head eb0ccc42), stale lease of writer 1 archived after its process groups were verified dead (lease recovery #4, class permission), coordinator scripts kept under tools/coord/.
+- S29: built on S24 head; integration ticket S29-i2 merged c9907d36 (guard base now c9907d36); holdout gates 1 and 2 done (Node 137/137, Python all pass after holdout fixes and reruns of connection drops), decisions S29-D7 to D9; review round 1 (Codex Sol lead; Validator): C1 BLOCKER (inspector race), C2 MINOR, C3 MINOR, all accepted; correction S29-r1corr dispatched to writer 1 at 17:30.
+- Blocked tickets (not built): S25, S31 to S35, S38, S39 (need U1 credentials, human validation or W01).
