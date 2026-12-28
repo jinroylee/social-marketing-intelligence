@@ -328,6 +328,90 @@ def test_e208_a_damaged_receipt(damaged, uncertain):
     assert table_texts(db, *NOTIFICATION_TABLES) == kept
 
 
+LONG = 'x' * 1_100_000
+KEY = 'a' * 64
+# Values that no command writes, for each form of a receipt leaf. The producers of the receipts are the three commands.
+NOT_ID = ('zz', LONG, 'secret@example.invalid', '00000000-0000-4000-8000-00000000002A', '00000000000040008000000000000029', 7, None, {})
+NOT_TIME = ('not-time', LONG, '0001-01-01T00:00:00', '2026-12-28T15:00:00+09:00', '2026-12-28 06:00:00+00:00', '2026-13-01T00:00:00+00:00', 7, {}, {'state': 'unreadable', 'code': 'zz'})
+NOT_STATE = ('zz', LONG, None, {}, [])
+NOT_NUMBER = (-1, 0, '1', True, {}, 10 ** 400)
+LEAVES = {
+    'NC1': {('event_id',): NOT_ID, ('attention', 'state'): NOT_STATE, ('attention', 'changed_at'): NOT_TIME, ('status',): NOT_STATE},
+    'NC2': {('version',): (*NOT_NUMBER, 2_147_483_648), ('state',): NOT_STATE, ('frontier_at',): NOT_TIME, ('status',): NOT_STATE},
+    'NC3': {('delivery_id',): NOT_ID, ('original_id',): NOT_ID, ('number',): (*NOT_NUMBER, 11), ('status',): NOT_STATE,
+            ('message_id',): (LONG, 'secret@example.invalid', '<secret@example.invalid>', f'<{KEY}@example>', f'<{KEY[1:]}@example.invalid>', f'<{KEY.upper()}@example.invalid>',
+                              f'<{KEY}@Example.invalid>', f'<{KEY}@example.invalid>\n', f"<{KEY}@{'a.' * 200}invalid>", None, {})},
+}
+
+
+UNREADABLE = {'state': 'unreadable', 'code': 'inbox_value_unreadable'}
+# Receipts of an older state, in each form that a command writes. No value agrees with the current rows.
+OLDER = {
+    'NC1': [{'attention': {'state': 'unread', 'changed_at': changed}} for changed in
+            ('2026-01-02T03:04:05+00:00', '2026-01-02T03:04:05.000006+00:00', '0001-01-01T00:00:00+00:00', '9999-12-31T23:59:59.999999+00:00', None, UNREADABLE)],
+    'NC2': [{'version': version, 'state': 'active', 'frontier_at': frontier} for version, frontier in
+            ((1, '2026-01-02T03:04:05+00:00'), (2_147_483_647, '2026-01-02T03:04:05.000006+00:00'), (7, UNREADABLE), (7, None))],
+    'NC3': [{'delivery_id': UNKNOWN, 'number': number, 'message_id': f'<{KEY}@{domain}>'} for number, domain in
+            ((1, 'example.invalid'), (10, 'unreadable.invalid'), (3, '.'.join(['a' * 62] * 4)))],
+}
+
+
+def with_leaf(receipt: dict, path: tuple[str, ...], value) -> dict:
+    changed = json.loads(json.dumps(receipt))
+    holder = changed
+    for key in path[:-1]:
+        holder = holder[key]
+    assert path[-1] in holder
+    holder[path[-1]] = value
+    return changed
+
+
+@pytest.mark.parametrize('name', ['NC1', 'NC3', 'NC2'])
+def test_e208_a_damaged_leaf_of_a_receipt(name, uncertain):
+    db, (path, payload), identity = uncertain.inbox.db, paths(uncertain)[name], str(uuid.uuid4())
+    receipt = command(uncertain, path, payload, request_id=identity)[1]['data']
+    leaves = {(key, *([inner] if inner else [])) for key, value in receipt.items() for inner in (value if isinstance(value, dict) else [None])}
+    assert leaves == set(LEAVES[name]) and receipt['status'] == 'recorded'
+
+    def repeated(saved: dict) -> tuple:
+        sql(db, 'UPDATE notification_requests SET receipt=%s::jsonb WHERE request_id=%s', json.dumps(saved), identity)
+        status, body = command(uncertain, path, payload, request_id=identity)
+        return status, body.get('data')
+    # The other leaves are of an older state, so an answer with the receipt of the current rows proves that it was made again.
+    older = {**receipt, **OLDER[name][0]}
+    assert repeated(older) == (200, {**older, 'status': 'duplicate'})
+    kept, again = table_texts(db, *NOTIFICATION_TABLES), (200, {**receipt, 'status': 'duplicate'})
+    wrong = [(leaf, repr(value)[:60]) for leaf, values in LEAVES[name].items() for value in values if repeated(with_leaf(older, leaf, value)) != again]
+    last = list(LEAVES[name])[-1]
+    # The answers wrote nothing: the row has the damaged receipt, and the tables are as before when it has the older one again.
+    assert rows(db, 'SELECT receipt FROM notification_requests WHERE request_id=%s', identity)[0]['receipt'] == with_leaf(older, last, LEAVES[name][last][-1])
+    sql(db, 'UPDATE notification_requests SET receipt=%s::jsonb WHERE request_id=%s', json.dumps(older), identity)
+    assert table_texts(db, *NOTIFICATION_TABLES) == kept
+    assert wrong == []
+
+
+@pytest.mark.parametrize('name', ['NC1', 'NC3', 'NC2'])
+def test_e95_e208_a_readable_receipt_of_an_older_state_stays_as_saved(name, uncertain):
+    db, (path, payload), identity = uncertain.inbox.db, paths(uncertain)[name], str(uuid.uuid4())
+    receipt = command(uncertain, path, payload, request_id=identity)[1]['data']
+    for status in ('recorded', *(['unchanged'] if name != 'NC3' else [])):
+        for older in OLDER[name]:
+            saved = {**receipt, **older, 'status': status}
+            sql(db, 'UPDATE notification_requests SET receipt=%s::jsonb WHERE request_id=%s', json.dumps(saved), identity)
+            answer, body = command(uncertain, path, payload, request_id=identity)
+            assert answer == 200 and body['data'] == {**saved, 'status': 'duplicate'} != {**receipt, 'status': 'duplicate'}, older
+
+
+def test_e208_a_saved_receipt_stays_after_the_commands_changed_the_state(uncertain):
+    commands = paths(uncertain)
+    identities = {name: str(uuid.uuid4()) for name in commands}
+    saved = {name: command(uncertain, *commands[name], request_id=identities[name])[1]['data'] for name in ('NC1', 'NC3', 'NC2')}
+    assert command(uncertain, commands['NC1'][0], {'state': 'unread'})[1]['data']['attention']['state'] == 'unread'
+    assert command(uncertain, CHANNEL_PATH, body_of('activate', uncertain, 2))[1]['data']['version'] == 3
+    for name, receipt in saved.items():
+        assert command(uncertain, *commands[name], request_id=identities[name])[1]['data'] == {**receipt, 'status': 'duplicate'}, name
+
+
 def test_the_path_id_of_a_reissue_has_each_uuid_form_and_the_largest_version_is_accepted(uncertain):
     _, digest_payload = paths(uncertain)['NC2']
     path = paths(uncertain)['NC3'][0]

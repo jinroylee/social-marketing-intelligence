@@ -502,6 +502,112 @@ test('E150 a withdrawal removes the publication link, the facts and the offer fr
   }
 });
 
+/** NR2 answers `bodies` in turn (a function gives its body at the time of the read). The read with the index `late` waits for `release()`. */
+function lateRead(late, bodies) {
+  const gate = held(null);
+  let reads = 0, waiting = 0;
+  return {held: () => waiting, release: gate.release, route: async () => {
+    const index = reads++, next = bodies[Math.min(index, bodies.length - 1)], body = typeof next === 'function' ? next() : next;
+    if (index === late) { waiting++; await gate.answer(); waiting--; }
+    return body;
+  }};
+}
+const NR2 = `/inbox/${TASK.event_id}`;
+/** The inspector: its count of publication and offer links, its result statement, and the targets of its attention controls. */
+const beside = page => ({
+  links: ['/knowledge/publications/', '/?view=offer'].map(start => page.links(page.aside).filter(([href]) => href.startsWith(start)).length),
+  shown: page.aside.querySelector('[data-inbox-statement]') !== null,
+  attention: ['markRead', 'markUnread'].map(name => page.aside.querySelectorAll(`[data-inbox-control="${name}"]`).map(node => node.getAttribute('data-inbox-target')))});
+
+test('E150 an older receipt read does not bring back withdrawn values in the inspector', async () => {
+  assert.equal(RECORDED.eventWithdrawn.data.item.event_id, TASK.event_id);
+  const answers = lateRead(1, [RECORDED.event_task_completion, RECORDED.event_task_completion, RECORDED.eventWithdrawn]);
+  await list({[MARK]: RECORDED.markedRead, [NR2]: answers.route}, async page => {
+    await page.click('showBeside', TASK.event_id);
+    assert.deepEqual(beside(page).links, [1, 1]);
+    await page.click('markRead', TASK.event_id);
+    assert.equal(answers.held(), 1, 'the receipt read waits');
+    page.events.dispatchEvent(new Event('focus'));
+    await page.settle();
+    assert.deepEqual(beside(page).links, [0, 0]);
+    answers.release();
+    await page.settle();
+    assert.equal(answers.held(), 0);
+    assert.deepEqual([beside(page).links, beside(page).shown], [[0, 0], true]);
+  }, {held: answers.held});
+});
+
+test('an older receipt read does not replace the attention of a newer one in the inspector', async () => {
+  const {routes} = world(), answers = lateRead(1, [routes[NR2]]);
+  await list({...routes, [NR2]: answers.route}, async page => {
+    await page.click('showBeside', TASK.event_id);
+    await page.click('markRead', TASK.event_id);
+    assert.equal(answers.held(), 1, 'the receipt read of the first command waits');
+    await page.click('markUnread', TASK.event_id);
+    // The receipt read with the newest number replaces the values (R5); the older one then changes nothing (R1).
+    assert.deepEqual(beside(page).attention, [[TASK.event_id], []]);
+    answers.release();
+    await page.settle();
+    assert.equal(answers.held(), 0);
+    assert.deepEqual(beside(page).attention, [[TASK.event_id], []]);
+    assert.ok(page.root.querySelector('[data-inbox-control="markRead"]'), 'the list has the same state');
+  }, {held: answers.held});
+  const marked = world(), newest = lateRead(1, [marked.routes[NR2]]);
+  await list({...marked.routes, [NR2]: newest.route}, async page => {  // the control: the newest receipt read is the late one
+    await page.click('showBeside', TASK.event_id);
+    await page.click('markRead', TASK.event_id);
+    assert.deepEqual(beside(page).attention, [[], []], 'the old body offers no command that the list does not offer');
+    newest.release();
+    await page.settle();
+    assert.deepEqual(beside(page).attention, [[], [TASK.event_id]]);
+  }, {held: newest.held});
+});
+
+test('while the read of the newest receipt waits, an older read does not change the inspector', async () => {
+  const {routes} = world(), gates = [held(null), held(null)];
+  let reads = 0, waiting = 0;
+  await list({...routes, [NR2]: async () => {
+    const body = routes[NR2](), gate = gates[reads++ - 1];
+    if (gate !== undefined) { waiting++; await gate.answer(); waiting--; }
+    return body;
+  }}, async page => {
+    await page.click('showBeside', TASK.event_id);
+    await page.click('markRead', TASK.event_id);
+    await page.click('markUnread', TASK.event_id);
+    assert.equal(waiting, 2, 'both receipt reads wait');
+    for (const [index, gate] of gates.entries()) {
+      gate.release();
+      await page.settle();
+      assert.equal(waiting, 1 - index);
+      assert.deepEqual(beside(page).attention, [[TASK.event_id], []]);
+    }
+  }, {held: () => waiting});
+});
+
+test('an older not-found answer does not clear the newer values of the inspector, and an older body does not come back after one', async () => {
+  const receipt = page => page.click('markRead', TASK.event_id);
+  const revalidation = async page => { page.events.dispatchEvent(new Event('focus')); await page.settle(); };
+  const found = RECORDED.event_task_completion, lost = RECORDED.eventNotFound;
+  // The read that starts first answers last: the receipt read and then the freshness read, and the two in the other order.
+  for (const [name, steps] of Object.entries({receiptFirst: [receipt, revalidation], revalidationFirst: [revalidation, receipt]})) {
+    for (const [older, newer, shown] of [[lost, found, true], [found, lost, false]]) {
+      const answers = lateRead(1, [found, older, newer]);
+      await list({[MARK]: RECORDED.markedRead, [NR2]: answers.route}, async page => {
+        await page.click('showBeside', TASK.event_id);
+        await steps[0](page);
+        assert.equal(answers.held(), 1, name);
+        await steps[1](page);
+        assert.equal(beside(page).shown, shown, name);
+        answers.release();
+        await page.settle();
+        assert.equal(answers.held(), 0, name);
+        assert.equal(beside(page).shown, shown, `${name}: the older answer changes nothing`);
+        assert.equal(page.texts(page.aside).includes(en('inbox.notFound')), !shown, name);
+      }, {held: answers.held});
+    }
+  }
+});
+
 test('E139 a stored text with markup is one text node and adds no element', async () => {
   const markup = '<img src=x onerror=1>', needed = changed('channelActive', data => { data.sender = markup; });
   const elements = page => page.root.descendants().length;

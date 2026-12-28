@@ -28,6 +28,9 @@ _LOCAL = re.compile(rf'{_ATOM}(?:\.{_ATOM})*')
 _LABEL = r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
 _NAME = re.compile(rf'{_LABEL}(?:\.{_LABEL})*')
 _DOMAIN = re.compile(rf'{_LABEL}(?:\.{_LABEL})+')
+# A message ID has a SHA-256 key and the domain of an address of at most 254 characters, whose local part has at least one.
+_MESSAGE_ID = re.compile(r'<[0-9a-f]{64}@([^<>@]+)>')
+_MAX_MESSAGE_ID = 64 + 252 + 3
 _USERNAME = re.compile(r'[!-~](?:[ -~]*[!-~])?')
 _CREDENTIAL = re.compile(r'[!-~]+')
 _PORT = r'(?::([1-9][0-9]{0,4}))'
@@ -65,6 +68,14 @@ def reissue_key(original_key: str, number: int) -> str:
 
 def message_id(key: str, sender: str) -> str:
     return f"<{key}@{sender.rpartition('@')[2].lower()}>"
+
+
+def is_message_id(value: Any) -> bool:
+    """Whether a stored value has the form that ``message_id`` writes for a sender that ``_address`` accepts."""
+    if not isinstance(value, str) or len(value) > _MAX_MESSAGE_ID:
+        return False
+    match = _MESSAGE_ID.fullmatch(value)
+    return match is not None and _DOMAIN.fullmatch(match[1]) is not None and match[1] == match[1].lower()
 
 
 class InvalidChannel(ValueError):
