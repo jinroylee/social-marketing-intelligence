@@ -14,7 +14,7 @@ import uuid
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -81,7 +81,7 @@ def _event_time(value: Any) -> datetime | None:
     moment = datetime.fromisoformat(value) if isinstance(value, str) else value
     if not isinstance(moment, datetime) or moment.utcoffset() is None:
         raise ValueError('not a time')
-    return moment
+    return moment.astimezone(UTC)
 
 
 def checked_reference(reference: Any) -> dict[str, Any] | None:
@@ -258,13 +258,13 @@ class Notifications:
                          number: int = 0, requested_by: str | None = None) -> dict[str, Any]:
         """Insert one ``waiting`` delivery that pins the version, the template and the digest of its message.
 
-        ``facts.created_at`` is the database time of this transaction, which the row also gets. A version whose document
-        cannot be read pins no usable digest; ``run_due`` then ends the delivery with no attempt.
+        ``facts.created_at`` is the database time of this transaction, which the row also gets. A version whose document or an
+        event whose time cannot be read pins no usable digest; ``run_due`` then ends the delivery with no attempt.
         """
         document = pinned_document(version['document'])
         identity = message_id(key, document['sender'] if document else 'unreadable@unreadable.invalid')
         body = _NO_MESSAGE
-        if document:
+        if document and isinstance(facts.recorded_at, datetime):
             with suppress(KeyError):  # an outcome that its owner kind does not have has no text
                 body = digest_bytes(render(TEMPLATE_VERSION, document, replace(facts, message_id=identity)))
         return connection.execute(
@@ -458,8 +458,6 @@ class Notifications:
             number = len(group)
             if number > _reissue_bound(version):
                 raise EvidenceError(codes.REISSUE_LIMIT_REACHED)
-            if not isinstance(found['event_created_at'], datetime):
-                raise EvidenceError(codes.NOT_REISSUABLE)
             facts = MessageFacts(found['owner_kind'], found['outcome'], found['owner_event_id'], found['event_created_at'], found['created_at'], '',
                                  references=found['message_id'])
             created = self._insert_delivery(connection, found['event_id'], version, reissue_key(found['delivery_key'], number), facts,

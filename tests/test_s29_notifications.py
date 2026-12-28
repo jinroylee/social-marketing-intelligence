@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 import threading
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -80,6 +81,22 @@ def one_event(db, *, settings=None, outcome='usable_update', kind='task_completi
 
 
 # AC1 storage.
+
+# Each column that may be null; each other column is NOT NULL (the storage table of AC1).
+NULLABLE = {'notification_sources': {'sweep_before', 'sweep_completed_at', 'reason'}, 'notification_events': {'event_created_at'}, 'notification_attention': {'changed_by'},
+            'notification_deliveries': {'original_id', 'reason', 'next_attempt_at', 'requested_by', 'finished_at'},
+            'notification_attempts': {'code', 'receipt', 'dispatched_at', 'finished_at'}}
+
+
+def test_the_installed_migrate_command_creates_the_seven_tables(tmp_path, stack):
+    from smi_ingestion.cli import main
+    db = stack[0]
+    assert main(['--dsn', db.dsn, '--schema', db.schema, '--evidence-dir', str(tmp_path / 'evidence'), 'migrate']) == 0
+    found = rows(db, "SELECT table_name AS t,column_name AS c,is_nullable='YES' AS n FROM information_schema.columns WHERE table_schema=current_schema() "
+                     "AND table_name LIKE 'notification\\_%%'")
+    assert {row['t'] for row in found} == set(NOTIFICATION_TABLES)
+    assert {(row['t'], row['c']) for row in found if row['n']} == {(table, column) for table, columns in NULLABLE.items() for column in columns}
+
 
 def test_e1_the_migration_is_additive_and_repeatable(stack):
     db = stack[0]
@@ -160,14 +177,23 @@ def test_e16_one_event_of_each_kind_registers_one_time(db):
     assert {row['state'] for row in rows(db, 'SELECT state FROM notification_attention')} == {'unread'}
 
 
-def test_e17_two_syncs_at_the_same_time_register_each_event_one_time(db):
+def test_e17_two_syncs_at_the_same_time_register_each_event_one_time(db, monkeypatch):
     activate(notifications(db))
     ports = ports_of_each_kind(db, database_now(db) + HOUR)
+    barrier, known = threading.Barrier(2), store.Notifications._registered
+
+    def together(*args):
+        found = known(*args)
+        barrier.wait(30)  # both calls saw no row of this kind before one of them inserts
+        assert found == set()
+        return found
+    monkeypatch.setattr(store.Notifications, '_registered', together)
     found = both(*[lambda: notifications(db, ports=ports).sync(RUNTIME, limit=10)] * 2)
     assert sum(result['registered'] for result in found) == 5 and count(db, 'notification_events') == count(db, 'notification_deliveries') == 5
 
 
-def test_e18_e19_the_sweep_reaches_an_event_that_commits_late(db):
+@pytest.mark.parametrize(('before_start', 'disposition'), [(timedelta(0), 'planned'), (2 * HOUR, 'before_frontier')])
+def test_e18_e19_the_sweep_reaches_an_event_that_commits_late(before_start, disposition, db):
     owner_port = ScriptedPort()
     owner = notifications(db, ports={'volume': owner_port})
     activate(owner)
@@ -175,13 +201,13 @@ def test_e18_e19_the_sweep_reaches_an_event_that_commits_late(db):
     owner_port.refs += [reference(start + timedelta(seconds=index + 1), 'alert_created') for index in range(150)]
     while not owner.sync(RUNTIME, limit=50)['owners']['volume']['sweep_completed']:
         pass
-    late = reference(start, 'alert_created')
+    late = reference(start - before_start, 'alert_created')
     owner_port.refs.append(late)
     calls = 1
     while not owner.sync(RUNTIME, limit=50)['owners']['volume']['sweep_completed']:
         calls += 1
-    assert calls == 4 and events(db)[late['event_id']]['email_disposition'] == 'planned' and len(events(db)) == 151
-    assert events(db)[late['event_id']]['event_created_at'] == start
+    assert calls == 4 and events(db)[late['event_id']]['email_disposition'] == disposition and len(events(db)) == 151
+    assert events(db)[late['event_id']]['event_created_at'] == start - before_start
 
 
 def test_e19_the_sweep_of_260_events_ends_in_the_third_call(db):
@@ -244,14 +270,43 @@ def test_e23_one_id_in_two_kinds_keeps_the_first_event(db):
     assert events(db)[shared]['owner_kind'] == 'task_completion' and count(db, 'notification_events') == 1
 
 
-@pytest.mark.parametrize('_round', range(4))
-def test_e24_sync_and_activate_at_the_same_time_agree(_round, db):
+def in_order(db, monkeypatch, first, second) -> None:
+    """Run two operations at the same time: `first` holds the command lock until `second` waits for it."""
+    lock, held, leader = store.lock_commands, threading.Event(), []
+
+    def seam(connection, workspace_id):
+        if threading.current_thread() is leader[0]:
+            lock(connection, workspace_id)
+            held.set()
+            for _ in range(3000):
+                if rows(db, "SELECT count(*) AS n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND "
+                            "((classid::bigint<<32)|objid::bigint)=hashtextextended(%s,0)", store.command_lock_name('local'))[0]['n']:
+                    return
+                time.sleep(0.01)
+            pytest.fail('the second operation did not wait')
+        else:
+            assert held.wait(30)
+            lock(connection, workspace_id)
+    threads = [threading.Thread(target=call) for call in (first, second)]
+    leader.append(threads[0])
+    with monkeypatch.context() as patched:
+        patched.setattr(store, 'lock_commands', seam)
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(60)
+    assert held.is_set() and not any(thread.is_alive() for thread in threads)
+
+
+@pytest.mark.parametrize(('leader', 'expected'), [('sync', ('channel_inactive', 0)), ('activate', ('planned', 1))])
+def test_e24_sync_and_activate_at_the_same_time_agree(leader, expected, db, monkeypatch):
     port = ScriptedPort(reference(database_now(db) + HOUR))
     owner = notifications(db, ports={'task_completion': port})
-    both(lambda: owner.sync(RUNTIME, limit=10), lambda: activate(owner))
+    calls = [lambda: owner.sync(RUNTIME, limit=10), lambda: activate(owner)]
+    in_order(db, monkeypatch, *(calls if leader == 'sync' else reversed(calls)))
     [event] = events(db).values()
     deliveries = count(db, 'notification_deliveries')
-    assert (event['email_disposition'], deliveries) in {('planned', 1), ('channel_inactive', 0)}
+    assert (event['email_disposition'], deliveries) == expected and count(db, 'notification_preferences') == 1
     owner.sync(RUNTIME, limit=10)
     assert count(db, 'notification_deliveries') == deliveries
 
@@ -265,6 +320,50 @@ def test_e202_each_bad_reference_fails_alone(db):
     result = notifications(db, ports={'task_completion': port}).sync(RUNTIME, limit=10)
     assert result['owners']['task_completion'] == {'registered': 3, 'failed': 5, 'sweep_completed': True, 'reason': 'notification_reference_invalid'}
     assert set(events(db)) == {ref['event_id'] for ref in good}
+
+
+def test_the_first_of_two_reasons_of_one_kind_is_given(db):
+    moment, shared = database_now(db), str(uuid.uuid4())
+    conflict, invalid = reference(moment, 'alert_created', event_id=shared), reference(moment - HOUR, 'done')
+    ports = {'task_completion': ScriptedPort(reference(moment, event_id=shared)), 'volume': ScriptedPort(invalid, conflict)}
+    assert notifications(db, ports=ports).sync(RUNTIME, limit=10)['owners']['volume'] == {
+        'registered': 0, 'failed': 2, 'sweep_completed': True, 'reason': 'notification_event_conflict'}
+
+
+def test_an_owner_that_fails_on_the_sweep_page_only(db):
+    """The references of the newest page are registered, and the position of the sweep stays."""
+    port = ScriptedPort(*[reference(database_now(db) + timedelta(seconds=index), 'alert_created') for index in range(5)])
+    owner = notifications(db, ports={'volume': port})
+    owner.sync(RUNTIME, limit=2)
+    [kept] = rows(db, 'SELECT sweep_before FROM notification_sources')
+    page = port.event_refs
+
+    def failing(actor, *, before=None, limit):
+        if before is not None:
+            raise psycopg.OperationalError('down')
+        return page(actor, before=before, limit=limit)
+    port.refs.append(reference(database_now(db) + HOUR, 'alert_created'))
+    port.refs.append(reference(database_now(db) + HOUR, 'done'))
+    port.event_refs = failing
+    assert owner.sync(RUNTIME, limit=2)['owners']['volume'] == {'registered': 1, 'failed': 1, 'sweep_completed': False, 'reason': 'owner_unavailable'}
+    assert rows(db, 'SELECT sweep_before FROM notification_sources') == [kept] and kept['sweep_before'] is not None
+    port.event_refs = page
+    while not owner.sync(RUNTIME, limit=2)['owners']['volume']['sweep_completed']:
+        pass
+    assert count(db, 'notification_events') == 6
+
+
+@pytest.mark.parametrize('moment', ['9999-12-31T23:59:59-05:00', '0001-01-01T00:00:00+05:00'])
+def test_e202_a_time_outside_the_utc_years_fails_alone(moment, db):
+    """An owner writes the marker for such a time; its text from another port does not stop the other references."""
+    port = ScriptedPort()
+    owner = notifications(db, ports={'task_completion': port})
+    activate(owner)
+    good = reference(database_now(db) + timedelta(seconds=1))
+    port.refs += [good, reference(moment)]
+    assert owner.sync(RUNTIME, limit=10)['owners']['task_completion'] == {
+        'registered': 1, 'failed': 1, 'sweep_completed': True, 'reason': 'notification_reference_invalid'}
+    assert set(events(db)) == {good['event_id']}
 
 
 @pytest.mark.parametrize('value', [7, None, [], {}, 'x', {'event_id': 1, 'created_at': [], 'outcome': {}, 'subject_id': ()}], ids=str)
@@ -299,7 +398,15 @@ def test_only_the_configured_automation_registers_and_cleans(db):
 
 # AC5 channel.
 
-def test_e37_e40_the_first_activation(db, verification_clock):
+@pytest.mark.parametrize('ahead', [-1, 0.01])
+def test_e37_e40_the_first_activation(ahead, db, monkeypatch):
+    class Shifted(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.now(tz) + timedelta(seconds=ahead)
+    process = time.time
+    monkeypatch.setattr(store, 'datetime', Shifted)
+    monkeypatch.setattr(time, 'time', lambda: process() + ahead)
     owner = notifications(db)
     before = database_now(db)
     receipt = activate(owner)
@@ -382,12 +489,15 @@ def test_a_new_domain_case_is_not_a_new_recipient(db):
 STATES = {
     'not_configured': (ChannelSettings(), None, None), 'not_activated': (channel(), None, None), 'disabled': (channel(), 'disabled', None),
     'configuration_changed': (channel(host='other.example.invalid'), 'active', None), 'active': (channel(), 'active', None),
+    'disabled and changed digest': (channel(host='other.example.invalid'), 'disabled', None),
+    'configuration_changed and blocked': (channel(host='other.example.invalid', enabled=False), 'active', 'channel_route_disabled'),
 }
 
 
 @pytest.mark.parametrize('expected', STATES)
 def test_e47_each_channel_state(expected, db):
     settings, version, reason = STATES[expected]
+    expected = expected.split(' and ')[0]
     if version:
         activate(notifications(db))
     if version == 'disabled':
@@ -532,7 +642,21 @@ def test_e55_e57_e214_the_message_of_each_outcome(kind, outcome, language):
     assert parsed['Content-Transfer-Encoding'] == 'base64' and parsed['Auto-Submitted'] == 'auto-generated'
     assert b'\r\nDate: Wed, 28 Oct 2026 18:06:00 +0000\r\n' in raw and (b'Subject: =?utf-8?b?' in raw) == (language == 'ko')
     assert '2026-10-28 18:05:07 UTC' in text and re.findall(r'\S+://\S+', text) == ['http://127.0.0.1:8000/inbox/0f0f0f0f-0000-4000-8000-00000000000a']
-    assert len([line for line in text.splitlines() if line]) == 5
+    recorded, opened, reach, free, _ = FIXED[language]
+    assert text.splitlines() == [subject, '', recorded, f'{opened} http://127.0.0.1:8000/inbox/{FACTS["event_id"]}', '', reach, free]
+
+
+FIXED = {'en': ('Recorded: 2026-10-28 18:05:07 UTC', 'Open the notification:', 'The link works only where the review application is reachable.',
+                'This message holds no source evidence.', 'An earlier message about this event can exist.'),
+         'ko': ('기록 시각: 2026-10-28 18:05:07 UTC', '알림 열기:', '이 링크는 리뷰 애플리케이션에 접속할 수 있는 곳에서만 열립니다.', '이 메시지에는 원본 근거가 없습니다.',
+                '이 이벤트에 대한 이전 메시지가 있을 수 있습니다.')}
+
+
+@pytest.mark.parametrize('language', FIXED)
+def test_the_last_line_of_a_reissue_is_the_fixed_text(language):
+    texts = [email.message_from_bytes(rendered(language=language, references=other), policy=email.policy.default).get_content().splitlines()
+             for other in (None, '<first@sender.example.invalid>')]
+    assert texts[1] == [*texts[0], FIXED[language][4]]
 
 
 def test_e59_a_reissue_names_the_original():
@@ -591,6 +715,21 @@ def test_e88_a_delivery_that_can_still_arrive_is_not_sent_again(state, db):
     assert count(db, 'notification_deliveries') == 1 and count(db, 'notification_requests') == 1
 
 
+@pytest.mark.parametrize('damaged', ['infinity', '-infinity'])
+def test_e121_a_damaged_event_time_does_not_split_the_offer_from_the_command(damaged, db):
+    """The reads and the command use one rule (AC10). The new delivery has no message, so it ends with no attempt."""
+    owner, ref = one_event(db)
+    finish(db, 'message_refused')
+    # The producer of the time is `Notifications.sync`.
+    sql(db, 'UPDATE notification_events SET event_created_at=%s::timestamptz', damaged)
+    [shown] = owner.detail(ref['event_id'])['deliveries']
+    [needed] = owner.channel_status()['attention_needed']
+    assert (shown['can_reissue'], needed['can_reissue']) == (True, True)
+    assert again(owner, newest(db)['id'])['number'] == 1
+    result = finish(db, 'accepted')
+    assert (result['attempted'], result['failed'], newest(db)['state']) == (0, 1, 'failed')
+
+
 @pytest.mark.parametrize('bound', [0, 2])
 def test_e89_the_count_of_reissues_has_a_bound(bound, db):
     settings = channel(max_reissues=bound)
@@ -601,6 +740,21 @@ def test_e89_the_count_of_reissues_has_a_bound(bound, db):
         finish(db, 'message_refused', settings=settings)
     refused('reissue_limit_reached', again, owner, newest(db)['id'])
     assert count(db, 'notification_deliveries') == bound + 1
+
+
+def test_a_reissue_has_its_own_attempts(db):
+    settings = channel(max_attempts=2)
+    owner, _ = one_event(db, settings=settings)
+    for _ in range(2):
+        finish(db, 'server_deferred', settings=settings)
+    assert newest(db)['state'] == 'failed' and count(db, 'notification_attempts') == 2
+    again(owner, newest(db)['id'])
+    states = []
+    for _ in range(2):
+        finish(db, 'server_deferred', settings=settings)
+        states.append(newest(db)['state'])
+    found = rows(db, 'SELECT number,state,reason,attempt_count FROM notification_deliveries ORDER BY number')
+    assert states == ['waiting', 'failed'] and found == [{'number': number, 'state': 'failed', 'reason': 'attempt_limit_reached', 'attempt_count': 2} for number in (0, 1)]
 
 
 def test_e90_two_reissues_at_the_same_time_give_one_delivery(db):
@@ -666,6 +820,14 @@ def test_e94_e95_attention_changes_only_with_a_command(db):
     assert count(db, 'notification_requests') == 4  # the activation and three commands
 
 
+def test_e94_read_unread_read_gives_three_receipts(db):
+    owner, ref = one_event(db)
+    receipts = [owner.mark_read(ref['event_id'], HUMAN, state=state, request_id=str(uuid.uuid4())) for state in ('read', 'unread', 'read')]
+    assert [(receipt['status'], receipt['attention']['state']) for receipt in receipts] == [('recorded', 'read'), ('recorded', 'unread'), ('recorded', 'read')]
+    assert owner.states([ref['event_id']])[ref['event_id']]['attention'] == receipts[2]['attention']
+    assert rows(db, "SELECT count(*) AS n FROM notification_requests WHERE command='mark_read'") == [{'n': 3}]
+
+
 def test_e96_attention_registers_an_event_that_sync_did_not_see(db):
     port = ScriptedPort()
     owner = notifications(db, ports={'volume': port})
@@ -677,13 +839,14 @@ def test_e96_attention_registers_an_event_that_sync_did_not_see(db):
     assert rows(db, 'SELECT state FROM notification_attention') == [{'state': 'read'}]
 
 
-@pytest.mark.parametrize('_round', range(4))
-def test_e201_attention_and_sync_at_the_same_time(_round, db):
+@pytest.mark.parametrize('leader', ['attention', 'sync'])
+def test_e201_attention_and_sync_at_the_same_time(leader, db, monkeypatch):
     port = ScriptedPort()
     owner = notifications(db, ports={'volume': port})
     activate(owner)
     port.refs.append(reference(database_now(db) + HOUR, 'alert_created'))
-    both(lambda: owner.mark_read(port.refs[0]['event_id'], HUMAN, state='read', request_id=str(uuid.uuid4())), lambda: owner.sync(RUNTIME, limit=10))
+    calls = [lambda: owner.mark_read(port.refs[0]['event_id'], HUMAN, state='read', request_id=str(uuid.uuid4())), lambda: owner.sync(RUNTIME, limit=10)]
+    in_order(db, monkeypatch, *(calls if leader == 'attention' else reversed(calls)))
     assert [count(db, table) for table in ('notification_events', 'notification_attention', 'notification_deliveries')] == [1, 1, 1]
     assert rows(db, 'SELECT state FROM notification_attention') == [{'state': 'read'}]
 
@@ -699,14 +862,19 @@ def test_an_unknown_event_and_a_failed_owner(db):
     assert count(db, 'notification_events') == count(db, 'notification_requests') == 0
 
 
-def test_e97_attention_and_email_status_are_separate(db):
+@pytest.mark.parametrize(('result', 'delivered'), [('message_refused', 'failed'), ('acceptance_unknown', 'uncertain')])
+def test_e97_attention_and_email_status_are_separate(result, delivered, db):
     owner, ref = one_event(db)
     owner.mark_read(ref['event_id'], HUMAN, state='read', request_id=str(uuid.uuid4()))
-    finish(db, 'message_refused')
+    finish(db, result)
     state = owner.states([ref['event_id']])[ref['event_id']]
-    assert (state['attention']['state'], state['email']['state']) == ('read', 'failed')
-    owner.mark_read(ref['event_id'], HUMAN, state='unread', request_id=str(uuid.uuid4()))
-    assert owner.states([ref['event_id']])[ref['event_id']]['email'] == state['email']
+    assert (state['attention']['state'], state['email']['state']) == ('read', delivered)
+    kept = rows(db, 'SELECT * FROM notification_deliveries')
+    for attention in ('unread', 'read'):
+        owner.mark_read(ref['event_id'], HUMAN, state=attention, request_id=str(uuid.uuid4()))
+        after = owner.states([ref['event_id']])[ref['event_id']]
+        assert after['attention']['state'] == attention and after['email'] == state['email']
+    assert rows(db, 'SELECT * FROM notification_deliveries') == kept
 
 
 # AC14: requests.
@@ -722,6 +890,50 @@ def test_e122_e209_a_request_id_belongs_to_one_command_with_one_target(db):
                  lambda: activate(owner, request_id=request)):
         refused('notification_request_conflict', call)
     assert {table: texts for table, texts in table_texts(db, *kept).items()} == kept
+
+
+def test_e209_one_request_id_for_two_deliveries(db):
+    port = ScriptedPort()
+    owner = notifications(db, ports={'task_completion': port})
+    activate(owner)
+    port.refs += [reference(database_now(db) + timedelta(seconds=index + 1)) for index in range(2)]
+    owner.sync(RUNTIME, limit=10)
+    run_due(delivery(db, ScriptedTransport(*results('message_refused'))))
+    first, second = [row['id'] for row in rows(db, 'SELECT id::text AS id FROM notification_deliveries ORDER BY id')]
+    request = str(uuid.uuid4())
+    assert again(owner, first, request)['number'] == 1
+    kept = table_texts(db, *NOTIFICATION_TABLES)
+    refused('notification_request_conflict', again, owner, second, request)
+    assert table_texts(db, *NOTIFICATION_TABLES) == kept
+
+
+def test_e228_a_new_recipient_and_send_again(db):
+    """The activation with another recipient cancels the waiting delivery; a person can then send to the new recipient."""
+    owner, _ = one_event(db)
+    settings = channel(recipient='second@example.invalid', max_reissues=1)
+    changed = notifications(db, settings=settings)
+    activate(changed, version=1)
+    [cancelled] = rows(db, 'SELECT * FROM notification_deliveries')
+    assert (cancelled['state'], cancelled['reason'], cancelled['attempt_count']) == ('cancelled', 'recipient_replaced', 0)
+    assert again(changed, str(cancelled['id']))['number'] == 1
+    created = newest(db)
+    assert (created['state'], created['preference_version']) == ('waiting', 2)
+    transport = ScriptedTransport(*results('message_refused'))
+    run_due(delivery(db, transport, settings=settings))
+    [message] = transport.messages
+    assert email.message_from_bytes(message, policy=email.policy.default)['To'] == 'second@example.invalid'
+    assert rows(db, 'SELECT * FROM notification_deliveries WHERE number=0') == [cancelled]
+    refused('reissue_limit_reached', again, changed, created['id'])
+
+
+def test_e205_a_damaged_next_attempt_time_is_the_marker(db):
+    owner, ref = one_event(db)
+    clean = owner.detail(ref['event_id'])
+    for value in ('infinity', '-infinity'):  # the producer of the time is `Delivery`
+        sql(db, 'UPDATE notification_deliveries SET next_attempt_at=%s::timestamptz', value)
+        damaged = owner.detail(ref['event_id'])
+        assert damaged['email'] == {**clean['email'], 'next_attempt_at': MARKER}
+        assert damaged['deliveries'] == [{**clean['deliveries'][0], 'next_attempt_at': MARKER}]
 
 
 def test_e127_two_equal_requests_give_one_write(db):
@@ -794,12 +1006,13 @@ def test_e224_the_attempts_that_a_person_needs_stay(db):
     port.refs += [reference(database_now(db) + timedelta(seconds=index + 1)) for index in range(3)]
     owner.sync(RUNTIME, limit=10)
     run_due(delivery(db, ScriptedTransport(*results('acceptance_unknown', 'message_refused', 'acceptance_unknown'))))
-    replaced = rows(db, "SELECT id::text AS id FROM notification_deliveries WHERE state='uncertain' ORDER BY id")[0]['id']
+    replaced, open_one = [row['id'] for row in rows(db, "SELECT id::text AS id FROM notification_deliveries WHERE state='uncertain' ORDER BY id")]
+    [failed] = [row['id'] for row in rows(db, "SELECT id::text AS id FROM notification_deliveries WHERE state='failed'")]
     again(owner, replaced)
     finish(db, 'accepted')
     sql(db, "UPDATE notification_deliveries SET finished_at=now()-interval '40 days'")
     assert owner.purge(RUNTIME, limit=10) == {'attempts': 2, 'requests': 1}
-    assert {row['state'] for row in rows(db, 'SELECT d.state FROM notification_attempts a JOIN notification_deliveries d ON d.id=a.delivery_id')} == {'uncertain', 'failed'}
+    assert {row['id'] for row in rows(db, 'SELECT delivery_id::text AS id FROM notification_attempts')} == {open_one, failed}
 
 
 def test_e223_only_the_old_send_again_requests_are_deleted(db):
@@ -876,11 +1089,15 @@ def test_e121_e193_the_offer_and_the_command_agree(state, used, db):
         again(owner, newest(db)['id'])
     # The producers of the state are `Delivery.run_due` and `configure_channel`.
     sql(db, "UPDATE notification_deliveries SET state=%s,next_attempt_at=now()+interval '1 hour' WHERE id=%s", state, newest(db)['id'])
-    changed = channel(port=1)
-    settings = {'active': channel(), 'configuration_changed': changed, 'blocked': channel(enabled=False), 'not_configured': ChannelSettings()}
-    for name, current in settings.items():
+    cells = {'active': channel(), 'configuration_changed': channel(port=1), 'blocked': channel(enabled=False), 'not_configured': ChannelSettings(),
+             'disabled': channel(), 'not_activated': channel()}
+    [version] = rows(db, 'SELECT * FROM notification_preferences')
+    for name, current in cells.items():
+        # The producer of the version is `configure_channel`; the deliveries keep their state here.
+        sql(db, 'UPDATE notification_preferences SET state=%s,workspace_id=%s', 'disabled' if name == 'disabled' else 'active', 'other' if name == 'not_activated' else 'local')
         for operator in (True, False):
             reader = notifications(db, settings=current, operator=operator)
+            assert reader.channel_status()['state'] == name
             shown = reader.detail(ref['event_id'])['deliveries']
             for entry in shown:
                 last = entry is shown[-1]
@@ -890,8 +1107,14 @@ def test_e121_e193_the_offer_and_the_command_agree(state, used, db):
                     [needed] = reader.channel_status()['attention_needed']
                     assert needed['can_reissue'] == expected
                 if not expected:
-                    with pytest.raises(EvidenceError):
+                    kept = table_texts(db, *NOTIFICATION_TABLES)
+                    with pytest.raises(EvidenceError) as raised:
                         again(reader, entry['delivery_id'])
+                    assert raised.value.code == ('notification_operator_required' if not operator else 'channel_not_active' if name != 'active' else
+                                                 'reissue_limit_reached' if last and entry['state'] in ('uncertain', 'failed', 'cancelled') else 'delivery_not_reissuable')
+                    assert table_texts(db, *NOTIFICATION_TABLES) == kept
+    sql(db, "UPDATE notification_preferences SET state='active',workspace_id='local'")
+    assert rows(db, 'SELECT * FROM notification_preferences') == [version]
     [*older, last] = owner.detail(ref['event_id'])['deliveries']
     assert len(older) == used
     if last['can_reissue']:

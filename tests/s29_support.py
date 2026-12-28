@@ -492,7 +492,8 @@ NOTIFICATION_TABLES = ('notification_preferences', 'notification_sources', 'noti
 
 def table_texts(db, *tables: str) -> dict[str, list[str]]:
     """Each row of the named tables as sorted text."""
-    return {table: sorted(row['row'] for row in rows(db, f'SELECT t::text AS row FROM {table} t')) for table in tables}  # noqa: S608 - fixed table names
+    with db.connect() as connection:  # one connection for all tables: a snapshot in a loop must not use up the ports of the server
+        return {table: sorted(row['row'] for row in connection.execute(f'SELECT t::text AS row FROM {table} t').fetchall()) for table in tables}  # noqa: S608 - fixed table names
 
 
 CLOSE, SILENT = object(), object()
@@ -528,6 +529,7 @@ class StubSmtpServer:
         self.lines: list[bytes] = []
         self.contents: list[bytes] = []
         self.connections = 0
+        self.ended = threading.Event()  # a conversation ended before the time limit of the stub
         self._stopping = threading.Event()
 
     def __enter__(self):
@@ -560,6 +562,7 @@ class StubSmtpServer:
             connection.settimeout(20)
             with contextlib.suppress(OSError, ssl.SSLError, EOFError):
                 self._talk(connection)
+            self.ended.set()
             with contextlib.suppress(OSError):
                 connection.close()
 

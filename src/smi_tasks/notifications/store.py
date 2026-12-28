@@ -145,7 +145,7 @@ def _count(value: Any) -> Any:
 
 def _publication(identity: str, members: dict[str, int] | None) -> dict[str, Any]:
     """One publication with its member counts; the address needs one available member, as in the older completion view."""
-    counts = members or {'available_members': unreadable(), 'unavailable_members': unreadable()}
+    counts: dict[str, Any] = {**members} if members else {'available_members': unreadable(), 'unavailable_members': unreadable()}
     return {'publication_id': identity, 'href': f'/knowledge/publications/{identity}?include_synthetic=yes' if members and members['available_members'] else None,
             **counts}
 
