@@ -508,17 +508,27 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
     },
     read({read, seq}) { if (read === 'items') rereadItems(seq); else rereadChannel(seq); },
   };
-  /** One read outside its key. `take(data)` applies the answer. A view with no lease starts its own read again in place of it. */
-  async function reread(key, take, failed) {
+  /** One read outside its key. `take(data)` applies the answer. A view with no lease, before the read or after it, starts
+   * its own read again in place of it (AC19); `shorten` goes first, so a body whose deadline has passed ends the lease and is not applied.
+   * `newest()` is rule R1 for this read: when it is false, a newer read was applied, and neither the body nor its envelope changes anything. */
+  async function reread(key, newest, take, failed) {
     const open = views.get(key);
     if (open === undefined) return false;
-    if (!open.handle.state.available) { open.handle.invalidate(); open.handle.refresh(); return false; }
+    const leased = () => {
+      if (open.handle.state.available) return true;
+      open.handle.invalidate();
+      open.handle.refresh();
+      return false;
+    };
+    if (!leased()) return false;
     const response = await api.read(open.entry.path);
     if (closed || views.get(key) !== open) return false;
     if (response.kind === 'error') { failed(response.error?.code ?? null); render(); return false; }
+    if (!newest()) return true;
     if (response.content_state === 'withheld') { open.handle.shorten(response); return false; }
+    if (!leased()) return false;
+    if (response.content_state === 'governed') { open.handle.shorten(response); if (!leased()) return false; }
     take(response.data);
-    if (response.content_state === 'governed') open.handle.shorten(response);
     render();
     return views.get(key) === open;
   }
@@ -526,14 +536,15 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
     for (const [index, entry] of [...pages.entries()]) {
       if (pages[index] !== entry) return;
       const missing = code => { if (code === ERROR.NOT_FOUND) gone(entry); else apply({type: 'readFailed', read: 'items'}); };
-      if (!await reread(entry.key, data => loadPage(entry, seq, data), missing)) return;
+      if (!await reread(entry.key, () => newestPage(entry, seq), data => loadPage(entry, seq, data), missing)) return;
     }
   }
-  const rereadChannel = seq => reread('inbox-channel', data => apply({type: 'channelLoaded', seq, data}), () => apply({type: 'readFailed', read: 'channel'}));
+  const rereadChannel = seq => reread('inbox-channel', () => seq >= Math.max(state.last_channel_read, state.floor.channel),
+    data => apply({type: 'channelLoaded', seq, data}), () => apply({type: 'readFailed', read: 'channel'}));
   function rereadInspector() {
     const shown = inspected, seq = ++inspectorReads;
     shown.entry.floor = seq;
-    return reread(itemKey(shown.id), data => applyInspector(shown, seq, 'shown', data),
+    return reread(itemKey(shown.id), () => newestInspector(shown, seq), data => applyInspector(shown, seq, 'shown', data),
       code => { if (code === ERROR.NOT_FOUND) applyInspector(shown, seq, GAPS.MISSING); });
   }
 
@@ -563,6 +574,11 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
   function closeView(key) { const open = views.get(key); views.delete(key); open?.handle.close(); }
 
   const itemsStarted = () => { apply({type: 'readStarted'}); return state.next_seq; };
+  /** Whether a body of this read may show: the reducer applies it (R1), and no newer read gave a 404. */
+  function newestPage(entry, seq) {
+    const index = pages.indexOf(entry);
+    return index >= 0 && seq >= Math.max(state.last_items_read[index] ?? 0, state.floor.items, entry.missing);
+  }
   /** Apply one body of an NR1 page or of the NR2 page. An older read changes nothing (R1). */
   function loadPage(entry, seq, data) {
     const index = pages.indexOf(entry);
@@ -584,7 +600,10 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
     pages = pages.slice(0, from);
     for (const entry of later) closeView(entry.key);
   }
-  function gone(entry, gap = GAPS.MISSING) {
+  /** End the values of a page. `seq` is there only when the 404 of a read of its view is the cause; the receipt floor covers the 404 of a
+   * receipt read. */
+  function gone(entry, gap = GAPS.MISSING, seq = 0) {
+    entry.missing = Math.max(entry.missing, seq);
     const index = pages.indexOf(entry);
     if (index < 0) return;
     entry.state = gap;
@@ -592,17 +611,19 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
     apply({type: 'itemsWithheld', page: index, reason: gap});
   }
   function openPage(cursor) {
-    const entry = {key: view === 'event' ? itemKey(id) : pageKey(cursor), path: view === 'event' ? PATHS.event(id) : PATHS.page(cursor), cursor, state: GAPS.LOADING, seq: 0};
+    const entry = {key: view === 'event' ? itemKey(id) : pageKey(cursor), path: view === 'event' ? PATHS.event(id) : PATHS.page(cursor), cursor, state: GAPS.LOADING, seq: 0, missing: 0};
     pages = [...pages, entry];
-    open(entry.key, entry, {started: itemsStarted, show: (seq, data) => loadPage(entry, seq, data), lost: gap => gone(entry, gap)});
+    open(entry.key, entry, {started: itemsStarted, show: (seq, data) => loadPage(entry, seq, data), lost: (gap, seq) => gone(entry, gap, seq)});
   }
 
   // The inspector --------------------------------------------------------------------------------------------------------
   function setInspector(shown, state, data) { shown.entry.state = state; shown.data = data; }
-  /** Apply one read answer: a body, or the gap of a 404. Rule R1 of AC17 also holds here: a read with a number below the newest applied one,
-   * or below the floor of the last receipt, changes nothing. */
+  /** Rule R1 of AC17 also holds here: a read with a number below the newest applied one, or below the floor of the last receipt, changes
+   * nothing. */
+  const newestInspector = (shown, seq) => seq >= Math.max(shown.entry.applied, shown.entry.floor);
+  /** Apply one read answer: a body, or the gap of a 404. */
   function applyInspector(shown, seq, state, data) {
-    if (seq < Math.max(shown.entry.applied, shown.entry.floor)) return;
+    if (!newestInspector(shown, seq)) return;
     shown.entry.applied = seq;
     setInspector(shown, state, data);
   }
