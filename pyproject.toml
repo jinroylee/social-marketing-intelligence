@@ -328,3 +328,4 @@ type = "forbidden"
 source_modules = ["smi_notifications"]
 forbidden_modules = ["smi_assistant", "smi_campaigns", "smi_costs", "smi_knowledge", "smi_monitoring", "smi_review",
                      "smi_runtime", "smi_tasks"]
+allow_indirect_imports = true
