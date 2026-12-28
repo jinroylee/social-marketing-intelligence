@@ -28,7 +28,8 @@ from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.stored_json import DAMAGED, bounded, marked_cursor
 
 from . import codes
-from .contracts import UNCONFIGURED_PAGE, ChannelSettings, delivery_key, digest, digest_bytes, message_id, normal_address, pinned_document, reissue_key
+from .contracts import (BOUNDS, UNCONFIGURED_PAGE, ChannelSettings, delivery_key, digest, digest_bytes, is_message_id, message_id, normal_address, pinned_document,
+                        reissue_key)
 from .template import TEMPLATE_VERSION, MessageFacts, render
 
 ACCESS_DENIED = 'workspace_access_denied'
@@ -689,21 +690,42 @@ def _version_receipt(version: Mapping[str, Any]) -> dict[str, Any]:
     return {'version': version['version'], 'state': version['state'], 'frontier_at': shown_time(version['frontier_at'])}
 
 
+# The predicates of a saved receipt: each leaf has a form that its command writes. They compare no leaf with the current rows,
+# because a saved receipt stays the answer after the state changed.
+
 def _time_or_marker(value: Any) -> bool:
-    return value is None or isinstance(value, str) or value == unreadable()
+    """Whether a leaf is a text that ``shown_time`` writes, its marker or null."""
+    if not isinstance(value, str):
+        return value is None or value == unreadable()
+    if not value.endswith('+00:00'):
+        return False
+    try:
+        return utc_text(datetime.fromisoformat(value)) == value
+    except ValueError:
+        return False
+
+
+def _identity(value: Any) -> bool:
+    return isinstance(value, str) and canonical_uuid(value) == value
+
+
+def _number(value: Any, last: int) -> bool:
+    return type(value) is int and 1 <= value <= last
 
 
 def _attention_receipt(receipt: dict[str, Any]) -> bool:
     attention = receipt.get('attention')
-    return (set(receipt) == {'status', 'event_id', 'attention'} and isinstance(receipt['event_id'], str) and isinstance(attention, dict)
+    return (set(receipt) == {'status', 'event_id', 'attention'} and receipt['status'] in (codes.RECORDED, codes.UNCHANGED)
+            and _identity(receipt['event_id']) and isinstance(attention, dict)
             and set(attention) == {'state', 'changed_at'} and attention['state'] in codes.ATTENTION_STATES and _time_or_marker(attention['changed_at']))
 
 
 def _channel_receipt(receipt: dict[str, Any]) -> bool:
-    return (set(receipt) == {'status', 'version', 'state', 'frontier_at'} and type(receipt['version']) is int
-            and receipt['state'] in codes.PREFERENCE_STATES and _time_or_marker(receipt['frontier_at']))
+    return (set(receipt) == {'status', 'version', 'state', 'frontier_at'} and receipt['status'] in (codes.RECORDED, codes.UNCHANGED)
+            and _number(receipt['version'], MAX_VERSION + 1) and receipt['state'] in codes.PREFERENCE_STATES and _time_or_marker(receipt['frontier_at']))
 
 
 def _reissue_receipt(receipt: dict[str, Any]) -> bool:
-    return (set(receipt) == {'status', 'delivery_id', 'original_id', 'number', 'message_id'} and type(receipt['number']) is int
-            and all(isinstance(receipt[key], str) for key in ('delivery_id', 'original_id', 'message_id')))
+    return (set(receipt) == {'status', 'delivery_id', 'original_id', 'number', 'message_id'} and receipt['status'] == codes.RECORDED
+            and _identity(receipt['delivery_id']) and _identity(receipt['original_id']) and _number(receipt['number'], BOUNDS['max_reissues'][1])
+            and is_message_id(receipt['message_id']))
