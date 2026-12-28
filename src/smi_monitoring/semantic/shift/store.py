@@ -448,7 +448,8 @@ class SemanticShift:
         intact = judgments is not DAMAGED and DAMAGED not in judgments
         usable = row['status'] == semantic_codes.SUCCEEDED and current and method_readable and intact
         coding = _coding(judgments, inputs) if usable else {codes.BASELINE: None, codes.DETECTION: None}
-        comparison = self._comparison(row['outcome'], window_ids[codes.BASELINE], usable, coding, definition)
+        # Judgment damage of a pair gives `withheld` for each stored outcome (AC8, S24-G30); the outcome key keeps its stored value.
+        comparison = self._comparison(row['outcome'] if intact else None, window_ids[codes.BASELINE], usable, coding, definition)
         computed = [*([] if not purged else [semantic_codes.SEMANTIC_INPUT_SUPPORT_UNAVAILABLE]),
                     *([] if supported_version or method is DAMAGED else [semantic_codes.METHOD_VERSION_UNSUPPORTED])]
         return {'assessment_id': str(row['id']), 'alert_id': str(row['alert_id']) if row['alert_id'] else None,
@@ -527,18 +528,26 @@ class SemanticShift:
         return self._read(moment, assessment_id)
 
     def _candidate(self, method: Any) -> bool:
-        """Whether a finished assessment can give the history point of its detection window (AC12, S24-G27, G28)."""
+        """Whether a finished assessment can give the history point of its detection window (AC12, S24-G27, G28, S24-D8).
+
+        A method document, a version value or a pinned definition that cannot be read makes a candidate. A known
+        version with a readable definition and a document that is not the pinned document of both makes a candidate
+        too: a damaged method field withholds. Only an intact document is filtered by its version and definition.
+        """
         if not isinstance(method, dict) or not bounded(method) or not isinstance(method.get('version'), str):
             return True
-        definition = stored_definition(method)
-        return definition is None or (method['version'] == self.method_version and definition == self.definition)
+        version, definition = method['version'], stored_definition(method)
+        if definition is None or (version in codes.METHOD_VERSIONS and method != method_document(definition, version)):
+            return True
+        return version == self.method_version and definition == self.definition
 
     def newest_for_windows(self, moment, window_ids) -> dict[str, dict]:
         """Return `{window_id: assessment document}` of the assessment that gives the history point of each detection window (AC12).
 
         The candidates are the assessments of the window as detection window with a status other
         than `in_progress` and either the version and the pinned definition of this owner, or a
-        method document, a version value or a pinned definition that cannot be read. Newest first
+        method document, a version value, a pinned definition or another method field that cannot
+        be read (S24-D8). Newest first
         (`recorded_at`, then the greatest ID): the first usable candidate is the result, unless a
         newer candidate lost its support (purged after the read), which is then the result. With
         no usable candidate the newest candidate is the result. An unconfigured owner and a
@@ -606,10 +615,14 @@ class SemanticShift:
             return [], 0
         values = {'workspace': self.workspace_id, 'topic': topic, 'position': before and before[0], 'id': before and before[1], 'limit': limit}
         cursor = marked_cursor(moment.connection)
-        rows = cursor.execute('SELECT a.id,trunc(extract(epoch FROM a.recorded_at)*1000000)::text AS position FROM monitoring_semantic_shift_assessments a '
-                              'JOIN monitoring_windows w ON w.id=a.detection_window_id WHERE a.workspace_id=%(workspace)s AND (%(topic)s::uuid IS NULL OR w.topic_id=%(topic)s::uuid) '
-                              'AND (%(position)s::text IS NULL OR (trunc(extract(epoch FROM a.recorded_at)*1000000),a.id)<(%(position)s::numeric,%(id)s::uuid)) '
-                              'ORDER BY a.recorded_at DESC,a.id DESC LIMIT %(limit)s', values).fetchall()
+        # The position is the recorded time in whole microseconds. A NULL time is `-Infinity`, so the row sorts last and stays
+        # on a page; the selected value, the cursor compare and the order use this one key (AC8, the M1 `_POSITION` form).
+        rows = cursor.execute('SELECT p.id,p.position::text AS position FROM (SELECT a.id,'
+                              "COALESCE(trunc(extract(epoch FROM a.recorded_at)*1000000),'-Infinity'::numeric) AS position "
+                              'FROM monitoring_semantic_shift_assessments a JOIN monitoring_windows w ON w.id=a.detection_window_id '
+                              'WHERE a.workspace_id=%(workspace)s AND (%(topic)s::uuid IS NULL OR w.topic_id=%(topic)s::uuid)) p '
+                              'WHERE (%(position)s::text IS NULL OR (p.position,p.id)<(%(position)s::numeric,%(id)s::uuid)) '
+                              'ORDER BY p.position DESC,p.id DESC LIMIT %(limit)s', values).fetchall()
         count = cursor.execute('SELECT count(*) AS n FROM monitoring_semantic_shift_assessments a JOIN monitoring_windows w ON w.id=a.detection_window_id '
                                'WHERE a.workspace_id=%(workspace)s AND (%(topic)s::uuid IS NULL OR w.topic_id=%(topic)s::uuid)', values).fetchone()['n']
         return [{**self._read(moment, row['id']), 'position': row['position']} for row in rows], count
