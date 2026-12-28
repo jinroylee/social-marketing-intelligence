@@ -1,0 +1,36 @@
+synthetic git-common-dir: <scratchpad>/s29f/synth/.git
+== case 1: synthetic context absent (no S29 approval)
+ls: <scratchpad>/s29f/synth/.git/h1-trust: No such file or directory
+comparison base=c9907d36323108068d39dfd58f07e2c929d9ffd3 head=2d859aefecbc87d005feaf758ba6f052dfadb7a2
+diagnostics: 143
+  75 ASSERTION_CHANGE
+  13 PROTECTED_CHANGE
+  55 TEST_CHANGE
+exit=1
+== case 2: synthetic context with the S29 approval
+{"schema_version": 1, "approvals": [{"approval_commit": "4c6083344c027334a8dcb2b77ab4c34eedc5fbbe", "manifest_sha256": "a224a8bb6d45d7e5d7d566d3428422b7071ab153dadc431b6d0602261484326e", "decision_id": "S29-signoff-2026-12-28"}], "revoked": []}
+comparison base=c9907d36323108068d39dfd58f07e2c929d9ffd3 head=2d859aefecbc87d005feaf758ba6f052dfadb7a2
+diagnostics: 0
+exit=0
+== case 3: synthetic context with the S29 decision_id revoked
+{"schema_version": 1, "approvals": [{"approval_commit": "4c6083344c027334a8dcb2b77ab4c34eedc5fbbe", "manifest_sha256": "a224a8bb6d45d7e5d7d566d3428422b7071ab153dadc431b6d0602261484326e", "decision_id": "S29-signoff-2026-12-28"}], "revoked": ["S29-signoff-2026-12-28"]}
+comparison base=c9907d36323108068d39dfd58f07e2c929d9ffd3 head=2d859aefecbc87d005feaf758ba6f052dfadb7a2
+diagnostics: 143
+  75 ASSERTION_CHANGE
+  13 PROTECTED_CHANGE
+  55 TEST_CHANGE
+exit=1
+case 3 PROTECTED_CHANGE paths:
+src/smi_monitoring/AGENTS.md
+src/smi_monitoring/alerts/AGENTS.md
+src/smi_monitoring/engagement/AGENTS.md
+src/smi_monitoring/semantic/AGENTS.md
+src/smi_monitoring/semantic/shift/AGENTS.md
+src/smi_notifications/AGENTS.md
+src/smi_notifications/CLAUDE.md
+src/smi_review/AGENTS.md
+src/smi_review/configuration/AGENTS.md
+src/smi_review/static/client/AGENTS.md
+src/smi_runtime/AGENTS.md
+src/smi_tasks/notifications/AGENTS.md
+tools/registry_literal_exceptions.toml
