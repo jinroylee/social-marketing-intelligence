@@ -173,7 +173,7 @@ def test_e234_the_glossary_the_adr_list_the_planning_row_and_the_operator_values
     assert [path.name for path in (ROOT / 'docs/adr').glob('0030-*.md')] == [Path(ADR).name]
     assert re.search(r'^Status: proposed\b', text_of(ADR), re.M)
     [row] = [line for line in text_of(REVIEW).splitlines() if line.startswith('| S29 inbox/email |')]
-    assert 'installed' in row.lower()
+    assert row.startswith('| S29 inbox/email | Installed in S29.')
     for path in (DEVELOPMENT, GUIDE):
         for name in OPERATOR_VALUES:
             assert re.search(rf'`{name}`[^\n]*operator value', text_of(path)), (path, name)
@@ -210,6 +210,25 @@ def test_the_guide_states_the_three_limits_in_one_sentence_each():
     for words in (('clock of its owner', 'database time', 'across the frontier'), ('refused login', 'each turn', '`max_attempts`', 'disable the channel'),
                   ('Without the component `notifications`', 'no email leaves')):
         assert len([sentence for sentence in found if all(word in sentence for word in words)]) == 1, words
+
+
+EVENT_PORTS = '`event_refs(actor, before=None, limit=...)`'
+STATED = {
+    'docs/costs.md': 'The email channel (S29) starts no cost operation.', 'docs/knowledge.md': 'can send a source-free message about a completion',
+    'docs/roadmap.md': '**Email channel delivery — unverified**', 'docs/functional-requirements.md': 'an optional source-free email channel that a person activates (S29)',
+    'docs/monitoring.md': 'The notifications are local records.', 'src/smi_monitoring/AGENTS.md': 'S29: `alert_events.py` holds the shared part of the two event ports',
+    'src/smi_monitoring/alerts/AGENTS.md': EVENT_PORTS, 'src/smi_monitoring/engagement/AGENTS.md': EVENT_PORTS, 'src/smi_monitoring/semantic/AGENTS.md': EVENT_PORTS,
+    'src/smi_monitoring/semantic/shift/AGENTS.md': EVENT_PORTS, 'src/smi_tasks/notifications/AGENTS.md': EVENT_PORTS,
+    'src/smi_review/AGENTS.md': '`inbox_reads` (S29) serves the inbox screen N1', 'src/smi_review/configuration/AGENTS.md': 'S29 adds the optional table `[notifications.email]`',
+    'src/smi_review/static/client/AGENTS.md': 'its view opens with `leaseSourceFree: true`',
+    'src/smi_runtime/AGENTS.md': 'S29: the component `notifications` calls `sync`, `run_due` and `purge`', REVIEW: 'N1 keeps the last channel values until the maximum display age ends',
+}
+
+
+def test_each_changed_document_states_its_s29_fact():
+    for path, sentence in STATED.items():
+        assert text_of(path).count(sentence) >= 1, path
+        assert sentence not in git('show', f'{BASE}:{path}'), path
 
 
 def test_the_checklist_section_has_at_most_six_cases_and_is_no_build_gate():

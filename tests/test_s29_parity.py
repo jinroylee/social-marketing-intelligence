@@ -100,7 +100,10 @@ def check_task(message: str, links: list[tuple[str, str]], item: Item) -> None:
         row('P31', lost in item.text and not any(href.startswith('/knowledge/publications/') for href in hrefs), item.text)
     if found := re.search(r'Regeneration offer unavailable: (\w+)\. (This completion offers no new currently usable evidence\.)', message):
         [shown] = [line for line in item.text if line.startswith('Regeneration offer unavailable: ')]
-        row('P34', found[1] not in shown and 'Unknown' not in shown and found[2] in item.text and not any('offer' in href for href in hrefs), item.text)
+        row('P34', shown == 'Regeneration offer unavailable: ' + REASONS[found[1]] and found[2] in item.text and not any('offer' in href for href in hrefs), item.text)
+
+
+REASONS = {'published_support_unavailable': 'The published support is not available now.', 'no_new_usable_evidence': 'The task published no new usable evidence.'}
 
 
 def check_alert(kind: str, message: str, item: Item) -> None:
@@ -159,6 +162,7 @@ def test_e153_the_n1_list_and_page_hold_each_fact_of_the_base_pages(stack, tmp_p
     row('P1', '<h1>Completion inbox</h1>' in main and page['title'] == 'Completion inbox')
     row('P2', 'Publication availability is checked when reopened.' in text_of(main)
         and any('Publication availability is checked when reopened.' in line for line in page['text']))
+    assert not any('Latest 100' in line for line in page['text'])  # P2: "Load more" replaces the bound; `inbox-screen.test.mjs` opens the next page
     row('P7', 'current source support is checked when reopened.' in text_of(main)
         and any('Current source support of an alert is checked when reopened.' in line for line in page['text']))
     if 'No completed tasks yet.' in text_of(main) and not items:

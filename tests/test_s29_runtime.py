@@ -116,6 +116,14 @@ def test_e101_one_failed_owner_is_one_failed_item(harness):
     assert (result['failed'], health['state'], health['reason']) == (1, 'healthy', 'owner_unavailable')
 
 
+def test_two_failed_owners_are_two_failed_items(harness):
+    first, second = ScriptedPort(), ScriptedPort()
+    first.error = second.error = psycopg.OperationalError('gone')
+    parts = owner(harness.db, ports={'volume': first, 'controversy': second, 'engagement': ScriptedPort(*events(harness.db, 1))})
+    result, _, _ = turn(harness, parts)
+    assert result['failed'] == 2 and len(rows(harness.db, 'SELECT * FROM notification_events')) == 1
+
+
 def test_e101_only_run_due_sets_the_backoff_and_the_block(harness):
     clock = Clock()
     stub = spy(run_due=psycopg.OperationalError('gone'))

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import pickle
+import re
 import signal
 import smtplib
 import ssl
@@ -11,11 +13,12 @@ import sys
 import threading
 import uuid
 from datetime import UTC, datetime, timedelta
+from email import message_from_bytes
+from email.policy import default
 from pathlib import Path
 
 import psycopg
 import pytest
-from psycopg.types.json import Jsonb
 
 import smi_notifications
 from smi_ingestion.evidence import EvidenceError
@@ -366,14 +369,14 @@ def test_e84_a_refused_login_ends_the_call(name, db):
 
 
 def test_e222_the_count_of_refused_logins_is_finite(db):
-    setup = Setup(db, 6, max_attempts=3)
+    setup = Setup(db, 30, max_attempts=5)
     transport = ScriptedTransport(*results('authentication_refused'))
-    for turn in range(18):
+    for turn in range(150):
         make_due(db)
         assert setup.run(transport)['attempted'] == 1, turn
     make_due(db)
-    assert setup.run(transport)['attempted'] == 0 and len(transport.calls) == 18
-    assert {(row['state'], row['reason'], row['attempt_count']) for row in setup.deliveries()} == {('failed', 'attempt_limit_reached', 3)}
+    assert setup.run(transport)['attempted'] == 0 and len(transport.calls) == 150
+    assert {(row['state'], row['reason'], row['attempt_count']) for row in setup.deliveries()} == {('failed', 'attempt_limit_reached', 5)}
 
 
 def test_e222_a_disable_stops_the_logins(db):
@@ -423,8 +426,13 @@ def test_e46_e102_no_attempt_starts_in_another_state(change, one):
     transport = ScriptedTransport(*results('accepted'))
     result = one.run(transport, settings=settings, **options)
     assert (result['attempted'], result['reason'], transport.calls) == (0, change, []) and one.deliveries() == before
-    one.port.refs.append(reference(database_now(one.db) + timedelta(hours=1)))
+    late = reference(database_now(one.db) + timedelta(hours=1))
+    one.port.refs.append(late)
     assert notifications(one.db, ports={'task_completion': one.port}, settings=settings).sync(RUNTIME, limit=10)['registered'] == 1
+    # The registration reads the stored version, not the running file: version 1 stays active except after the disable.
+    found = rows(one.db, 'SELECT e.email_disposition,d.preference_version FROM notification_events e LEFT JOIN notification_deliveries d ON d.event_id=e.id '
+                         'WHERE e.owner_event_id=%s', late['event_id'])
+    assert found == [{'email_disposition': 'channel_inactive', 'preference_version': None} if change == 'disabled' else {'email_disposition': 'planned', 'preference_version': 1}]
 
 
 def test_not_activated_and_the_authority_of_a_run(db):
@@ -440,6 +448,12 @@ def test_not_activated_and_the_authority_of_a_run(db):
 def test_e186_an_unusable_credential_blocks_the_provider_mode(credential, one):
     transport = ScriptedTransport(*results('accepted'))
     assert one.run(transport, credential=credential)['reason'] == 'channel_credential_missing' and transport.calls == [] and one.attempts() == []
+
+
+@pytest.mark.parametrize('credential', ['!', '~' * 4096], ids=len)
+def test_e186_a_credential_at_its_limits_is_used(credential, one):
+    transport = ScriptedTransport(*results('accepted'))
+    assert one.run(transport, credential=credential)['accepted'] == 1 and transport.calls[0]['credential'] == credential
 
 
 def test_e186_the_simulated_mode_needs_no_credential(db):
@@ -467,7 +481,7 @@ DAMAGE = {
     'digest': "UPDATE notification_deliveries SET body_digest='0'", 'template': "UPDATE notification_deliveries SET template_version='gone-v0'",
     'document object': "UPDATE notification_preferences SET document='{}'", 'document number': "UPDATE notification_preferences SET document='7'",
     'sender': ('sender', 'a@example.invalid\r\nBcc: x@example.invalid'), 'recipient': ('recipient', 'a@b@c'), 'link': ('link_base', 'javascript:x'),
-    'language': ('language', 'fr'), 'timeout': ('timeout_seconds', 10**4000), 'attempts': ('max_attempts', 0),
+    'language': ('language', 'fr'), 'timeout': ('timeout_seconds', '9' * 5000), 'long timeout': ('timeout_seconds', '9' * 4000), 'attempts': ('max_attempts', 0),
     'event time': "UPDATE notification_events SET event_created_at='infinity'", 'delivery time': "UPDATE notification_deliveries SET created_at='infinity'",
 }
 
@@ -478,7 +492,8 @@ def test_e54_e207_a_message_that_cannot_be_made_again_is_not_sent(damage, one):
     activate(notifications(one.db, settings=channel(port=1)), version=1)
     change = DAMAGE[damage]
     if isinstance(change, tuple):
-        sql(one.db, 'UPDATE notification_preferences SET document=document||%s WHERE version=1', Jsonb({change[0]: change[1]}))
+        value = change[1] if change[0] == 'timeout_seconds' else json.dumps(change[1])
+        sql(one.db, 'UPDATE notification_preferences SET document=document||%s::jsonb WHERE version=1', f'{{"{change[0]}": {value}}}')
     else:
         sql(one.db, change + (' WHERE version=1' if 'preferences' in change else ''))
     transport = ScriptedTransport(*results('accepted'))
@@ -515,6 +530,30 @@ def test_e174_a_certain_failure_after_the_dispatch_waits_for_a_retry(one):
     one.run(ScriptedTransport(closed))
     [attempt] = one.attempts()
     assert (attempt['state'], attempt['code']) == ('finished', 'connection_failed') and attempt['dispatched_at'] is not None and one.only()['state'] == 'waiting'
+
+
+def test_e214_the_korean_message_at_the_server(db, tmp_path):
+    from smi_notifications import SmtpTransport
+    from s29_support import trusting
+    setup = Setup(db, language='ko')
+    certificate = make_certificate(tmp_path / 'stub')
+    with StubSmtpServer(certificate=certificate) as server:
+        sender = SmtpTransport(ssl_context=trusting(certificate))
+
+        class ToStub:
+            def send(self, message, *, endpoint, credential, on_dispatch):
+                return sender.send(message, endpoint=server.endpoint(), credential=credential, on_dispatch=on_dispatch)
+        assert setup.run(ToStub())['accepted'] == 1
+    [content] = server.contents
+    assert content.isascii() and b'\n' not in content.replace(b'\r\n', b'') and b'\r' not in content.replace(b'\r\n', b'')
+    head = content.split(b'\r\n\r\n', 1)[0]
+    assert b'\r\nSubject: =?utf-8?' in b'\r\n' + head and b'Content-Transfer-Encoding: base64' in head
+    [date] = [line for line in head.split(b'\r\n') if line.startswith(b'Date: ')]
+    assert date.endswith(b' +0000')
+    parsed = message_from_bytes(content, policy=default)
+    assert re.search('[가-힣]', parsed['Subject']) and '이 메시지에는 원본 근거가 없습니다.' in parsed.get_content()
+    envelope = [line.strip() for line in server.lines if line.startswith((b'MAIL', b'RCPT'))]
+    assert envelope == [b'MAIL FROM:<%s>' % CHANNEL['sender'].encode(), b'RCPT TO:<%s>' % CHANNEL['recipient'].encode()]
 
 
 def test_e5_e187_no_secret_is_stored_or_shown(one, tmp_path, caplog):

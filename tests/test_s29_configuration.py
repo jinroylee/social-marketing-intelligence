@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 from pathlib import Path
@@ -13,8 +12,8 @@ import smi_notifications
 from s29_support import CHANNEL, CREDENTIAL, RUNTIME, activate, notifications
 from smi_notifications import SimulatedTransport
 from smi_notifications.contracts import delivery_key, message_id
+from smi_review import server
 from smi_review.configuration import ConfigurationError, PilotConfig, compose, readiness
-from smi_review.configuration.entrypoints import PilotArgumentParser, effective_config
 
 FIXTURES = Path(__file__).parent / 'fixtures' / 's29'
 ENV = {'PILOT_EMAIL': CREDENTIAL}
@@ -54,8 +53,10 @@ def test_e28_e192_the_form_of_the_tables(notification_table, code, place):
     assert (error.code, error.prerequisite) == (code, place) and not any(word in str(error) for word in ('bcc', 'slack', 'example.invalid'))
 
 
+# 254 characters: the longest local part and three labels inside their limits.
+LONG = 'a' * 64 + '@' + 'b' * 63 + '.' + 'c' * 63 + '.' + 'd' * 61
 BAD_ADDRESSES = ['a@b@example.invalid', 'A <a@example.invalid>', 'a@example.invalid,b@example.invalid', 'a@example.invalid\r\nBcc: x@example.invalid',
-                 'é@example.invalid', '', 'a@' + 'b' * 60 + '.' + 'c' * 60 + '.' + 'd' * 60 + '.' + 'e' * 60 + '.example.invalid', 'a' * 65 + '@example.invalid',
+                 'é@example.invalid', '', LONG + 'd', 'a' * 65 + '@example.invalid',
                  'a@example.invalid.', 'a@[127.0.0.1]', 'a@localhost', 'a..b@x.invalid', '.a@x.invalid', 'a.@x.invalid', '"a b"@x.invalid', 'a@-x.invalid', 'a@x-.invalid',
                  'a@' + 'b' * 64 + '.invalid', 'a@é.invalid', '@x.invalid', 'a', ' a@x.invalid', 'a@x.invalid\n', 'a@x..invalid', 7, None, ['a@x.invalid']]
 
@@ -68,8 +69,9 @@ def test_e29_e190_an_address_of_another_form(key, value):
     assert not value or not isinstance(value, str) or value.strip() not in str(error) or value == 'a'
 
 
-@pytest.mark.parametrize('value', ['A@EXAMPLE.INVALID', 'a+b@x.invalid', "a!#$%&'*+/=?^_`{|}~-@x.invalid", 'a@' + 'b' * 63 + '.invalid', 'a' * 64 + '@x.invalid', 'a@1.2'])
+@pytest.mark.parametrize('value', ['A@EXAMPLE.INVALID', 'a+b@x.invalid', "a!#$%&'*+/=?^_`{|}~-@x.invalid", 'a@' + 'b' * 63 + '.invalid', 'a' * 64 + '@x.invalid', 'a@1.2', LONG])
 def test_e191_an_address_at_its_limits(value):
+    assert (len(LONG), len(LONG + 'd')) == (254, 255)
     assert load(document(sender=value, recipient=value)).notification_channel['recipient'] == value
 
 
@@ -167,15 +169,19 @@ def test_each_value_of_the_channel_joins_the_digest():
     assert len(digests | {load(document()).digest, load(document(route={'mode': 'simulated'})).digest}) == 17
 
 
-def test_e35_e36_the_operator_setting_and_its_flag(tmp_path):
+def test_e35_e36_the_operator_setting_and_its_flag(tmp_path, monkeypatch):
     path = tmp_path / 'pilot.toml'
 
+    found = []
+
+    def composed_with(config, **_options):
+        found.append(config.notification_operator)
+        raise KeyboardInterrupt  # the installed entry point stops before it opens a port
+    monkeypatch.setattr(server, 'compose', composed_with)
+
     def parsed(*flags):
-        parser = PilotArgumentParser(prog='smi-review')
-        parser.add_argument('--config', type=Path)
-        parser.add_argument('--dsn', default=None)
-        parser.add_argument('--notification-operator', action=argparse.BooleanOptionalAction, default=False)
-        return effective_config(parser.parse_args(['--config', str(path), *flags]))[0].notification_operator
+        assert server.main(['--config', str(path), *flags]) == 0
+        return found.pop()
     for value in (True, False):
         path.write_text(f'version = 1\n[review]\nnotification_operator = {str(value).lower()}\n')
         assert (parsed(), parsed('--notification-operator'), parsed('--no-notification-operator')) == (value, True, False)
@@ -270,6 +276,15 @@ def test_e192_the_channel_of_each_form(value, state, reason, stack):
     smi_notifications.migrate(stack[0])
     status = composed(value, stack[0], {}).app.notifications.channel_status()
     assert (status['state'], status['reason']) == (state, reason)
+
+
+def test_e192_an_active_channel_with_no_route_is_blocked(stack):
+    db = stack[0]
+    smi_notifications.migrate(db)
+    # Without a route the mode is `simulated`; an activation in the other mode is `configuration_changed` first (AC5).
+    activate(notifications(db, settings=composed(document(route={'mode': 'simulated', 'enabled': True}), db, {}).app.notifications.channel))
+    status = composed(document(route=None), db, {}).app.notifications.channel_status()
+    assert (status['state'], status['reason']) == ('blocked', 'channel_route_disabled')
 
 
 def test_e100_the_runtime_gets_the_owner_only_with_its_component(stack):

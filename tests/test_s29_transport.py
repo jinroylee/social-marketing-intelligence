@@ -98,14 +98,19 @@ CASES = {
 }
 
 
-@pytest.mark.parametrize('case', CASES)
-def test_e61_e63_e175_to_e181_the_result_of_each_reply(case, certificate):
+POINTS = {'auth': 'authentication', 'mail': 'sender', 'rcpt': 'recipient', 'quit': 'content'}
+
+
+@pytest.mark.parametrize(('security', 'case'), [(security, case) for security in ('starttls', 'implicit_tls') for case in CASES
+                                                if security == 'starttls' or not case.startswith('starttls')])
+def test_e61_e63_e175_to_e181_the_result_of_each_reply(security, case, certificate):
     replies, code, result_class, reply_code = CASES[case]
     dispatch = Dispatch()
-    with StubSmtpServer(certificate=certificate, **replies) as server:
+    with StubSmtpServer(security=security, certificate=certificate, **replies) as server:
         result = submit(server, certificate, dispatch=dispatch)
-    assert (result.code, result.result_class, result.receipt['reply_code']) == (code, result_class, reply_code)
     step = case.split()[0]
+    point = 'content' if case == 'rcpt 251' else POINTS.get(step, step)
+    assert (result.code, result.result_class, result.receipt) == (code, result_class, {'point': point, 'reply_code': reply_code, 'simulated': False})
     reached = step in ('data', 'content', 'quit') or case == 'rcpt 251'
     assert dispatch.calls == int(reached) and (b'DATA' in server.commands) == reached
     assert bool(server.contents) == (step in ('content', 'quit') or case == 'rcpt 251')
@@ -136,13 +141,15 @@ def test_e70_a_reply_code_out_of_the_range_is_not_smtp(reply, text, certificate)
         assert (result.code, result.receipt['reply_code']) == (code, None), text
 
 
-@pytest.mark.parametrize(('step', 'code'), [('greeting', 'connection_failed'), ('content', 'acceptance_unknown')])
+@pytest.mark.parametrize(('step', 'code'), [('greeting', 'connection_failed'), ('DATA', 'acceptance_unknown'), ('content', 'acceptance_unknown')])
 @pytest.mark.parametrize('reply', [Drip(b'220 one byte at a time\r\n', 1.0), SILENT])
 def test_e62_e64_e65_a_slow_or_silent_server_ends_in_the_time_limit(step, code, reply, certificate):
     with StubSmtpServer(certificate=certificate, **{step: reply}) as server:
         started = time.monotonic()
         result = submit(server, certificate, timeout_seconds=2)
         assert result.code == code and 1.5 < time.monotonic() - started <= 3
+    if step == 'DATA':  # E180: no content byte leaves before the reply 354
+        assert server.contents == []
 
 
 @pytest.mark.parametrize('extensions', [(b'AUTH PLAIN LOGIN',), ()])
@@ -189,6 +196,7 @@ def test_a_plain_text_server_on_the_tls_port_is_a_handshake_failure(certificate)
 def test_e68_no_data_leaves_when_the_dispatch_is_refused(certificate):
     with StubSmtpServer(certificate=certificate) as server:
         result = submit(server, certificate, dispatch=Dispatch(RuntimeError('lock lost')))
+        assert server.ended.wait(5), 'the client closed the connection'
     assert result.code == 'connection_failed' and server.commands[-1] == b'RCPT' and server.contents == []
 
 

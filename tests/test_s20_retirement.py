@@ -178,7 +178,8 @@ def test_s20_r1_c4_the_kept_alert_pages_render_damaged_values(served_app, alerts
         status, _, page = request(client.url, path=path)
         assert status == 200 and '9' * 5000 not in page, path
     from s29_support import open_inbox
-    assert '9' * 5000 not in open_inbox(client.url).everything
+    shown = open_inbox(client.url)
+    assert len(shown.items) == 2 and '9' * 5000 not in shown.everything
     # S22 AC15: the M1 and M2 reads give the integer that the reader cannot hold as the unreadable value and keep the other values.
     found = reads(client, window, receipts, investigation)
     shown = [found['window'], found['volume']['windows']['detection'], found['controversy']['windows']['window']]

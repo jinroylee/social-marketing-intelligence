@@ -227,6 +227,10 @@ def test_e124_e125_e221_payloads_of_another_form(uncertain, monkeypatch):
             raw = json.dumps({'request_id': str(uuid.uuid4()), 'payload': payload}).encode()
             status, body = Api(uncertain).post(path, raw=raw)
             assert (status, body['error']['code'], body['error']['reason']) == (400, 'invalid_request', 'invalid_notification_payload'), (name, str(payload)[:80])
+        if name == 'NC2':  # E221: the shared body reader refuses an integer above the digit limit of Python before any route, with no reason
+            raw = json.dumps({'request_id': str(uuid.uuid4()), 'payload': {**accepted, 'expected_version': 0}}).replace('"expected_version": 0', '"expected_version": ' + '9' * 5000)
+            status, body = Api(uncertain).post(path, raw=raw.encode())
+            assert (status, body['error']['code'], body['error']['reason']) == (400, 'invalid_request', None)
         for extra in ({'target': {}}, {'expected_head': 1}):
             status, _ = Api(uncertain).post(path, {'request_id': str(uuid.uuid4()), 'payload': accepted, **extra})
             assert status == 400
@@ -321,6 +325,30 @@ def test_e208_a_damaged_receipt(damaged, uncertain):
     for name, receipt in saved.items():
         status, body = command(uncertain, *commands[name], request_id=identities[name])
         assert status == 200 and body['data'] == {**receipt, 'status': 'duplicate'}, name
+    assert table_texts(db, *NOTIFICATION_TABLES) == kept
+
+
+def test_the_path_id_of_a_reissue_has_each_uuid_form_and_the_largest_version_is_accepted(uncertain):
+    _, digest_payload = paths(uncertain)['NC2']
+    path = paths(uncertain)['NC3'][0]
+    identity = path.split('/')[3]
+    assert refusal(command(uncertain, CHANNEL_PATH, {**digest_payload, 'expected_version': 2_147_483_646}))[2] == 'channel_version_changed'
+    assert command(uncertain, path.replace(identity, identity.upper()), {})[1]['data']['original_id'] == identity
+    for form in ('%7B' + identity + '%7D', identity.replace('-', '')):  # the same delivery, which now has a newer one
+        assert refusal(command(uncertain, path.replace(identity, form), {}))[2] == 'delivery_not_reissuable', form
+
+
+def test_e208_a_receipt_with_no_current_value_gives_the_marker(uncertain):
+    db, (path, payload) = uncertain.inbox.db, paths(uncertain)['NC2']
+    identity = str(uuid.uuid4())
+    assert command(uncertain, path, payload, request_id=identity)[0] == 200
+    # The producers of the rows are the command and `Notifications.configure_channel`; a restored backup can lose the versions.
+    sql(db, "UPDATE notification_requests SET receipt='7'")
+    sql(db, 'DELETE FROM notification_preferences')
+    kept = table_texts(db, *NOTIFICATION_TABLES)
+    marker = {'state': 'unreadable', 'code': 'inbox_value_unreadable'}
+    status, body = command(uncertain, path, payload, request_id=identity)
+    assert (status, body['data']) == (200, {'status': 'duplicate', 'version': marker, 'state': marker, 'frontier_at': marker})
     assert table_texts(db, *NOTIFICATION_TABLES) == kept
 
 

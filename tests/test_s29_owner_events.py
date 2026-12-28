@@ -16,12 +16,15 @@ from smi_monitoring.alerts import QuantitativeAlerts
 from smi_monitoring.engagement import EngagementAlerts
 from smi_monitoring.recent import RecentMonitoring
 from smi_monitoring.semantic import SemanticAlerts
+from smi_monitoring.semantic.shift import LIVE_PAGE as SHIFT_LIVE
 from smi_monitoring.semantic.shift import SemanticShift
 from smi_review import ReviewApp
 from smi_tasks import CompletionInbox
-from s29_support import (ALERT_TABLES, CASES, EVENT_IDS, EVENT_TABLES, OWNER_KINDS, build_case, finished_task, migrate_pages, one_alert_of_each_kind,
+from s29_support import (ALERT_TABLES, CASES, EVENT_IDS, EVENT_TABLES, OWNER_KINDS, alert_app, build_case, finished_task, migrate_pages, one_alert_of_each_kind,
                          owner_results, owners_of, rows, seed_alerts, seed_completions, sql, withdraw_captures)
 from s20_support import set_stored
+from s24_support import G_BASELINE, G_DETECTION, Shift, V1
+from test_recent_monitoring import OPERATOR
 from test_tasks import HUMAN
 
 FIXTURES = Path(__file__).parent / 'fixtures' / 's29'
@@ -168,7 +171,9 @@ def _keeps_the_rule(db, kind: str, statement: str) -> bool:
     tables = {row['table_name'] for row in catalog}
     documents = {row['column_name'] for row in catalog if row['data_type'] == 'jsonb' and row['table_name'] in _allowed(kind)}
     words = set(re.findall(r'[a-z_]+', statement.lower()))
-    return '*' not in statement and words & tables <= _allowed(kind) and not words & documents
+    columns = {row['column_name'] for row in catalog if row['table_name'] in _allowed(kind)}
+    named = {'id', 'task_id', 'assessment_id', 'notification_id', 'created_at', 'outcome', 'workspace_id'}
+    return '*' not in statement and words & tables <= _allowed(kind) and not words & documents and words & columns <= named
 
 
 @pytest.fixture
@@ -206,6 +211,8 @@ def test_e13_the_references_read_no_support(kind, each_kind, statements):
     statements.clear()
     owner.list(HUMAN) if kind == 'task_completion' else owner.notifications(HUMAN)
     assert not all(_keeps_the_rule(db, kind, text) for text in statements if not text.startswith('SET search_path'))
+    column = 'failure_code' if kind == 'task_completion' else 'recorded_at'  # near miss: a column of an allowed table that is not named
+    assert not _keeps_the_rule(db, kind, recorded[0].replace(' AS ', f', o.{column} AS ', 1) if ' AS ' in recorded[0] else f'{recorded[0]} {column}')
     withdraw_captures(each_kind.recent)
     # The producer of the row is the ingestion runner; a policy that permits no purpose is a withdrawal.
     sql(db, "UPDATE source_observations SET policy=jsonb_set(jsonb_set(policy,'{allow_display}','false'),'{allow_process}','false')")
@@ -216,6 +223,29 @@ def test_e13_the_references_read_no_support(kind, each_kind, statements):
 def test_e15_the_installed_owner_results_stay(key, stack, tmp_path, monkeypatch):
     recorded = json.loads((FIXTURES / 'base-owner-results.json').read_text())[key]
     assert owner_results(build_case(key, stack, tmp_path, monkeypatch)) == recorded
+
+
+@pytest.mark.parametrize(('version', 'sample'), [(V1, 'synthetic'), (SHIFT_LIVE, 'supplied')])
+def test_e112_a_shift_that_decreased(version, sample, stack, tmp_path):
+    migrate_pages(stack[0])
+    env = Shift(stack, tmp_path)
+    app = alert_app(env.recent)
+    if version == SHIFT_LIVE:
+        first, second = env.live('09:00', ('positive', *['negative'] * 7), first=201), env.live('10:00', ('negative', *['positive'] * 7), first=301)
+    else:
+        first, second = env.fixture_g(baseline=G_DETECTION, detection=G_BASELINE)
+    owner, _, model = env.owner(version=version)
+    model.output = env.output()
+    assert owner.assess(second, first, OPERATOR, request_id='decrease')['alert_id']
+    [entry] = app.semantic_shift.notifications(app.actor)
+    facts = app.semantic_shift.event_item(entry['notification_id'], app.actor)['availability']['facts']
+    assert ' decreased from ' in entry['message'] and facts == facts_of('semantic_shift', entry['message'])
+    assert (facts['direction'], facts['sample']) == ('decrease', sample) and facts['detection_share'] < facts['baseline_share']
+
+
+# The message branches of each method that the recorded cases must reach.
+BRANCHES = {'volume': {('synthetic', 'exact'), ('supplied', 'exact'), ('supplied', 'lower_bound')}, 'controversy': {('supplied', None)},
+            'engagement': {('synthetic', 'measured'), ('supplied', 'receipt_upper_bound')}, 'shift': {('synthetic', 'increase'), ('supplied', 'increase')}}
 
 
 @pytest.mark.parametrize('key', CASES)
@@ -238,6 +268,7 @@ def test_e111_e112_each_item_states_the_facts_of_the_installed_message(key, stac
         campaign = event['campaign_discovery']
         assert item['campaign'] == (campaign and {'campaign_id': campaign['campaign_id'], 'shortlist_id': campaign['shortlist_id'],
                                                   'offer_open': campaign['regeneration_href'] is not None, 'reason': campaign['reason']})
+    branches = set()
     for kind in ALERT_TABLES:
         owner = owners[kind]
         messages = owner.notifications(app.actor)
@@ -249,6 +280,9 @@ def test_e111_e112_each_item_states_the_facts_of_the_installed_message(key, stac
             assert item['availability']['current_support'] == entry['current_support']
             assert facts_of(kind, entry['message']) == item['availability']['facts'], entry['message']
             assert set(item['owners']) == {'recent_x'}
+            shown = item['availability']['facts'] or {}
+            branches.add((shown.get('sample'), shown.get('count_bound') or shown.get('age_basis') or shown.get('direction')))
+    assert key not in BRANCHES or branches == BRANCHES[key]
 
 
 NUMBER = r'(-?[0-9]+(?:\.[0-9]+)?)'
@@ -313,6 +347,31 @@ def test_e113_a_damaged_method_or_judgment_gives_no_fact_and_no_exception(kind, 
         set_stored(db, ALERT_TABLES[kind][1], 'method', value, {'workspace_id': 'local'})
         item = owner.event_item(ref['event_id'], HUMAN)
         assert item['availability']['facts'] is None and item['event_id'] == ref['event_id'], value
+
+
+@pytest.mark.parametrize('kind', ALERT_TABLES)
+def test_e113_each_damaged_document_of_an_assessment(kind, each_kind):
+    """A damaged document gives null facts, the marker or the same facts, and never an exception."""
+    db, owner, table = each_kind.inbox.db, owners_of(each_kind)[kind], ALERT_TABLES[kind][1]
+    [ref] = owner.event_refs(HUMAN, limit=1)['refs']
+    good = owner.event_item(ref['event_id'], HUMAN)
+    facts = good['availability']['facts']
+    documents = [row['name'] for row in rows(db, "SELECT column_name AS name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=%s "
+                                                 "AND data_type='jsonb' ORDER BY 1", table)]
+    assert 'method' in documents and len(documents) > 1
+    lost = set()
+    for column in documents:
+        [kept] = {row['text'] for row in rows(db, f'SELECT {column}::text AS text FROM {table}')}  # noqa: S608 - names from the catalog
+        for value in ('null', '7', '[]', '{}', '"text"', '{"value":' + '9' * 5000 + '}', '{"value":1' + '0' * 400 + '}'):
+            set_stored(db, table, column, value, {'workspace_id': 'local'})
+            item = owner.event_item(ref['event_id'], HUMAN)
+            shown = item['availability']['facts']
+            assert item['event_id'] == good['event_id'] and item['created_at'] == good['created_at'], (column, value[:20])
+            assert shown is None or set(shown) == set(facts) and all(shown[key] in (facts[key], MARKER, None) for key in facts), (column, value[:20])
+            if shown != facts:
+                lost.add(column)
+        set_stored(db, table, column, kept, {'workspace_id': 'local'})
+    assert 'method' in lost and owner.event_item(ref['event_id'], HUMAN) == good
 
 
 @pytest.mark.parametrize('kind', OWNER_KINDS)

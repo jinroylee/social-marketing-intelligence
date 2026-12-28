@@ -290,7 +290,7 @@ def test_e145_a_database_without_the_engagement_tables(stack, tmp_path):
     with served(app) as client:
         from s29_support import open_inbox
         inbox = open_inbox(client.url)
-    assert inbox.status == 200 and 'X engagement alert' not in inbox.everything
+    assert inbox.status == 200 and inbox.items == [] and 'X engagement alert' not in inbox.everything
     assert env.rows('SELECT count(*) AS n FROM unnest(%s::text[]) t WHERE to_regclass(t) IS NOT NULL', list(TABLES))[0]['n'] == 0
 
 

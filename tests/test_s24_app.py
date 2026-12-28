@@ -384,9 +384,9 @@ def test_e144_the_inbox_sentence_of_an_alert_that_is_not_usable(env, stack, case
     page = inbox(app)
     # S29 AC13: NR1 gives the current support of the owner and no fact; each of the two values has its named text.
     [item] = page.items
-    assert item['availability'] == {'current_support': notice['current_support'], 'facts': None}
-    assert notice['current_support'] == 'unavailable' or case != 'withdrawn'
-    shown = {'unavailable': 'Current support unavailable; no current claim', 'available': 'The current finding of this alert cannot be read.'}[notice['current_support']]
+    support = 'unavailable' if case in ('synthetic', 'member', 'withdrawn') else 'available'
+    assert item['availability'] == {'current_support': support, 'facts': None} and notice['current_support'] == support
+    shown = {'unavailable': 'Current support unavailable; no current claim', 'available': 'The current finding of this alert cannot be read.'}[support]
     assert len(shift_labels(page)) == 1 and shown in page.page['text'] and page.value('Coded negative share') == []
 
 
@@ -502,5 +502,6 @@ def test_e77_the_application_without_the_shift_tables(stack, tmp_path):
     point = points(app, 2)[w]
     assert (point['value'], point['reason']) == (None, 'not_assessed')
     assert Api(app).get(f'/monitoring/alerts/semantic_shift/{MISSING}/investigations')[1]['error']['reason'] == 'monitoring_semantic_alert_not_found'
-    assert 'Semantic shift X alert' not in inbox(app).everything
+    opened = inbox(app)
+    assert opened.items == [] and 'Semantic shift X alert' not in opened.everything
     assert env.table_rows() == {}

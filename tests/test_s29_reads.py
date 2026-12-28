@@ -14,12 +14,15 @@ import psycopg
 import pytest
 
 from s29_support import (ALERT_TABLES, CHANNEL, CREDENTIAL, EVENT_IDS, EVENT_TABLES, NOTIFICATION_TABLES, OWNER_KINDS, RUNTIME, Api, ChannelSettings, activate, build_case,
-                         channel, command, database_now, delivery, disable, finished_task, inbox_app, listed, make_due, migrate_pages, move_frontier, notifications,
-                         one_alert_of_each_kind, owners_of, read, registered, results, rows, run_due, ScriptedTransport, seed_alerts, seed_completions, sent, sql,
-                         table_texts, task_app, withdraw_captures, withdraw_publications)
+                         channel, command, database_now, delivery, disable, finished_task, inbox_app, listed, make_certificate, make_due, migrate_pages, move_frontier, notifications,
+                         one_alert_of_each_kind, owners_of, read, registered, results, rows, run_due, ScriptedTransport, seed_alerts, seed_completions, sent, sql, StubSmtpServer,
+                         table_texts, task_app, trusting, withdraw_captures, withdraw_publications)
 from smi_ingestion.event_pages import position_order
 from smi_ingestion.evidence import EvidenceError
-from test_tasks import HUMAN
+from smi_monitoring import MonitoringStore
+from smi_notifications import SmtpTransport
+from smi_tasks import OfflineTaskWorker
+from test_tasks import HUMAN, WORKER, setup_task, submit
 
 MARKER = {'state': 'unreadable', 'code': 'inbox_value_unreadable'}
 ITEM = {'event_id', 'owner_kind', 'created_at', 'outcome', 'subject_id', 'href', 'history', 'availability', 'campaign', 'attention', 'email'}
@@ -375,13 +378,55 @@ def test_e117_e226_only_the_channel_read_holds_an_address(app, caplog):
 def test_e98_a_read_writes_nothing(app):
     sent(app, 'accepted', 'acceptance_unknown')
     db, items = app.inbox.db, listed(app)
-    before = table_texts(db, *NOTIFICATION_TABLES)
+    before = each_table(db)
+    assert len(before) > 90 and all(before[table] for table in ('notification_events', 'acquisition_tasks', 'monitoring_alerts'))
     for _ in range(10):
         listed(app)
         read(app, f"/inbox/{items[0]['event_id']}")
         read(app, '/notifications/channel')
         assert app.handle('GET', '/inbox').status == app.handle('GET', f"/inbox/{items[0]['event_id']}").status == 200
-    assert table_texts(db, *NOTIFICATION_TABLES) == before
+    assert each_table(db) == before
+
+
+def each_table(db) -> dict[str, list[str]]:
+    """The rows of each table of the schema as text."""
+    return table_texts(db, *[row['name'] for row in rows(db, "SELECT table_name AS name FROM information_schema.tables WHERE table_schema=current_schema() ORDER BY 1")])
+
+
+@pytest.mark.parametrize('name', ['accepted', 'message_refused', 'acceptance_unknown', 'connection_failed'])
+def test_e86_a_result_of_each_class_changes_the_delivery_tables_only(name, app):
+    db = app.inbox.db
+    activate(notifications(db))
+    move_frontier(db)
+    registered(app)
+    before = each_table(db)
+    assert run_due(delivery(db, ScriptedTransport(*results(name))))['attempted'] == 5
+    after = each_table(db)
+    assert {table for table in after if after[table] != before[table]} == {'notification_deliveries', 'notification_attempts'}
+
+
+def test_e22_a_real_event_with_no_readable_time(app):
+    db = app.inbox.db
+    activate(notifications(db))
+    move_frontier(db)
+    # The producer of the time is `QuantitativeAlerts`.
+    sql(db, "UPDATE monitoring_alerts SET created_at='infinity'")
+    registered(app)
+    item = kinds(listed(app))['volume']
+    assert item['created_at'] == MARKER and item['email'] == {**dict.fromkeys(EMAIL), 'disposition': 'event_time_unreadable'}
+    assert read(app, f"/inbox/{item['event_id']}")['data']['deliveries'] == []
+    assert rows(db, 'SELECT count(*) AS n FROM notification_deliveries') == [{'n': 4}]
+
+
+def test_e225_the_unread_count_holds_the_registered_events_only(task):
+    db = task.inbox.db
+    registered(task)
+    seed_completions(db, 2, first=FIRST)
+    registered(task)
+    seed_completions(db, 40, first=FIRST + timedelta(days=1))
+    items = listed(task)
+    assert len(items) == 43 and sum(item['email']['disposition'] == 'not_registered' for item in items) == 40
+    assert read(task, '/notifications/channel')['data']['counts']['unread'] == 3
 
 
 @pytest.mark.parametrize('zone,value', [('Asia/Seoul', '0001-01-01T00:00:00+05:00'), ('America/New_York', '9999-12-31T23:59:59-05:00'), ('UTC', 'infinity'),
@@ -437,10 +482,11 @@ def test_e210_one_snapshot_makes_each_body(reader, task, monkeypatch):
     real, reached, released = store.current_version, threading.Event(), threading.Event()
 
     def pausing(connection, workspace_id):
-        if threading.current_thread() is reading:
+        found = real(connection, workspace_id)
+        if threading.current_thread() is reading:  # after a statement of the read, so its snapshot exists
             reached.set()
             assert released.wait(10)
-        return real(connection, workspace_id)
+        return found
     monkeypatch.setattr(store, 'current_version', pausing)
     [event] = rows(db, 'SELECT owner_event_id::text AS id FROM notification_events')
     bodies: list[dict] = []
@@ -455,10 +501,11 @@ def test_e210_one_snapshot_makes_each_body(reader, task, monkeypatch):
         reading.join(10)
     data = bodies[0]['data']
     if reader == 'event':
-        assert data['item']['email']['state'] == data['deliveries'][-1]['state'] and data['deliveries'][-1]['state'] in ('waiting', 'uncertain')
-        assert len(data['deliveries'][-1]['attempts']) == (0 if data['deliveries'][-1]['state'] == 'waiting' else 1)
+        assert data['item']['email']['state'] == data['deliveries'][-1]['state'] and data['deliveries'][-1]['state'] == 'waiting'
+        assert data['deliveries'][-1]['attempts'] == []
     else:
-        assert data['counts']['uncertain'] == len(data['attention_needed']) and data['counts']['uncertain'] + data['counts']['waiting'] == 1
+        assert (data['counts']['waiting'], data['counts']['uncertain'], data['attention_needed']) == (1, 0, [])
+    assert read(task, '/notifications/channel')['data']['counts']['uncertain'] == 1
 
 
 def test_e211_an_attempt_of_a_stopped_process_is_shown_as_sending(task):
@@ -486,6 +533,16 @@ def test_e237_one_id_in_two_kinds(first, app):
     assert read(app, f'/inbox/{identity}')['data']['item']['owner_kind'] == first
     dispositions = {item['owner_kind']: item['email']['disposition'] for item in listed(app) if item['event_id'] == identity}
     assert dispositions == {'task_completion': 'not_registered', 'volume': 'not_registered', first: 'channel_inactive'}
+
+
+def test_one_id_at_one_time_keeps_the_order_of_the_definition_list(app):
+    db, items = app.inbox.db, kinds(listed(app))
+    identity = items['task_completion']['event_id']
+    moment = datetime(2026, 10, 28, 8, 0, tzinfo=UTC)
+    # Each owner makes a random ID and its own time; the test makes them equal.
+    for kind in OWNER_KINDS:
+        sql(db, f'UPDATE {EVENT_TABLES[kind]} SET created_at=%s,{EVENT_IDS[kind]}=%s', moment, identity)  # noqa: S608 - fixed names
+    assert [item['owner_kind'] for item in listed(app)] == list(OWNER_KINDS)
 
 
 def test_the_frontier_changes_with_a_shown_value_only(app):
@@ -517,8 +574,10 @@ def test_e26_a_reconciled_completion_before_the_frontier(task):
     db = task.inbox.db
     activate(notifications(db))
     sql(db, 'DELETE FROM task_completion_events')  # an older database, before the worker wrote completions
+    # The producer of the time is `OfflineTaskWorker`.
+    sql(db, "UPDATE acquisition_tasks SET finished_at=(SELECT frontier_at-interval '1 hour' FROM notification_preferences)")
     assert task.inbox.reconcile(HUMAN) == {'created_events': 1}
-    sql(db, "UPDATE task_completion_events SET created_at=(SELECT frontier_at-interval '1 hour' FROM notification_preferences)")
+    assert rows(db, 'SELECT e.created_at=t.finished_at AS same FROM task_completion_events e JOIN acquisition_tasks t ON t.id=e.task_id') == [{'same': True}]
     registered(task)
     assert [item['email']['disposition'] for item in listed(task)] == ['before_frontier'] and rows(db, 'SELECT 1 AS n FROM notification_deliveries') == []
 
@@ -538,8 +597,46 @@ def test_e56_e215_the_message_holds_no_value_of_the_event(stack, tmp_path, monke
     [item] = listed(app)
     assert (item['outcome'], item['email']['state']) == ('usable_update', 'accepted')
     text = base64.b64decode(with_support.messages[0].split(b'\r\n\r\n', 1)[1]).decode()
-    [task_row] = rows(db, "SELECT purpose FROM acquisition_tasks WHERE outcome IS NOT NULL") if 'purpose' in columns(db, 'acquisition_tasks') else [{'purpose': 'no such value'}]
-    assert task_row['purpose'] not in text and item['subject_id'] not in text and item['campaign']['campaign_id'] not in text
+    [task_row] = rows(db, "SELECT scope->>'purpose' AS purpose FROM acquisition_tasks WHERE outcome IS NOT NULL")
+    assert task_row['purpose'] and task_row['purpose'] not in text and item['subject_id'] not in text and item['campaign']['campaign_id'] not in text
+
+
+def test_e56_the_message_of_a_failed_task_holds_no_failure_and_no_purpose(stack, tmp_path, monkeypatch):
+    app = inbox_app(build_case('task-failed', stack, tmp_path, monkeypatch).app)
+    [message] = sent(app)
+    text = base64.b64decode(message.split(b'\r\n\r\n', 1)[1]).decode()
+    [item] = listed(app)
+    [task_row] = rows(app.inbox.db, "SELECT scope->>'purpose' AS purpose FROM acquisition_tasks")
+    failure = item['history']['failure']
+    assert item['outcome'] == 'failure' and failure['code'] and task_row['purpose']
+    assert not any(value in text for value in (failure['code'], failure['phase'], task_row['purpose'], item['subject_id']))
+
+
+def test_e5_a_full_send_stores_no_purpose_handle_or_server_text(stack, tmp_path):
+    tasks, campaign, evidence, _ = setup_task(stack, tmp_path, payload={'account': {'id': 'offline-account', 'handle': 'secret-handle'}})
+    task_id = submit(tasks, campaign, purpose='secret-purpose')['task_id']
+    OfflineTaskWorker(tasks.db, evidence.root).run_one(task_id, WORKER)
+    MonitoringStore(tasks.db).migrate()
+    app, db = inbox_app(task_app(tasks.db)), tasks.db
+    activate(notifications(db))
+    move_frontier(db)
+    registered(app)
+    certificate = make_certificate(tmp_path / 'stub')
+    with StubSmtpServer(certificate=certificate, content=b'250 queued as secret-queue\r\n') as server:
+        sender = SmtpTransport(ssl_context=trusting(certificate))
+
+        class ToStub:
+            def send(self, message, *, endpoint, credential, on_dispatch):
+                return sender.send(message, endpoint=server.endpoint(), credential=credential, on_dispatch=on_dispatch)
+        assert run_due(delivery(db, ToStub()))['accepted'] == 1
+    texts = {table: '\n'.join(found) for table, found in each_table(db).items()}
+    for secret in ('secret-purpose', 'secret-handle'):  # control: the owners of the values hold them
+        assert any(secret in text for table, text in texts.items() if table not in NOTIFICATION_TABLES), secret
+    for secret in ('secret-purpose', 'secret-handle', 'secret-queue', CREDENTIAL):
+        assert not any(secret in texts[table] for table in NOTIFICATION_TABLES), secret
+    assert 'secret-queue' not in ''.join(texts.values()) and len(server.contents) == 1
+    for address in (CHANNEL['sender'], CHANNEL['recipient']):
+        assert [table for table in NOTIFICATION_TABLES if address in texts[table]] == ['notification_preferences']
 
 
 def test_e56_the_message_of_an_alert_holds_no_topic_and_no_count(app):
