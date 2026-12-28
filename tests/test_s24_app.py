@@ -505,3 +505,41 @@ def test_e77_the_application_without_the_shift_tables(stack, tmp_path):
     opened = inbox(app)
     assert opened.items == [] and 'Semantic shift X alert' not in opened.everything
     assert env.table_rows() == {}
+
+
+# S24-r1 C3: a NULL `recorded_at` is the marker in its own row of MR7 and never a 503 (AC8).
+
+def walk(app, **query):
+    """Follow MR7 `method=semantic_shift` with `limit` 1 through each cursor; return the rows in order."""
+    rows, cursor = [], None
+    for _ in range(10):
+        data = read(app, '/monitoring/assessments?' + urlencode({'method': 'semantic_shift', 'limit': 1, **query, **({'cursor': cursor} if cursor else {})}))['data']
+        assert data['assessment_count'] == 3
+        rows.extend(data['assessments'])
+        cursor = data['next_cursor']
+        if cursor is None:
+            return rows
+    raise AssertionError('the cursor walk did not end')
+
+
+def test_e142_mr7_lists_a_row_with_a_null_recorded_at(env):
+    app = app_of(env)
+    saved = [mc8(app, env.w, env.b), mc8(app, env.w, None), mc8(app, env.b, None)]
+    identities = {item['assessment_id'] for item in saved}
+    assert len(identities) == 3
+    # Fault DDL only: the test drops the NOT NULL constraint so that the stored time can be NULL.
+    env.sql('ALTER TABLE monitoring_semantic_shift_assessments ALTER COLUMN recorded_at DROP NOT NULL')
+    marker = {'state': 'unreadable', 'code': 'monitoring_value_unreadable'}
+    ordered = sorted(identities)
+    for damaged in (1, 2, 3):
+        # The producer of the row is `SemanticShift.assess`; the test writes the stored time of the first rows by ID.
+        env.sql('UPDATE monitoring_semantic_shift_assessments SET recorded_at=NULL WHERE id=ANY(%s::uuid[])', ordered[:damaged])
+        for query in ({}, {'topic': 'cushion'}):
+            data = read(app, '/monitoring/assessments?' + urlencode({'method': 'semantic_shift', **query}))['data']
+            assert (len(data['assessments']), data['assessment_count'], data['next_cursor']) == (3, 3, None)
+            assert {row['assessment_id'] for row in data['assessments']} == identities
+            for row in data['assessments']:
+                assert (row['recorded_at'] == marker) is (row['assessment_id'] in ordered[:damaged]), (damaged, row['assessment_id'])
+                assert row['outcome'] in ('possible_semantic_shift', 'snapshot_only') and row['status'] == 'succeeded'
+            walked = walk(app, **query)
+            assert len(walked) == 3 and {row['assessment_id'] for row in walked} == identities, (damaged, query)

@@ -398,7 +398,7 @@ function sampleNodes(k, kind, sample, nav) {
 }
 
 /** One MR8 engagement assessment (S23 AC11): the outcome, both samples with their label, the limitations, the result statement, the
- * method and both windows. A null comparison shows the withheld text; there is no investigation link (M2 has two methods). */
+ * method and both windows. A null comparison shows the withheld text; there is no investigation link (M2 has no engagement method). */
 function engagementNodes(k, data, nav) {
   const kind = M.engagement, compared = kind.fields.comparison, comparison = data.comparison;
   const nodes = [k.text('h3', ASSESSMENT_TITLE.engagement, {'data-monitoring-title': 'assessment'}),

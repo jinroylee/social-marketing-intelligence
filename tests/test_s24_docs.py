@@ -363,3 +363,35 @@ def test_e133_each_changed_guidance_names_s24():
             'src/smi_review/static/client/AGENTS.md': 'S24 adds the semantic shift method to M1 and M2. Reducer interface of `monitoring-form.mjs`',
     }.items():
         assert phrase in read(path), (path, phrase)
+
+
+# --- E106, S24-r1 C4 and C5 (S24-D8) ------------------------------------------------------------
+
+ADR_0021 = 'docs/adr/0021-pinned-local-alert-context.md'
+# The S24 amendment of ADR 0021 (S24-D8, entry T23 of tests/test_s22_docs.py); the same constant is there.
+S24_ADR_0021_AMENDMENT = (
+    '\nAmendment (S24, semantic shift): S24 adds the third retained alert method. An alert investigation now composes one of three '
+    'retained alert methods: volume, controversy and semantic shift. A semantic shift alert uses the same bounded literal query, the same '
+    'pinned dependencies and the same lifecycle rules. See [ADR 0029](0029-jointly-coded-semantic-shift.md).\n')
+# A current text that counts two M2 methods or says that the installed shift series has no method. A dated note
+# ("at S23") is a snapshot and stays.
+STALE_METHOD_COUNT = re.compile(r'`coded_negative_share` has no method|M2 (?:keeps|has) two methods(?! at S23)|two retained alert methods', re.I)
+
+
+def test_e106_no_current_text_counts_two_m2_methods_or_denies_the_shift_series():
+    tracked = [path for path in git('ls-files', 'docs', 'src', 'GLOSSARY.md', 'README.md').splitlines()
+               if path.endswith(('.md', '.py', '.mjs', '.js', '.html')) and not (ROOT / path).is_symlink()]
+    assert len(tracked) > 100
+    found = [(path, match[0]) for path in tracked for match in STALE_METHOD_COUNT.finditer(read(path))]
+    # ADR 0021 is append-only (S24-D8): its accepted S22 sentence stays, and the S24 amendment at its end corrects the count.
+    assert found == [(ADR_0021, 'two retained alert methods')]
+    assert not STALE_METHOD_COUNT.search(S24_ADR_0021_AMENDMENT)
+    assert 'one of three retained alert methods: volume, controversy and semantic shift' in S24_ADR_0021_AMENDMENT
+    for path in ('src/smi_review/AGENTS.md', 'src/smi_review/static/client/AGENTS.md', 'src/smi_review/static/client/monitoring.mjs'):
+        assert 'M2 has no engagement method' in read(path), path
+    history = read('src/smi_monitoring/history/AGENTS.md')
+    assert 'The installed registered series is `matched_age_likes` (S23)' in history
+    assert 'S24 adds the registered series `coded_negative_share`' in history
+    adr = read(ADR_0021)
+    assert adr.count(S24_ADR_0021_AMENDMENT) == 1 and adr.endswith(S24_ADR_0021_AMENDMENT)
+    assert adr.replace(S24_ADR_0021_AMENDMENT, '') == git('show', f'{BASE}:{ADR_0021}')
