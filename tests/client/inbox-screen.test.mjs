@@ -7,6 +7,7 @@ import {INBOX_MAPS} from '../../src/smi_review/static/client/inbox-display.mjs';
 import {controlRows} from '../../src/smi_review/static/client/inbox-form.mjs';
 import {createFreshness} from '../../src/smi_review/static/client/freshness.mjs';
 import {OUTCOME_LINK, itemKey, pageKey} from '../../src/smi_review/static/client/inbox.mjs';
+import {mountInbox} from '../../src/smi_review/static/client/inbox.mjs';
 import {clockAt} from './graph-dom.mjs';
 import {askedKeys, setupInbox} from './inbox-render.mjs';
 import {RECORDED} from './inbox-values.mjs';
@@ -607,6 +608,66 @@ test('an older not-found answer does not clear the newer values of the inspector
     }
   }
 });
+
+/** The routes and options of a page where `bodies` answer `path` in turn, and the answer with the index `late` reaches the screen only after
+ * `release()`. The API client has read that answer before, so its `checked_at` is the time of the read and not the time of its arrival. */
+function arriving(path, late, bodies) {
+  const gate = held(null);
+  let reads = 0;
+  const mount = given => mountInbox({...given, api: {...given.api, read: async (address, options) => {
+    const index = address === path ? reads++ : -1, response = await given.api.read(address, options);
+    if (index === late) await gate.answer();
+    return response;
+  }}});
+  return {routes: {[MARK]: RECORDED.markedRead, [path]: bodies}, options: {mount}, release: gate.release, reads: () => reads};
+}
+/** The same body with a support that ends `ms` after the read. */
+const ending = (envelope, ms) => ({...envelope, display_valid_until: new Date(Date.parse(envelope.checked_at) + ms).toISOString()});
+const WITHHELD = {...RECORDED.inbox, content_state: 'withheld', data: {}, frontier: null, display_valid_until: null, allowed_actions: []};
+const publications = (page, root) => page.links(root).filter(([href]) => href.startsWith('/knowledge/publications/')).length;
+const focusRead = async page => { page.events.dispatchEvent(new Event('focus')); await page.settle(); };
+/** The places that a receipt reads again: the address, a body, the body after a withdrawal, and what the place shows. */
+const GOVERNED = {
+  inspector: {path: NR2, body: RECORDED.event_task_completion, withdrawn: RECORDED.eventWithdrawn, open: (routes, check, options) => list(routes, async page => {
+    await page.click('showBeside', TASK.event_id);
+    await check(page);
+  }, options), links: page => publications(page, page.aside), shown: page => page.aside.querySelector('[data-inbox-statement]') !== null},
+  event: {path: NR2, body: RECORDED.event_task_completion, withdrawn: RECORDED.eventWithdrawn, open: (routes, check, options) => opened(TASK.event_id, routes, check, options),
+    links: page => publications(page, page.root), shown: page => page.root.querySelector('[data-inbox-statement]') !== null},
+  list: {path: '/inbox', body: RECORDED.inbox, withdrawn: RECORDED.inboxWithdrawn, open: list,
+    links: page => publications(page, page.root), shown: page => page.root.querySelector(`[data-inbox-item="${TASK.event_id}"]`) !== null},
+};
+const PANEL = {path: '/notifications/channel', body: RECORDED.channelActive, open: list, shown: page => page.screen.state.channel !== null};
+
+const ENDED = Object.entries(GOVERNED).map(([name, place]) => [`${name}, support ended`, place, ending(place.body, 3_000)]);
+const REFUSED = Object.entries({...GOVERNED, channel: PANEL}).map(([name, place]) => [`${name}, withheld`, place, WITHHELD]);
+for (const [name, place, older] of [...ENDED, ...REFUSED]) {
+  test(`an older receipt read does not clear the newer values (${name})`, async () => {
+    const late = arriving(place.path, 1, [place.body, older, place.body]);
+    await place.open(late.routes, async page => {
+      await page.click('markRead', TASK.event_id);
+      assert.equal(late.reads(), 2, 'the receipt read waits');
+      await focusRead(page);
+      await page.act({tick: 4_000});
+      assert.deepEqual([late.reads(), place.shown(page)], [3, true], 'the newer answer shows');
+      late.release();
+      await page.settle();
+      assert.deepEqual([late.reads(), place.shown(page)], [3, true], 'the older answer changes nothing');
+    }, late.options);
+  });
+}
+for (const [name, place] of REFUSED) {
+  test(`the newest receipt read clears the values when it is withheld (${name})`, async () => {
+    const newest = arriving(place.path, 1, [place.body, WITHHELD]);
+    await place.open(newest.routes, async page => {
+      await page.click('markRead', TASK.event_id);
+      assert.equal(place.shown(page), true);
+      newest.release();
+      await page.settle();
+      assert.equal(place.shown(page), false);
+    }, newest.options);
+  });
+}
 
 test('E139 a stored text with markup is one text node and adds no element', async () => {
   const markup = '<img src=x onerror=1>', needed = changed('channelActive', data => { data.sender = markup; });
