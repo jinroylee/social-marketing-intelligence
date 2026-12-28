@@ -669,6 +669,55 @@ for (const [name, place] of REFUSED) {
   });
 }
 
+/** What happens while the receipt read (index 1) waits: the answers of the place in turn, the steps, and the number of reads before the release. */
+const LEASES = {
+  'the support ends': place => ({bodies: [ending(place.body, 3_000), ending(place.body, 3_000), place.withdrawn], steps: page => page.act({tick: 3_000}), reads: 2, shown: false}),
+  'only the support of the late body ends': place => ({bodies: [place.body, ending(place.body, 3_000), place.withdrawn], steps: page => page.act({tick: 4_000}), reads: 2, shown: true}),
+  'a newer answer is withheld': place => ({bodies: [place.body, place.body, WITHHELD, place.withdrawn], steps: focusRead, reads: 3, shown: false}),
+};
+for (const [name, place] of Object.entries(GOVERNED)) {
+  for (const [event, plan] of Object.entries(LEASES)) {
+    test(`AC19 a receipt read shows no value without a lease and starts the read of its view again (${name}, ${event})`, async () => {
+      const {bodies, steps, reads, shown} = plan(place), late = arriving(place.path, 1, bodies);
+      await place.open(late.routes, async page => {
+        assert.equal(place.links(page), 1);
+        await page.click('markRead', TASK.event_id);
+        await steps(page);
+        assert.deepEqual([late.reads(), place.shown(page)], [reads, shown], 'before the late answer');
+        late.release();
+        await page.settle();
+        assert.deepEqual([late.reads(), place.shown(page), place.links(page)], [reads + 1, true, 0], 'the values are those of the new read');
+      }, late.options);
+    });
+  }
+}
+
+test('AC19 a receipt read of the channel shows no value after the end of the lease', async () => {
+  const late = arriving(PANEL.path, 1, [PANEL.body, PANEL.body, FAILED]);
+  await list(late.routes, async page => {
+    await page.click('markRead', TASK.event_id);
+    await page.act({tick: 30_000});
+    const before = late.reads();
+    assert.equal(PANEL.shown(page), false);
+    late.release();
+    await page.settle();
+    assert.deepEqual([late.reads(), PANEL.shown(page)], [before + 1, false]);
+  }, late.options);
+});
+
+test('an older receipt read does not come back on the event page after a newer not-found answer', async () => {
+  const {path, body, shown, links} = GOVERNED.event, late = arriving(path, 1, [body, body, RECORDED.eventNotFound]);
+  await opened(TASK.event_id, late.routes, async page => {
+    await page.click('markRead', TASK.event_id);
+    await focusRead(page);
+    assert.equal(shown(page), false);
+    late.release();
+    await page.settle();
+    assert.deepEqual([shown(page), links(page)], [false, 0]);
+    assert.ok(page.snapshot().text.includes(en('inbox.notFound')));
+  }, late.options);
+});
+
 test('E139 a stored text with markup is one text node and adds no element', async () => {
   const markup = '<img src=x onerror=1>', needed = changed('channelActive', data => { data.sender = markup; });
   const elements = page => page.root.descendants().length;
