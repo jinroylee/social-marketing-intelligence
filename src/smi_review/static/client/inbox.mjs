@@ -300,7 +300,8 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
   const inspectorMount = document.querySelector('[data-evidence-inspector]');
 
   let closed = false, state = initialInbox();
-  /** The open views by freshness key: `{handle, entry}`. An entry is `{path, state, seq, floor}` of the newest read of its key. */
+  /** The open views by freshness key: `{handle, entry}`. An entry is `{path, state, seq}` of the newest read of its key; that of the
+   * inspector also has `applied`, the number of its newest applied read, and `floor`, the lowest number that can hold the result of the last receipt. */
   const views = new Map(), handles = new Map();
   /** The entries of the open NR1 pages in order, or of the one NR2 page, and the count of pages that the user opened. */
   let pages = [], wanted = 1;
@@ -532,12 +533,13 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
   function rereadInspector() {
     const shown = inspected, seq = ++inspectorReads;
     shown.entry.floor = seq;
-    return reread(itemKey(shown.id), data => { Object.assign(shown, {data}); shown.entry.state = 'shown'; }, code => { if (code === ERROR.NOT_FOUND) lose(shown, GAPS.MISSING); });
+    return reread(itemKey(shown.id), data => applyInspector(shown, seq, 'shown', data),
+      code => { if (code === ERROR.NOT_FOUND) applyInspector(shown, seq, GAPS.MISSING); });
   }
 
   // Freshness views ------------------------------------------------------------------------------------------------------
-  /** Open the freshness view of an entry. `started()` gives the number of a read, `show(seq, data)` applies an answer and `lost(gap)` ends it.
-   * `leaseSourceFree` is the option of `freshness.open`. */
+  /** Open the freshness view of an entry. `started()` gives the number of a read, `show(seq, data)` applies an answer and `lost(gap, seq)` ends
+   * it; `seq` is there only when the 404 of that read is the cause. `leaseSourceFree` is the option of `freshness.open`. */
   function open(key, entry, {started, show, lost, leaseSourceFree = false}) {
     const current = () => !closed && views.get(key)?.entry === entry;
     const handle = freshness.open({key, leaseSourceFree,
@@ -546,7 +548,7 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
         entry.seq = seq;
         const response = await api.read(entry.path, {signal});
         // AC19: a 404 of NR2 clears the values at once, also while the lease holds.
-        if (current() && entry.seq === seq && response.kind === 'error' && response.error?.code === ERROR.NOT_FOUND) { lost(GAPS.MISSING); render(); }
+        if (current() && entry.seq === seq && response.kind === 'error' && response.error?.code === ERROR.NOT_FOUND) { lost(GAPS.MISSING, seq); render(); }
         return response;
       },
       show(data) { if (current()) { show(entry.seq, data); render(); } },
@@ -596,14 +598,21 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
   }
 
   // The inspector --------------------------------------------------------------------------------------------------------
-  function lose(shown, gap) { shown.entry.state = gap; shown.data = undefined; }
+  function setInspector(shown, state, data) { shown.entry.state = state; shown.data = data; }
+  /** Apply one read answer: a body, or the gap of a 404. Rule R1 of AC17 also holds here: a read with a number below the newest applied one,
+   * or below the floor of the last receipt, changes nothing. */
+  function applyInspector(shown, seq, state, data) {
+    if (seq < Math.max(shown.entry.applied, shown.entry.floor)) return;
+    shown.entry.applied = seq;
+    setInspector(shown, state, data);
+  }
   function openInspector(eventId) {
     if (inspected?.id === eventId) { render(); return; }
     if (inspected !== null) closeView(itemKey(inspected.id));
-    const entry = {path: PATHS.event(eventId), state: GAPS.LOADING, seq: 0, floor: 0}, shown = {id: eventId, entry, data: undefined};
+    const entry = {path: PATHS.event(eventId), state: GAPS.LOADING, seq: 0, applied: 0, floor: 0}, shown = {id: eventId, entry, data: undefined};
     inspected = shown;
-    open(itemKey(eventId), entry, {started: () => ++inspectorReads, lost: gap => lose(shown, gap),
-      show(seq, data) { if (seq >= entry.floor) { shown.data = data; entry.state = 'shown'; } }});
+    open(itemKey(eventId), entry, {started: () => ++inspectorReads, show: (seq, data) => applyInspector(shown, seq, 'shown', data),
+      lost(gap, seq) { if (seq === undefined) setInspector(shown, gap); else applyInspector(shown, seq, gap); }});
     render();
   }
   function closeInspector() {
