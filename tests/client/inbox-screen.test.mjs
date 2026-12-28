@@ -580,10 +580,12 @@ test('E152 the next channel revalidation shows a delivery that the runtime finis
 
 test('E211 the panel shows the number of emails that are being sent, with its text', async () => {
   const sending = changed('channelActive', data => { Object.assign(data.counts, {unread: 0, waiting: 0, sending: 1, failed: 0, uncertain: 0}); });
-  for (const locale of ['en', 'ko']) {
+  for (const [locale, labels] of [['en', ['Unread (registered events only)', 'Waiting to be sent', 'Email is being sent', 'Not sent', 'Result not known']],
+    ['ko', ['읽지 않음(등록된 이벤트만)', '전송 대기', '이메일 전송 중', '보내지 못함', '결과를 알 수 없음']]]) {
     await list({'/notifications/channel': sending}, page => {
-      const text = page.snapshot().text, label = catalogs[locale]['inbox.channel.sending'];
-      assert.equal(text[text.indexOf(label) + 1], '1', label);
+      const text = page.snapshot().text, start = text.indexOf(catalogs[locale]['inbox.channel.counts']) + 1;
+      assert.ok(start > 0);
+      assert.deepEqual(text.slice(start, start + 10), labels.flatMap((label, index) => [label, index === 2 ? '1' : '0']));
     }, {locale});
   }
 });

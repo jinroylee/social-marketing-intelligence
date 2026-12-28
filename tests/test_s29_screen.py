@@ -98,11 +98,12 @@ def test_e217_the_screen_of_each_form(each_kind):
 
 
 def test_e154_the_old_views_are_gone():
+    old = 'inbox' + '_views'  # in two parts, so that a search of the tests finds the fixture script only
     def names(folder: str) -> set[str]:
-        found = subprocess.run([shutil.which('git') or 'git', 'grep', '--untracked', '-l', 'inbox_views', '--', folder], cwd=ROOT, capture_output=True, text=True, check=False)
+        found = subprocess.run([shutil.which('git') or 'git', 'grep', '--untracked', '-l', old, '--', folder], cwd=ROOT, capture_output=True, text=True, check=False)
         return set(found.stdout.split())
-    assert not (ROOT / 'src/smi_review/inbox_views.py').exists() and names('src') == set()
-    assert names('tests') <= {'tests/fixtures/s29/make_legacy.py', 'tests/test_s29_screen.py'}
+    assert not (ROOT / f'src/smi_review/{old}.py').exists() and names('src') == set()
+    assert names('tests') == {'tests/fixtures/s29/make_legacy.py'}
 
 
 def test_e155_the_other_methods_answer_as_the_base(stack, tmp_path, monkeypatch):

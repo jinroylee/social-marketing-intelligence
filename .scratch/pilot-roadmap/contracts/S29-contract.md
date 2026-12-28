@@ -336,7 +336,8 @@ A marketer receives a source-free completion or alert notification, opens govern
   | F6 `receipt` `{command, target, status, floor}` | `accepted`; `duplicate` | (e14) the next `submit`; (e15) `dismissNotice` |
   | F7 `last_items_read`, F8 `last_channel_read` | the first applied read of its kind | never |
 
-- `floor` holds the lowest NR1/NR2 and NR3 read numbers that can hold the result of the command.
+- F7: `last_items_read` holds one read number for each page index of the list; a read compares with the entry of its page.
+- `floor` holds the lowest NR1/NR2 and NR3 read numbers that can hold the result of the command. The `floor` of the last receipt stays after F6 ends and a later receipt replaces it.
 - Rules:
   - R1 A read with a number below F7 or F8 of its kind, or below the `floor` of its kind, changes nothing.
   - R2 While F3 or F4 is set, no command starts, except `resend` from F4.
