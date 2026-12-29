@@ -926,3 +926,9 @@ UPDATE 2026-12-29 (S28 holdout complete)
 - Two owner questions are open for S05: Q1 (product channel for 3 test mails) and store/display of the collected posts.
 
 UPDATE 2026-12-29 (owner answers for S05): yes to the product channel for 3 test mails, yes to store and display in the local database only. Grant record updated. The owner now runs ~/smi-pilot/s05 check, setup, costs, then the email row. Then model, Bright Data, X.
+
+UPDATE 2026-12-29 11:30 (S05 live rows; the owner lets the Orchestrator make the calls through ~/smi-pilot/s05)
+- Row 1 email: PASSED (1 of 3 used; accepted 250; the mailbox has the message with an equal Message-ID). Channel off.
+- Row 2 model: request 1 of 10 = transport_uncertain; stopped, gate off, ceiling paused, USD 0.222 held. The product hides the HTTP status (responses/http.py raises for each status other than 200): backlog item for the correction ticket (keep a finite reason such as provider_status_401/429 without the body). Asked the owner for one diagnostic request.
+- Rows 3 and 4: not started. Records in ~/smi-pilot/records/.
+- An app password line of .env was printed once by uv (unquoted spaces); the owner rotated it; the tool now holds such text back.
