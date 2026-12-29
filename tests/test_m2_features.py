@@ -1,6 +1,6 @@
 """M2 AC3 to AC5 and AC7 to AC9: the five features with a selected model and endpoint.
 
-Rows: E2, E5 to E12, E38 (the request), E47 to E51, E53, E56, E57 and E64. `tests/fixtures/m2/make_base.py` records the state before M2.
+Rows: E2, E5 to E12, E37 (the Python route), E47 to E51, E53, E56, E57 and E64. `tests/fixtures/m2/make_base.py` records the state before M2.
 """
 
 from __future__ import annotations
@@ -197,6 +197,37 @@ def test_e47_e48_e49_an_answer_that_the_meter_cannot_use_blocks_the_scope(featur
     assert blocked.outcome == ('blocked', 'cost_coverage_unavailable') and len(connection.calls) == 1
     repair(features, failed)
     assert features.run(app, 'answer', 'after').outcome == ('succeeded', None) and len(connection.calls) == 2
+
+
+def test_e48_an_alias_that_the_answer_replaces_with_a_dated_name(features):
+    replies = [{'model': INSTALLED}, {}]
+    connection = EndpointConnection(lambda request: features.answer(request, **replies.pop(0)))
+    app = features.app(file_g(features.db), connection, {**V, 'LLM_MODEL': 'gpt-5.4-mini'})
+    failed = features.run(app, 'criteria')
+    assert failed.row['status'] == 'meter_failure' and connection.calls[0]['body']['model'] == 'gpt-5.4-mini'
+    assert features.run(app, 'answer', 'blocked').outcome == ('blocked', 'cost_coverage_unavailable') and len(connection.calls) == 1
+    repair(features, failed)
+    assert features.run(app, 'answer', 'after').outcome == ('succeeded', None) and len(connection.calls) == 2
+
+
+@pytest.mark.parametrize(('options', 'reason'), [
+    ({'status': 302}, 'model_http_status_302'), ({'status': 404}, 'model_http_status_404'), ({'failure': TimeoutError('SENSITIVE')}, 'model_transport_outcome_unknown'),
+    ({'failure': ConnectionResetError('SENSITIVE')}, 'model_transport_outcome_unknown')])
+def test_e47_a_failure_of_the_endpoint_goes_to_no_other_host(features, options, reason):
+    connection = EndpointConnection(features.answer, **options)
+    app = features.app(file_g(features.db), connection, V)
+    attempt = features.run(app, 'criteria')
+    assert attempt.outcome == ('transport_uncertain', reason) and features.admission(attempt) == 'dispatched'
+    assert features.run(app, 'criteria').row == attempt.row
+    assert [(call['host'], call['port'], call['closed']) for call in connection.calls] == [('gateway.example.com', 8443, True)]
+    assert not any('SENSITIVE' in text for text in features.texts())
+
+
+@pytest.mark.parametrize('changes', [{'max_input_tokens': 10000}, {'model_contract_version': None}])
+def test_e37_a_python_route_outside_the_installed_contract_is_blocked(features, connection, changes):
+    app = features.app(file_f(features.db), connection)
+    app.campaigns.model_route = replace(app.campaigns.model_route, **changes)
+    assert features.run(app, 'criteria').outcome == ('blocked', 'model_verified_bounds_unavailable') and connection.calls == []
 
 
 def test_e50_two_models_share_the_rates_of_one_scope(features, connection):
