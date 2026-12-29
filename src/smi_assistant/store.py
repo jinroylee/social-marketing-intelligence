@@ -120,6 +120,8 @@ class KnowledgeAssistant:
                 config.update(query_result_id=query['result_id'], scope_digest=query['coverage']['scope_digest'],
                               scope_compiler=query['scope']['compiler_version'], catalog_contexts=query['scope']['catalog_contexts'])
                 facts, truncated = support_facts(query)
+                if facts and self.model_route is not None:
+                    config.update(self.model_route.claimed())
                 connection.execute('INSERT INTO knowledge_answers(id,workspace_id,request_id,request_digest,question,requested_by,query_result_id,include_synthetic,input_support_ids,input_truncated,status,configuration) '
                     "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'in_progress',%s)",
                     (answer_id, self.workspace_id, request_id, digest, question, actor.actor_id, query['result_id'], include_synthetic,

@@ -9,7 +9,7 @@ from typing import Any
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
-from smi_campaigns.responses import ResponsesHTTPTransport
+from smi_campaigns.responses import DEFAULT_ENDPOINT, ResponsesHTTPTransport
 from smi_ingestion.adapters.registry import AdapterRegistry, default_registry
 from smi_ingestion.canonical import CanonicalWriter
 from smi_ingestion.db import Database
@@ -31,7 +31,7 @@ from smi_tasks.schedules import ScheduledDiscovery
 from ..app import ReviewApp
 from .settings import ConfigurationError, PilotConfig
 from .simulation import FixtureResponsesTransport
-from .credentials import LOCAL_DATABASE_URL, resolve_secrets
+from .credentials import LOCAL_DATABASE_URL, resolve_model, resolve_secrets
 from .readiness import readiness
 from .sources import source_capabilities
 
@@ -123,9 +123,10 @@ def _channel(config: PilotConfig, secrets) -> ChannelSettings:
 
 
 def compose(config: PilotConfig, *, environ=None, dsn=None, legacy_profile_credentials=False) -> PilotComposition:
-    """Resolve credentials and construct owners without migration, admission or execution."""
+    """Resolve credentials and the model settings, and construct owners without migration, admission or execution."""
     environ = os.environ if environ is None else environ
     secrets = resolve_secrets(config, environ)
+    config = resolve_model(config, environ)
     url = dsn if dsn is not None else secrets.get(config.database_url_env, LOCAL_DATABASE_URL)
     try:
         conninfo_to_dict(url)
@@ -142,7 +143,7 @@ def compose(config: PilotConfig, *, environ=None, dsn=None, legacy_profile_crede
             credential = 'local-fixture-no-provider-credential'
         else:
             credential = secrets.get(model.credential_env)
-            transport = ResponsesHTTPTransport(enabled=True)
+            transport = ResponsesHTTPTransport(enabled=True, endpoint=config.model_endpoint or DEFAULT_ENDPOINT)
     x = config.route('x_recent')
     keyword, profile = config.route('brightdata_keyword'), config.route('brightdata_profile')
     if keyword.enabled and keyword.mode == 'simulated':

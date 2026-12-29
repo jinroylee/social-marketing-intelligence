@@ -15,7 +15,6 @@ import re
 import uuid
 from collections.abc import Callable
 from contextlib import nullcontext
-from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
@@ -280,7 +279,7 @@ class SemanticShift:
         baseline = None if baseline_window_id is None else _uuid(baseline_window_id)
         require(detection is not None and (baseline_window_id is None or baseline is not None), semantic_codes.INVALID_MONITORING_WINDOW_ID)
         method = method_document(definition, self.method_version)
-        configuration = asdict(self.model_route) if self.model_route is not None else {}
+        configuration = self.model_route.configuration() if self.model_route is not None else {}
         key = fingerprint({'detection': detection, 'baseline': baseline, 'method': method, 'configuration': configuration})
         request_digest = fingerprint({'assessment': key, 'actor': actor.actor_id, 'kind': actor.kind})
         call = None

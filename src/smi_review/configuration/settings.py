@@ -13,7 +13,7 @@ from typing import Any
 from smi_assistant.conversations import ConversationSettings
 from smi_costs import CostScope
 from smi_campaigns import Criterion
-from smi_campaigns.responses import ResponsesRoute
+from smi_campaigns.responses import DEFAULT_ENDPOINT, ResponsesRoute
 from smi_ingestion.contracts import RunLimits
 from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.alerts import VolumeThreshold
@@ -152,6 +152,36 @@ class RouteSettings:
                    fixture=(base / fixture).resolve() if fixture else None, **gates)
 
 
+@dataclass(frozen=True)
+class ModelReferences:
+    """The environment variables that `[routes.model]` names for the model and the endpoint; at least one is not null."""
+
+    model_env: str | None = None
+    endpoint_env: str | None = None
+
+
+def _model_references(route: dict) -> ModelReferences | None:
+    """Take the two model references out of the `[routes.model]` table; null when the file has neither."""
+    names = {key: reference(route.pop(key), 'routes.model.' + key) for key in ('model_env', 'endpoint_env') if key in route}
+    return ModelReferences(**names) if any(names.values()) else None
+
+
+def _model_route(contract, mode: str, model_env: str | None) -> ResponsesRoute:
+    """Parse `[routes.model.contract]`. With `model_env` the table has no model name, and the route has an empty name until the start."""
+    where = 'routes.model.contract'
+    values = dict(table(contract, set(ResponsesRoute.__dataclass_fields__) - {'execution_mode', 'endpoint', 'model_contract'}, where))
+    if model_env is not None:
+        if {'model', 'model_version', 'model_contract_version'} & set(values):
+            raise ConfigurationError('incompatible_model_source', 'routes.model')
+        values.update(model='', model_version='')
+    if 'model_contract_version' in values:
+        text(values['model_contract_version'], where + '.model_contract_version')
+    route = owner_validation(lambda: ResponsesRoute(**values, execution_mode=mode), where)
+    # Each name in the name form is permitted, so any name proves the bounds of the table.
+    owner_validation(lambda: (route if model_env is None else route.with_model('any')).document(), where)
+    return route
+
+
 def _engagement(value):
     """Parse `[monitoring.engagement]` (S23 AC1) into the engagement definition; no key has a default.
 
@@ -283,6 +313,9 @@ class PilotConfig:
     semantic_shift_definition: SemanticShiftDefinition | None = None
     notification_channel: dict[str, Any] | None = None
     notification_operator: bool = False
+    model_references: ModelReferences | None = None
+    # The endpoint text after `with_model_settings`; null before it and for a file with no model reference.
+    model_endpoint: str | None = None
 
     def __repr__(self):
         return f'PilotConfig(digest={self.digest!r})'
@@ -336,22 +369,24 @@ class PilotConfig:
         routes = table(doc.get('routes', {}), ('model', 'x_recent', 'brightdata_keyword', 'brightdata_profile', 'email'), 'routes')
         parsed = []
         model_route: Any = None
+        references: ModelReferences | None = None
         criteria: tuple[str, ...] = ()
         for name in ('model', 'x_recent', 'brightdata_keyword', 'brightdata_profile', 'email'):
-            route_doc = dict(table(routes.get(name, {}), (*RouteSettings.__dataclass_fields__, 'contract', 'criteria') if name == 'model' else RouteSettings.__dataclass_fields__, 'routes.' + name))
+            route_doc = dict(table(routes.get(name, {}), (*RouteSettings.__dataclass_fields__, *ModelReferences.__dataclass_fields__, 'contract', 'criteria') if name == 'model' else RouteSettings.__dataclass_fields__, 'routes.' + name))
             contract = route_doc.pop('contract', None) if name == 'model' else None
             supplied = route_doc.pop('criteria', []) if name == 'model' else []
+            if name == 'model':
+                references = _model_references(route_doc)
             setting = RouteSettings.parse(route_doc, 'routes.' + name, base)
             if name == 'model':
+                if references is not None and setting.mode != 'provider':
+                    raise ConfigurationError('incompatible_simulation', 'routes.model')
+                model_env = references.model_env if references else None
                 if contract is not None:
-                    contract = table(contract, set(ResponsesRoute.__dataclass_fields__) - {'execution_mode'}, 'routes.model.contract')
-                    if 'model_contract_version' in contract:
-                        text(contract['model_contract_version'], 'routes.model.contract.model_contract_version')
-                    model_route = owner_validation(lambda: ResponsesRoute(**contract, execution_mode=setting.mode), 'routes.model.contract')
-                    owner_validation(model_route.document, 'routes.model.contract')
+                    model_route = _model_route(contract, setting.mode, model_env)
                     if setting.scope_id is not None and setting.scope_id != model_route.scope_id:
                         raise ConfigurationError('incompatible_scope', 'routes.model')
-                if setting.enabled and model_route is None:
+                if (setting.enabled or model_env is not None) and model_route is None:
                     raise ConfigurationError('model_contract_required', 'routes.model')
                 if not isinstance(supplied, list) or len(supplied) > 20:
                     raise ConfigurationError('invalid_simulation_criteria', 'routes.model')
@@ -376,6 +411,9 @@ class PilotConfig:
             if name == 'x_recent' and setting.enabled and setting.mode == 'simulated' and setting.fixture is None:
                 raise ConfigurationError('fixture_required', 'routes.x_recent')
             parsed.append((name, setting))
+        for key, variable in asdict(references).items() if references else ():
+            if variable is not None and variable in {env, *(setting.credential_env for _, setting in parsed)}:
+                raise ConfigurationError('secret_in_model_setting', 'routes.model.' + key)
         scopes = []
         definitions = doc.get('cost_scopes', {})
         if not isinstance(definitions, dict):
@@ -431,7 +469,7 @@ class PilotConfig:
             'display_max_age_seconds': display_age, 'revalidation_interval_seconds': revalidation,
             'routes': {name: asdict(setting) for name, setting in parsed},
             'cost_scopes': {name: scope.document() for name, scope in scopes},
-            'model': asdict(model_route) if model_route else None, 'criteria': criteria,
+            'model': model_route.configuration() if model_route else None, 'criteria': criteria,
             'offline': _offline_document(offline_route), 'limits': asdict(limits),
             'volume': asdict(volume) if volume else None, 'controversy': asdict(controversy) if controversy else None,
             'topic_defaults': topic, 'runtime_interval_seconds': interval, 'version': 1,
@@ -458,11 +496,26 @@ class PilotConfig:
         if notifying:
             # S29 AC4: the key joins the digest only when true, as `spending_operator`.
             effective['notification_operator'] = True
+        if references is not None:
+            # M2 AC6: the names join the digest only when the file has one, so a file without them keeps its digest.
+            effective['model_references'] = asdict(references)
         digest = hashlib.sha256(json.dumps(effective, sort_keys=True, default=str, separators=(',', ':')).encode()).hexdigest()
         return cls(digest, actor, workspace, env, schema, (base / evidence).resolve(), port, display_age, revalidation, schedule, monitoring, catalog,
                    tuple(parsed), tuple(scopes), model_route, criteria, offline_route, limits, volume, controversy, topic, interval, canonical, base,
                    runtime=runtime, conversations=conversations, spending_operator=spending, engagement_definition=engagement,
-                   semantic_shift_definition=semantic_shift, notification_channel=channel, notification_operator=notifying)
+                   semantic_shift_definition=semantic_shift, notification_channel=channel, notification_operator=notifying, model_references=references)
+
+    def with_model_settings(self, *, model: str | None = None, endpoint: str | None = None) -> PilotConfig:
+        """The configuration with the model name and the endpoint text that the start read, and with their digest.
+
+        A null value means that the file does not name the variable: the model of the file, or the default endpoint.
+        """
+        endpoint = endpoint or DEFAULT_ENDPOINT
+        route = self.model_route
+        if route is not None:
+            route = replace(route if model is None else route.with_model(model), endpoint=None if endpoint == DEFAULT_ENDPOINT else endpoint)
+        digest = hashlib.sha256(json.dumps([self.digest, {'model': model, 'endpoint': endpoint}], sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        return replace(self, digest=digest, model_route=route, model_endpoint=endpoint)
 
     def override(self, updates: dict[str, dict], *, database_identity=()) -> PilotConfig:
         """Apply explicit CLI fields through the same validator and refresh the effective digest."""

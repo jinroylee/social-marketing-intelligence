@@ -380,23 +380,39 @@ Automatic persistence is internal decision support. It is not the activation of 
 
 ## Bounded natural-language interpretation
 
-`CampaignStore(..., model_route=ResponsesRoute(...), model_transport=..., model_credential=...)` composes one explicitly configured OpenAI Responses route. `ResponsesHTTPTransport(enabled=False)` is a concrete HTTPS adapter with a fixed endpoint. It is disabled by default. The trusted server composition must opt in with `enabled=True`, the provider execution mode and an explicit credential and configuration.
+`CampaignStore(..., model_route=ResponsesRoute(...), model_transport=..., model_credential=...)` composes one explicitly configured OpenAI Responses route. `ResponsesHTTPTransport(enabled=False)` is a concrete HTTPS adapter with one endpoint. The default endpoint is `https://api.openai.com/v1`. The adapter is disabled by default. The trusted server composition must opt in with `enabled=True`, the provider execution mode and an explicit credential and configuration.
 
-There is no lookup of environment keys, no default model or rate, no implicit retry and no paid preflight. If the CLI or server starts without this composition, it visibly reports that the route is unavailable. **All verification in this change uses simulated external connections**. This change establishes no live receipt, no account readiness and no result for language or marketer quality.
+The store does no lookup of environment keys. The pilot composition reads only the variables that the configuration file names. There is no default model or rate, no implicit retry and no paid preflight. If the CLI or server starts without this composition, it visibly reports that the route is unavailable. **All verification in this change uses simulated external connections**. This change establishes no live receipt, no account readiness and no result for language or marketer quality.
 
-Provider mode supports the explicitly selected snapshot `gpt-5.4-mini-2026-03-17`. It does not infer a model alias. The contract `openai-gpt-5.4-mini-2026-03-17:2026-10-20` pins the [official model documentation](https://developers.openai.com/api/docs/models/gpt-5.4-mini), which was verified on 2026-10-20. The documentation gives 400,000 context tokens, 272,000 maximum input tokens and 128,000 maximum generated output tokens.
+Provider mode has two marks for the model contract. The mark shows who states the bounds and the weights of the model:
 
-The route must declare the full 272,000 input bound and a finite configured output cap. This journey sets the cap to 10,000. `truncation=disabled` prevents the silent loss of constraints. This is a conservative bound for the admission of model input. It is **not** an exact token estimate that is calculated from characters. These conditions block the request before transport: an unsupported model, contract or bounds, or a missing model, credential, rate classification or enablement.
+| Mark | Condition | Stored value |
+| --- | --- | --- |
+| `verified` | The model is the snapshot `gpt-5.4-mini-2026-03-17`, and the bounds and the cache-write weight equal the installed contract | No key `model_contract` |
+| `operator_declared` | The operator selects another model, or other bounds, with the key `model_env` of the configuration file | `model_contract` is `operator_declared`, and `model_contract_version` is null |
 
-No commercial rates are installed. The operator explicitly supplies the rate version, the scope unit rate and the weights for input, cached and output tokens. Cache-write input uses the uncached-input weight. The module does not invent a separate price class.
+A route that names its model in the file must be `verified`. With `model_env`, the environment variable selects the model, and the file gives the bounds and the weights. The software cannot check these values for an `operator_declared` model. Thus, the operator must compare them with the documentation of that model.
+
+The software does not infer a model alias. The response must name exactly the requested model. If it names another model, the attempt becomes `meter_failure`, although the call can have a cost. Thus, use the exact dated name of the model.
+
+The installed contract `openai-gpt-5.4-mini-2026-03-17:2026-10-20` pins the [official model documentation](https://developers.openai.com/api/docs/models/gpt-5.4-mini), which was verified on 2026-10-20. The documentation gives 400,000 context tokens, 272,000 maximum input tokens and 128,000 maximum generated output tokens.
+
+A `verified` route must declare the full 272,000 input bound and a finite configured output cap. An `operator_declared` route must declare an input bound of 1 to 1,000,000 tokens and a finite output cap. This journey sets the cap to 10,000. `truncation=disabled` prevents the silent loss of constraints. This is a conservative bound for the admission of model input. It is **not** an exact token estimate that is calculated from characters. These conditions block the request before transport: a contract or bounds that do not agree with the mark, or a missing model, credential, rate classification or enablement.
+
+No commercial rates are installed. The operator explicitly supplies the rate version, the scope unit rate and the weights for input, cached and output tokens. In the `verified` contract, cache-write input uses the uncached-input weight. An `operator_declared` route can have another cache-write weight. The module does not invent a separate price class.
 
 The single request uses strict structured text (`text.format`), `service_tier=default`, `store=false`, `background=false`, no tools and no streaming. The concrete adapter does these things:
 
-- It fixes the host `api.openai.com` and the path `/v1/responses`.
+- It sends one request to the configured base address with `/responses` added. The default is the host `api.openai.com` and the path `/v1/responses`.
 - It uses verified TLS.
-- It refuses non-200 responses and does not follow redirects.
+- It refuses non-200 responses and does not follow redirects. The attempt becomes `transport_uncertain` with the reason `model_http_status_<number>`. The reason holds only the status number, and the reservation stays held.
+- It returns a complete reply when the server closes the connection after it.
 - It closes on every outcome.
 - It enforces finite byte caps for request and response, and timeouts for connection, socket and deadline.
+
+A base address has this form: `https://`, a host name in lowercase, an optional port and a path. It has at most 200 characters. The last part of the path cannot be `responses`, because the adapter adds this part. The software removes one slash at the end and the port 443. It refuses each other form with `model_endpoint_invalid`.
+
+An interpretation, a ranking and an answer store the endpoint and the mark from the claim on. The key `endpoint` is present only for an address that is not the default. The key `model_contract` is present only for the mark `operator_declared`. The campaign, comparison and conversation reads do not show these two keys. A [quality packet](local-review.md) of an answer holds the stored configuration, thus it can hold the endpoint address.
 
 No secondary retrieval, polling or hidden request occurs. Timeouts and lost acknowledgments stay uncertain consumption. Client limits do not establish provider cancellation or a deadline for final billing.
 

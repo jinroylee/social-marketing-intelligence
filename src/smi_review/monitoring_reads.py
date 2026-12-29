@@ -25,6 +25,7 @@ from typing import Any
 
 import psycopg
 
+from smi_campaigns.responses import OPERATOR_DECLARED
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.stored_json import DAMAGED, bounded
@@ -254,7 +255,9 @@ ACQUISITION = {'route': _one_of('offline-x-json', 'x-recent-search'), 'version':
 CONFIGURATION = {**dict.fromkeys(('model', 'model_version', 'scope_id', 'rate_version', 'input_weight', 'cached_weight', 'cache_write_weight',
                                   'output_weight', 'measurement_policy', 'execution_mode', 'provider', 'execution'), text),
                  **dict.fromkeys(('max_input_tokens', 'max_output_tokens', 'max_request_bytes', 'max_response_bytes', 'timeout_seconds'), count),
-                 'model_contract_version': _or_null(text)}
+                 'model_contract_version': _or_null(text),
+                 # M2 AC8: present only for an endpoint that is not the default one and for a model outside the verified contract.
+                 'endpoint': text, 'model_contract': _one_of(OPERATOR_DECLARED)}
 USAGE = dict.fromkeys(('input_tokens', 'output_tokens', 'total_tokens', 'cached_tokens', 'cache_write_tokens', 'reasoning_tokens'), count)
 _MISSING_FIELDS = ('captured_at', 'published_at', 'metric_measured_at', *METRICS)
 COMPARISON = ('baseline_posts', 'detection_posts', 'increase_posts', 'ratio')
