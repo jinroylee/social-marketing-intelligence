@@ -1056,3 +1056,5 @@ UPDATE 2026-12-29 17:45
 - 21:05 L1 review round 1 (Codex Sol, 4 hunters): NO CANDIDATES. The Validator (t94, generation b854863cda084c8bac9f31c8908e0265) now examines each AC and row (harness v2 section 4). After it: L1 pack. M2 repeats still run (writer 2).
 
 - 21:31 L1 review PASS: no candidate, Validator CLEAN CONFIRMED (generation b854863cda084c8bac9f31c8908e0265). Pack: reviews/L1-signoff-pack.md (group check and manifest pending).
+
+- 21:35 M2 holdout gate PASS at the correction head 0adadb77: Node 20 of 20, Python 286 of 286 (one stub correction, reason in the MANIFEST; no assertion changed). The Validator (t95, generation 2ca33ee4aae940b5905c61a36a5c5f2c) makes the focused check M2-r1check. Writer 2 still repeats files (67 in all). Next: merge M2-r1corr after its result, then D1-r1b to writer 2.
