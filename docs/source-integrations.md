@@ -94,10 +94,10 @@ The route, the limits and the cost admission come from the saved proposal and th
 
 ## Operational work still required
 
-- Get a bounded live verification, with its own authorization, for the installed keyword route below. The contract from the primary documentation and the local simulated software checks do not establish current live readiness. Receipts for supplied references stay separate.
+- Get a bounded live verification of `brightdata-tiktok-keyword:v2`, with its own authorization, for the keyword route below. The probe of 2026-12-29 is not this verification. The contract from the primary documentation and the local simulated software checks do not establish current live readiness. Receipts for supplied references stay separate.
 - Measure successful and failed requests, returned records, timestamps, missingness, repeat behavior and usable KB updates. HTTP success from the provider alone is not complete evidence or relevant evidence.
 - Configure the installed shared admission and reconciliation controls with the applicable current rates (the price for each unit), currency, period and ceilings. Where the system can derive it, get evidence of the actual billable units (the units for which the provider charges) and of the charges. Keep the portions with unknown cost as forecast-only. Bounds for each request are not monetary enforcement.
-- The offline keyword route has [explicit capture-based avoidance](tasks.md#capture-based-discovery-avoidance), an exact history of queries and retrievals, and a processing context that an operator can configure. The selected live route keeps capture times as unknown and cannot certify freshness. Its measured live behavior and the stop rule based on expected information value stay unverified. The one optional nickname fill has an explicit policy for value and stopping. A nickname is the display name of a TikTok account. General orchestration based on marginal value and an automatic provider fallback stay future work.
+- The offline keyword route has [explicit capture-based avoidance](tasks.md#capture-based-discovery-avoidance), an exact history of queries and retrievals, and a processing context that an operator can configure. The selected live route keeps capture times as unknown and cannot certify freshness. The probe of 2026-12-29 measured only the requests and the returned rows. The live behavior of `brightdata-tiktok-keyword:v2` and the stop rule based on expected information value stay unverified. The one optional nickname fill has an explicit policy for value and stopping. A nickname is the display name of a TikTok account. General orchestration based on marginal value and an automatic provider fallback stay future work.
 - More source routes must compose the installed durable task authorization, ingestion and KB publication. The assistant cannot use new raw fetch results before publication. X anomaly investigation cannot start external searches.
 - Keep the policy, provenance, coverage and source-specific metric semantics through the normal KB path and through the lightweight path for monitoring and alerts. Source permissions and technical access are separate concerns for configuration and validation.
 
@@ -119,7 +119,7 @@ It uses these fixed values:
 - Bearer authentication
 - `{input:[{search_keyword:QUERY,num_of_posts:1}],limit_per_input:1}`.
 
-A review verified the primary documentation on **2026-10-23**: [individual schema](https://docs.brightdata.com/scrapers/gd_lu702nij2f790tmv9h.json), [sync request/status/bounds](https://docs.brightdata.com/api-reference/scrapers/synchronous-requests.md), [async parameters](https://docs.brightdata.com/api-reference/rest-api/scraper/asynchronous-requests.md), [progress](https://docs.brightdata.com/api-reference/scrapers/management-apis/monitor-progress.md), [download](https://docs.brightdata.com/api-reference/scrapers/delivery-apis/download-snapshot.md), [billing/schema distinctions](https://docs.brightdata.com/products/scrapers/scrapers-library/faqs.md). There is no live receipt for this route.
+A review verified the primary documentation on **2026-10-23**: [individual schema](https://docs.brightdata.com/scrapers/gd_lu702nij2f790tmv9h.json), [sync request/status/bounds](https://docs.brightdata.com/api-reference/scrapers/synchronous-requests.md), [async parameters](https://docs.brightdata.com/api-reference/rest-api/scraper/asynchronous-requests.md), [progress](https://docs.brightdata.com/api-reference/scrapers/management-apis/monitor-progress.md), [download](https://docs.brightdata.com/api-reference/scrapers/delivery-apis/download-snapshot.md), [billing/schema distinctions](https://docs.brightdata.com/products/scrapers/scrapers-library/faqs.md). A live probe of 2026-12-29 returned five rows. It published no post, because the earlier mapper version, `brightdata-tiktok-keyword:v1`, compared the display name of the creator with the handle in the URL. The charges of the probe are not known. There is no live receipt for `brightdata-tiktok-keyword:v2`.
 
 A 200 response supplies bounded JSON records. A 202 response after the documented 60-second synchronous wait supplies an opaque snapshot handle. The transport has these limits:
 
@@ -127,16 +127,17 @@ A 200 response supplies bounded JSON records. A 202 response after the documente
 - a body ceiling of 8192 bytes
 - a response ceiling of 65536 bytes. As a conservative rule, the transport rejects a response that is exactly at the cap.
 
-One worker invocation makes at most one HTTP request. Persisted source checkpoints own the handle, phase, step and not-before time. Validated Retry-After seconds control the time of the next progress request. If Retry-After is absent, the delay is ten seconds.
+One worker invocation makes at most one HTTP request. Persisted source checkpoints own the handle, phase, step and not-before time. Validated Retry-After seconds of a pending reply control the time of the next request. If Retry-After is absent, the delay is 30 seconds before a progress request and 10 seconds before a new download request. A `ready` reply does not use Retry-After: the download can start immediately. A task that has no request left while the snapshot is pending ends with no result, and its cost commitments stay.
 
-A ready status permits the download of the existing snapshot. A documented download 202 (not ready/building) keeps the same download phase and its retry delay. A failed or canceled status is a terminal source failure. These conditions keep the uncertainty and do not send another POST: an unknown or mismatched status, malformed or oversized output, HTTP errors and lost responses. There is no redirect, retry, poll loop, rerun, fallback provider or background daemon. The response bytes of a response with no observation consume the original cumulative run budget.
+A ready status permits the download of the existing snapshot. A documented download 202 (not ready/building) keeps the same download phase and has the delay of a download request. A failed or canceled status is a terminal source failure. These conditions keep the uncertainty and do not send another POST: an unknown or mismatched status, malformed or oversized output, HTTP errors and lost responses. There is no redirect, retry, poll loop, rerun, fallback provider or background daemon. The response bytes of a response with no observation consume the original cumulative run budget.
 
 The keyword schema lists only the URL and the discovery-input output. Normal discovery can continue to the collection of full pages. Separate documentation describes the optional full fields of that collection. Results with only a URL fail accurately and show the missing fields explicitly.
 
 Publication needs all of these conditions:
 
 - a valid numeric `post_id` and `profile_id`
-- an HTTPS TikTok URL and any returned username that are consistent
+- an HTTPS TikTok URL with the form `/@<handle>/video/<post_id>` or `/@<handle>/photo/<post_id>`
+- a returned `account_id` that equals the handle in this URL, with the same letter case. The provider field `profile_username` is the display name of the creator, and the system does not compare it. A row with no `account_id` can be published. Its handle then shows as not returned
 - a caption and a creation time that the system can assess
 - local eligibility: the caption contains all terms, and the time is in the half-open approved window
 - the normal canonical rules
@@ -144,7 +145,7 @@ Publication needs all of these conditions:
 
 Valid rows that are out of scope count as returned, but they give no usable update. Approved subject IDs identify the investigation context. They do not assert a product relationship. Canonical identities use `brightdata:tiktok-posts`. The numeric `play_count`, `digg_count`, `comment_count` and `collect_count` keep their distinct provider definitions. Handles are never native account IDs. Invalid or conflicting rows fail, and the system invents no facts.
 
-The original capture timestamps and the metric measurement timestamps are unknown, because the documented schema does not guarantee them. The retrieval time is separate metadata. The existing exact history of queries and context records the actual mapper and processing revision. Unknown capture times prevent the avoidance of a fresh retrieval. Unchanged valid responses can still produce an honest result with no new publication. Historical task receipts and exact prepared support recover before the system needs the missing source inputs or runtime credentials.
+The original capture timestamps and the metric measurement timestamps are unknown, because the documented schema does not guarantee them. The retrieval time is separate metadata. The existing exact history of queries and context records the mapper and the processing revision at the time of the decision. The derivation records the mapper that made the values. The two differ when the system decided the task before an upgrade of the mapper and mapped the row after it. Unknown capture times prevent the avoidance of a fresh retrieval. Unchanged valid responses can still produce an honest result with no new publication. Historical task receipts and exact prepared support recover before the system needs the missing source inputs or runtime credentials.
 
 The runtime defaults disable this route. Exact approval of a proposal does not supply any of these items:
 
@@ -172,7 +173,14 @@ The system never uses default values for rates and invoice charges. The count of
 
 The result cap is not a verified cap on commercial charges. The billing lag (the delay between the usage and the bill from the provider) and a guarantee of zero overshoot (no spend above the ceiling) stay unknown. [ADR 0014](adr/0014-live-discovery-response-and-billing-identity.md) records this trade-off.
 
-All implementation verification uses simulated HTTP and an isolated local PostgreSQL. These items stay **unmet external runtime prerequisites**: an actual credential, source-use clearance, operation authorization, current commercial bounds and rates, and a bounded live receipt. Software tests do not establish service readiness, market completeness, language quality or usefulness for marketers (the end users who plan the promotion of brands and products).
+All implementation verification uses simulated HTTP and an isolated local PostgreSQL. These items stay **unmet external runtime prerequisites**: an actual credential, source-use clearance, operation authorization, current commercial bounds and rates, and one bounded live receipt of `brightdata-tiktok-keyword:v2`. Software tests do not establish service readiness, market completeness, language quality or usefulness for marketers (the end users who plan the promotion of brands and products).
+
+The route has two mapper versions, and they read the handle from different provider fields:
+
+- `brightdata-tiktok-keyword:v2` is the installed mapper. It reads the handle from `account_id`.
+- `brightdata-tiktok-keyword:v1` is the earlier mapper. It read the handle from `profile_username`, and it refused a row when the display name was not equal to the handle in the URL.
+
+The results of v1 keep their values and their version. The system does not map a refused v1 row again. A new task can collect the post again, and v2 then maps it. An equal post that v1 published can thus be published one more time under v2.
 
 ## Profile-only nickname supplementation
 

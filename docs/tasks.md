@@ -543,13 +543,13 @@ If a prerequisite is missing, the worker waits before HTTP. To configure live pr
 The primary source collector makes one bounded HTTPS attempt for each invocation. The optional exact nickname extension below can append one separately admitted profile operation under the same original limits. The 202 handles, the progress and download phases and the Retry-After and not-before times stay opaque ingestion checkpoints. An early resume waits without another accounting operation or HTTP request. The states have these effects:
 
 - `starting` and `running` wait.
-- `ready` enables the existing snapshot download. A download 202 keeps the same pending GET phase and delay.
+- `ready` enables the existing snapshot download. A download 202 keeps the same pending GET phase and has the delay of a download request.
 - `failed` and `canceled` fail terminally.
 - Ambiguous work keeps its commitment and never reissues POST.
 
 Requests, response bytes without observations, source records and publication counts stay distinct. Task coverage reports the actual counts of returned, selection-eligible, eligible, admitted, published, unchanged and failed records and the missing source fields. Unknown returned counts stay null. Complete valid work that is empty or out of scope is no usable update. Minimal or conflicting rows fail accurately. The bound of a single row means that this route cannot invent a partial success with many posts.
 
-Task session fencing covers admission and the effects on sources, canonical data, publication and completion, with I/O outside transactions. Prepared support and actual publication receipts that the task owns recover without removed manifests or runtime credentials. The actual mapper is `brightdata-tiktok-keyword:v1`. The canonical processing revision stays separately pinned.
+Task session fencing covers admission and the effects on sources, canonical data, publication and completion, with I/O outside transactions. Prepared support and actual publication receipts that the task owns recover without removed manifests or runtime credentials. The actual mapper is `brightdata-tiktok-keyword:v2`. Results from before L1 name the earlier version, `brightdata-tiktok-keyword:v1`. The canonical processing revision stays separately pinned.
 
 Unknown capture times and metric measurement times never become current through the clocks of retrieval, import or publication. Thus they cannot establish fresh avoidance. The current policy governs the exact prior support and history. [The verified source contract](source-integrations.md#bounded-live-tiktok-keyword-discovery) and [ADR 0014](adr/0014-live-discovery-response-and-billing-identity.md) define the external bounds, the uncertainty and the remaining runtime prerequisites.
 
@@ -602,7 +602,7 @@ Normal capture-based avoidance stays active. Unknown provider capture times cann
 
 The D1 screen records the activation with `POST /api/v1/schedules/activation` (DC2, `ScheduledDiscovery.change_activation`) under the trusted schedule operator role. A settings save (DC1, `save_settings`) never changes the mode and is refused while the schedule is live. Live admission also needs the server flag `--enable-live-discovery` and a configured live manifest and version. Worker execution uses the existing live command, which has separate gates.
 
-A read-only startup reopens the persisted history and reads no source manifests. Technical verification uses simulated HTTPS and real PostgreSQL. These items stay unmet runtime prerequisites: actual credentials, source-use permission, operation authorization, an enabled runtime, commercial limits and a separately authorized live receipt. This software does not establish live readiness or human quality.
+A read-only startup reopens the persisted history and reads no source manifests. Technical verification uses simulated HTTPS and real PostgreSQL. These items stay unmet runtime prerequisites: actual credentials, source-use permission, operation authorization, an enabled runtime, commercial limits and a separately authorized live receipt of `brightdata-tiktok-keyword:v2`. The probe of 2026-12-29 is not this receipt. This software does not establish live readiness or human quality.
 
 ## Acquisition plans
 
