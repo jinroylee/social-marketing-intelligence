@@ -58,7 +58,10 @@ def test_e58_the_old_name_is_in_no_document_example_or_template():
     ('user-guide', 'Other provider models or aliases need a change to the code or the contract'), ('user-guide', 'The fixed HTTPS transport'),
     ('user-guide', 'This records what **this code accepts**'), ('costs', 'configured weights. Cache writes stay an input detail at the price'),
     ('costs', 'Provider mode pins the maximum input of the official snapshot and'), ('source-integrations', 'The exact supported contracts'),
-    ('local-review', '`GET /readiness` returns only')])
+    ('local-review', '`GET /readiness` returns only'),
+    # C4: a provider route can have the mark `operator_declared`.
+    ('user-guide', 'or the verified provider contract that exists'), ('local-review', 'provider configuration with verified model bounds'),
+    ('costs', 'with verified model input and output bounds')])
 def test_e59_a_false_sentence_is_gone(name, sentence):
     assert sentence not in DOCUMENTS[name]
 
