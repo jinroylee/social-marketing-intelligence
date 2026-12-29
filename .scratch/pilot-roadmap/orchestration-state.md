@@ -966,3 +966,5 @@ UPDATE 2026-12-29 13:42
 
 UPDATE 2026-12-29 13:45 (X row)
 - The owner added X credit. X: 8 of 12 used, 7 collected with HTTP 200 and 0 posts (27 bytes each), 1 uncertain (402, before the credit). The approved query is one exact phrase and gives no post. Topic deactivated, gate off, ceiling paused. Asked the owner for a broader query for at most 4 more searches. Record: ~/smi-pilot/records/ROW-4-x.md.
+
+- 13:45 L1 contract final (7 ACs, 44 rows; 925dbe61 merged as 9c0d6c4d). L1 holdout author started (~/smi-h2-holdout-reserved/L1/, base 9c0d6c4d). D1-gapmerge dispatched to writer 2.
