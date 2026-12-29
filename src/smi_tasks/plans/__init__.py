@@ -271,7 +271,8 @@ class AcquisitionPlan:
         if not store.plan_is_readable(rows) or 1 not in rows.steps or not store.is_readable(store.step_view(rows, 1)):
             raise EvidenceError('incomplete_input')
         detail = rows.steps.get(2)
-        if checkpoint.get('supplementation_phase') == 'select':
+        # A damaged stored checkpoint can be text: it is not in the phase `select`, and the primary collector refuses it.
+        if isinstance(checkpoint, dict) and checkpoint.get('supplementation_phase') == 'select':
             return self._execute_detail(manifest, checkpoint, limits)
         batch = self._primary.collect(manifest, checkpoint, limits)
         if not batch.complete or detail is None or detail['state'] in codes.TERMINAL_STATES:
