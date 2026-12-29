@@ -989,3 +989,6 @@ UPDATE 2026-12-29 14:00 (harness sidekick)
 - 14:10 D1 holdout complete: 26 Python functions (41 items), 9 Node definitions, all 41 rows and 5 ACs covered (~/smi-h2-holdout-reserved/D1/MANIFEST.md). Holdout tests of S28, M2, L1 and D1 are ready.
 
 - 14:12 The D1 rows E27 and E28 are covered (names from a template in the Node file; the script cannot see them). The sidekick gave the owner its proposal at 13:57; the owner decides.
+
+UPDATE 2026-12-29 14:12 (group test rule APPROVED)
+- The owner approved the pilot in the sidekick tab ("Yes") and told me so. Rule: reviews/GROUP-1-test-rule.md. M2-r1b text changed: test list, no full pytest. S28: no second full run; its closure waits for the group check. Correction to my earlier statement: full runs found new problems in S21, S24, S29 and S30 also (sidekick study).
