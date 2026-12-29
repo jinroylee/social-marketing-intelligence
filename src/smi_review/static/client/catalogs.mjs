@@ -903,6 +903,17 @@ export const catalogs = Object.freeze({
     'task.field.namespace': 'Identity namespace',
     'task.field.stop_class': 'Stop class',
     'task.field.source_outcome': 'Source outcome',
+    'task.field.field_support': 'Field support',
+    'task.field.requested': 'Requested rows',
+    'task.field.returned': 'Returned rows',
+    'task.field.fields': 'Requested fields',
+    'task.field.name': 'Name',
+    'task.field.observed': 'Observed',
+    'task.field.not_returned': 'Not returned',
+    'task.field.unresolved': 'Rows that were not mapped',
+    'task.field.count': 'Count',
+    'task.field.unsupported': 'Fields that the route does not supply',
+    'task.field.earlier_unknown': 'Earlier tasks with no known result for this target and field',
     'task.field.estimate': 'Estimate',
     'task.field.bounds': 'Bounds',
     'task.field.avoidance': 'Comparison with existing support',
@@ -1084,9 +1095,42 @@ export const catalogs = Object.freeze({
     'task.planPurpose.discover_scope': 'Find posts in the approved scope',
     'task.planPurpose.fill_missing_field': 'Fill a missing field',
     'task.planField.nickname': 'Display name of the account',
+    'task.planField.profile_metrics': 'Profile counts of the account',
+    'task.planField.post_history': 'Posts that the source returned (not a complete history; posts can be outside the publication window)',
     'task.planRoute.offline-keyword-json': 'Offline keyword file (synthetic)',
     'task.planRoute.brightdata-tiktok-keyword': 'Live TikTok keyword search',
     'task.planRoute.brightdata-tiktok-profile': 'Bright Data TikTok profile read',
+    'task.planRoute.brightdata-tiktok-detail': 'Bright Data TikTok read of profile counts or posts',
+    'task.planFieldSupport.recorded': 'Counts of the response',
+    'task.planFieldSupport.no_rows_returned': 'The source returned no posts. This does not show that the account has no posts.',
+    'task.planFieldSupport.legacy_unrecorded': 'Not recorded by the older version',
+    'task.planSupportName.author_account': 'Author account',
+    'task.planSupportName.post_url': 'Post address',
+    'task.planSupportName.published_at': 'Publication time',
+    'task.planSupportName.nickname': 'Display name',
+    'task.planSupportName.brightdata.followers.v1': 'Follower count',
+    'task.planSupportName.brightdata.following.v1': 'Following count',
+    'task.planSupportName.brightdata.likes.v1': 'Like count of the account',
+    'task.planSupportName.brightdata.videos_count.v1': 'Video count',
+    'task.planSupportName.brightdata.play_count.v1': 'Play count',
+    'task.planSupportName.brightdata.digg_count.v1': 'Like count of the post',
+    'task.planSupportName.brightdata.comment_count.v1': 'Comment count',
+    'task.planSupportName.brightdata.share_count.v1': 'Share count',
+    'task.planSupportName.brightdata.collect_count.v1': 'Save count',
+    'task.planUnsupportedName.account_equivalence_unestablished': 'Account equivalence is not established',
+    'task.planUnsupportedName.biography': 'Account description',
+    'task.planUnsupportedName.caption': 'Post text',
+    'task.planUnsupportedName.comparison_grade_post_history': 'Complete post history',
+    'task.planUnsupportedName.nickname': 'Display name',
+    'task.planUnsupportedName.profile_metrics': 'Profile counts',
+    'task.planUnresolved.provider_error_row': 'The provider reported an error for the row',
+    'task.planUnresolved.missing_or_invalid_profile_url': 'The profile address is not valid',
+    'task.planUnresolved.profile_reference_mismatch': 'The row is about a different profile',
+    'task.planUnresolved.profile_not_corroborated': 'The profile is not corroborated',
+    'task.planUnresolved.missing_stable_id': 'A stable ID is missing',
+    'task.planUnresolved.conflicting_author_ids': 'The author IDs are different',
+    'task.planUnresolved.author_identity_mismatch': 'The author is a different account',
+    'task.planUnresolved.ambiguous_stable_id': 'Two rows have the same post ID',
     'task.planNamespace.tiktok:public': 'Public TikTok identifiers',
     'task.planStepState.planned': 'Planned',
     'task.planStepState.selected': 'Selected',
@@ -2005,7 +2049,7 @@ export const catalogs = Object.freeze({
     'conversation.sourceField.collect_count': 'Save count',
     'conversation.sourceField.comparison_grade_post_history': 'Post history for comparison',
     'conversation.sourceField.profile': 'Account page',
-    'conversation.sourceField.followers': 'Follower list',
+    'conversation.sourceField.followers': 'Follower count',
     'conversation.sourceField.recent_post_history': 'Recent posts',
     'conversation.sourceField.audience_geography': 'Audience location',
     'conversation.sourceField.fees': 'Fees',
@@ -2030,6 +2074,9 @@ export const catalogs = Object.freeze({
     'conversation.sourceField.likes': 'Likes',
     'conversation.sourceField.comments': 'Comments',
     'conversation.sourceField.shares': 'Shares',
+    'conversation.sourceField.share_count': 'Share count',
+    'conversation.sourceField.following': 'Following count',
+    'conversation.sourceField.videos_count': 'Video count',
     'conversation.reason.conversation_not_found': 'This conversation does not exist, or it belongs to another person.',
     'conversation.reason.conversation_turn_not_found': 'This turn does not exist, or it belongs to another person.',
     'conversation.reason.knowledge_answer_not_found': 'This answer does not exist, or you cannot open it.',
@@ -2575,7 +2622,10 @@ export const catalogs = Object.freeze({
     'discovery.field.minimumInformationValue': 'Minimum information value',
     'discovery.field.processingRevision': 'Processing revision',
     'discovery.supplementationField.nickname': 'Display name of the account',
+    'discovery.supplementationField.profile_metrics': 'Profile counts of the account',
+    'discovery.supplementationField.post_history': 'Posts that the source returned (not a complete history; posts can be outside the publication window)',
     'discovery.supplementationRoute.brightdata-tiktok-profile': 'Bright Data profile read for a missing display name',
+    'discovery.supplementationRoute.brightdata-tiktok-detail': 'Bright Data TikTok read of profile counts or posts',
     'discovery.field.maxRequests': 'Maximum requests',
     'discovery.field.maxPages': 'Maximum pages',
     'discovery.field.maxRecords': 'Maximum records',
@@ -2982,7 +3032,7 @@ export const catalogs = Object.freeze({
     'graph.sourceField.collect_count': 'Save count',
     'graph.sourceField.comparison_grade_post_history': 'Post history for comparison',
     'graph.sourceField.profile': 'Account page',
-    'graph.sourceField.followers': 'Follower list',
+    'graph.sourceField.followers': 'Follower count',
     'graph.sourceField.recent_post_history': 'Recent posts',
     'graph.sourceField.audience_geography': 'Audience location',
     'graph.sourceField.fees': 'Fees',
@@ -5930,6 +5980,17 @@ export const catalogs = Object.freeze({
     'task.field.namespace': '식별자 네임스페이스',
     'task.field.stop_class': '중지 분류',
     'task.field.source_outcome': '소스 결과',
+    'task.field.field_support': '필드 근거',
+    'task.field.requested': '요청한 행',
+    'task.field.returned': '반환된 행',
+    'task.field.fields': '요청한 필드',
+    'task.field.name': '이름',
+    'task.field.observed': '관찰됨',
+    'task.field.not_returned': '반환되지 않음',
+    'task.field.unresolved': '매핑되지 않은 행',
+    'task.field.count': '개수',
+    'task.field.unsupported': '경로가 제공하지 않는 필드',
+    'task.field.earlier_unknown': '이 대상과 필드의 결과를 알 수 없는 이전 작업',
     'task.field.estimate': '추정치',
     'task.field.bounds': '제한',
     'task.field.avoidance': '기존 근거와의 비교',
@@ -6111,9 +6172,42 @@ export const catalogs = Object.freeze({
     'task.planPurpose.discover_scope': '승인된 범위의 게시물 찾기',
     'task.planPurpose.fill_missing_field': '누락된 필드 채우기',
     'task.planField.nickname': '계정 표시 이름',
+    'task.planField.profile_metrics': '계정 프로필 수치',
+    'task.planField.post_history': '출처가 반환한 게시물(전체 기록이 아니며 게시 기간 밖의 게시물이 있을 수 있음)',
     'task.planRoute.offline-keyword-json': '오프라인 키워드 파일(합성)',
     'task.planRoute.brightdata-tiktok-keyword': '실시간 TikTok 키워드 검색',
     'task.planRoute.brightdata-tiktok-profile': 'Bright Data TikTok 프로필 읽기',
+    'task.planRoute.brightdata-tiktok-detail': 'Bright Data TikTok 프로필 수치 또는 게시물 읽기',
+    'task.planFieldSupport.recorded': '응답의 개수',
+    'task.planFieldSupport.no_rows_returned': '출처가 게시물을 반환하지 않았습니다. 계정에 게시물이 없다는 뜻은 아닙니다.',
+    'task.planFieldSupport.legacy_unrecorded': '이전 버전에서 기록하지 않음',
+    'task.planSupportName.author_account': '작성자 계정',
+    'task.planSupportName.post_url': '게시물 주소',
+    'task.planSupportName.published_at': '게시 시각',
+    'task.planSupportName.nickname': '표시 이름',
+    'task.planSupportName.brightdata.followers.v1': '팔로워 수',
+    'task.planSupportName.brightdata.following.v1': '팔로잉 수',
+    'task.planSupportName.brightdata.likes.v1': '계정 좋아요 수',
+    'task.planSupportName.brightdata.videos_count.v1': '동영상 수',
+    'task.planSupportName.brightdata.play_count.v1': '재생 수',
+    'task.planSupportName.brightdata.digg_count.v1': '게시물 좋아요 수',
+    'task.planSupportName.brightdata.comment_count.v1': '댓글 수',
+    'task.planSupportName.brightdata.share_count.v1': '공유 수',
+    'task.planSupportName.brightdata.collect_count.v1': '저장 수',
+    'task.planUnsupportedName.account_equivalence_unestablished': '계정 동일성이 확인되지 않음',
+    'task.planUnsupportedName.biography': '계정 소개',
+    'task.planUnsupportedName.caption': '게시물 글',
+    'task.planUnsupportedName.comparison_grade_post_history': '전체 게시물 기록',
+    'task.planUnsupportedName.nickname': '표시 이름',
+    'task.planUnsupportedName.profile_metrics': '프로필 수치',
+    'task.planUnresolved.provider_error_row': '제공자가 이 행에 오류를 표시함',
+    'task.planUnresolved.missing_or_invalid_profile_url': '프로필 주소가 올바르지 않음',
+    'task.planUnresolved.profile_reference_mismatch': '다른 프로필의 행임',
+    'task.planUnresolved.profile_not_corroborated': '프로필이 확인되지 않음',
+    'task.planUnresolved.missing_stable_id': '고정 ID가 없음',
+    'task.planUnresolved.conflicting_author_ids': '작성자 ID가 서로 다름',
+    'task.planUnresolved.author_identity_mismatch': '작성자가 다른 계정임',
+    'task.planUnresolved.ambiguous_stable_id': '두 행의 게시물 ID가 같음',
     'task.planNamespace.tiktok:public': '공개 TikTok 식별자',
     'task.planStepState.planned': '계획됨',
     'task.planStepState.selected': '선택됨',
@@ -7032,7 +7126,7 @@ export const catalogs = Object.freeze({
     'conversation.sourceField.collect_count': '저장 수',
     'conversation.sourceField.comparison_grade_post_history': '비교용 게시물 이력',
     'conversation.sourceField.profile': '계정 페이지',
-    'conversation.sourceField.followers': '팔로워 목록',
+    'conversation.sourceField.followers': '팔로워 수',
     'conversation.sourceField.recent_post_history': '최근 게시물',
     'conversation.sourceField.audience_geography': '시청자 위치',
     'conversation.sourceField.fees': '수수료',
@@ -7057,6 +7151,9 @@ export const catalogs = Object.freeze({
     'conversation.sourceField.likes': '좋아요',
     'conversation.sourceField.comments': '댓글',
     'conversation.sourceField.shares': '공유',
+    'conversation.sourceField.share_count': '공유 수',
+    'conversation.sourceField.following': '팔로잉 수',
+    'conversation.sourceField.videos_count': '동영상 수',
     'conversation.reason.conversation_not_found': '이 대화가 없거나 다른 사람의 대화입니다.',
     'conversation.reason.conversation_turn_not_found': '이 턴이 없거나 다른 사람의 턴입니다.',
     'conversation.reason.knowledge_answer_not_found': '이 답변이 없거나 열 수 없습니다.',
@@ -7602,7 +7699,10 @@ export const catalogs = Object.freeze({
     'discovery.field.minimumInformationValue': '최소 정보 가치',
     'discovery.field.processingRevision': '처리 개정판',
     'discovery.supplementationField.nickname': '계정 표시 이름',
+    'discovery.supplementationField.profile_metrics': '계정 프로필 수치',
+    'discovery.supplementationField.post_history': '출처가 반환한 게시물(전체 기록이 아니며 게시 기간 밖의 게시물이 있을 수 있음)',
     'discovery.supplementationRoute.brightdata-tiktok-profile': '누락된 표시 이름을 위한 Bright Data 프로필 읽기',
+    'discovery.supplementationRoute.brightdata-tiktok-detail': 'Bright Data TikTok 프로필 수치 또는 게시물 읽기',
     'discovery.field.maxRequests': '최대 요청 수',
     'discovery.field.maxPages': '최대 페이지 수',
     'discovery.field.maxRecords': '최대 레코드 수',
@@ -8009,7 +8109,7 @@ export const catalogs = Object.freeze({
     'graph.sourceField.collect_count': '저장 수',
     'graph.sourceField.comparison_grade_post_history': '비교용 게시물 이력',
     'graph.sourceField.profile': '계정 페이지',
-    'graph.sourceField.followers': '팔로워 목록',
+    'graph.sourceField.followers': '팔로워 수',
     'graph.sourceField.recent_post_history': '최근 게시물',
     'graph.sourceField.audience_geography': '시청자 위치',
     'graph.sourceField.fees': '수수료',
@@ -10285,9 +10385,11 @@ export const TASK_PLAN_PURPOSE_TEXT = Object.freeze({
   fill_missing_field: tr => tr.t('task.planPurpose.fill_missing_field'),
 });
 
-/** The field that a detail step can fill (`FIELD`). */
+/** The kinds of a detail step (`DETAIL_FIELDS`). */
 export const TASK_PLAN_FIELD_TEXT = Object.freeze({
   nickname: tr => tr.t('task.planField.nickname'),
+  profile_metrics: tr => tr.t('task.planField.profile_metrics'),
+  post_history: tr => tr.t('task.planField.post_history'),
 });
 
 /** The installed routes of a step. Another route name shows the unknown text. */
@@ -10295,6 +10397,53 @@ export const TASK_PLAN_ROUTE_TEXT = Object.freeze({
   'offline-keyword-json': tr => tr.t('task.planRoute.offline-keyword-json'),
   'brightdata-tiktok-keyword': tr => tr.t('task.planRoute.brightdata-tiktok-keyword'),
   'brightdata-tiktok-profile': tr => tr.t('task.planRoute.brightdata-tiktok-profile'),
+  'brightdata-tiktok-detail': tr => tr.t('task.planRoute.brightdata-tiktok-detail'),
+});
+
+/** The states of the field support of a detail step (`FIELD_SUPPORT_STATES`). */
+export const TASK_PLAN_FIELD_SUPPORT_TEXT = Object.freeze({
+  recorded: tr => tr.t('task.planFieldSupport.recorded'),
+  no_rows_returned: tr => tr.t('task.planFieldSupport.no_rows_returned'),
+  legacy_unrecorded: tr => tr.t('task.planFieldSupport.legacy_unrecorded'),
+});
+
+/** Each name that a detail step can request (`SUPPORT_NAMES`). A metric has its definition as its name. */
+export const TASK_PLAN_SUPPORT_NAME_TEXT = Object.freeze({
+  author_account: tr => tr.t('task.planSupportName.author_account'),
+  post_url: tr => tr.t('task.planSupportName.post_url'),
+  published_at: tr => tr.t('task.planSupportName.published_at'),
+  nickname: tr => tr.t('task.planSupportName.nickname'),
+  'brightdata.followers.v1': tr => tr.t('task.planSupportName.brightdata.followers.v1'),
+  'brightdata.following.v1': tr => tr.t('task.planSupportName.brightdata.following.v1'),
+  'brightdata.likes.v1': tr => tr.t('task.planSupportName.brightdata.likes.v1'),
+  'brightdata.videos_count.v1': tr => tr.t('task.planSupportName.brightdata.videos_count.v1'),
+  'brightdata.play_count.v1': tr => tr.t('task.planSupportName.brightdata.play_count.v1'),
+  'brightdata.digg_count.v1': tr => tr.t('task.planSupportName.brightdata.digg_count.v1'),
+  'brightdata.comment_count.v1': tr => tr.t('task.planSupportName.brightdata.comment_count.v1'),
+  'brightdata.share_count.v1': tr => tr.t('task.planSupportName.brightdata.share_count.v1'),
+  'brightdata.collect_count.v1': tr => tr.t('task.planSupportName.brightdata.collect_count.v1'),
+});
+
+/** The fields that a detail route does not supply (`UNSUPPORTED_NAMES`). */
+export const TASK_PLAN_UNSUPPORTED_NAME_TEXT = Object.freeze({
+  account_equivalence_unestablished: tr => tr.t('task.planUnsupportedName.account_equivalence_unestablished'),
+  biography: tr => tr.t('task.planUnsupportedName.biography'),
+  caption: tr => tr.t('task.planUnsupportedName.caption'),
+  comparison_grade_post_history: tr => tr.t('task.planUnsupportedName.comparison_grade_post_history'),
+  nickname: tr => tr.t('task.planUnsupportedName.nickname'),
+  profile_metrics: tr => tr.t('task.planUnsupportedName.profile_metrics'),
+});
+
+/** Why a returned row was not mapped (`UNRESOLVED_REASONS`). */
+export const TASK_PLAN_UNRESOLVED_TEXT = Object.freeze({
+  provider_error_row: tr => tr.t('task.planUnresolved.provider_error_row'),
+  missing_or_invalid_profile_url: tr => tr.t('task.planUnresolved.missing_or_invalid_profile_url'),
+  profile_reference_mismatch: tr => tr.t('task.planUnresolved.profile_reference_mismatch'),
+  profile_not_corroborated: tr => tr.t('task.planUnresolved.profile_not_corroborated'),
+  missing_stable_id: tr => tr.t('task.planUnresolved.missing_stable_id'),
+  conflicting_author_ids: tr => tr.t('task.planUnresolved.conflicting_author_ids'),
+  author_identity_mismatch: tr => tr.t('task.planUnresolved.author_identity_mismatch'),
+  ambiguous_stable_id: tr => tr.t('task.planUnresolved.ambiguous_stable_id'),
 });
 
 /** The identity namespace of a detail step (`NAMESPACE`). */
@@ -10591,6 +10740,17 @@ export const TASK_FIELD_TEXT = Object.freeze({
   namespace: tr => tr.t('task.field.namespace'),
   stop_class: tr => tr.t('task.field.stop_class'),
   source_outcome: tr => tr.t('task.field.source_outcome'),
+  field_support: tr => tr.t('task.field.field_support'),
+  requested: tr => tr.t('task.field.requested'),
+  returned: tr => tr.t('task.field.returned'),
+  fields: tr => tr.t('task.field.fields'),
+  name: tr => tr.t('task.field.name'),
+  observed: tr => tr.t('task.field.observed'),
+  not_returned: tr => tr.t('task.field.not_returned'),
+  unresolved: tr => tr.t('task.field.unresolved'),
+  count: tr => tr.t('task.field.count'),
+  unsupported: tr => tr.t('task.field.unsupported'),
+  earlier_unknown: tr => tr.t('task.field.earlier_unknown'),
   estimate: tr => tr.t('task.field.estimate'),
   bounds: tr => tr.t('task.field.bounds'),
   avoidance: tr => tr.t('task.field.avoidance'),
@@ -10750,6 +10910,10 @@ const PLAN = record({
     number: COUNT, kind: code(TASK_PLAN_KIND_TEXT), route: code(TASK_PLAN_ROUTE_TEXT), field: code(TASK_PLAN_FIELD_TEXT),
     namespace: code(TASK_PLAN_NAMESPACE_TEXT), purpose: code(TASK_PLAN_PURPOSE_TEXT), state: PLAN_STEP_STATE, decision: code(TASK_PLAN_DECISION_TEXT),
     reason: PLAN_REASON, stop_class: STOP_CLASS, source_outcome: code(TASK_PLAN_SOURCE_OUTCOME_TEXT),
+    field_support: record({state: code(TASK_PLAN_FIELD_SUPPORT_TEXT), requested: COUNT, returned: COUNT, records: COUNT,
+      fields: list(record({name: code(TASK_PLAN_SUPPORT_NAME_TEXT), observed: COUNT, not_returned: COUNT, [UNAVAILABLE]: COUNT})),
+      unresolved: list(record({reason: code(TASK_PLAN_UNRESOLVED_TEXT), count: COUNT})), unsupported: list(code(TASK_PLAN_UNSUPPORTED_NAME_TEXT))}),
+    earlier_unknown: COUNT,
     estimate: record({basis: code(TASK_PLAN_ESTIMATE_BASIS_TEXT), policy_version: DATA, expected: COUNT, minimum: COUNT, marginal: COUNT}),
     bounds: record({basis: code(TASK_PLAN_BOUNDS_BASIS_TEXT), requests: COUNT, pages: COUNT, records: COUNT, bytes: COUNT, charge_units: DATA,
       charge_basis: code(TASK_PLAN_CHARGE_BASIS_TEXT)}),
@@ -10999,6 +11163,8 @@ for (const [prefix, map, extra] of [['task.phase.', TASK_PHASE_TEXT, []], ['task
   ['task.code.', TASK_CODE_TEXT, []], ['task.fact.', TASK_FACT_TEXT, ['task.fact.none']],
   ['task.planState.', TASK_PLAN_STATE_TEXT, []], ['task.planKind.', TASK_PLAN_KIND_TEXT, []],
   ['task.planPurpose.', TASK_PLAN_PURPOSE_TEXT, []], ['task.planField.', TASK_PLAN_FIELD_TEXT, []],
+  ['task.planFieldSupport.', TASK_PLAN_FIELD_SUPPORT_TEXT, []], ['task.planSupportName.', TASK_PLAN_SUPPORT_NAME_TEXT, []],
+  ['task.planUnsupportedName.', TASK_PLAN_UNSUPPORTED_NAME_TEXT, []], ['task.planUnresolved.', TASK_PLAN_UNRESOLVED_TEXT, []],
   ['task.planRoute.', TASK_PLAN_ROUTE_TEXT, []], ['task.planNamespace.', TASK_PLAN_NAMESPACE_TEXT, []],
   ['task.planStepState.', TASK_PLAN_STEP_STATE_TEXT, []], ['task.planDecision.', TASK_PLAN_DECISION_TEXT, []],
   ['task.planReason.', TASK_PLAN_REASON_TEXT, []], ['task.planStopClass.', TASK_PLAN_STOP_CLASS_TEXT, []],
@@ -11323,6 +11489,16 @@ const PURPOSE = Object.freeze({kind: 'template', prefix: 'Investigate assistant 
 const RESEARCH_ROUTE = code(RESEARCH_ROUTE_TEXT);
 const TASK_LINK = record({task_id: DATA, status: code(TASK_STATUS_TEXT)});
 
+/** The field and the route of a recorded supplementation policy (S16-R3-C6); another route name shows the unknown text. */
+export const DISCOVERY_SUPPLEMENTATION_FIELD_TEXT = Object.freeze({
+  nickname: tr => tr.t('discovery.supplementationField.nickname'),
+  profile_metrics: tr => tr.t('discovery.supplementationField.profile_metrics'),
+  post_history: tr => tr.t('discovery.supplementationField.post_history'),
+});
+export const DISCOVERY_SUPPLEMENTATION_ROUTE_TEXT = Object.freeze({
+  'brightdata-tiktok-profile': tr => tr.t('discovery.supplementationRoute.brightdata-tiktok-profile'),
+  'brightdata-tiktok-detail': tr => tr.t('discovery.supplementationRoute.brightdata-tiktok-detail'),
+});
 /** The display schema of every S14 value (S14 AC14): AR1 `list` items, AR2 `proposal`, AR3 `enrichments`, AR4 `journey`, AR5
  * `evidence`, the S14 `receipt`, the `error` reason and the client-derived `derived` approval state. A screen shows an S14 value
  * only through `researchDisplay` with its entry here. `data` is an open value set: an ID, a time, human text, a reference, a
@@ -11338,7 +11514,8 @@ export const RESEARCH_DISPLAY = Object.freeze({
     allowed_actions: list(code(RESEARCH_ACTION_TEXT)),
     references: list(DATA), reference_count: COUNT, references_truncated: FLAG,
     profile_supplement: record({profile_url: DATA, native_id: DATA}),
-    supplementation_policy: record({version: DATA, field: DATA, route: DATA, max_capture_age_seconds: COUNT, expected_information_value: COUNT,
+    supplementation_policy: record({version: DATA, field: code(DISCOVERY_SUPPLEMENTATION_FIELD_TEXT),
+      route: code(DISCOVERY_SUPPLEMENTATION_ROUTE_TEXT), max_capture_age_seconds: COUNT, expected_information_value: COUNT,
       minimum_information_value: COUNT}),
     selection_policy: record({version: DATA, method: DATA, recency_rule: DATA, recency_bucket_days: COUNT, engagement_rule: DATA,
       trend_baseline: DATA, unknown_disposition: DATA}),
@@ -11572,6 +11749,9 @@ export const CONVERSATION_SOURCE_FIELD_TEXT = Object.freeze({
   likes: tr => tr.t('conversation.sourceField.likes'),
   comments: tr => tr.t('conversation.sourceField.comments'),
   shares: tr => tr.t('conversation.sourceField.shares'),
+  share_count: tr => tr.t('conversation.sourceField.share_count'),
+  following: tr => tr.t('conversation.sourceField.following'),
+  videos_count: tr => tr.t('conversation.sourceField.videos_count'),
 });
 /** The K1 error reasons: one entry for each code of `smi_review.conversation_reads.K1_REASONS`, in its order. Change both together. */
 export const CONVERSATION_REASON_TEXT = Object.freeze({
@@ -11998,13 +12178,6 @@ export const DISCOVERY_SELECTION_TEXT = Object.freeze({
 });
 export const DISCOVERY_TREND_TEXT = Object.freeze({
   unknown_no_supported_baseline: tr => tr.t('discovery.trend.unknown_no_supported_baseline'),
-});
-/** The field and the route of a recorded supplementation policy (S16-R3-C6); another route name shows the unknown text. */
-export const DISCOVERY_SUPPLEMENTATION_FIELD_TEXT = Object.freeze({
-  nickname: tr => tr.t('discovery.supplementationField.nickname'),
-});
-export const DISCOVERY_SUPPLEMENTATION_ROUTE_TEXT = Object.freeze({
-  'brightdata-tiktok-profile': tr => tr.t('discovery.supplementationRoute.brightdata-tiktok-profile'),
 });
 export const DISCOVERY_RUNTIME_REASON_TEXT = Object.freeze({
   awaiting_final_measurement: tr => tr.t('discovery.runtimeReason.awaiting_final_measurement'),

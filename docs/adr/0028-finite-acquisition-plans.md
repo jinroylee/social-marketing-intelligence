@@ -23,7 +23,8 @@ The old document stays in the task row as history. The code reads it and never w
 
 - An operator can see why each step ran or stopped, in the owner read, in TR2 and on the task screen.
 - Useful broad evidence publishes when the detail step stops.
-- Two tasks with one target that run at the same time can each pay for one profile request. No lock joins them. The ceiling of the shared cost scope bounds the spend.
+- Two tasks with one target that run at the same time can each pay for one profile request of the nickname kind. For the kinds of S28, they can each pay for one detail request of up to 10 units. No lock joins them. The ceiling of the shared cost scope bounds the spend.
+- The step stores `field_support` (S28): the counts of the response for each requested name. An old step reads as `legacy_unrecorded`, because no old row has these counts.
 - A dispatched request with a lost response is never sent again.
 - The plan establishes no live readiness, no market coverage and no equality of accounts.
 

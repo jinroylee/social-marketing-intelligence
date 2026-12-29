@@ -100,7 +100,8 @@ CREATE TABLE IF NOT EXISTS cost_scope_requests (
     PRIMARY KEY (workspace_id, request_id)
 );
 
--- Preserve historical one-unit bindings while admitting the fixed ten-post X page.
+-- Keep the one-unit bindings. The ten-post X page and the TikTok detail request have 10 units. A build from before S28
+-- refuses a database with a binding of the detail route, because its CHECK allows 10 units only for X.
 ALTER TABLE cost_route_controls DROP CONSTRAINT IF EXISTS cost_route_controls_max_units_check;
 ALTER TABLE cost_route_controls ADD CONSTRAINT cost_route_controls_max_units_check
-    CHECK ((adapter_id = 'x-recent-search' AND max_units = 10) OR (adapter_id <> 'x-recent-search' AND max_units = 1));
+    CHECK (max_units = CASE WHEN adapter_id IN ('x-recent-search','brightdata-tiktok-detail') THEN 10 ELSE 1 END);

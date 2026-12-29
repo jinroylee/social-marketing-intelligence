@@ -1425,7 +1425,7 @@ If the expected meter failed, attest the restored health separately after its na
 
 There is no write-off or invoice API. There is no guaranteed bound for billing lag, and no guarantee of zero overshoot for delayed or unbounded charges.
 
-Provider model scopes need `openai`/`responses`/`weighted_token`, a matching route rate version and explicit weights. Deferred TikTok keyword and profile scopes need `brightdata`/`tiktok-keyword`/`declared-record-bound` and at most one unit for each HTTP attempt. The profile binds to the same primary scope. Official X needs `x`/`recent-search`/`declared-post-bound`, with the binding `x-recent-search` and `max_units="10"`.
+Provider model scopes need `openai`/`responses`/`weighted_token`, a matching route rate version and explicit weights. Deferred TikTok keyword and profile scopes need `brightdata`/`tiktok-keyword`/`declared-record-bound`. A keyword or nickname attempt has at most one unit. The nickname route `brightdata-tiktok-profile` binds to the same primary scope with one unit. The route `brightdata-tiktok-detail` binds to the same scope with `max_units="10"`. Official X needs `x`/`recent-search`/`declared-post-bound`, with the binding `x-recent-search` and `max_units="10"`.
 
 Every deferred response keeps its commitment until final evidence arrives. Returned rows or posts never settle billing. Real rates and bounds are operator inputs. No commercial defaults are installed. [Full accounting contract](costs.md).
 
@@ -1633,11 +1633,20 @@ The optional **one missing nickname** extension has no CLI enablement flag. Trus
 - an exact human proposal `profile_supplement=ProfileSupplement(profile_url, native_id)` from `smi_tasks.supplementation`
 - `LiveDiscoveryConfig(..., profile_supplementation_authorized=True)` on `OfflineTaskWorker(..., live_discovery=config)`
 
-The target must be a canonical TikTok profile URL and numeric ID that primary support corroborates. The extension fills only the provider `nickname`. It stops when a supported field exists, or when the configured information value is not sufficient. It also stops for capability, permission, limits or cost. It does not refresh a supported field that is stale.
+The target must be a canonical TikTok profile URL and numeric ID that primary support corroborates. With the version `missing-nickname-v1`, the extension fills only the provider `nickname`. It stops when a supported field exists, or when the configured information value is not sufficient. It also stops for capability, permission, limits or cost. It does not refresh a supported field that is stale.
 
 The task screen shows this request as step 2 of the [acquisition plan](tasks.md#acquisition-plans), with the reason and the stop class. The information value is an operator estimate and not a measurement.
 
-The profile `tiktok:public` and keyword `brightdata:tiktok-posts` identities and provenance stay separate. There is no inferred equivalence, and there are no profile metrics. Bind the profile route to the primary declared provider scope. The original task limits stay cumulative. A 202 is pending and not resumed. Ambiguous or lost work never gets a paid reissue. [Source details and remaining gates](source-integrations.md), [task nickname contract](tasks.md#one-missing-profile-nickname).
+The profile `tiktok:public` and keyword `brightdata:tiktok-posts` identities and provenance stay separate. There is no inferred equivalence, and the nickname kind gives no profile metrics. Bind the profile route to the primary declared provider scope. The original task limits stay cumulative. A 202 is pending and not resumed. Ambiguous or lost work never gets a paid reissue. [Source details and remaining gates](source-integrations.md), [task nickname contract](tasks.md#one-missing-profile-nickname).
+
+The same extension can collect one of two **other detail kinds** (S28). Set `field` to `profile_metrics` (the follower, following, like and video counts) or to `post_history` (up to 10 posts with their counts), with `version = "supplementary-detail-v1"` and `route = "brightdata-tiktok-detail"`. Then do these steps:
+
+1. Bind `brightdata-tiktok-detail` to the primary scope with `max_units="10"`. One request commits one unit for each requested record. The final charge is unknown.
+2. If a live schedule is active, activate each live schedule again. A change of the detail policy stops an active live schedule at its next tick.
+3. Make a proposal with the exact profile URL and native ID, and let a person approve it. A task collects one kind.
+4. Read step 2 on the task screen. `field_support` shows which counts the source returned. `earlier_unknown` shows the earlier tasks with no known result for this target. A person sees this number only in the plan after the approval.
+
+The posts are not a complete history of the account. The system does not send a request again when its result is unknown. No rollback to a build before S28 is possible after the binding of step 1. [Task contract of the detail kinds](tasks.md#other-detail-kinds).
 
 ## 25. Check, build and troubleshoot
 

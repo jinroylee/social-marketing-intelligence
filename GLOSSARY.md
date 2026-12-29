@@ -223,3 +223,15 @@ An explicit human command that plans a new delivery for an event after a failed,
 
 **Activation frontier**:
 The database time at which a person activated the email channel. An event at or before this time gets no email, so an activation does not send the old history.
+
+**Detail kind**:
+The one group of facts that the detail step of an acquisition plan collects for one approved profile: the nickname, the profile counts or the posts. The operator configures it, and the human approval covers it.
+
+**Field support**:
+The counts of one detail response: for each requested name, how many records had an observed value, no returned value or an unavailable value. It says what the response gave. It does not say what evidence is available now.
+
+**Post history**:
+The posts of one approved profile that one detail request returned, up to the record bound. It is not a complete history of the account, and the posts can be outside the publication window of the query.
+
+**Record bound**:
+The largest number of records that one detail request asks for and accepts. The request commits one declared unit for each of these records.

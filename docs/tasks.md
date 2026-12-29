@@ -613,7 +613,7 @@ A plan has one or two steps:
 | Number | Kind | Purpose | When it exists |
 | --- | --- | --- | --- |
 | 1 | `broad` | `discover_scope`: collect the bounded sample of the approved query. | Always. |
-| 2 | `detail` | `fill_missing_field`: fill one missing nickname. | The task is live and its scope pins a `supplementation_policy`. |
+| 2 | `detail` | `fill_missing_field`: collect one detail kind for one approved profile: `nickname`, `profile_metrics` or `post_history` (S28). | The task is live and its scope pins a `supplementation_policy`. |
 
 The worker writes the plan at its first run, before the first request, in the transaction of the discovery decision. A task that waits in the queue has no plan rows. A task from before S27 whose attempt already has prepared publication support gets no plan and finishes without one. A task that ends before this transaction, for example with `source_capability_changed` or `task_configuration_changed`, also has no plan.
 
@@ -652,11 +652,13 @@ Before the worker selects the detail step, it compares the retained support of t
 
 `avoidance` holds the counts `matched`, `other_namespace`, `unavailable` and `superseded`, the flag `reusable`, and one reason. The reason is the first of `support_withdrawn`, `fresh_support`, `capture_stale`, `capture_unknown`, `support_superseded`, `namespace_differs` and `no_support` that applies. `reusable` is true only for `fresh_support`. A stale match also stops the step, because the policy fills a missing field and refreshes no field.
 
+The match rule of each kind is different (S28). A `nickname` needs the observed nickname. `profile_metrics` needs the observed follower count of the account. A response with the other counts and no follower count is no match, so a later task can pay for the same profile again. `post_history` needs one post in `tiktok:public` with this author and with one or more of the five post metrics. Support of one kind does not match another kind.
+
 ### Bounds and cost
 
 All steps share the limits of the task. The detail step gets only the remaining requests, pages, records and bytes. Each request has its own admission in the one shared cost scope. The declared charge is a commitment, and the final charge is unknown. A detail step uses no daily new post.
 
-Two tasks with one target that run at the same time can each pay for one profile request. No lock joins them. The ceiling of the cost scope bounds the spend.
+Two tasks with one target that run at the same time can each pay for one profile request of the nickname kind. For the kinds of S28, two such tasks can each pay for one detail request of up to 10 units. No lock joins them. The ceiling of the cost scope bounds the spend.
 
 ### Plan reads
 
@@ -671,6 +673,20 @@ Two tasks with one target that run at the same time can each pay for one profile
 | `unreadable` | The stored plan is damaged. |
 
 One read uses one database snapshot. A damaged stored value reads as `{"state": "unreadable", "code": "task_value_unreadable"}` for the smallest member that holds it. The other members stay readable. A saved support reference is readable only when the workspace has its observation, its derivation and each of its assertion and metric IDs in that derivation. A version text in TR2 has 1 to 200 characters. A read writes no plan row.
+
+Each step has two keys from S28, `field_support` and `earlier_unknown`, directly after `source_outcome`.
+
+`field_support` says what the detail response gave. It has `state`, `requested`, `returned`, `records`, `fields`, `unresolved` and `unsupported`. It is null for the broad step and for a detail step with no accepted response. It holds counts and names only, and no source value.
+
+`state` has one of these values:
+
+- `recorded`: the response had one or more rows. `fields` counts each requested name as observed, not returned or unavailable. `unresolved` counts the rows that were not mapped, with their reasons.
+- `no_rows_returned`: the source returned an empty list of posts. This does not show that the account has no posts.
+- `legacy_unrecorded`: the step is from before S28. The other six keys are null.
+
+`unsupported` names the facts that the kind does not collect. The system does not request such a name, and it does not count it as not returned. `available_count` says what evidence is available now, and `field_support` does not change after a withdrawal.
+
+`earlier_unknown` is null for the broad step and for a `nickname` step. For the other kinds it counts the earlier tasks with the same approved native ID and the same kind whose detail result is unknown. The count uses the 100 newest earlier tasks, and no row stores it. The proposal review does not show this count. A person sees it in the plan after the approval.
 
 When a task waits, the broad step shows the code that holds the task. `provider_pending` and `provider_retry_not_due` have no stop class. A code that is not known shows as `unclassified_wait`.
 
@@ -692,7 +708,7 @@ The optional implemented extension is one fill of the `nickname` field through t
 
 The default construction grants no supplementary I/O. The existing CLI live switches alone do not enable this extension, which the library configures. The browser proposal form offers the exact fields for URL and native ID only when the operator installed this policy. Before human approval, the immutable review shows the target, the field, the selection policy and the original limits. Policy, route, field, actor, enablement and cost configuration stay outside the authority of forms and the assistant. JSON proposals use the same exact `profile_supplement` object and reject extra authority fields.
 
-The only field is the `nickname` of the provider. The module does not give it the label of a verified display name. The target must be a canonical `https://www.tiktok.com/@HANDLE` URL and a numeric stable native ID.
+The field of the version `missing-nickname-v1` is the `nickname` of the provider. [Other detail kinds](#other-detail-kinds) have their own version and route. The module does not give it the label of a verified display name. The target must be a canonical `https://www.tiktok.com/@HANDLE` URL and a numeric stable native ID.
 
 The primary keyword support must corroborate that exact ID and handle. An approval of the query and window alone cannot authorize inferred or unrelated profile reads. Operator capability in a recorded schedule grants no approval of a profile target. Scheduled primary discovery does not change, also when the pinned configuration of the route includes the policy.
 
@@ -704,17 +720,17 @@ The KB lookup uses the existing bounded public literal search and an exact filte
 
 This request is the detail step of the [acquisition plan](#acquisition-plans). The plan records the selection or the stop, its reason and class, and the support IDs. A selected decision stays after an interruption, but the dispatch reopens its exact support and the current gates for runtime, source and cost. The plan reads count the present support and copy no nickname value. After a withdrawal, the historical `field_observed` is distinct from the current permission.
 
-One request for only the profile uses the existing Bright Data transport with a fixed host, one input, `limit_per_input=1` and `custom_output_fields='id|account_id|url|nickname'`. It never goes on to posts. The identity fields are necessary corroboration for the single requested nickname. Only that field is mapped. Unexpected response fields and profile metrics give no additional canonical facts. Valid missing nickname support stays explicitly unknown.
+One request for only the profile uses the existing Bright Data transport with a fixed host, one input, `limit_per_input=1` and `custom_output_fields='id|account_id|url|nickname'`. The nickname request does not go on to posts. The identity fields are necessary corroboration for the single requested nickname. Only that field is mapped. Unexpected response fields and profile metrics give no additional canonical facts. Valid missing nickname support stays explicitly unknown.
 
 Malformed, empty, multiple or identity-conflicted responses create no invented eligible record. A response envelope that cannot be assessed keeps an unknown returned count. A response that reaches its strict remaining byte bound stops, and the actual used bytes stay recorded. Network failures keep unknown consumption where no response receipt exists.
 
 Both observations belong to the original ingestion run and to the exact publication that the task owns. The existing cumulative limits for requests, pages, records and response bytes are never reset. The primary keyword account stays in `brightdata:tiktok-posts`. The profile nickname stays in `tiktok:public`, with its own mapper and provenance and an unknown original capture and source-as-of time.
 
-Matching native numbers establish only the scope of this target. Account equivalence and the comparability of metrics across providers stay unestablished. This extension maps no profile metrics. No oEmbed response can become retained facts about creators or accounts through it.
+Matching native numbers establish only the scope of this target. Account equivalence and the comparability of metrics across providers stay unestablished. The nickname kind maps no profile metrics. No oEmbed response can become retained facts about creators or accounts through it.
 
 The operator must explicitly bind `brightdata-tiktok-profile` to the **same** `provider_reported` Bright Data `tiktok-keyword` / `declared-record-bound` scope that the primary route uses. That service name identifies the existing local shared allowance. It does not identify a verified commercial contract for profiles. The operation method `brightdata-profile-nickname-http-v1` and the profile route stay distinct in accounting.
 
-Every attempt keeps its conservative declared commitment of one unit. The response row count is never a final bill or a verified bound on charges. If there is no binding, a mismatched scope or a denied allowance, there is no secondary HTTP. Costs can stay unknown for an indefinite time until explicit final evidence is available.
+Each nickname attempt keeps its conservative declared commitment of one unit. The response row count is never a final bill or a verified bound on charges. If there is no binding, a mismatched scope or a denied allowance, there is no secondary HTTP. Costs can stay unknown for an indefinite time until explicit final evidence is available.
 
 A successful subset can publish, also if supplementary work fails. The task reports a partial update for a known failed source result. HTTP 202 is explicitly `provider_pending_unresumed`. This extension has a single operation, so it does not poll or recover the profile snapshot.
 
@@ -722,6 +738,30 @@ Transport ambiguity is recorded separately. Pending, failed or lost supplementar
 
 The original request and byte counters of the run describe committed ingestion receipts. The plan can separately keep a known response attempt whose evidence commit was lost. Reconciliation settles only billing. These items stay unmet external prerequisites until someone actually supplies them: current credentials, source-use permission, explicit operation authorization, profile authorization and commercial configuration. Simulated tests establish no result for live readiness or human quality. See [the source contract](source-integrations.md#profile-only-nickname-supplementation) and [ADR 0016](adr/0016-explicit-bounded-profile-supplementation.md).
 
+## Other detail kinds
+
+The detail step can collect one of two other kinds (S28). The operator selects the kind in the trusted policy with the version `supplementary-detail-v1` and the route `brightdata-tiktok-detail`:
+
+| `field` | One request asks for | Evidence |
+| --- | --- | --- |
+| `profile_metrics` | One profile record. | The follower, following, like and video counts of the account. |
+| `post_history` | The posts of the profile, up to the record bound. | For each post: the author, the address, the publication time and the play, like, comment, share and save counts. |
+
+One task collects one kind. A second kind needs a second proposal, approval and task. The approval covers the policy and the exact target, and a form, a tool or a source value cannot change the kind. A policy whose version, field and route are not an installed combination stops the step with `capability_unavailable` and no request.
+
+The approval rules, the runtime permission, the comparison, the shared limits and the stop rules are the rules of the [acquisition plan](#acquisition-plans). A broad result must first corroborate the approved handle and native ID. A task from a schedule has no approved target, so its detail step stops with `profile_target_not_approved`.
+
+The record bound of `profile_metrics` is 1. The record bound of `post_history` is the smaller of 10 and the remaining records of the task (`max_records` minus the broad record). With the default of ten records, it is 9. The run counts one record for a response with one or more mapped posts, and no record for an empty list. The record bound is a second, separate limit: a response with more rows than the bound is refused as a whole.
+
+The posts are the posts that the source returned. The list is not a complete history, and its order is not established. A post can be outside the publication window of the query. The original capture time stays unknown, so these counts do not show as fresh evidence.
+
+The response must agree with the approved target. For `profile_metrics`, the URL and the native ID must be equal to the target. For `post_history`, each post must have the approved author. The other rows stay unresolved, each with one reason. The new evidence uses only the namespace `tiktok:public`. No code states that it is the same account or post as one of `brightdata:tiktok-posts`.
+
+The step keeps one unit for each requested record as a commitment. The final charge is unknown until an explicit final reconciliation. A 202, a timeout or a lost response stops the step with `response_unknown`. The task does not send the request again. A new task with its own approval can send it, and its plan shows the earlier result in `earlier_unknown`.
+
+A change of the configured kind, version or route stops each active live schedule at its next tick with `live_schedule_route_configuration_changed`. An operator must activate the schedule again. A task that is already approved keeps its pinned policy.
+
+Simulated tests establish no live readiness of these kinds. See [the source contract](source-integrations.md#profile-counts-and-post-history) and [the cost contract](costs.md#shared-declared-allowance-for-one-profile-field).
 
 ## Assistant knowledge-gap enrichment
 
@@ -974,4 +1014,3 @@ W is the closed set `smi_tasks.runnable.RETRYABLE_WAIT_CODES`: `provider_pending
 The runtime spaces repeated resumes. When a resumed task returns the same waiting code again, its next resume waits `defaults.runtime_interval_seconds` × 2^(n−1) seconds, capped at `runtime.max_backoff_seconds`, where n is the count of consecutive returns of that code. This backoff state is in the memory of each runtime instance. A new instance resumes each due task at once.
 
 Task-built knowledge runs have no dataset (`dataset_id` is NULL). The runtime maintenance component purges their withdrawn copies in its own stage, through `KnowledgeStore.reconcile_support_runs`. An operator can start the same purge with `smi-ingest reconcile-knowledge --task-runs [--limit N]`. N is the largest number of copies to purge. `smi-ingest reconcile-knowledge --task-runs` without a limit purges all of them. Reads of task-built runs also recheck the source policy.
-

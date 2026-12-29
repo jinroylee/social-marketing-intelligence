@@ -278,6 +278,7 @@ test('S14-G1: the AR2 schema has a leaf for each scope review field; references 
 /** The code leaves that E45 names, as `root.path` (a list item is 0). The walk below visits each one. */
 const E45_LEAVES = ['list.intent', 'list.route', 'proposal.kind', 'proposal.proposer', 'proposal.intent', 'proposal.route', 'proposal.spending_basis',
   'proposal.uncertainty.0', 'proposal.approval.approver', 'proposal.task.status', 'proposal.allowed_actions.0', 'proposal.capability.route',
+  'proposal.supplementation_policy.field', 'proposal.supplementation_policy.route',
   'enrichments.gap', 'journey.gap', 'journey.pending_scope.intent', 'journey.task.status', 'journey.completion.outcome',
   'journey.completion.failure_code', 'evidence.status', 'evidence.limitation', 'evidence.limits.0', 'evidence.findings.0.kind',
   'evidence.findings.0.freshness.state', 'evidence.findings.0.freshness.reason', 'evidence.findings.0.freshness.basis', 'receipt.status',

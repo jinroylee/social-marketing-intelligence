@@ -12,6 +12,7 @@ from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_knowledge import KnowledgeStore
 from smi_runtime import codes as runtime_codes
+from smi_tasks.supplementation import SupplementationPolicy, is_installed, planned_records
 
 from .credentials import LOCAL_DATABASE_URL, secret_errors
 
@@ -21,6 +22,12 @@ SOURCE_CONTRACTS = {
     'brightdata_keyword': ('brightdata-tiktok-keyword', 'brightdata', 'tiktok-keyword', 'declared-record-bound'),
     'brightdata_profile': ('brightdata-tiktok-profile', 'brightdata', 'tiktok-keyword', 'declared-record-bound'),
 }
+
+
+def installed_policy(config) -> SupplementationPolicy | None:
+    """The configured detail policy when its version, field and route can run, else None."""
+    policy = config.offline_route.supplementation if config.offline_route is not None else None
+    return policy if policy is not None and is_installed(policy.version, policy.field, policy.route) else None
 
 
 def readiness(config, *, environ=None, database=None):
@@ -86,9 +93,11 @@ def readiness(config, *, environ=None, database=None):
         if setting.enabled and name != 'email' and not database_reason:
             try:
                 scope_id = config.model_route.scope_id if name == 'model' and config.model_route else setting.scope_id
-                control = None
+                control = policy = None
                 if name in SOURCE_CONTRACTS and setting.mode == 'provider':
                     adapter, provider, service, unit = SOURCE_CONTRACTS[name]
+                    policy = installed_policy(config) if name == 'brightdata_profile' else None
+                    adapter = policy.route if policy else adapter
                     control = costs.route_control(adapter, actor)
                     if control is None:
                         missing.append('cost_route_binding_missing')
@@ -115,6 +124,9 @@ def readiness(config, *, environ=None, database=None):
                             missing.append(allowance['blocked_reason'])
                         if allowance['available_amount'] is not None and scope.get('unit_rate') is not None:
                             units = config.model_route.max_units() if name == 'model' else control['max_units'] if control else None
+                            if control and policy:
+                                # The binding holds the largest request; the plan commits only the records that it can ask for.
+                                units = planned_records(policy.field, config.offline_route.limits.max_records) if policy.field == 'post_history' else 1
                             if units is not None and Decimal(allowance['available_amount']) < Decimal(units) * Decimal(scope['unit_rate']):
                                 missing.append('cost_allowance_exhausted')
                         now = datetime.now(timezone.utc)

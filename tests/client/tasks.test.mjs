@@ -659,6 +659,7 @@ const CODE_WORDS = new Map([
   ['returned', 'EN task.allowance.note "Fewer records can be returned ..."'],
   ['snapshot', 'EN task.code.provider_snapshot_failed "The provider snapshot failed."'],
   ['recorded', 'EN task.state.published "... is not recorded yet"'],
+  ['caption', 'EN task.interpretation.missingCaption "Missing caption/catalog pairs"'],
   ['registered', 'EN task.interpretation.noCatalogs "No registered catalogs"'],
 ]);
 const words = text => text.split(/[^A-Za-z0-9_-]+/).filter(Boolean);

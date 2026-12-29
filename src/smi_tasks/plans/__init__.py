@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass, fields, replace
@@ -15,11 +16,13 @@ import uuid
 from psycopg import Connection
 
 from smi_costs import DeferredProviderOperationAdapter, DeferredProviderResult, UsageAccounting
-from smi_ingestion.adapters.bright_data import BrightDataNicknameMapper, BrightDataProfileFieldCollector
+from smi_ingestion.adapters import capabilities
+from smi_ingestion.adapters.bright_data import (BrightDataDetailCollector, BrightDataDetailMapper, BrightDataNicknameMapper,
+                                                   BrightDataProfileFieldCollector, metric_key)
 from smi_ingestion.adapters.keyword_fixture import validate_keyword_scope
 from smi_ingestion.adapters.local import parse_time
-from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE, LiveDiscoveryConfig
-from smi_ingestion.contracts import CollectedBatch, Collector, ObservationDraft, RawObservation, RunLimits
+from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE, LiveDiscoveryConfig, usable_credential
+from smi_ingestion.contracts import CollectedBatch, Collector, NormalizedBatch, ObservationDraft, RawObservation, RunLimits
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError, EvidenceStore, policy_allows, policy_from_json
 from smi_ingestion.evidence_sets import ActorContext
@@ -29,12 +32,17 @@ from smi_knowledge import KnowledgePublications, KnowledgeQueries, QueryScope
 
 from ..contracts import OfflineRoute
 from ..discovery import DiscoveryHistory, DiscoveryPolicy, SelectionPolicy
+from ..runnable import LIVE_DISCOVERY_CREDENTIALS_REQUIRED
+from ..supplementation import policy as detail_policy
 from ..supplementation.policy import ProfileSupplement, SupplementationPolicy
 from . import codes, store
 
 __all__ = ['AcquisitionPlan']
 
 EARLIER_TASKS = 100
+FOLLOWERS = 'brightdata.followers.v1'
+POST_METRICS = frozenset({'brightdata.play_count.v1', 'brightdata.digg_count.v1', 'brightdata.comment_count.v1', 'brightdata.share_count.v1',
+                          'brightdata.collect_count.v1'})
 _STEP_KEYS = frozenset({'kind', 'route', 'query', 'subject_ids', 'published_from', 'published_before', 'field', 'target', 'limits'})
 _LIMIT_KEYS = ('max_requests', 'max_pages', 'max_records', 'max_bytes')
 
@@ -58,6 +66,35 @@ class _Checked:
     references: tuple[SupportReference, ...]
 
 
+def _field_support(policy: dict[str, Any], requested: int, batch: NormalizedBatch) -> dict[str, Any]:
+    """Count what one detail response gave: the field support of the mapped ``batch`` for the names of the pinned ``policy``.
+
+    ``requested`` is the record bound of the step. An empty batch is the empty list of a source: each
+    count is 0. The counts hold no source value and no source identity.
+    """
+    found = Counter((metric.definition, 'observed') for metric in batch.metrics)
+    found.update((field.field, field.state) for field in batch.fields)
+    names = detail_policy.requested_names(policy['version'], policy['field'])
+    records = len({field.subject for field in batch.fields} | {metric.subject for metric in batch.metrics})
+    reasons = Counter(candidate.reason for candidate in batch.unresolved)
+    return {'requested': requested, 'returned': records + len(batch.unresolved), 'records': records,
+            'fields': [{'name': name, **{state: found[name, state] + found[f'metric:{metric_key(name)}', state] for state in codes.FIELD_STATES}}
+                       for name in names],
+            'unresolved': [{'reason': reason, 'count': reasons[reason]} for reason in codes.UNRESOLVED_REASONS if reasons[reason]],
+            'unsupported': list(capabilities.entry(policy['route']).unavailable_fields)}
+
+
+def _field_state(support: dict[str, Any]) -> str:
+    """The state of the step: only the metric names decide it, or the one name of a nickname.
+
+    One observed count is enough for ``observed``. No row and no returned key give ``not_returned``.
+    """
+    deciding = [item for item in support['fields'] if metric_key(item['name'])] or support['fields']
+    if any(item['observed'] for item in deciding):
+        return 'observed'
+    return 'not_returned' if not support['returned'] or any(item['not_returned'] for item in deciding) else 'unavailable'
+
+
 def _selection_keys(checkpoint: dict[str, Any]) -> dict[str, Any]:
     """The broad selection and its frontier, kept at the top of each later run checkpoint.
 
@@ -75,6 +112,11 @@ def _documents(references: Iterable[SupportReference]) -> list[dict[str, Any]]:
 
 def _references(documents: Iterable[dict[str, Any]]) -> tuple[SupportReference, ...]:
     return tuple(SupportReference(d['observation_id'], d['derivation_id'], tuple(d['assertion_ids']), tuple(d['metric_ids'])) for d in documents)
+
+
+def _identity(fact: dict[str, Any]) -> tuple[str, str, str, str]:
+    """The exact identity of the subject of an assertion or a metric."""
+    return fact['platform'], fact['namespace'], fact['kind'], fact['native_id']
 
 
 def _permitted(manifest: dict[str, Any]) -> bool:
@@ -132,7 +174,7 @@ class AcquisitionPlan:
         """Write the plan of the task one time and return it; a later call returns the saved plan.
 
         Call it on the transaction that records the discovery decision. The steps come only from the approved scope. An
-        unfinished task with a nickname fill document gets that document as its detail step. An attempt that has prepared
+        unfinished task with a nickname fill document from before S27 gets that document as its detail step. An attempt that has prepared
         publication support gets no plan, and the result is null. ``now`` is the clock of the capture ages when the
         composition gave none.
         """
@@ -172,7 +214,7 @@ class AcquisitionPlan:
         if scope['route'] != LIVE_ROUTE or not policy:
             return [broad]
         detail = {**blank, 'number': 2, 'kind': codes.DETAIL, 'route': policy['route'], 'purpose': codes.STEP_PURPOSES[codes.DETAIL],
-                  'field': codes.FIELD, 'target': scope.get('profile_supplement'), 'estimate': store.estimate(codes.DETAIL, policy),
+                  'field': policy['field'], 'target': scope.get('profile_supplement'), 'estimate': store.estimate(codes.DETAIL, policy),
                   'state': 'planned', 'reason': None, 'bounds': bounds}
         recorded_at = None
         if skipped:
@@ -237,7 +279,7 @@ class AcquisitionPlan:
             'primary': batch.next_checkpoint, 'supplementation_phase': 'select', **_selection_keys(batch.next_checkpoint)})
 
     def _execute_detail(self, manifest: dict[str, Any], checkpoint: dict[str, Any], limits: RunLimits) -> CollectedBatch:
-        """Decide the detail step and append at most one profile request to the original run."""
+        """Decide the detail step and append at most one request of its route to the original run."""
         finished = CollectedBatch((), checkpoint, True)
         rows, checked = self._close_broad(manifest)
         if 2 not in rows.steps:
@@ -252,10 +294,21 @@ class AcquisitionPlan:
             if checked is None:
                 self._stop('primary_source_failure')
                 return finished
-            if not self._select(checked, step['estimate'], limits):
+            if not self._select(checked, step['estimate'], limits, self._remaining_records(rows)):
                 return finished
-        control = self._permitted_control(manifest)
-        return self._dispatch(manifest, checkpoint, limits, control) if control else finished
+        permission = self._permission(manifest)
+        return self._dispatch(manifest, checkpoint, limits, *permission) if permission else finished
+
+    @property
+    def _policy(self) -> dict[str, Any]:
+        policy: dict[str, Any] = self._scope['supplementation_policy']
+        return policy
+
+    def _remaining_records(self, rows: store.Rows) -> int:
+        """The records that the task limit leaves in the run. The limits of one call hold one record and not this number."""
+        if self._evidence is None:
+            raise EvidenceError('acquisition_plan_run_required')
+        return int(rows.task['limits']['max_records'] - self._evidence.run(str(self._attempt['run_id']))['records_used'])
 
     def _close_broad(self, manifest: dict[str, Any]) -> tuple[store.Rows, _Checked | None]:
         """Save the result of the broad step and, for a planned detail step after a completed one, check its support."""
@@ -278,12 +331,15 @@ class AcquisitionPlan:
             raise EvidenceError('acquisition_plan_run_required')
         return self._inspect()
 
-    def _select(self, checked: _Checked, estimate: dict[str, Any], limits: RunLimits) -> bool:
-        """Make the checks after the support checks and save the state that they give; return whether the step is selected."""
+    def _select(self, checked: _Checked, estimate: dict[str, Any], limits: RunLimits, remaining: int) -> bool:
+        """Make the checks after the support checks and save the state that they give; return whether the step is selected.
+
+        The saved record bound is one number for the request, the commitment and the charge, also after another worker.
+        """
         reason, control, comparison = checked.reason, None, checked.comparison
         if reason in ('field_already_supported', 'unchanged_evidence'):
             estimate = {**estimate, 'marginal': 0}
-        if reason is None and self._scope['supplementation_policy']['route'] != codes.PROFILE_ROUTE:
+        if reason is None and not detail_policy.is_installed(self._policy['version'], self._policy['field'], self._policy['route']):
             reason = 'capability_unavailable'
         if reason is None:
             estimate = {**estimate, 'marginal': estimate['expected']}
@@ -297,15 +353,19 @@ class AcquisitionPlan:
         if reason:
             self._stop(reason, age=comparison.age, estimate=estimate, avoidance=comparison.avoidance, support=support)
             return False
+        records = min(detail_policy.KIND_RECORDS[self._policy['field']], remaining)
         with self._execution.transaction('plan_decision') as connection:
             store.move(connection, self._rows(connection), 2, 'selected', 'valuable_missing_field', estimate=estimate,
                        avoidance=comparison.avoidance, support={**support, 'basis': _documents(checked.references)},
                        bounds={'basis': codes.REMAINING, 'requests': min(1, limits.max_requests), 'pages': min(1, limits.max_pages),
-                               'records': min(1, limits.max_records), 'bytes': limits.max_bytes, **self._charge(control)})
+                               'records': records, 'bytes': limits.max_bytes, 'charge_units': str(records), 'charge_basis': codes.CHARGE_BASIS})
         return True
 
-    def _permitted_control(self, manifest: dict[str, Any]) -> dict[str, Any] | None:
-        """Read the support, the runtime gates and the cost binding again before a dispatch; a refusal stops the step."""
+    def _permission(self, manifest: dict[str, Any]) -> tuple[dict[str, Any], int] | None:
+        """Read the support, the runtime gates and the cost binding again before a dispatch; a refusal stops the step.
+
+        Return the cost binding and the saved record bound. An imported step has no bounds; its nickname request has one record.
+        """
         with self._execution.transaction('plan_permission') as connection:
             step = store.step_view(self._rows(connection), 2)
             checked = self._check_support(connection, manifest, _references(step['support']['basis']), recheck=True)
@@ -321,16 +381,26 @@ class AcquisitionPlan:
         control = self._shared_control()
         if control is None:
             self._stop('shared_cost_configuration_required')
-        return control
+            return None
+        return control, step['bounds']['records'] if step['bounds'] else 1
 
-    def _dispatch(self, manifest: dict[str, Any], checkpoint: dict[str, Any], limits: RunLimits, control: dict[str, Any]) -> CollectedBatch:
+    def _dispatch(self, manifest: dict[str, Any], checkpoint: dict[str, Any], limits: RunLimits, control: dict[str, Any],
+                  records: int) -> CollectedBatch:
+        """Send the one request of the step with its cost admission. The commitment is the saved record bound in units."""
         execution, attempt = self._execution, self._attempt
-        token = self.config.profile_api_key if self.config.profile_api_key is not None else self.config.api_key
-        collector = BrightDataProfileFieldCollector(self._scope['profile_supplement'], token or '', clock=self._now)
+        policy, target, token = self._policy, self._scope['profile_supplement'], self._token() or ''
+        collector: BrightDataProfileFieldCollector | BrightDataDetailCollector
+        if policy['field'] == codes.FIELD:
+            operation, method = 'profile', 'brightdata-profile-nickname-http-v1'
+            collector = BrightDataProfileFieldCollector(target, token, clock=self._now)
+        else:
+            operation, method = 'detail', 'brightdata-tiktok-detail-http-v1'
+            collector = BrightDataDetailCollector(target, policy['field'], records, token, clock=self._now,
+                                                  names=detail_policy.requested_names(policy['version'], policy['field']))
         # The checkpoint identifies the one paid request of the step across each recovery.
         identity = hashlib.sha256(json.dumps(checkpoint, sort_keys=True).encode()).hexdigest()
-        result = DeferredProviderOperationAdapter(self.costs, control['scope_id'], max_units=control['max_units']).execute(
-            execution.actor, request_id=f'task:{execution.task_id}:profile:{identity}', method='brightdata-profile-nickname-http-v1',
+        result = DeferredProviderOperationAdapter(self.costs, control['scope_id'], max_units=str(records)).execute(
+            execution.actor, request_id=f'task:{execution.task_id}:{operation}:{identity}', method=method,
             call=lambda bound: DeferredProviderResult(collector.collect(manifest, {}, limits)),
             task_id=execution.task_id, attempt_id=str(attempt['id']), transaction=execution.transaction,
             operation_actor=ActorContext(self.workspace_id, attempt['producer_id'], attempt['producer_kind']))
@@ -339,35 +409,55 @@ class AcquisitionPlan:
             return CollectedBatch((), checkpoint, True)
         batch: CollectedBatch = replace(result['value'], next_checkpoint={**result['value'].next_checkpoint, **_selection_keys(checkpoint)})
         if not batch.items:
-            self._stop('source_failure', source_outcome=batch.next_checkpoint['profile_result'], operation_id=result['operation_id'])
+            outcome = batch.next_checkpoint['profile_result']
+            if outcome == codes.NO_ROWS_RETURNED:
+                self._no_rows(records, result['operation_id'])
+            else:
+                self._stop('source_failure', source_outcome=outcome, operation_id=result['operation_id'])
             return batch
         with execution.transaction('plan_decision') as connection:
             store.move(connection, self._rows(connection), 2, 'returned', 'awaiting_mapping', operation_id=result['operation_id'],
-                       field_state=self._field_state(batch.items[0]))
+                       **self._mapped(batch.items[0], records))
         return batch
+
+    def _no_rows(self, records: int, operation_id: str) -> None:
+        """Complete the step for an empty list: the source gave no row, and no observation is saved."""
+        with self._execution.transaction('plan_decision') as connection:
+            store.move(connection, self._rows(connection), 2, 'completed', 'field_still_unknown', operation_id=operation_id,
+                       **self._measured(NormalizedBatch((), (), ()), records))
 
     def _now(self) -> datetime:
         return self._clock() if self._clock is not None else datetime.now(UTC)
 
-    def _field_state(self, draft: ObservationDraft) -> str | None:
-        """The state of the field that the nickname mapper gives for this response, or null when the mapper refuses it."""
+    def _token(self) -> str | None:
+        return self.config.profile_api_key if self.config.profile_api_key is not None else self.config.api_key
+
+    def _measured(self, batch: NormalizedBatch, records: int) -> dict[str, Any]:
+        support = _field_support(self._policy, records, batch)
+        return {'field_state': _field_state(support), 'field_support': support}
+
+    def _mapped(self, draft: ObservationDraft, records: int) -> dict[str, Any]:
+        """The field state and the field support that the mapper of the route gives for this response, or nothing when it refuses it."""
+        mapper = BrightDataNicknameMapper() if self._policy['field'] == codes.FIELD else BrightDataDetailMapper()
         observation = RawObservation('', str(self._attempt['run_id']), draft.source_item_key, draft.adapter_id, draft.provider_id,
                                      draft.format_version, draft.reference, draft.media_type, draft.captured_at, draft.source_as_of,
                                      self._now(), draft.policy, draft.synthetic, '', None, draft.coverage)
         try:
-            return BrightDataNicknameMapper().normalize(observation, draft.payload).fields[0].state
+            return self._measured(mapper.normalize(observation, draft.payload), records)
         except (EvidenceError, ValueError, KeyError):
-            return None
+            return {}
 
     def _gate(self) -> str | None:
         reason = self.config.unavailable_reason()
         if reason is None and self.config.profile_supplementation_authorized is not True:
             reason = 'profile_supplementation_authorization_required'
+        if reason is None and self._policy['field'] != codes.FIELD and not usable_credential(self._token()):
+            reason = LIVE_DISCOVERY_CREDENTIALS_REQUIRED
         return reason
 
     def _shared_control(self) -> dict[str, Any] | None:
-        """The cost binding of the profile route when it has the scope of the broad route, else null."""
-        control = self.costs.route_control(codes.PROFILE_ROUTE, self._execution.actor)
+        """The cost binding of the route of the policy when it has the scope of the broad route, else null."""
+        control = self.costs.route_control(self._policy['route'], self._execution.actor)
         primary = self.costs.route_control(self._scope['route'], self._execution.actor)
         return control if control and primary and control['scope_id'] == primary['scope_id'] else None
 
@@ -399,11 +489,23 @@ class AcquisitionPlan:
         return members
 
     def _supports_field(self, member: dict[str, Any]) -> bool:
-        """Whether a readable member holds the observed field for the exact approved identity, by exact text comparison."""
-        native_id = self._scope['profile_supplement']['native_id']
-        return member['availability'] == 'available' and any(
-            (a['platform'], a['namespace'], a['kind'], a['native_id'], a['field'], a['state'])
-            == ('tiktok', codes.NAMESPACE, 'account', native_id, codes.FIELD, 'observed') for a in member['assertions'])
+        """Whether a readable member holds the evidence of the kind for the exact approved identity, by exact text comparison.
+
+        A nickname needs the observed nickname, and ``profile_metrics`` the follower count of the account. ``post_history``
+        needs one post with this observed author and at least one of the five post metrics.
+        """
+        if member['availability'] != 'available':
+            return False
+        kind = self._policy['field']
+        account = ('tiktok', codes.NAMESPACE, 'account', self._scope['profile_supplement']['native_id'])
+        if kind == codes.FIELD:
+            return any((_identity(a), a['field'], a['state']) == (account, codes.FIELD, 'observed') for a in member['assertions'])
+        if kind == detail_policy.PROFILE_METRICS:
+            return any((_identity(m), m['definition']) == (account, FOLLOWERS) for m in member['metrics'])
+        author = dict(zip(('platform', 'namespace', 'kind', 'native_id'), account, strict=True))
+        posts = {_identity(a) for a in member['assertions'] if (a['field'], a['state'], a['value']) == ('author_account', 'observed', author)}
+        return any(m['definition'] in POST_METRICS and _identity(m) in posts and _identity(m)[:3] == ('tiktok', codes.NAMESPACE, 'content')
+                   for m in member['metrics'])
 
     def _in_other_namespace(self, member: dict[str, Any]) -> bool:
         native_id = self._scope['profile_supplement']['native_id']
@@ -514,7 +616,7 @@ class AcquisitionPlan:
     def _profile_observations(self) -> set[str]:
         """The observations of the run that the detail step saved. Only the adapter name is read."""
         lineage = self.support.run_lineage(str(self._attempt['run_id']), self._execution.actor, include_synthetic=True)
-        return {o['observation_id'] for o in lineage['observations'] if o['source']['adapter'] == codes.PROFILE_ROUTE}
+        return {o['observation_id'] for o in lineage['observations'] if o['source']['adapter'] in codes.DETAIL_ROUTES}
 
     def _collected(self, connection: Connection[Any]) -> tuple[SupportReference, ...]:
         """The exact applied references of the run."""
@@ -634,6 +736,8 @@ class AcquisitionPlan:
             known: dict[str, dict[str, bool] | None] = {}
             for step in plan['steps']:
                 self._count_support(step, actor, connection, known)
+                if step['field'] in codes.DETAIL_FIELDS and step['field'] != codes.FIELD:
+                    step['earlier_unknown'] = store.earlier_unknown(connection, self.workspace_id, task_id, step['field'], EARLIER_TASKS)
                 step['namespace'] = codes.NAMESPACE if step['kind'] == codes.DETAIL else None
             for decision in plan['decisions']:
                 if not store.is_unreadable(decision['support']) and self._availability(decision['support'], actor, connection, known) is None:
@@ -770,7 +874,7 @@ def _approved(scope: Any, limits: Any) -> dict[str, Any] | None:
             target.validate()
     except (EvidenceError, ValueError, TypeError):
         return None
-    detail = {'route': policy.route, 'target': scope.get('profile_supplement')} if policy and scope['route'] == LIVE_ROUTE else None
+    detail = {'route': policy.route, 'field': policy.field, 'target': scope.get('profile_supplement')} if policy and scope['route'] == LIVE_ROUTE else None
     return {'route': scope['route'], **scope['discovery'], 'limits': limits, 'detail': detail}
 
 
@@ -782,7 +886,7 @@ def _refusals(step: dict[str, Any], approved: dict[str, Any]) -> list[str]:
                  'step_window_not_approved': any(_instant(step[key]) != _instant(approved[key]) for key in ('published_from', 'published_before'))}
     else:
         found = {'step_route_not_approved': detail is None or step['route'] != detail['route'],
-                 'step_field_not_approved': detail is None or step['field'] != codes.FIELD,
+                 'step_field_not_approved': detail is None or step['field'] != detail['field'],
                  'step_identity_not_approved': step['target'] != (detail['target'] if detail else None)}
     found['step_limit_exceeded'] = any(step['limits'][key] > approved['limits'][key] for key in _LIMIT_KEYS)
     return sorted(reason for reason, differs in found.items() if differs)

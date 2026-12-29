@@ -40,7 +40,7 @@ PROGRESS_PHASES = frozenset(progress.PHASES) | STATUSES
 INTERPRETATION_STATUSES = frozenset({'pending', 'prepared', 'no_catalogs', 'interpretation_failed'})
 # TR2 shows these members of a plan step. The target, the operation ID and the support IDs stay with the plan owner.
 PLAN_STEP_KEYS = ('number', 'kind', 'route', 'purpose', 'field', 'namespace', 'state', 'decision', 'reason', 'stop_class', 'source_outcome',
-                  'estimate', 'bounds', 'avoidance', 'support_count', 'available_count', 'decided_at')
+                  'field_support', 'earlier_unknown', 'estimate', 'bounds', 'avoidance', 'support_count', 'available_count', 'decided_at')
 INTERPRETATION_COUNTS = ('processed', 'missing_caption', 'zero_matches', 'not_retained')
 
 

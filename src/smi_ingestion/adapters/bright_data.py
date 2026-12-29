@@ -630,7 +630,7 @@ class BrightDataTikTokMapper:
 
 
 class BrightDataProfileFieldCollector:
-    """Read one supplied profile once; never transition to posts or poll paid work.
+    """Read one supplied profile once for the nickname kind; never transition to posts or poll paid work.
 
     Source capture time remains unknown. The response retrieval clock is separate;
     the full source response retains provenance while canonical mapping selects

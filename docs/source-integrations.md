@@ -29,6 +29,7 @@ The module `smi_ingestion.adapters.capabilities` has one entry for each installe
 | `brightdata-tiktok-keyword` | `keyword_discovery` | `brightdata:tiktok-posts` | `unknown` | `task_discovery` | `true` |
 | `brightdata-tiktok` | `profile_lookup` | `tiktok:public` | `retrieval_clock` | `not_task_integrated` | `false` |
 | `brightdata-tiktok-profile` | `profile_field_supplement` | `tiktok:public` | `unknown` | `task_supplementation` | `true` |
+| `brightdata-tiktok-detail` | `profile_field_supplement` | `tiktok:public` | `unknown` | `task_supplementation` | `true` |
 | `tiktok-oembed` | `reference_lookup` | none (no entity) | `retrieval_clock` | `not_task_integrated`: existing for supplied references, not task-integrated | `false` |
 | `tiktok-web` | `reference_lookup` | `web:public` | `retrieval_clock` | `not_task_integrated`: existing for supplied references, not task-integrated | `false` |
 | `x-recent-search` | `recent_search` | `public` (platform `x`) | `unknown` | `monitoring` | `false` |
@@ -45,10 +46,12 @@ The module `smi_ingestion.adapters.capabilities` has one entry for each installe
 
 Each route read has five separate readiness facets. One facet does not change another facet.
 
+The routes `brightdata-tiktok-profile` and `brightdata-tiktok-detail` share the configuration `brightdata_profile`. Their facets follow the configured policy only. When the operator configures an installed kind of `brightdata-tiktok-detail`, this route has the facets of `brightdata_profile`, and `brightdata-tiktok-profile` shows `not_configured`, `unrecorded` and `not_applicable`. With each other policy, and with no policy, the two routes change places. A task with an older pinned policy can still use the other route.
+
 | Facet | Values |
 | --- | --- |
 | `installed` | `true` for every registry route |
-| `configuration` | The S02 `state` of `x_recent`, `brightdata_keyword` and `brightdata_profile` (`disabled`, `uninstalled`, `blocked`, `local_prerequisites_satisfied`). `configured` or `not_configured` for `offline-keyword-json` and `fixture-json` (an `[offline].manifest` path is set or not set). `not_configurable` for the other routes |
+| `configuration` | The S02 `state` of `x_recent`, `brightdata_keyword` and `brightdata_profile` (the last one for the configured detail route) (`disabled`, `uninstalled`, `blocked`, `local_prerequisites_satisfied`). `configured` or `not_configured` for `offline-keyword-json` and `fixture-json` (an `[offline].manifest` path is set or not set). `not_configurable` for the other routes |
 | `permission` | `recorded` or `denied` for a provider-mode route (operation and source-use authorization). `not_applicable` for simulated and offline routes. `unrecorded` for routes that have no configuration |
 | `access` | `unknown` for each provider-mode route, `not_applicable` for other routes. No build value is `verified` |
 | `activation` | `activated` or `not_activated` from the trusted runtime switch of a provider-mode route. `not_applicable` for other routes |
@@ -173,7 +176,7 @@ All implementation verification uses simulated HTTP and an isolated local Postgr
 
 ## Profile-only nickname supplementation
 
-The installed optional task extension uses the existing TikTok Profiles dataset `gd_l1villgoiiidt09ci` one time. It uses the dataset for one exact profile URL and native ID that a human approved, after the primary keyword evidence corroborates the target. A review verified the primary documentation on **2026-10-27**:
+The nickname kind of the optional task extension (route `brightdata-tiktok-profile`) uses the existing TikTok Profiles dataset `gd_l1villgoiiidt09ci` one time. It uses the dataset for one exact profile URL and native ID that a human approved, after the primary keyword evidence corroborates the target. A review verified the primary documentation on **2026-10-27**:
 
 - The [profile schema](https://docs.brightdata.com/scrapers/gd_l1villgoiiidt09ci.json) supplies `id`, `account_id`, `url` and `nickname`.
 - The [synchronous API](https://docs.brightdata.com/api-reference/scrapers/synchronous-requests.md) documents requests with one input, the filter for output fields and the semantics of 200 and 202.
@@ -188,11 +191,30 @@ Historical profile receipts do not establish current keyword readiness, permissi
 - Bearer HTTPS to a fixed host
 - the strict remaining cap on response bytes from the parent.
 
-It never calls the posts dataset. `BrightDataProfileFieldCollector` keeps the actual source response and the retrieval time. `BrightDataNicknameMapper` verifies the exact URL and the stable native identity. It maps only `nickname` under `tiktok:public`, with no metrics.
+The nickname request does not call the posts dataset. `BrightDataProfileFieldCollector` keeps the actual source response and the retrieval time. `BrightDataNicknameMapper` verifies the exact URL and the stable native identity. It maps only `nickname` under `tiktok:public`, with no metrics.
 
 The transport requests the provider output filter, but it does not assume that the filter is always correct. The original capture time and the source as-of time stay unknown. Source-specific identities and the existing primary metric definitions stay separate. The equivalence of accounts is not established.
 
 This operation is the detail step of an [acquisition plan](tasks.md#acquisition-plans). These items control it: the optional policy that the task owns, the exact approval, the runtime profile authorization, the shared deferred cost binding and the original run limits. See [the complete task contract](tasks.md#one-missing-profile-nickname). If the response is 202, the operation stops as pending and not resumed. It does not poll.
+
+## Profile counts and post history
+
+The route `brightdata-tiktok-detail` collects one of two detail kinds for one approved profile (S28). `BrightDataTransport.fetch_detail` sends one request to the fixed host with one URL input, `format=json`, `include_errors=true` and an output filter:
+
+| Kind | Dataset | Requested names |
+| --- | --- | --- |
+| `profile_metrics` | TikTok Profiles, `gd_l1villgoiiidt09ci`, one record | `id`, `account_id`, `url`, `followers`, `following`, `likes`, `videos_count` |
+| `post_history` | TikTok Posts, `gd_m7n5v2gq296pex2f5m`, up to 10 records in `num_of_posts` and `limit_per_input` | `post_id`, `profile_id`, `profile_url`, `url`, `create_time`, `play_count`, `digg_count`, `comment_count`, `share_count`, `collect_count` |
+
+The names come from the existing direct adapter and from the retained receipts of its two datasets. The behavior of the output filter and of `num_of_posts` together is not verified against the provider. The byte bound is the smaller of 262,144 and the remaining bytes of the run. The transport follows no redirect.
+
+`BrightDataDetailCollector` returns at most one observation for the whole response. The response is stored as received under the source policy, also when it has a key that was not requested. The retrieval time is recorded, and the capture time is unknown. An empty list of posts gives no observation. The collector does not poll and does not resume a snapshot.
+
+`BrightDataDetailMapper` makes facts only from the requested names, and only in `tiktok:public`. The metrics keep their installed definitions, for example `brightdata.followers.v1`. The facts of a post are `author_account`, `post_url`, `published_at` and its five metrics. A count that is absent is not returned, and a count that is not a number is unavailable. Neither is a zero. A handle alone identifies no account.
+
+A row with a provider error, another profile, another author or a repeated post ID stays unresolved with one reason. A response with no mapped record, or with more rows than the record bound, is refused as a whole. The posts are not a complete history of the account.
+
+`tiktok-web`, `tiktok-oembed` and the direct `brightdata-tiktok` adapter do not change and are not task-integrated. Actual credentials, source-use permission, the final charges and a live receipt stay unmet external prerequisites. See [the task contract](tasks.md#other-detail-kinds).
 
 If the identity or the schema is not valid, the response reaches the byte bound, HTTP fails, the payload cannot be saved or the transport is ambiguous, the operation stops. It does not use a fallback and does not issue the request again. The final billing stays unknown. The oEmbed adapter stays reference-only. It is not a retained profile capability. This document claims no actual receipt from a supplementary source and no validation of quality by marketers.
 
