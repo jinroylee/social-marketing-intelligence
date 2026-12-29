@@ -128,7 +128,8 @@ def test_e68_the_deadline_applies_to_the_full_reply(stack, name):
     with Loopback(*SLOW[name]) as server:
         started = monotonic()
         result = attempt(stack, server, timeout_seconds=2)
-        assert 2 <= monotonic() - started < 3.5
+        # The time includes the database setup. Code without the total deadline takes more than 5.5 s.
+        assert 2 <= monotonic() - started < 5
         assert outcome(*result) == ('transport_uncertain', 'model_transport_outcome_unknown', 'dispatched')
         assert server.connections == 1
 
@@ -188,7 +189,7 @@ def test_e68_the_deadline_applies_to_the_full_reply_with_tls(certificate, name):
 
 
 def test_e68_the_deadline_applies_to_the_request_with_tls(certificate):
-    """M2-C8: the limit starts at the first byte that is sent. The installed behaviour, which the correction of C2 keeps."""
+    """M2-C8: the limit includes the send of the request. Its clock starts before the connect, as installed."""
     with SlowReader(certificate) as server:
         transport = ResponsesHTTPTransport(enabled=True, connection_factory=server.connect)
         started = monotonic()
