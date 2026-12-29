@@ -40,7 +40,7 @@ A live TikTok keyword search found posts, but the system published none of them.
 
 ## 4. Protected files and existing tests
 
-One `AGENTS.md` changes: `src/smi_ingestion/adapters/tiktok_keyword/AGENTS.md`. It states the new source of the handle and the version rule. I read the full diff of the nine test files. **No assertion is removed or weaker.**
+One `AGENTS.md` changes: `src/smi_ingestion/adapters/tiktok_keyword/AGENTS.md`. It states the new source of the handle and the version rule. I read the full diff of the nine test files. **No check is lost without a replacement.** One check is reversed on purpose: `test_live_discovery.py` refused a post with another `profile_username`. Now it refuses a post with another `account_id`, and a new test accepts each display name. The edited tests wait 30 seconds and do not find a shorter delay; new tests check the exact times.
 
 | File in `tests/` | Edit and reason |
 | --- | --- |
