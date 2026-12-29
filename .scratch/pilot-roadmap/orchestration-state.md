@@ -992,3 +992,9 @@ UPDATE 2026-12-29 14:00 (harness sidekick)
 
 UPDATE 2026-12-29 14:12 (group test rule APPROVED)
 - The owner approved the pilot in the sidekick tab ("Yes") and told me so. Rule: reviews/GROUP-1-test-rule.md. M2-r1b text changed: test list, no full pytest. S28: no second full run; its closure waits for the group check. Correction to my earlier statement: full runs found new problems in S21, S24, S29 and S30 also (sidekick study).
+
+UPDATE 2026-12-29 14:47
+- S28-r1 DONE (head f42747ad, code head 79efeaa4, base 8cacd7d4): 17 ACs, 134 rows; full pytest 12046 passed, 9 failed, 3 errors in 3:29 h (7 known Python 3.14, 1 .hypothesis cache, 1 lost connection with 3 errors; the two files pass in a rerun). Merged as 6b823711. Holdout gate runs in /private/tmp/claude-501/s28-holdout-wt.
+- D1 part A DONE (c636a671, base 76d25560; 24 rows, 37 new tests), merged as b9d24968. Note: run tools/check.py with --base <ticket base>.
+- M2-r1b (part B) dispatched to writer 2.
+- Sidekick committed b8e20820 on harness/sidekick; merge only when the owner names it.
