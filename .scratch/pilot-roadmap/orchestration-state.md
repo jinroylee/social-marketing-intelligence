@@ -937,3 +937,7 @@ UPDATE 2026-12-29 11:55
 - M2: contract final (11 ACs, 71 rows; writer 2 head 44e2e8ac merged). Part A implement dispatched 11:47 (M2-r1, waiter wait_role t8m); part B after the S28 merge (readiness.py, catalogs.mjs, six documents, tests/test_s22_docs.py). Holdout authors A and B for M2 started.
 - S05 row 2: a diagnostic request gave 200; the cause was the transport defect (M2-G-C8). 2 of 10 used. Row 3: 39 of 40 requests, no post published, defect -> new ticket L1 (briefs/L1-live-keyword-handle.md). Row 4: HTTP 402, the owner must add X API credit; 1 of 12 used. All gates off, all ceilings paused.
 - S28 live use depends on L1 (the broad step must publish a post first).
+
+UPDATE 2026-12-29 (M2 holdout complete)
+- M2 holdout: authors A and B done, MANIFEST.md written (hash base 5510b8e7), 286 Python items and 13 Node tests; the coverage script result is in the commit before this line's turn. The gate runs after part B.
+- Waiting: S28-r1 result (full pytest runs), M2-r1 part A result, X API credit from the owner.
