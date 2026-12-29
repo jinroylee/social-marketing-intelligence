@@ -660,6 +660,47 @@ def test_e87_two_tasks_share_only_the_ceiling(detail, ceiling, details, outstand
     assert (datasets(owner).count(POSTS_DATASET), owner.outstanding()) == (details, outstanding)
 
 
+def sent_once(owner, done, outstanding):
+    """One detail request, one cost operation and no duplicate publication member."""
+    assert (result(done, 2), len(owner.calls), owner.outstanding()) == (COMPLETED, 2, outstanding)
+    assert query(owner, "SELECT count(*) AS n FROM cost_operations WHERE method='brightdata-tiktok-detail-http-v1'") == [{'n': 1}]
+    found = [member['observation_id'] for member in members(owner, done)]
+    assert len(done['publication_ids']) == 1 and len(found) == len(set(found)) == 2
+
+
+TWO_KINDS = [('profile_metrics', PM, '2'), ('post_history', ph(10), '11')]
+
+
+@pytest.mark.parametrize(('kind', 'reply', 'outstanding'), TWO_KINDS)
+def test_d8_two_workers_that_start_together_send_one_request(detail, kind, reply, outstanding):
+    owner = detail(broad(), reply, kind=kind, limits=ELEVEN)
+    task_id, barrier = owner.submit(), threading.Barrier(2, timeout=20)
+
+    def run(_):
+        barrier.wait()
+        return owner.work(task_id)
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(run, range(2)))
+    sent_once(owner, owner.tasks.read(task_id, HUMAN), outstanding)
+
+
+@pytest.mark.parametrize(('phase', 'number'), [('plan_permission', 1), ('cost_dispatch', 2)])
+@pytest.mark.parametrize(('kind', 'reply', 'outstanding'), TWO_KINDS)
+def test_d8_a_second_worker_at_the_dispatch_sends_nothing(detail, kind, reply, outstanding, phase, number):
+    owner = detail(broad(), reply, kind=kind, limits=ELEVEN)
+    task_id, seen, other = owner.submit(), [], []
+
+    def observe(current):
+        # The first worker holds the task directly before the commit of the phase. The other worker runs in this time.
+        seen.append(current)
+        if current == phase and seen.count(phase) == number:
+            other.append(pool.submit(owner.work, task_id).result(60))
+    with ThreadPoolExecutor(1) as pool:
+        done = owner.work(task_id, before_commit=observe)
+    assert [(found['outcome'], result(found, 2)[0]) for found in other] == [(None, 'selected')]
+    sent_once(owner, done, outstanding)
+
+
 # --- AC15: the credential of the new kinds ---
 
 @pytest.mark.parametrize('key', ['', '  ', 'a\r\nb', 'é', 'x' * 4097])

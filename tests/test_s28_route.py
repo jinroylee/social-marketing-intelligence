@@ -379,6 +379,51 @@ def test_e43_e44_e45_e180_e183_each_row_gets_the_first_reason(monkeypatch, chang
     assert all(reason in codes.UNRESOLVED_REASONS for _, reason in reasons(batch))
 
 
+POST = 'https://www.tiktok.com/@example/video/8001'
+
+
+@pytest.mark.parametrize(('url', 'accepted'), [
+    ('https://m.tiktok.com/@example/video/8001', True), (POST + '?lang=en', True), (POST + '#comments', False),
+    ('http://www.tiktok.com/@example/video/8001', False)], ids=['mobile host', 'query', 'fragment', 'http'])
+def test_d3_the_installed_permalink_rule_decides_each_address_form(monkeypatch, url, accepted):
+    batch = mapped(monkeypatch, 'post_history', posts(2, {'profile_url': ..., 'url': url}))
+    assert reasons(batch) == ([] if accepted else [('$[0]', 'profile_not_corroborated')])
+    if accepted:
+        assert [field.value for field in batch.fields if (field.subject.native_id, field.field) == ('8001', 'post_url')] == [POST]
+    else:
+        refused(monkeypatch, 'post_history', posts(1, {'profile_url': ..., 'url': url}))
+    # With an agreeing profile address, the row is mapped and the same rule gives only the state of the address.
+    batch = mapped(monkeypatch, 'post_history', posts(2, {'url': url}))
+    assert reasons(batch) == [] and states(batch)['8001', 'post_url'] == ('observed' if accepted else 'unavailable')
+
+
+NO_ERROR = [{'error': None}, {'error': ''}, {'error': False}, {'error': 0}, {'error': []}, {'error_code': None}, {'error_code': ''}, {'error_code': False},
+            {'status': None}, {'status': ''}, {'status': 'ok'}, {'status': 'Error'}, {'status': True}, {'errors': []}, {'errors': ['provider failed']}]
+ERROR = [{'error': 'provider failed'}, {'error': True}, {'error': 1}, {'error': {'code': 5}}, {'error_code': 'x'}, {'error_code': 404}, {'status': 'error'}]
+
+
+@pytest.mark.parametrize('changes', NO_ERROR, ids=json.dumps)
+def test_d4_a_value_that_is_not_true_is_no_provider_error(monkeypatch, changes):
+    assert len(mapped(monkeypatch, 'profile_metrics', [metrics_row(**changes)]).metrics) == 4
+    batch = mapped(monkeypatch, 'post_history', posts(2, changes))
+    assert reasons(batch) == [] and len(batch.metrics) == 10
+
+
+@pytest.mark.parametrize('changes', ERROR, ids=json.dumps)
+def test_d4_a_true_value_or_the_error_status_is_a_provider_error(monkeypatch, changes):
+    refused(monkeypatch, 'profile_metrics', [metrics_row(**changes)])
+    batch = mapped(monkeypatch, 'post_history', posts(2, changes))
+    assert reasons(batch) == [('$[0]', 'provider_error_row')] and len(batch.metrics) == 5
+
+
+@pytest.mark.parametrize('absent', [..., None], ids=['absent', 'null'])
+@pytest.mark.parametrize(('changes', 'reason'), [({}, None), ({'url': 'https://www.tiktok.com/@other/video/8001'}, 'profile_not_corroborated'),
+                                                 ({'url': None}, 'profile_not_corroborated')])
+def test_d5_an_absent_or_null_profile_address_goes_to_the_permalink_rule(monkeypatch, absent, changes, reason):
+    batch = mapped(monkeypatch, 'post_history', posts(2, {'profile_url': absent, **changes}))
+    assert reasons(batch) == ([('$[0]', reason)] if reason else [])
+
+
 @pytest.mark.parametrize(('rows', 'content', 'expected'), [
     (posts(3, {'post_id': 8001}, {'post_id': '8001'}), ['8003'], ['ambiguous_stable_id'] * 2),
     (posts(3, {}, {'post_id': '8001', 'url': URL + '/video/8001'}), ['8003'], ['ambiguous_stable_id'] * 2),

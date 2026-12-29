@@ -1,5 +1,6 @@
 """S28 AC9 to AC11, AC13 and AC14: storage, migration, plan reads, the readers of the published evidence and the cost close."""
 
+from datetime import timedelta
 import json
 from pathlib import Path
 import re
@@ -11,12 +12,14 @@ from s27_legacy import restore
 from s27_support import PLAN_TABLES, Interrupted, execute, interrupt, plan_rows, query, result, rows, step, work
 from s28_support import METRICS, PM, POST_METRICS, POSTS, ROUTE, UNSUPPORTED, VERSION, Detail, broad, metrics_row, ph
 from smi_costs import UsageAccounting
+from smi_ingestion.contracts import RunLimits
 from smi_knowledge import KnowledgePublications, KnowledgeQueries, KnowledgeStore, QueryScope
 from smi_knowledge.graph import GraphScope, KnowledgeGraph
 from smi_tasks.plans import AcquisitionPlan
 from support.clock import BASE
 from task_events_support import served_tasks
 from test_knowledge import CATALOG
+from test_s27_avoidance import newer_tasks
 from test_supplementation import boundary, profile
 from test_tasks import HUMAN
 
@@ -297,6 +300,58 @@ def test_e192_only_the_100_newest_earlier_tasks_count(detail, monkeypatch):
     assert step(owner.tasks.read(done['task_id'], HUMAN), 2)['earlier_unknown'] == 1
 
 
+def unknown_of(owner, task_id):
+    """``earlier_unknown`` of the detail step; the owner read and TR2 agree."""
+    own, shown = (plan['steps'][1]['earlier_unknown'] for plan in plans_of(owner, task_id))
+    assert own == shown
+    return own
+
+
+def submitted(owner, task_id, moment):
+    execute(owner, 'UPDATE acquisition_tasks SET submitted_at=%s WHERE id=%s', (moment, task_id))
+
+
+def test_d6_the_unknown_task_counts_at_position_100_and_not_at_position_101(detail):
+    owner = detail(broad(), PENDING, broad(1235), PM)
+    first = owner.run('one')['task_id']
+    newer_tasks(owner, 99)
+    task_id = owner.run('last')['task_id']
+    assert unknown_of(owner, task_id) == 1
+    # One more task between the unknown task and this one moves the unknown task to position 101.
+    between = owner.submit('between')
+    [found] = query(owner, 'SELECT submitted_at FROM acquisition_tasks WHERE id=%s', (first,))
+    submitted(owner, between, found['submitted_at'] + timedelta(microseconds=1))
+    assert unknown_of(owner, task_id) == 0
+
+
+def test_d6_another_kind_and_another_native_id_do_not_count(detail):
+    owner = detail(broad(), PENDING, broad(1235), PENDING, broad(1236, profile_id='5555'), PENDING, broad(1237), PM)
+    owner.run('same')
+    owner.configure('post_history')
+    owner.run('kind')
+    owner.configure('profile_metrics')
+    owner.run('account', native_id='5555')
+    assert [found['stop_class'] for found in query(owner, 'SELECT stop_class FROM acquisition_plan_steps WHERE number=2')] == ['response_unknown'] * 3
+    assert unknown_of(owner, owner.run('last')['task_id']) == 1
+
+
+def test_d6_the_task_id_orders_two_tasks_of_one_time(detail):
+    owner = detail(broad(), PENDING, broad(1235), PENDING)
+    tasks = sorted(owner.run(name)['task_id'] for name in ('one', 'two'))
+    for task_id in tasks:
+        submitted(owner, task_id, BASE)
+    assert [unknown_of(owner, task_id) for task_id in tasks] == [0, 1]
+
+
+def test_d6_the_time_of_the_submission_decides_and_not_the_time_of_the_result(detail):
+    owner = detail(broad(), PENDING, broad(1235), PENDING)
+    first, second = owner.submit('one'), owner.submit('two')
+    owner.work(second)
+    assert unknown_of(owner, second) == 0
+    assert result(owner.work(first), 2)[2] == 'response_unknown'
+    assert [unknown_of(owner, task_id) for task_id in (first, second)] == [0, 1]
+
+
 # --- AC14 and AC11: the recorded values of the client ---
 
 def scenario(factory, name):
@@ -359,6 +414,27 @@ def test_e140_e141_the_statement_has_the_literal_values(name, decision, second, 
     limits = found['limits']['data']
     assert [limits[key] for key in ('max_requests', 'max_pages', 'max_records')] == [10, 10, records] and limits['max_bytes'] > 0
     assert not re.search('price|rate"|amount', json.dumps(plan))
+
+
+@pytest.mark.parametrize(('body', 'max_records', 'decision', 'second', 'returned'), [
+    ([], 10, 'plan_completed', {'number': 2, 'state': 'completed', 'stop_class': None}, 1),
+    (ph(11)[1], 11, 'plan_stopped', {'number': 2, 'state': 'stopped', 'stop_class': 'source_failed'}, 2)], ids=['E185', 'E47'])
+def test_d10_the_ten_items_of_an_empty_and_of_a_refused_response(detail, body, max_records, decision, second, returned):
+    owner = detail(broad(), (200, body), kind='post_history', limits={**ELEVEN, 'max_records': max_records})
+    task_id = owner.run()['task_id']
+    assert status_of(owner.tasks, task_id)['plan']['result_statement'] == {
+        'decision': {'code': decision, 'data': {'steps': [{'number': 1, 'state': 'completed', 'stop_class': None}, second]}},
+        'population': {'code': 'approved_query_sample', 'data': {'route': 'brightdata-tiktok-keyword', 'subject_count': 1}},
+        'market_coverage': {'code': 'unknown', 'data': {}},
+        'source_coverage': {'code': 'bounded_sample', 'data': {'requests_used': 2, 'returned_records': returned, 'published_members': 1}},
+        'time_window': {'code': 'publication_window', 'data': {'published_from': '2026-10-01T00:00:00Z', 'published_before': '2026-10-10T00:00:00Z'}},
+        'method_versions': {'code': 'registered', 'data': {'plan': 'broad-detail-plan-v1', 'capability_registry': 'source-capabilities-v1',
+                                                           'selection_policy': None, 'value_policy': 'supplementary-detail-v1'}},
+        'evidence': {'code': 'support_counts', 'data': {'support_count': 2, 'available_count': 2}},
+        'uncertainty': {'code': 'estimate_not_measurement', 'data': {}},
+        'freshness': {'code': 'not_compared', 'data': {}},
+        'limits': {'code': 'hard_limits', 'data': {'max_requests': 10, 'max_pages': 10, 'max_records': max_records,
+                                                   'max_bytes': RunLimits(**ELEVEN).max_bytes}}}
 
 
 # --- AC13: publication before use ---
