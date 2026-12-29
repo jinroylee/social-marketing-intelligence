@@ -978,3 +978,5 @@ UPDATE 2026-12-29 13:50 (D1)
 - D1 contract final (standard lane, 5 ACs, 41 rows; f26d4647 merged as d88bbad1). D1 holdout author started (~/smi-h2-holdout-reserved/D1/, base d88bbad1). Writer 2 is free until the S28 merge; next ticket M2-r1b (part B).
 
 - 13:52 D1-r1 part A (AC1, AC2; cli.py, entrypoints.py, docs/evaluation.md: no file of S28, M2 or L1) dispatched to writer 2. Part B later. The owner asked about a third and fourth Implementor with Codex GPT-6.2 Sol high.
+
+- 13:58 L1 holdout complete: 31 Python functions (112 items), 5 Node tests, all 44 rows and 7 ACs covered (~/smi-h2-holdout-reserved/L1/MANIFEST.md). The Node test needs a worktree with commit 79efeaa4. Question to the owner open: one third Implementor (GPT-6.2 Sol high) to split the full test run.
