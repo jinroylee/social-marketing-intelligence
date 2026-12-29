@@ -31,7 +31,7 @@ def test_e42_the_missing_display_name_has_its_text_on_the_two_screens(stack, tmp
     assert ('handle', 'example') in [(finding['label'], finding['value']) for finding in sources['answer']['findings']]
     graph = KnowledgeGraph(owner.db)
     graph.migrate()
-    found = graph.search(GraphScope(text='sunscreen'), HUMAN, request_id='l1')
+    found = graph.search(GraphScope(kinds=('account', 'content')), HUMAN, request_id='l1')
     nodes = json.loads(json.dumps(graph.page(found['search_id'], HUMAN)['nodes'], default=str))
     assert any('profile_username' in node['unknowns'] for node in nodes)
     account = [node for node in nodes if node['identity']['kind'] == 'account']
