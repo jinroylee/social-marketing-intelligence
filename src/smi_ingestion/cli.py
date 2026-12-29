@@ -221,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
             app.enrichment.migrate()
             app.conversations.migrate()
             app.preferences.migrate()
+            app.reviews.migrate()
             from smi_runtime import migrate as migrate_runtime
             migrate_runtime(db)
             from smi_notifications import migrate as migrate_notifications
