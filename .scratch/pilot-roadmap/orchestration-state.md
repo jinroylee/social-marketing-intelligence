@@ -1012,3 +1012,6 @@ UPDATE 2026-12-29 15:05
 
 UPDATE 2026-12-29 15:20
 - The owner said yes: b8e20820 merged as 8ff71149 (selection tool). Its 4 self tests pass. See reviews/GROUP-1-test-rule.md. M2 with part B gives HOLD because of the allowlist file; asked the owner to give this to the sidekick. L1 and D1 part B tickets must quote PILOT.md.
+
+UPDATE 2026-12-29 15:42
+- S28 review round 1: 4 candidates, all MINOR, each 2 REAL votes (C1 unrequested metadata refuses, C2 stored support check too wide, C3 retired version after recovery, C4 document sentence). 9 contract questions in reviews/S28-r1/plan-gate.md: decide with the accepted list. S28-r1-validate dispatched (t8y).
