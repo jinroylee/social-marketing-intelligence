@@ -8,6 +8,7 @@ import uuid
 import pytest
 
 from a1_support import loopback
+from s27_legacy import saved
 from s27_support import query, result, step, work
 from s28_support import CREDENTIAL, ROUTE, URL, VERSION, Detail, broad
 from smi_ingestion.adapters import capabilities
@@ -16,15 +17,18 @@ from smi_review import ReviewApp
 from smi_review.configuration import ConfigurationError, PilotConfig, readiness
 from smi_review.proposal_views import supplied_form
 from smi_tasks import AcquisitionTasks, SupplementationPolicy
+from smi_tasks.contracts import execution_configuration_digest
 from smi_tasks.schedules import ScheduledDiscovery
-from test_keyword_discovery import approved_task
+from test_keyword_discovery import approved_task, proposal
 from test_live_schedules import Clock, config, live_schedule
 from test_source_capabilities_api import PROVIDER, bind_costs, composed, get
-from test_supplementation import boundary
+from test_supplementation import boundary, configured, target
 from test_tasks import HUMAN, WORKER
 
 PROFILE_ROUTE = 'brightdata-tiktok-profile'
 NICKNAME = {'field': 'nickname'}
+# Calculated with the code of the ticket base 8cacd7d4 from the recorded base scope without its two optional keys.
+BASE_DIGEST_WITHOUT_POLICY = 'bdf7966f0e56c5f491e73721fec15acf47d5ba35742e60261e2d4108b82e3008'
 METRICS = {'field': 'profile_metrics', 'route': ROUTE, 'version': VERSION}
 HISTORY = {**METRICS, 'field': 'post_history'}
 NO_ROUTE = {'field': 'profile_metrics', 'version': VERSION}
@@ -303,6 +307,23 @@ def test_e196_a_stored_nickname_scope_with_another_version_runs(detail):
     owner.configure('nickname', version='x')
     done = owner.run()
     assert result(done, 2) == ('completed', 'field_observed', None) and owner.body(1)['custom_output_fields'] == 'id|account_id|url|nickname'
+
+
+@pytest.mark.parametrize('policy', [SupplementationPolicy(), None], ids=['nickname', 'no policy'])
+def test_e9_the_scope_and_the_digest_of_the_other_policies_are_those_of_the_base(stack, tmp_path, policy):
+    recorded = saved('digests')
+    tasks, _, _ = configured(stack, tmp_path)
+    tasks = AcquisitionTasks(tasks.db, route=replace(tasks.route, supplementation=policy), authority=tasks.authority, live_discovery_enabled=True)
+    asked = proposal(profile_supplement=target()) if policy else proposal()
+    view = tasks.read_proposal(tasks.save_proposal(asked, WORKER, request_id='digest')['proposal_id'], HUMAN)
+    scope = {key: value for key, value in view['scope'].items() if key != 'execution_digest'}
+    # The base wrote the nickname scope of the fixture. A scope with no policy is that scope without its two optional keys.
+    absent = set() if policy else {'profile_supplement', 'supplementation_policy'}
+    expected = {key: value for key, value in recorded['scope'].items() if key not in absent}
+    assert (scope, view['limits']) == (expected, recorded['limits'])
+    digest = execution_configuration_digest(scope, view['limits'], '/fixed/manifest.json')
+    assert digest == execution_configuration_digest(expected, recorded['limits'], '/fixed/manifest.json')
+    assert digest == (recorded['execution_digest'] if policy else BASE_DIGEST_WITHOUT_POLICY)
 
 
 # --- AC4: the guards of the other test files ---

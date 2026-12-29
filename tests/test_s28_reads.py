@@ -11,11 +11,12 @@ from s27_legacy import restore
 from s27_support import PLAN_TABLES, Interrupted, execute, interrupt, plan_rows, query, result, rows, step, work
 from s28_support import METRICS, PM, POST_METRICS, POSTS, ROUTE, UNSUPPORTED, VERSION, Detail, broad, metrics_row, ph
 from smi_costs import UsageAccounting
-from smi_knowledge import KnowledgePublications, KnowledgeQueries, QueryScope
+from smi_knowledge import KnowledgePublications, KnowledgeQueries, KnowledgeStore, QueryScope
 from smi_knowledge.graph import GraphScope, KnowledgeGraph
 from smi_tasks.plans import AcquisitionPlan
 from support.clock import BASE
 from task_events_support import served_tasks
+from test_knowledge import CATALOG
 from test_supplementation import boundary, profile
 from test_tasks import HUMAN
 
@@ -368,6 +369,17 @@ def test_e133_the_graph_joins_each_post_to_the_public_account(detail):
     shown = graph.read(found['search_id'], HUMAN, entity_id=account['entity_id'])
     assert len(shown['neighbors']) == 10 and {(n['identity']['namespace'], n['identity']['kind']) for n in shown['neighbors']} == {('tiktok:public', 'content')}
     assert {edge['predicate'] for edge in shown['relationships']} == {'author_account'}
+
+
+@pytest.mark.parametrize('case', ['E2', 'E3'])
+def test_e134_the_detail_members_give_no_claim(detail, case):
+    owner = detail(broad(), PM) if case == 'E2' else posts(detail)
+    KnowledgeStore(owner.db).register_catalog(CATALOG, HUMAN)
+    done = owner.run()
+    found = done['coverage']['interpretation']
+    assert (found['status'], found['interpretation_ids'], done['outcome'], done['failure']) == ('prepared', [], 'usable_update', None)
+    # The broad post has a caption. The detail member has none, so it gives no claim.
+    assert (found['coverage']['members'], found['coverage']['missing_caption'], found['coverage']['interpretations']) == (2, 1, 0)
 
 
 def test_e60_e61_the_counts_have_the_names_in_order(detail):

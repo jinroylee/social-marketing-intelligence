@@ -46,7 +46,7 @@ UNRESOLVED_REASONS = ('provider_error_row', 'missing_or_invalid_profile_url', 'p
                       'missing_stable_id', 'conflicting_author_ids', 'author_identity_mismatch', 'ambiguous_stable_id')
 
 
-def _profile_reference(value: str) -> SourceReference:
+def _profile_reference(value: object) -> SourceReference:
     """Canonicalize a supplied direct HTTPS profile URL without trusting its handle as identity."""
     if not isinstance(value, str) or len(value) > 2048:
         raise EvidenceError("invalid_tiktok_profile_reference")
@@ -244,7 +244,7 @@ class BrightDataTikTokCollector:
         used = checkpoint.get("requests_used", 0)
         paid_used = checkpoint.get("paid_requests_used", 0)
         polls = checkpoint.get("progress_polls", 0)
-        snapshot_id = checkpoint.get("snapshot_id")
+        snapshot_id: Any = checkpoint.get("snapshot_id")
         corroborated_account_id = checkpoint.get("account_id")
         kind = stage.split("_")[0] if isinstance(stage, str) else None
         phase = stage[len(kind):].lstrip("_") if kind else None
@@ -565,7 +565,7 @@ class BrightDataTikTokMapper:
                  metrics: list[MetricCandidate], unresolved: list[UnresolvedCandidate]) -> None:
         account_id, id_source, reason = _profile_identity(row, observation.reference)
         if account_id is None:
-            unresolved.append(UnresolvedCandidate("account", f"{locator}.{id_source}", reason))
+            unresolved.append(UnresolvedCandidate("account", f"{locator}.{id_source}", reason or "missing_stable_id"))
             return
         key = ExternalKey("tiktok", "tiktok:public", "account", account_id)
         entities.append(key)
@@ -706,7 +706,7 @@ class BrightDataNicknameMapper:
         row = data[0]
         reference = _profile_reference(row.get('url'))
         native, _, reason = _profile_identity(row, reference)
-        if (reason or native != observation.coverage['expected_native_id']
+        if (reason or native is None or native != observation.coverage['expected_native_id']
                 or reference.original != observation.reference.original):
             raise ValueError('profile_identity_conflict')
         key = ExternalKey('tiktok', 'tiktok:public', 'account', native)
