@@ -1,6 +1,7 @@
 # M1. Add the Anthropic Messages API as a second model provider
 
-Status: owner request of 2026-12-29 ("I want to use the anthropic endpoint, with sonnet model"). Not a roadmap spec. This brief has the role of the spec for ticket M1.
+Status: CANCELLED by the owner on 2026-12-29 before a contract ("I will keep using the openai endpoint"). Superseded by M2. Kept as a record.
+Earlier status: owner request of 2026-12-29 ("I want to use the anthropic endpoint, with sonnet model"). Not a roadmap spec. This brief has the role of the spec for ticket M1.
 Lane: pilot-build. Size: M (estimate). Execution mode: single-pass with a plan gate.
 Blockers: none in the build. S29 is signed off and is the base.
 
