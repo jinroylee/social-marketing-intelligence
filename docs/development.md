@@ -313,7 +313,7 @@ timeout_seconds = 2
 measurement_policy = "synthetic-transport-input-bound-v1"
 ```
 
-These model weights and bounds are an example of a synthetic contract. They are not provider rates, prices or performance claims. `model_contract_version` is optional for simulation, and the existing pinned provider contract requires it. Provider configuration uses the exact supported snapshot, weights, basis and bounds that [costs](costs.md#responses-token-measurement-and-provider-provenance) describes. Configuration cannot make it broader.
+These model weights and bounds are an example of a synthetic contract. They are not provider rates, prices or performance claims. `model_contract_version` is optional for simulation, and the existing pinned provider contract requires it. Provider configuration with a model name in the file uses the supported snapshot, weights, basis and bounds that [costs](costs.md#responses-token-measurement-and-provider-provenance) describes. For another model, use [the model name from the environment](#model-name-and-endpoint-from-the-environment).
 
 The fixture model does these things:
 
@@ -334,7 +334,7 @@ The fixture model does not understand prose, judge relevance or establish the qu
 | `review` | `port = 8765` (0–65535: zero selects a free local port), `schedule_operator = false`, `monitoring_operator = false`, `spending_operator = false` (S26: the S1 scope selection; the flag `--spending-operator` sets it), `notification_operator = false` (S29: the email channel commands; the flag `--notification-operator` sets it, and the key joins the digest only when it is true), `display_max_age_seconds = 30`, `revalidation_interval_seconds = 15` (strict 1..300, and the interval must not be greater than the maximum age) |
 | `routes` | Exactly `model`, `x_recent`, `brightdata_keyword`, `brightdata_profile`, `email` |
 | Each route | `mode` is `simulated` or `provider`. `enabled`, `operation_authorized` and `source_use_authorized` are independent strict booleans with the default false. Optional keys: `credential_env`, `scope_id`, `fixture` |
-| `routes.model` | Also `contract` with the existing `ResponsesRoute` fields, except `execution_mode`, which comes from `mode`. For enabled fixture simulation, `criteria` is 1–20 valid criteria that are fully specified. It needs the fixture model and revision names above |
+| `routes.model` | Also `contract` with the existing `ResponsesRoute` fields, except `execution_mode` (its value comes from `mode`), `endpoint` and `model_contract`. The optional keys `model_env` and `endpoint_env` name [environment variables](#model-name-and-endpoint-from-the-environment). For enabled fixture simulation, `criteria` is 1–20 valid criteria that are fully specified. It needs the fixture model and revision names above |
 | `routes.x_recent` | Enabled simulated mode needs a local `fixture`. Provider mode rejects a fixture. The installed live caps stay at one page, one request and ten posts. Unsupported cap keys fail validation |
 | `routes.brightdata_keyword` | Enabled simulation needs the installed `offline-keyword-json` manifest through `offline.manifest`. Provider mode uses the existing gated task worker. No fixture relabels a provider collector |
 | `routes.brightdata_profile` | Enabled simulated profile collection is not installed, and validation rejects it. Provider credentials go to the direct supplied-profile collector and to the approved detail step of tasks (each installed kind). Their existing scope and cost contracts stay distinct |
@@ -430,7 +430,7 @@ enabled = false
 credential_env = "SMTP_PASSWORD"
 ```
 
-For provider model mode, explicitly use `routes.model.credential_env = "OPENAI_API_KEY"` or a different exact name that the operator chooses. The database `url_env = "SMI_DATABASE_URL"` names its DSN, which contains the credential. The source and email references in the example above are declarations. Thus startup needs each declared variable, also with `enabled = false`. Do not include unused references. Diagnostics include `missing_secret:VARIABLE_NAME` or `invalid_secret:VARIABLE_NAME`, never the value.
+For provider model mode, explicitly use `routes.model.credential_env = "LLM_API_KEY"` or a different exact name that the operator chooses. The database `url_env = "SMI_DATABASE_URL"` names its DSN, which contains the credential. The source and email references in the example above are declarations. Thus startup needs each declared variable, also with `enabled = false`. Do not include unused references. Diagnostics include `missing_secret:VARIABLE_NAME` or `invalid_secret:VARIABLE_NAME`, never the value.
 
 Legacy keyword workers that use no configuration still use **`BRIGHT_DATA_API_TOKEN`** after their three explicit flags. Legacy direct supplied-profile ingestion still uses **`BRIGHTDATA_API_TOKEN`**. Legacy profile supplementation falls back to the primary key only when trusted construction supplied no distinct profile key.
 
@@ -454,6 +454,90 @@ To configure model accounting, use the shipped `configure-cost-scope` and `set-c
 
 For focused verification, run `uv run --locked pytest -q tests/test_pilot_configuration.py`. This test runs these items against real PostgreSQL: the shipped file-configured server, all three simulated HTTP journeys, public accounting, source-free diagnostics, authority refusal, credential routing and legacy CLI paths.
 
+
+### Model name and endpoint from the environment
+
+`[routes.model]` in the mode `provider` accepts two optional keys: `model_env` for the model name and `endpoint_env` for the address of the API. As with `credential_env`, each value is the name of an environment variable. The product reads only the variables that the file names. This example uses the three names of the [operator guide](user-guide.md#change-the-model-and-the-endpoint):
+
+```toml
+version = 1
+
+[database]
+url_env = "SMI_DATABASE_URL"
+
+[routes.model]
+mode = "provider"
+enabled = true
+credential_env = "LLM_API_KEY"
+model_env = "LLM_MODEL"
+endpoint_env = "LLM_ENDPOINT"
+
+[routes.model.contract]
+scope_id = "pilot-model"
+rate_version = "operator-rates-v1"
+input_weight = "1"
+cached_weight = "0.5"
+cache_write_weight = "1"
+output_weight = "2"
+max_input_tokens = 272000
+max_output_tokens = 10000
+max_request_bytes = 1000000
+max_response_bytes = 1000000
+timeout_seconds = 30
+measurement_policy = "verified-model-context-v1"
+```
+
+The weights are synthetic. Replace them with the values of your provider. With `model_env = "LLM_MODEL"`, the contract table has exactly these 12 keys:
+
+| Key | Accepted value |
+| --- | --- |
+| `scope_id`, `rate_version` | Text of 1 to 200 characters |
+| `input_weight`, `cached_weight`, `cache_write_weight`, `output_weight` | A decimal number above 0 and at most 1,000 |
+| `max_input_tokens` | 1 to 1,000,000 |
+| `max_output_tokens` | 1 to 10,000 |
+| `max_request_bytes`, `max_response_bytes` | 1 to 1,000,000 |
+| `timeout_seconds` | 1 to 30 |
+| `measurement_policy` | `verified-model-context-v1` |
+
+The table then has no `model`, no `model_version` and no `model_contract_version`. The model version is the resolved name. The product gives the contract one of two marks:
+
+- `verified`: the name, the bounds and the cache-write weight equal the [installed contract](campaigns.md#bounded-natural-language-interpretation).
+- `operator_declared`: another name or another bound. The product cannot check the bounds and the weights of such a model.
+
+With only `endpoint_env = "LLM_ENDPOINT"`, the table keeps the model name of the file and must equal the installed contract.
+
+The endpoint is a base address: `https://`, a host name in lowercase, an optional port and a path. It has at most 200 characters. The product adds `/responses` to it. It removes one slash at the end and the port 443. These examples show the rule:
+
+| Value of the variable | Result |
+| --- | --- |
+| `https://api.openai.com/v1` | Accepted. This is the default endpoint when the file has no `endpoint_env` |
+| `https://gateway.example.com:8443/openai/v1` | Accepted |
+| `https://api.openai.com/v1/responses` | Refused, because the product adds the last part |
+| `https://api.openai.com` | Refused, because it has no path |
+
+A model name has 1 to 200 characters from the printable ASCII set, with no space.
+
+These codes stop the load of the file. The load reads no variable:
+
+| Code | Cause |
+| --- | --- |
+| `incompatible_model_source:routes.model` | `model_env` together with a model name or a version in the table |
+| `model_contract_required:routes.model` | `model_env` without a contract table |
+| `incompatible_simulation:routes.model` | One of the two keys in the mode `simulated` |
+| `secret_in_model_setting:routes.model.model_env` or `.endpoint_env` | The key names the variable of a credential or of the database address |
+
+These codes stop the start. Each one names the variable and not its value. A disabled route has the same checks:
+
+| Code | Cause |
+| --- | --- |
+| `missing_model_setting:VARIABLE_NAME` | The variable is absent or empty. No default value replaces it |
+| `secret_in_model_setting:VARIABLE_NAME` | The value contains the value of a credential or of the database address |
+| `invalid_model_name:VARIABLE_NAME` | The value is not a model name |
+| `invalid_model_endpoint:VARIABLE_NAME` | The value is not a base address |
+
+`readiness` starts nothing. It lists the same codes in the row of the model route.
+
+The start reads the two variables one time. A later change of the environment has an effect only after a new start. The effective digest covers the names of the two variables, the resolved model name and the endpoint. It does not cover the credential. A file without the two keys keeps its digest.
 
 ### Explicit operator commands
 

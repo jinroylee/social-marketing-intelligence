@@ -11,7 +11,11 @@ LOCAL_DATABASE_URL = 'postgresql://smi:local_only_change_me@127.0.0.1:6543/smi'
 
 
 def secret_errors(config, environ):
-    """Name every unresolved declared reference without returning its value."""
+    """Name every unresolved declared reference without returning its value: the secrets, then the model name and the endpoint of `[routes.model]`.
+
+    A configuration that already holds the model settings of its start (`resolve_model`) has no error for them: its variables are not read again.
+    The check for a declared secret comes before the check of the form, so that a credential in the wrong variable gets the reason that says so.
+    """
     names = [config.database_url_env] + [route.credential_env for _, route in config.routes]
     errors = {}
     for name in names:
@@ -22,11 +26,37 @@ def secret_errors(config, environ):
             errors[name] = ConfigurationError('missing_secret', name)
         elif name != config.database_url_env and (len(value) > 4096 or any(not 33 <= ord(c) <= 126 for c in value)):
             errors[name] = ConfigurationError('invalid_secret', name)
+    secrets = [environ.get(name) for name in names if name is not None]
+    for key, name in _unread(config):
+        value = environ.get(name)
+        if not isinstance(value, str) or not value:
+            errors.setdefault(name, ConfigurationError('missing_model_setting', name))
+        elif any(secret and secret in value for secret in secrets):
+            errors.setdefault(name, ConfigurationError('secret_in_model_setting', name))
+        elif key == 'model' and not re.fullmatch(r'[!-~]{1,200}', value):
+            errors.setdefault(name, ConfigurationError('invalid_model_name', name))
+        elif key == 'endpoint' and _endpoint(value) is None:
+            errors.setdefault(name, ConfigurationError('invalid_model_endpoint', name))
     return errors
 
 
+def _unread(config: PilotConfig) -> list[tuple[str, str]]:
+    """The model references that the configuration has not resolved, as `model` or `endpoint` with the variable name; the model comes first."""
+    references = config.model_references
+    if references is None or config.model_endpoint is not None:
+        return []
+    return [(key, name) for key, name in (('model', references.model_env), ('endpoint', references.endpoint_env)) if name is not None]
+
+
+def _endpoint(value: str) -> str | None:
+    try:
+        return endpoint_text(value)
+    except EvidenceError:
+        return None
+
+
 def resolve_secrets(config, environ):
-    """Resolve every declared reference exactly once, including disabled routes."""
+    """Resolve every declared reference exactly once, including disabled routes; an unresolved model setting stops here too."""
     errors = secret_errors(config, environ)
     if errors:
         raise next(iter(errors.values()))
@@ -34,44 +64,13 @@ def resolve_secrets(config, environ):
     return {name: environ[name] for name in names if name is not None}
 
 
-def model_settings(config: PilotConfig, environ) -> tuple[dict[str, str], dict[str, ConfigurationError]]:
-    """Read the variables that `[routes.model]` names: the values by `model` and `endpoint`, and the errors by variable name.
+def resolve_model(config: PilotConfig, environ, errors=()) -> PilotConfig:
+    """The configuration with the model settings of the environment, for the names that are not in `errors` (`secret_errors`).
 
-    The model comes before the endpoint. No error holds the value. The check for a declared secret comes before the
-    check of the form, so that a credential in the wrong variable gets the reason that says so.
+    `compose` calls it after `resolve_secrets`, so each reference is valid there. A file without a model reference stays as it is.
     """
-    values: dict[str, str] = {}
-    errors: dict[str, ConfigurationError] = {}
-    references = config.model_references
-    if references is None:
-        return values, errors
-    secrets = [environ.get(name) for name in (config.database_url_env, *(route.credential_env for _, route in config.routes)) if name is not None]
-    for key, name in (('model', references.model_env), ('endpoint', references.endpoint_env)):
-        if name is None or name in errors:
-            continue
-        value = environ.get(name)
-        if not isinstance(value, str) or not value:
-            errors[name] = ConfigurationError('missing_model_setting', name)
-        elif any(secret and secret in value for secret in secrets):
-            errors[name] = ConfigurationError('secret_in_model_setting', name)
-        elif key == 'model':
-            if re.fullmatch(r'[!-~]{1,200}', value):
-                values[key] = value
-            else:
-                errors[name] = ConfigurationError('invalid_model_name', name)
-        else:
-            try:
-                values[key] = endpoint_text(value)
-            except EvidenceError:
-                errors[name] = ConfigurationError('invalid_model_endpoint', name)
-    return values, errors
-
-
-def resolve_model(config: PilotConfig, environ) -> PilotConfig:
-    """Resolve the model references one time, also for a disabled route; the first error stops the start."""
-    if config.model_references is None:
+    unread = _unread(config)
+    if not unread:
         return config
-    values, errors = model_settings(config, environ)
-    if errors:
-        raise next(iter(errors.values()))
-    return config.with_model_settings(**values)
+    values = {key: environ[name] for key, name in unread if name not in errors}
+    return config.with_model_settings(model=values.get('model'), endpoint=_endpoint(values['endpoint']) if 'endpoint' in values else None)

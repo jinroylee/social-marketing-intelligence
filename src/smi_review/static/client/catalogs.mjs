@@ -1969,6 +1969,7 @@ export const catalogs = Object.freeze({
     'conversation.value.unknown': 'Unknown value',
     'conversation.value.yes': 'Yes',
     'conversation.value.no': 'No',
+    'conversation.value.modelHttpStatus': 'The model endpoint answered with HTTP status {status}. The result of the model call is not known.',
     'conversation.turnState.accepted': 'Received. The answer has not started',
     'conversation.turnState.preparing': 'The answer is in preparation',
     'conversation.turnState.cancelled': 'Stopped by a person',
@@ -2303,6 +2304,10 @@ export const catalogs = Object.freeze({
     'discovery.manifestCheck.at_task_admission': 'Checked at task admission',
     'discovery.prerequisite.missing_secret': 'An environment reference has no value',
     'discovery.prerequisite.invalid_secret': 'An environment reference has a value that is not valid',
+    'discovery.prerequisite.missing_model_setting': 'The environment variable for the model name or the model endpoint has no value',
+    'discovery.prerequisite.secret_in_model_setting': 'The environment variable for the model name or the model endpoint holds a secret value',
+    'discovery.prerequisite.invalid_model_name': 'The environment variable holds a model name that is not valid',
+    'discovery.prerequisite.invalid_model_endpoint': 'The environment variable holds a model endpoint that is not valid',
     'discovery.prerequisite.database_configuration_unavailable': 'Database configuration is not available',
     'discovery.prerequisite.invalid_database_configuration': 'Database configuration is not valid',
     'discovery.prerequisite.database_unavailable_or_unmigrated': 'Database is not available or not migrated',
@@ -3242,6 +3247,7 @@ export const catalogs = Object.freeze({
     'monitoring.value.unknown': 'Unrecognized value',
     'monitoring.value.yes': 'Yes',
     'monitoring.value.no': 'No',
+    'monitoring.value.modelHttpStatus': 'The model endpoint answered with HTTP status {status}. The result of the model call is not known.',
     'monitoring.value.atLeast': 'at least {value}',
     'monitoring.title.topics': 'Recent X topics',
     'monitoring.title.topic': 'Recent X topic',
@@ -3602,6 +3608,7 @@ export const catalogs = Object.freeze({
     'monitoring.execution.simulated_only': 'Simulated responses only',
     'monitoring.measurementPolicy.synthetic-transport-input-bound-v1': 'Input bound of the simulated transport, version 1',
     'monitoring.measurementPolicy.verified-model-context-v1': 'Verified model context, version 1',
+    'monitoring.modelContract.operator_declared': 'Declared by the operator',
     'monitoring.limitation.baseline_below_minimum': 'The baseline has fewer posts than the configured minimum.',
     'monitoring.limitation.baseline_missing': 'There is no baseline window.',
     'monitoring.limitation.cadence_minutes_incomparable': 'The two windows have different cadences.',
@@ -3798,6 +3805,7 @@ export const catalogs = Object.freeze({
     'monitoring.field.elapsedSeconds': 'Elapsed seconds',
     'monitoring.field.enabled': 'Enabled',
     'monitoring.field.end': 'End',
+    'monitoring.field.endpoint': 'Model endpoint',
     'monitoring.field.execution': 'Execution',
     'monitoring.field.executionMode': 'Execution mode',
     'monitoring.field.expiresAt': 'Expires at',
@@ -3874,6 +3882,7 @@ export const catalogs = Object.freeze({
     'monitoring.field.value': 'Value',
     'monitoring.field.missingPrerequisites': 'Missing prerequisites',
     'monitoring.field.model': 'Model',
+    'monitoring.field.modelContract': 'Model contract',
     'monitoring.field.modelContractVersion': 'Model contract version',
     'monitoring.field.modelVersion': 'Model version',
     'monitoring.field.name': 'Method name',
@@ -4476,6 +4485,10 @@ export const catalogs = Object.freeze({
     'monitoring.manifestCheck.at_task_admission': 'Checked at task admission',
     'monitoring.prerequisite.missing_secret': 'An environment reference has no value',
     'monitoring.prerequisite.invalid_secret': 'An environment reference has a value that is not valid',
+    'monitoring.prerequisite.missing_model_setting': 'The environment variable for the model name or the model endpoint has no value',
+    'monitoring.prerequisite.secret_in_model_setting': 'The environment variable for the model name or the model endpoint holds a secret value',
+    'monitoring.prerequisite.invalid_model_name': 'The environment variable holds a model name that is not valid',
+    'monitoring.prerequisite.invalid_model_endpoint': 'The environment variable holds a model endpoint that is not valid',
     'monitoring.prerequisite.database_configuration_unavailable': 'Database configuration is not available',
     'monitoring.prerequisite.invalid_database_configuration': 'Database configuration is not valid',
     'monitoring.prerequisite.database_unavailable_or_unmigrated': 'Database is not available or not migrated',
@@ -7046,6 +7059,7 @@ export const catalogs = Object.freeze({
     'conversation.value.unknown': '알 수 없는 값',
     'conversation.value.yes': '예',
     'conversation.value.no': '아니요',
+    'conversation.value.modelHttpStatus': '모델 엔드포인트가 HTTP 상태 {status} 응답을 보냈습니다. 모델 호출의 결과를 알 수 없습니다.',
     'conversation.turnState.accepted': '접수됨. 답변이 아직 시작되지 않음',
     'conversation.turnState.preparing': '답변 준비 중',
     'conversation.turnState.cancelled': '사람이 중지함',
@@ -7380,6 +7394,10 @@ export const catalogs = Object.freeze({
     'discovery.manifestCheck.at_task_admission': '작업 승인 시 확인',
     'discovery.prerequisite.missing_secret': '환경 참조에 값이 없음',
     'discovery.prerequisite.invalid_secret': '환경 참조 값이 올바르지 않음',
+    'discovery.prerequisite.missing_model_setting': '모델 이름 또는 모델 엔드포인트의 환경 변수에 값이 없음',
+    'discovery.prerequisite.secret_in_model_setting': '모델 이름 또는 모델 엔드포인트의 환경 변수에 비밀 값이 있음',
+    'discovery.prerequisite.invalid_model_name': '환경 변수의 모델 이름이 올바르지 않음',
+    'discovery.prerequisite.invalid_model_endpoint': '환경 변수의 모델 엔드포인트가 올바르지 않음',
     'discovery.prerequisite.database_configuration_unavailable': '데이터베이스 설정을 사용할 수 없음',
     'discovery.prerequisite.invalid_database_configuration': '데이터베이스 설정이 올바르지 않음',
     'discovery.prerequisite.database_unavailable_or_unmigrated': '데이터베이스를 사용할 수 없거나 마이그레이션되지 않음',
@@ -8319,6 +8337,7 @@ export const catalogs = Object.freeze({
     'monitoring.value.unknown': '인식되지 않는 값',
     'monitoring.value.yes': '예',
     'monitoring.value.no': '아니요',
+    'monitoring.value.modelHttpStatus': '모델 엔드포인트가 HTTP 상태 {status} 응답을 보냈습니다. 모델 호출의 결과를 알 수 없습니다.',
     'monitoring.value.atLeast': '최소 {value}',
     'monitoring.title.topics': '최근 X 주제',
     'monitoring.title.topic': '최근 X 주제 상세',
@@ -8679,6 +8698,7 @@ export const catalogs = Object.freeze({
     'monitoring.execution.simulated_only': '모의 응답만 사용',
     'monitoring.measurementPolicy.synthetic-transport-input-bound-v1': '모의 전송의 입력 한도, 버전 1',
     'monitoring.measurementPolicy.verified-model-context-v1': '검증된 모델 컨텍스트, 버전 1',
+    'monitoring.modelContract.operator_declared': '운영자가 선언함',
     'monitoring.limitation.baseline_below_minimum': '기준 창의 게시물 수가 설정된 최솟값보다 적습니다.',
     'monitoring.limitation.baseline_missing': '기준 창이 없습니다.',
     'monitoring.limitation.cadence_minutes_incomparable': '두 창의 주기가 다릅니다.',
@@ -8875,6 +8895,7 @@ export const catalogs = Object.freeze({
     'monitoring.field.elapsedSeconds': '경과 시간(초)',
     'monitoring.field.enabled': '켜짐',
     'monitoring.field.end': '종료',
+    'monitoring.field.endpoint': '모델 엔드포인트',
     'monitoring.field.execution': '실행',
     'monitoring.field.executionMode': '실행 방식',
     'monitoring.field.expiresAt': '만료 시각',
@@ -8951,6 +8972,7 @@ export const catalogs = Object.freeze({
     'monitoring.field.value': '값',
     'monitoring.field.missingPrerequisites': '누락된 전제 조건',
     'monitoring.field.model': '모델',
+    'monitoring.field.modelContract': '모델 계약',
     'monitoring.field.modelContractVersion': '모델 계약 버전',
     'monitoring.field.modelVersion': '모델 버전',
     'monitoring.field.name': '방법 이름',
@@ -9553,6 +9575,10 @@ export const catalogs = Object.freeze({
     'monitoring.manifestCheck.at_task_admission': '작업 승인 시 확인',
     'monitoring.prerequisite.missing_secret': '환경 참조에 값이 없음',
     'monitoring.prerequisite.invalid_secret': '환경 참조 값이 올바르지 않음',
+    'monitoring.prerequisite.missing_model_setting': '모델 이름 또는 모델 엔드포인트의 환경 변수에 값이 없음',
+    'monitoring.prerequisite.secret_in_model_setting': '모델 이름 또는 모델 엔드포인트의 환경 변수에 비밀 값이 있음',
+    'monitoring.prerequisite.invalid_model_name': '환경 변수의 모델 이름이 올바르지 않음',
+    'monitoring.prerequisite.invalid_model_endpoint': '환경 변수의 모델 엔드포인트가 올바르지 않음',
     'monitoring.prerequisite.database_configuration_unavailable': '데이터베이스 설정을 사용할 수 없음',
     'monitoring.prerequisite.invalid_database_configuration': '데이터베이스 설정이 올바르지 않음',
     'monitoring.prerequisite.database_unavailable_or_unmigrated': '데이터베이스를 사용할 수 없거나 마이그레이션되지 않음',
@@ -11041,7 +11067,13 @@ export function createDisplay({fields, none, unreadable, unknown, yes, no, unkno
       case 'flag':
         return typeof value === 'boolean' ? {text: value ? yes : no, codes: []} : WRONG;
       case 'code':
-        return typeof value === 'string' ? {text: codeText(kind.maps, value), codes: [value]} : WRONG;
+        if (typeof value !== 'string') return WRONG;
+        // With `modelHttpStatus` (M2), the reason `model_http_status_<three digits>` shows the text of the kind with the number.
+        if (kind.modelHttpStatus && /^model_http_status_[1-9][0-9]{2}$/.test(value)) {
+          const status = value.slice(-3);
+          return {text: tr => kind.modelHttpStatus(tr, status), codes: [value]};
+        }
+        return {text: codeText(kind.maps, value), codes: [value]};
       case 'actor': {
         if (!plain(value)) return WRONG;
         const id = display(DATA, value.actor_id), type = display(kind.code, value.kind);
@@ -11892,7 +11924,7 @@ const TURN_STATE = code(CONVERSATION_TURN_STATE_TEXT);
 const ANSWER_FINDING = record({label: DATA, ...RESEARCH_DISPLAY.evidence.fields.findings.item.fields});
 /** The answer projection of CR3 `answer` and CR4 (contract definition "Answer projection"). */
 const ANSWER_FIELDS = Object.freeze({answer_id: DATA, status: code(CONVERSATION_ANSWER_STATUS_TEXT, RESEARCH_ANSWER_STATUS_TEXT),
-  reason: code(CONVERSATION_ANSWER_REASON_TEXT), usable: FLAG, limitation: code(RESEARCH_LIMITATION_TEXT),
+  reason: Object.freeze({...code(CONVERSATION_ANSWER_REASON_TEXT), modelHttpStatus: (tr, status) => tr.t('conversation.value.modelHttpStatus', {status})}), usable: FLAG, limitation: code(RESEARCH_LIMITATION_TEXT),
   limits: list(code(RESEARCH_ANSWER_LIMIT_TEXT)), findings: list(ANSWER_FINDING), finding_count: COUNT,
   findings_truncated: FLAG, withheld_reason: code(CONVERSATION_WITHHELD_TEXT), missing_information: list(MISSING), query_result_id: DATA,
   scope_digest: DATA, scope_compiler: DATA, input_support_ids: list(DATA), input_support_count: COUNT, input_support_truncated: FLAG,
@@ -12129,6 +12161,10 @@ export const DISCOVERY_MANIFEST_CHECK_TEXT = Object.freeze({
 export const DISCOVERY_PREREQUISITE_TEXT = Object.freeze({
   missing_secret: tr => tr.t('discovery.prerequisite.missing_secret'),
   invalid_secret: tr => tr.t('discovery.prerequisite.invalid_secret'),
+  missing_model_setting: tr => tr.t('discovery.prerequisite.missing_model_setting'),
+  secret_in_model_setting: tr => tr.t('discovery.prerequisite.secret_in_model_setting'),
+  invalid_model_name: tr => tr.t('discovery.prerequisite.invalid_model_name'),
+  invalid_model_endpoint: tr => tr.t('discovery.prerequisite.invalid_model_endpoint'),
   database_configuration_unavailable: tr => tr.t('discovery.prerequisite.database_configuration_unavailable'),
   invalid_database_configuration: tr => tr.t('discovery.prerequisite.invalid_database_configuration'),
   database_unavailable_or_unmigrated: tr => tr.t('discovery.prerequisite.database_unavailable_or_unmigrated'),

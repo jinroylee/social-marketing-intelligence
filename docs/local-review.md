@@ -688,6 +688,10 @@ A read makes no source request, no model call and no KB query. MR1, MR2, MR3, MR
 
 A stored value that the reader cannot read is `{state: "unreadable", code: "monitoring_value_unreadable"}`. The other fields keep their values. A policy that cannot be read permits no use. A topic whose settings or enabled activation cannot be read offers no activation and no collection; MC2 and MC4 then answer 409 `monitoring_state_unreadable`. A new revision (MC1) or a pause (MC3) repairs the topic.
 
+MR8 of the controversy method and of the semantic shift method gives two more keys in `configuration` when the row has them. `endpoint` is the base address when it is not the default. `model_contract` is `operator_declared` for a model outside the verified contract. The page shows each key with a label. The other browser reads do not show the two values. A quality packet of an answer can hold the endpoint address.
+
+When the endpoint answers with a status other than 200, the reason of the attempt is `model_http_status_<number>`. MR7, MR8 and the answer of a conversation show it as one text with the number.
+
 A sentence that a producer stored does not go into a reply. The reply has a code, for example `uncertainty_volume_live_page`, and the client shows the catalog text of the code.
 
 MR1 and MR2 give `methods.engagement` with `version`, `definition` (the eleven fields of the definition, or null), `state` (`ready` or `unconfigured`) and `reason` (null or `engagement_definition_unconfigured`). MR2 `allowed_actions` offers `assess_engagement` after `assess_volume` only when `methods.engagement.state` is `ready` and the engagement owner accepts an assessment. MR8 of an engagement assessment gives `method_document`, `comparison` (or null) and the ten items of `result_statement`. The population item is `distinct_x_posts_in_age_band`, and the uncertainty item is `sample_not_population`. The freshness item gives the age basis: `measured`, or `receipt_upper_bound` for a live window. A live window has the label `young_age`.
@@ -1348,7 +1352,18 @@ The bootstrap returns `locale_preference`, the stored head of the actor. A row w
 
 ## Shared pilot configuration and readiness
 
-`smi-review --config PATH` and `smi-ingest --config PATH` use the same validated composition. See the [TOML schema and exact secret references](development.md#validated-pilot-configuration). `GET /readiness` returns only the configuration digest and, for each route, the source-free mode, installed state, missing local prerequisites and unverified live acceptance. The normal loopback Host, no-store and content protections apply. The route does no provider I/O, migration, catalog or cost setup, task admission or recorded activation. If missing referenced secrets prevent the server start, the read-only CLI also gives pre-start diagnostics.
+`smi-review --config PATH` and `smi-ingest --config PATH` use the same validated composition. See the [TOML schema and exact secret references](development.md#validated-pilot-configuration). `GET /readiness` returns the configuration digest and, for each route, the source-free mode, installed state, missing local prerequisites and unverified live acceptance. It gives four more keys for the model route when the file has a model reference (see the table below). The normal loopback Host, no-store and content protections apply. The route does no provider I/O, migration, catalog or cost setup, task admission or recorded activation. If missing referenced secrets prevent the server start, the read-only CLI also gives pre-start diagnostics.
+
+When the file has `model_env` or `endpoint_env`, the row `model` also has these keys:
+
+| Key | Value |
+| --- | --- |
+| `model` | The model name, or null when the product cannot resolve it |
+| `endpoint` | The base address of the API, or null when the product cannot resolve it |
+| `endpoint_default` | True for `https://api.openai.com/v1`, false for another address, or null |
+| `model_contract` | `verified`, `operator_declared`, or null when the model name is not resolved |
+
+If a variable is absent or its value is not valid, `missing_prerequisites` holds the code with the variable name, for example `missing_model_setting:LLM_MODEL`. The [codes of the two keys](development.md#model-name-and-endpoint-from-the-environment) are in the development document. The digest is then the digest of the file without the values of the variables.
 
 The configured catalog is the default only for new campaign and investigation forms. Saved briefs keep their own valid pinned catalogs. The defaults for topic cadence and retention fill new forms and do not rewrite revisions. Criteria from the fixture model are visibly simulated, and they stay additive and explicitly selected. The deterministic ranking and the first-support selection of the fixture prove only the composition. Semantic model dispatch is unavailable for that fixture.
 

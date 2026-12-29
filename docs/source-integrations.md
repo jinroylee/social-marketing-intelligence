@@ -261,7 +261,7 @@ The operation shows no source wording or reference, no payload, path, checkpoint
 
 The installed bounded route uses OpenAI Responses. The read-only review of the primary contract on **2026-10-20** selected the [create reference](https://developers.openai.com/api/reference/resources/responses/methods/create), the [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) guide and the [token-counting](https://developers.openai.com/api/docs/guides/token-counting) guide. This is a dated basis for the contract. It is not evidence of current account access, live execution or pricing.
 
-The route sends one HTTPS POST with these properties:
+The route sends one HTTPS POST to the configured base address with `/responses` added. The default base address is `https://api.openai.com/v1`. The POST has these properties:
 
 - bearer authentication
 - a strict schema under `text.format`
@@ -272,7 +272,7 @@ The route sends one HTTPS POST with these properties:
 
 All object fields are required. Optional values are explicit nullable values, and there are no extra properties. Refusal, incomplete output and missing usage stay separate outcomes. The route validates the input, output, total, cache and reasoning usage. The generated output includes reasoning and formatting. Local character counts are not exact token counts for the full request.
 
-The route issues no hidden live request to count tokens. The exact supported contracts for model, input, context and output, and the explicit rates and weights, stay trusted configuration. [Campaign interpretation](campaigns.md#bounded-natural-language-interpretation) and [accounting](costs.md#responses-token-measurement-and-provider-provenance) own those details. Schema validity cannot grant authority, weaken human criteria (the creator-selection rules that a marketer wrote) or establish semantic truth or usefulness.
+The route issues no hidden live request to count tokens. The contract for model, input, context and output, and the explicit rates and weights, stay trusted configuration. The mark `verified` or `operator_declared` shows if the product verified this contract. [Campaign interpretation](campaigns.md#bounded-natural-language-interpretation) and [accounting](costs.md#responses-token-measurement-and-provider-provenance) own those details. Schema validity cannot grant authority, weaken human criteria (the creator-selection rules that a marketer wrote) or establish semantic truth or usefulness.
 
 ## Reviewed primary-contract sources
 
@@ -292,6 +292,8 @@ The reviews of the primary contracts used the captures of provider documents bel
 ## Pilot file credentials
 
 The shared [pilot configuration](development.md#exact-secret-references-and-legacy-precedence) accepts an exact `credential_env` name independently for each of these routes: model, X recent, Bright Data keyword, Bright Data profile and email. In file mode, profile collection gets its own named credential. It gets this credential through the existing direct collector seam and through the task nickname supplementation. If a declared profile secret is missing or not valid, startup fails. It never falls back to the keyword key.
+
+The model route also accepts `model_env` and `endpoint_env`: see [model name and endpoint from the environment](development.md#model-name-and-endpoint-from-the-environment). The credential of the model route goes only to the host of the configured base address. The product cannot establish who operates that host.
 
 Legacy trusted construction with no distinct `profile_api_key` keeps its fallback to the primary key. The configuration-free direct/profile CLI keeps `BRIGHTDATA_API_TOKEN`, and the configuration-free keyword CLI keeps `BRIGHT_DATA_API_TOKEN`. The resolution of a secret supplies no source policy, no topic or schedule activation, no exact target approval and no spending authority. Configuration readiness does not verify provider access or live acceptance.
 

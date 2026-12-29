@@ -29,6 +29,8 @@ export const STATEMENT_MAPS = Object.freeze(Object.fromEntries(STATEMENT_ITEMS.m
 /** The readiness states `ready` and `unconfigured` of the engagement method of MR1 and MR2 (S23 AC9). The server writes them as literals,
  * so the map is not part of `MONITORING_MAPS`; `tests/client/monitoring-engagement.test.mjs` compares it with the two states. */
 export const METHOD_STATES = catalogMap('monitoring.methodState.');
+/** The mark of a model outside the verified contract (M2 AC8). A stored row has it or no key, so the map is not part of `MONITORING_MAPS`. */
+const MODEL_CONTRACTS = catalogMap('monitoring.modelContract.');
 /** The labels of the four fields of a semantic shift definition (S24 AC13): the fixed texts of `monitoring.shift.definition.*`. */
 export const SHIFT_DEFINITION_TEXT = catalogMap('monitoring.shift.definition.');
 /** The metric names and the text of their meaning. */
@@ -42,6 +44,8 @@ export const METRIC_MEANING = Object.freeze({
 const optional = (...maps) => code(...maps.map(name => MONITORING_MAPS[name]));
 const required = (...maps) => Object.freeze({...optional(...maps), required: true});
 const withNone = (kind, none) => Object.freeze({...kind, none});
+/** The reason of a semantic assessment (MR7 and MR8): also the HTTP status of a refused model call, with its number (M2 AC11). */
+const MODEL_REASON = Object.freeze({...optional('storedReason'), modelHttpStatus: (tr, status) => tr.t('monitoring.value.modelHttpStatus', {status})});
 /** A source time: null is unknown, not "none" (P37). */
 const SOURCE_TIME = withNone(TIME, tr => tr.t('monitoring.value.unknownTime'));
 const NOT_RECORDED = tr => tr.t('monitoring.value.notRecorded');
@@ -97,7 +101,7 @@ const WINDOW_ROW = {window_id: DATA, topic_version: COUNT, window_start: TIME, w
 const WINDOW = {window_id: DATA, topic_key: DATA, topic_version: COUNT, window_start: TIME, window_end: TIME, sample_kind: required('sampleKind'),
   sample_class: required('sampleClass'), ...RECEIPT, configuration: SETTINGS, coverage: COVERAGE, acquisition: ACQUISITION, collected_by: DATA, imported_at: TIME,
   current_permissions: record({process: FLAG, display: FLAG, retain: FLAG}), support_permitted: FLAG, member_count: COUNT};
-const HISTORY_ROW = record({assessment_id: DATA, recorded_at: TIME, outcome: required('outcome'), status: optional('status'), reason: optional('storedReason'),
+const HISTORY_ROW = record({assessment_id: DATA, recorded_at: TIME, outcome: required('outcome'), status: optional('status'), reason: MODEL_REASON,
   current_support: required('currentSupport'), method_version: required('methodVersion'), limitations: LIMITATIONS, window_id: DATA, baseline_window_id: DATA,
   recorded_by: DATA, actor_kind: required('actorKind'), alert_id: DATA});
 const COUNT_BOUND = required('countBound');
@@ -126,11 +130,12 @@ const ENGAGEMENT_COUNTS = Object.fromEntries(['baseline', 'detection'].flatMap(s
 const CODING = record({...Object.fromEntries(['negative', 'positive', 'neutral', 'ambiguous', 'unresolved', 'resolved', 'coded'].map(name => [name, COUNT])),
   negative_share: DATA, languages: record({ko: COUNT, ja: COUNT, en: COUNT, other: COUNT, undetermined: COUNT})});
 const SHIFT_COUNTS = Object.fromEntries(['baseline', 'detection'].flatMap(side => ['negative', 'resolved', 'coded'].map(name => [`${side}_${name}`, COUNT])));
-/** The model configuration of a semantic assessment (S16 and S24): the installed controversy keys. */
+/** The model configuration of a semantic assessment (S16 and S24): the installed controversy keys, and the two keys of M2 that a row has only
+ * for an endpoint that is not the default one and for a model outside the verified contract. */
 const MODEL_CONFIGURATION = record({model: DATA, model_version: DATA, model_contract_version: withNone(DATA, NOT_RECORDED), provider: DATA,
   execution_mode: optional('executionMode'), execution: optional('execution'), measurement_policy: optional('measurementPolicy'), scope_id: DATA, rate_version: DATA,
   input_weight: DATA, cached_weight: DATA, cache_write_weight: DATA, output_weight: DATA, max_input_tokens: COUNT, max_output_tokens: COUNT, max_request_bytes: COUNT,
-  max_response_bytes: COUNT, timeout_seconds: COUNT});
+  max_response_bytes: COUNT, timeout_seconds: COUNT, endpoint: DATA, model_contract: code(MODEL_CONTRACTS)});
 const USAGE = record({input_tokens: COUNT, output_tokens: COUNT, total_tokens: COUNT, cached_tokens: COUNT, cache_write_tokens: COUNT, reasoning_tokens: COUNT});
 const COMPONENT = record({enabled: FLAG, state: required('componentState'), last_attempt_at: TIME, last_success_at: TIME, reason: optional('storedReason'), next_due: TIME});
 
@@ -152,7 +157,7 @@ export const MONITORING_DISPLAY = Object.freeze({
   volume: record({...ASSESSMENT, method_document: record({...METHOD_DOCUMENT, metric: required('text'), configuration: VOLUME_THRESHOLD}),
     windows: record({detection: record(WINDOW), baseline: record(WINDOW)}), comparison: record({...COMPARED, count_bound: COUNT_BOUND}),
     result_statement: statement(COMPARED)}),
-  controversy: record({...ASSESSMENT, status: required('status'), reason: optional('storedReason'), usable: FLAG, support_purged: FLAG,
+  controversy: record({...ASSESSMENT, status: required('status'), reason: MODEL_REASON, usable: FLAG, support_purged: FLAG,
     method_document: record({...METHOD_DOCUMENT, schema_version: required('schemaVersion'), configuration: CONTROVERSY_THRESHOLD, input_limit: COUNT, context_byte_limit: COUNT}),
     windows: record({window: record(WINDOW)}),
     judgments: list(record({observation_id: DATA, native_id: DATA, position: required('position'), start: COUNT, end: COUNT, excerpt: DATA})),
@@ -168,7 +173,7 @@ export const MONITORING_DISPLAY = Object.freeze({
       label: required('engagementLabel'), baseline: SIDE, detection: SIDE, increase: DATA, ratio: DATA}),
     result_statement: statement(ENGAGEMENT_COUNTS, {population: {reference_age_seconds: COUNT, age_tolerance_seconds: COUNT}, freshness: {age_basis: required('ageBasis')}})}),
   // S24 AC10: MR8 of the semantic shift method; `unresolved_limit_counts` is a fixed English phrase of the owner, so no element shows it.
-  semantic_shift: record({...ASSESSMENT, status: required('status'), reason: optional('storedReason'), usable: FLAG, support_purged: FLAG,
+  semantic_shift: record({...ASSESSMENT, status: required('status'), reason: MODEL_REASON, usable: FLAG, support_purged: FLAG,
     method_document: record({name: required('methodName'), version: required('methodVersion'), vocabulary: required('definitionVersion'),
       schema_version: required('schemaVersion'), prompt_version: required('definitionVersion'), prompt_digest: DATA, validator_version: required('definitionVersion'),
       definition: SHIFT_DEFINITION, unresolved_limit_counts: DATA, significance: required('significance'),
