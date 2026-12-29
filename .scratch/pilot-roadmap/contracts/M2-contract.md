@@ -274,6 +274,7 @@ Catalog rows with no case in M2:
 - `tools/check.py`, CI, `pyproject.toml`, `uv.lock`, `conftest.py`: no change.
 - Protected files that the sign-off pack lists (M2-C3, M2-C4):
   - `tools/docs_freshness_allowlist.toml`: the item `OPENAI_API_KEY` of `docs/user-guide.md` becomes `LLM_API_KEY`; two new items `LLM_MODEL` and `LLM_ENDPOINT` of the same document.
+    Amendment M2-C5 (M2-r1b question 1, option a) replaces this item: the allowlist loses the item `OPENAI_API_KEY` of `docs/user-guide.md` and gets no new item, because the three names resolve without an item.
   - `src/smi_review/configuration/AGENTS.md` and `src/smi_campaigns/responses/AGENTS.md` (each `CLAUDE.md` is a link).
   - `.env.example`: three comment lines.
 - Expected product diff size: about 230 to 340 lines without tests and documents.
