@@ -1050,3 +1050,5 @@ UPDATE 2026-12-29 17:45
 - 19:11 S28 sign-off pack written (reviews/S28-signoff-pack.md; group check and approval manifest pending). L1 gate at 228bb037: Node 5 of 5, handle 45 of 45, versions 16 of 16 (Python 3.14), docs 16 of 16; polling 29 of 35 with only database errors open, repeats run. Hourly check: all roles healthy, no new database restart since 18:26.
 
 - 19:15 L1 holdout gate PASS at 228bb037: Node 5 of 5, Python 112 of 112 (gate-py-polling-7 is the good run). If the L1 code head changes, run it again. Owner question open: install PostgreSQL 16 with Homebrew for the tests (no action before a yes).
+
+- 20:52 L1 built: head 9095cf06 (code head 228bb037), merged as f7780e6d. Writer: 29 files with lost connections pass alone (1704); coverage 20 of 20 lines; 4 depth-10000 failures also at the base. Review round 1 starts: lead Codex Sol t93, generation da8bb400ddea4e91b0b12329106c5d14.
