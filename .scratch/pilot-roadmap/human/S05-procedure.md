@@ -17,6 +17,26 @@ Words in this procedure:
 - A **window** is one collection interval of an X topic. A window is **saturated** when X reports a next page (`next_token`) that the route did not collect.
 - A **cushion** (cushion compact) is a foundation makeup product. The keywords and the topic are names of Korean cosmetics brands and of this product type.
 
+## 0. Coordinator decisions and the operator tool (2026-12-29)
+
+The operator tool `~/smi-pilot/s05` (outside the repository) wraps the commands of sections 4 to 9. `~/smi-pilot/s05 help` lists them. Each live call is one command that asks for `yes`. The coordinator rehearsed each offline command with dummy secrets on the database `smi_pilot_rehearsal`; a rehearsal refuses each live command. No live call was made. The sections below stay the reference for what to record and when to stop.
+
+| Question | Decision |
+| --- | --- |
+| Q1 email | Open: the owner decides if the product channel can send at most 3 messages to the owner's mailbox |
+| Q2 ceiling | Model USD 5, Bright Data USD 1, X USD 2: USD 8 of the granted USD 25 |
+| Q3 model | Criteria interpretation on a brief of the operator's own prose |
+| Q4 Bright Data attempts | `offline.limits.max_requests = 10` for one task; at most 40 HTTP requests for the row (the tool counts them) |
+| Q5 proposals | Subject `product:cushion-foundation`; window 2026-01-01 to 2026-12-29; route version `s05-brightdata-keyword-v1`; process, retain and display `true` (the owner confirms). Follower counts: "not observed in S05" |
+| Q6 X | Cadence 60 minutes, window 120 minutes, 50 records, 24 hours retention; the first window ended about 10 hours before the start, thus about 11 windows are due at once and the last one or two follow in real time. The writer's counting rule applies. Report the ages of the past and the real-time windows separately |
+| Q7 port | 8782 |
+| Q8 records | `~/smi-pilot/records/` |
+| Q9 database | `database.url_env = "SMI_PILOT_DATABASE_URL"`. The tool sets it to the local database `smi_pilot`. `SMI_DATABASE_URL` in `.env` is not used. In step X2 the Python script reads the same name |
+| Q10 counts endpoint | "Unknown, not probed" is acceptable |
+| Q11 stale lines | A writer corrects them with the S05 documents |
+
+Rates in the real file, from public price pages on 2026-12-29; the operator compares them with the account pages: model USD 0.75, 0.075 and 4.50 for one million input, cached and output tokens (weights 1, 0.1, 6; unit rate 0.00000075); Bright Data USD 1.50 for 1,000 records; X USD 0.005 for one post read.
+
 ## 1. Purpose
 
 This procedure gives the operator the exact steps for the four capability rows of S05: email, model, Bright Data keyword and X recent. Each row ends with one record. A row that is `refused` or `blocked` is a valid recorded outcome (spec line 51). A successful HTTP response is not permission, final billing, usefulness or delivery (spec line 47).
@@ -73,10 +93,10 @@ Values that are still necessary. Write them only into `~/smi-pilot/pilot.toml` o
 | `<SENDER_ADDRESS>`, `<SMTP_USERNAME>`, `<RECIPIENT_ADDRESS>` | The operator's mailbox. Never in the repository | `~/smi-pilot/NOTES.md` | grant record |
 | `<REVIEW_PORT>` | Integer 0–65535. Not 8765 (reserved) | A free local port that the coordinator names (Q7) | `docs/development.md:334` |
 | `<EVIDENCE_DIR>` | Absolute path. Paths resolve relative to the configuration file | Operator choice, for example below `~/smi-pilot/` | `docs/development.md:271` |
-| `<PERIOD_START>`, `<PERIOD_END>` | Timezone-aware times. The period must contain each probe time | Operator choice | `docs/development.md:333`; `src/smi_review/configuration/readiness.py:117-119` |
+| `<PERIOD_START>`, `<PERIOD_END>` | Timezone-aware times. The period must contain each probe time | Operator choice | `docs/development.md:333`; `src/smi_review/configuration/readiness.py:120-122` |
 | `<MODEL_SCOPE_ID>`, `<BD_SCOPE_ID>`, `<X_SCOPE_ID>` | A new identifier for each scope. A changed rate needs a new identifier | Operator choice | `docs/user-guide.md:1317` |
 | `<MODEL_RATE_VERSION>`, `<BD_RATE_VERSION>`, `<X_RATE_VERSION>` | A label for the price list that the operator read, for example with its date | Operator choice | `docs/development.md:333` |
-| `<MODEL_INPUT_WEIGHT>`, `<MODEL_CACHED_WEIGHT>`, `<MODEL_OUTPUT_WEIGHT>` | Exact decimal text, more than 0 and at most 1000. The cache-write weight is equal to the input weight | The price list of the model provider for this model, standard tier: the ratio of the prices for uncached input, cached input and output | `docs/costs.md:262`; `docs/user-guide.md:1592-1593`; `src/smi_campaigns/responses/__init__.py:62-73` |
+| `<MODEL_INPUT_WEIGHT>`, `<MODEL_CACHED_WEIGHT>`, `<MODEL_OUTPUT_WEIGHT>` | Exact decimal text, more than 0 and at most 1000. The cache-write weight is equal to the input weight | The price list of the model provider for this model, standard tier: the ratio of the prices for uncached input, cached input and output | `docs/costs.md:261`; `docs/user-guide.md:1592-1593`; `src/smi_campaigns/responses/__init__.py:62-73` |
 | `<MODEL_UNIT_RATE>` | USD for one weighted token. Exact text, no float | The same price list: the price of the token type that has the weight 1 | `docs/development.md:333` |
 | `<MODEL_MAX_OUTPUT_TOKENS>` | Integer 1–10000 | Operator choice. A smaller value makes the reservation smaller | `docs/user-guide.md:1592` |
 | `<MODEL_MAX_REQUEST_BYTES>`, `<MODEL_MAX_RESPONSE_BYTES>` | Integers, at most 1000000 | Operator choice | `src/smi_campaigns/responses/__init__.py:62-63` |
@@ -88,7 +108,7 @@ Values that are still necessary. Write them only into `~/smi-pilot/pilot.toml` o
 | `<LIVE_ROUTE_VERSION>` | Non-blank label, at most 100 characters | Operator choice (Q5). No document gives the value for the live route | `src/smi_tasks/contracts.py:55-76` |
 | `<SUBJECT_ID>`, `<PUBLISHED_FROM>`, `<PUBLISHED_BEFORE>` for each keyword | 1–30 subjects. Timezone-aware bounds, at most 366 days | Owner decision (Q5) | `docs/user-guide.md:747` |
 | `<X_TOPIC_KEY>` | 1–80 lowercase letters, digits, `_` or `-` | Operator choice | `docs/monitoring.md:71` |
-| `<X_CADENCE_MINUTES>`, `<X_WINDOW_MINUTES>`, `<X_MAX_RECORDS>`, `<X_RETENTION_HOURS>` | 1–1440; 1–10080; 1–100; 1–720 | Owner decision (Q6). The form defaults are 60, 120, 50, 24 | `docs/user-guide.md:944-949`; `docs/development.md:346` |
+| `<X_CADENCE_MINUTES>`, `<X_WINDOW_MINUTES>`, `<X_MAX_RECORDS>`, `<X_RETENTION_HOURS>` | 1–1440; 1–10080; 1–100; 1–720 | Owner decision (Q6). The form defaults are 60, 120, 50, 24 | `docs/user-guide.md:944-949`; `docs/development.md:348` |
 | `<X_POLICY_CONTEXT_ID>` and the policy values | The X source permission | Owner decision (Q6) | `docs/user-guide.md:919-927` |
 
 ## 4. Preflight (no external call)
@@ -109,8 +129,8 @@ uv run --env-file .env --locked smi-ingest --config ~/smi-pilot/pilot.toml readi
 
 Source: `docs/user-guide.md:1299`; `src/smi_ingestion/cli.py:209-211`. Check these items:
 
-- The reply has `configuration_digest`, `routes` and `runtime` (`src/smi_review/configuration/readiness.py:140`).
-- No route has `missing_secret:NAME` or `invalid_secret:NAME` in `missing_prerequisites`. This is the check that each declared variable is present. It shows the name and never the value (`docs/development.md:433`; `src/smi_review/configuration/credentials.py:8-19`). The five names are `SMI_DATABASE_URL`, `SMTP_PASSWORD`, `LLM_API_KEY`, `BRIGHTDATA_API_TOKEN` and `X_BEARER_TOKEN`.
+- The reply has `configuration_digest`, `routes` and `runtime` (`src/smi_review/configuration/readiness.py:139`).
+- No route has `missing_secret:NAME` or `invalid_secret:NAME` in `missing_prerequisites`. This is the check that each declared variable is present. It shows the name and never the value (`docs/development.md:433`; `src/smi_review/configuration/credentials.py:8-20`). The five names are `SMI_DATABASE_URL`, `SMTP_PASSWORD`, `LLM_API_KEY`, `BRIGHTDATA_API_TOKEN` and `X_BEARER_TOKEN`.
 - Each route has `"state": "disabled"` and, for provider mode, `"live_acceptance": "unverified"`.
 - A load error names a key and a fixed reason. Correct the file and do this step again.
 
@@ -155,11 +175,11 @@ Email starts no cost operation (`docs/costs.md:318`). The three other rows need 
 
 **C1.** Divide the total. Write `CEILING_MODEL_USD`, `CEILING_BD_USD` and `CEILING_X_USD` into the records. Their sum is at most 25. Use these bounds of the commitments:
 
-- Model: one request reserves `max_input_tokens × max(input, cached, cache-write weight) + max_output_tokens × output_weight` weighted tokens (`docs/costs.md:275`). The amount is that number × `<MODEL_UNIT_RATE>`. `CEILING_MODEL_USD` must cover one full reservation, else readiness gives `cost_allowance_exhausted` (`src/smi_review/configuration/readiness.py:113-116`).
+- Model: one request reserves `max_input_tokens × max(input, cached, cache-write weight) + max_output_tokens × output_weight` weighted tokens (`docs/costs.md:275`). The amount is that number × `<MODEL_UNIT_RATE>`. `CEILING_MODEL_USD` must cover one full reservation, else readiness gives `cost_allowance_exhausted` (`src/smi_review/configuration/readiness.py:116-119`).
 - Bright Data: one unit × `<BD_UNIT_RATE>` for each HTTP attempt. One task makes one attempt or more (`docs/user-guide.md:1626`).
 - X: ten units × `<X_UNIT_RATE>` for each attempt, at most 12 attempts (`docs/costs.md:322-330`).
 
-A ceiling limits the commitments that the system records at the operator's rates. It is not the provider invoice (`docs/costs.md:258`).
+A ceiling limits the commitments that the system records at the operator's rates. It is not the provider invoice (`docs/costs.md:259`).
 
 **C2.** Apply the three scopes, in this order.
 
@@ -205,12 +225,12 @@ What the system refuses when a part is missing:
 | Missing part | Result | Source |
 | --- | --- | --- |
 | Scope not applied (step C2) | Readiness: `cost_scope_missing` | `docs/user-guide.md:1306` |
-| Binding (step C3) | Readiness: `cost_route_binding_missing`. `run-x-due`: `waiting` with `live_x_cost_configuration_required`. Live keyword worker: it waits before HTTP with `live_discovery_cost_configuration_required` | `readiness.py:85-87`; `src/smi_monitoring/polling/store.py:416-418`; `src/smi_ingestion/adapters/tiktok_keyword/__init__.py:88` |
+| Binding (step C3) | Readiness: `cost_route_binding_missing`. `run-x-due`: `waiting` with `live_x_cost_configuration_required`. Live keyword worker: it waits before HTTP with `live_discovery_cost_configuration_required` | `readiness.py:90-94`; `src/smi_monitoring/polling/store.py:416-418`; `src/smi_ingestion/adapters/tiktok_keyword/__init__.py:88` |
 | Ceiling (step C4) | `cost_control_missing` | `docs/costs.md:144-150` |
 | Ceiling paused | `cost_scope_paused` | `docs/costs.md:144-150` |
-| Allowance smaller than one attempt | `cost_allowance_exhausted` | `docs/costs.md:144-150`; `readiness.py:113-116` |
-| Time outside the period | `cost_accounting_period_inactive`; readiness: `cost_period_inactive` | `docs/costs.md:144-150`; `readiness.py:117-119` |
-| Scope with a wrong provider, service, unit or basis | Readiness: `cost_scope_contract_mismatch` or `cost_scope_basis_mismatch` | `readiness.py:96-106` |
+| Allowance smaller than one attempt | `cost_allowance_exhausted` | `docs/costs.md:144-150`; `readiness.py:116-119` |
+| Time outside the period | `cost_accounting_period_inactive`; readiness: `cost_period_inactive` | `docs/costs.md:144-150`; `readiness.py:120-122` |
+| Scope with a wrong provider, service, unit or basis | Readiness: `cost_scope_contract_mismatch` or `cost_scope_basis_mismatch` | `readiness.py:102-112` |
 
 ## 6. Row 1: email (no charge)
 
@@ -225,9 +245,9 @@ What the system refuses when a part is missing:
 
 **E1.** Write the owner's answer to Q1 into the record. If the answer is "no", write the outcome `blocked` and go to row 2.
 
-**E2.** Read `[notifications.email]` in `~/smi-pilot/pilot.toml`. Make sure of these values: host `smtp.gmail.com`, port `587`, security `starttls`, `max_attempts = 1`, `max_reissues = 0`, `batch_size = 1`, and one mailbox for the sender, the user name and the recipient. Make sure that `routes.email` has no `scope_id` (`docs/development.md:340`).
+**E2.** Read `[notifications.email]` in `~/smi-pilot/pilot.toml`. Make sure of these values: host `smtp.gmail.com`, port `587`, security `starttls`, `max_attempts = 1`, `max_reissues = 0`, `batch_size = 1`, and one mailbox for the sender, the user name and the recipient. Make sure that `routes.email` has no `scope_id` (`docs/development.md:341`).
 
-**E3.** In `~/smi-pilot/pilot.toml`, set `routes.email.enabled = true` and `routes.email.operation_authorized = true` (`docs/development.md:340`).
+**E3.** In `~/smi-pilot/pilot.toml`, set `routes.email.enabled = true` and `routes.email.operation_authorized = true` (`docs/development.md:341`).
 
 **E4.** Run the readiness command of step P4. Make sure that `routes.email` has `"state": "local_prerequisites_satisfied"`. Write the new `configuration_digest` into the record.
 
@@ -303,13 +323,13 @@ Source: `docs/user-guide.md:1301`.
 
 **M4.** In `~/smi-pilot/pilot.toml`, set `routes.model.enabled = true`.
 
-**M5.** Run the readiness command. Make sure that `routes.model` has `"state": "local_prerequisites_satisfied"`. Possible blockers: `catalog_not_registered`, `model_contract_required`, `cost_scope_missing`, `cost_scope_contract_mismatch`, `cost_scope_basis_mismatch`, `cost_allowance_exhausted`, `cost_period_inactive` (`src/smi_review/configuration/readiness.py:67-119`). Write the new digest into the record.
+**M5.** Run the readiness command. Make sure that `routes.model` has `"state": "local_prerequisites_satisfied"`. Possible blockers: `catalog_not_registered`, `model_contract_required`, `cost_scope_missing`, `cost_scope_contract_mismatch`, `cost_scope_basis_mismatch`, `cost_allowance_exhausted`, `cost_period_inactive` (`src/smi_review/configuration/readiness.py:67-122`). Write the new digest into the record.
 
 **M6.** Start the review server with the command of step E5.
 
 **M7.** Open `http://127.0.0.1:<REVIEW_PORT>/?view=new-brief`. Make a brief. Write a short original prose text (the brief needs a nonempty `original_input`). Select **Save the brief** (`docs/user-guide.md:576-578`, `:1550`). Write `campaign_id`, `brief_id` and the brief version into the record. This step makes no model call.
 
-**M8.** Open the interpretation screen of the brief (`view=interpretation`, `docs/user-guide.md:586`). Write the time from a clock. Select **Interpret the natural-language criteria**. This sends `POST /api/v1/campaigns/{campaign_id}/interpretations` (R3) and one provider request (`docs/user-guide.md:1565`). Write the time when the result shows. **NOT DOCUMENTED: a product record of the latency.** The two clock times are the only latency measure.
+**M8.** Open the interpretation screen of the brief (`view=interpretation`, `docs/user-guide.md:588`). Write the time from a clock. Select **Interpret the natural-language criteria**. This sends `POST /api/v1/campaigns/{campaign_id}/interpretations` (R3) and one provider request (`docs/user-guide.md:1565`). Write the time when the result shows. **NOT DOCUMENTED: a product record of the latency.** The two clock times are the only latency measure.
 
 **M9.** Copy the result: `interpretation_id`, the outcome, the model, the method (`campaign-criteria-responses-v1`), the schema (`campaign-generated-criteria-v1`), the usage and the `operation_id` (`docs/user-guide.md:1565`; `docs/campaigns.md:381-437`). For schema adherence, write the outcome class: success, invalid, refused, incomplete or blocked.
 
@@ -319,7 +339,7 @@ Source: `docs/user-guide.md:1301`.
 curl -s "http://127.0.0.1:<REVIEW_PORT>/api/v1/spending/operations?scope=<MODEL_SCOPE_ID>"
 ```
 
-Source: `docs/local-review.md:366` (SR2). The screen is `/costs` (`src/smi_review/AGENTS.md`, S1). Copy for each operation its ID, its state, the reserved amount and the reported token counts (input, output, total, cache-read, cache-write, reasoning; `docs/costs.md:252-256`).
+Source: `docs/local-review.md:366` (SR2). The screen is `/costs` (`src/smi_review/AGENTS.md`, S1). Copy for each operation its ID, its state, the reserved amount and the reported token counts (input, output, total, cache-read, cache-write, reasoning; `docs/costs.md:252-257`).
 
 **M11.** Do steps M8 to M10 again for the next request. **NOT DOCUMENTED: whether a second request on the same brief version sends a new provider request.** After each request, make sure with step M10 that the count increased by exactly one. If the count did not increase, write that, and do not try a third time on that brief.
 
@@ -329,13 +349,13 @@ Source: `docs/local-review.md:366` (SR2). The screen is `/costs` (`src/smi_revie
 
 **Unknown or lost reply.** An HTTP error, a redirect, a timeout or a lost response keeps the uncertain consumption. There is no automatic zero and no retry (`docs/costs.md:277`). A retry with the same request keeps the blocked, invalid or uncertain outcome without another dispatch (`docs/user-guide.md:1567`). Record the `operation_id` and the reserved amount as a liability. Do not start another request for the same purpose. Pause the ceiling (step M12).
 
-**What to copy into the record.** The digest of step M5; for each request the `interpretation_id`, the `operation_id`, the outcome class and the two clock times; the usage counts; the allowance before and after; billing basis "provider-reported token counts at operator rates; `commercial_charge` unknown; not an invoice (`docs/costs.md:258`)"; each unsettled operation as an unresolved portion. **Reconciliation** of an open commitment is a Python operation (`reconcile_usage`, `docs/user-guide.md:1410-1417`). There is no CLI for it. If the operator does not do it, write "billing basis unknown for operation X" (S05-A04).
+**What to copy into the record.** The digest of step M5; for each request the `interpretation_id`, the `operation_id`, the outcome class and the two clock times; the usage counts; the allowance before and after; billing basis "provider-reported token counts at operator rates; `commercial_charge` unknown; not an invoice (`docs/costs.md:259`)"; each unsettled operation as an unresolved portion. **Reconciliation** of an open commitment is a Python operation (`reconcile_usage`, `docs/user-guide.md:1410-1417`). There is no CLI for it. If the operator does not do it, write "billing basis unknown for operation X" (S05-A04).
 
 ## 8. Row 3: Bright Data keyword
 
 **Preconditions.** Steps P1 to P8 and C1 to C5 passed. Step P8 passed with `--config`. The owner answered questions Q4 and Q5. Step P4 shows no `missing_secret:BRIGHTDATA_API_TOKEN`.
 
-Facts of the route. One task sends one keyword and gets at most one post (`docs/source-integrations.md:103-172`). One command invocation makes at most one HTTP request. A reply 202 means that Bright Data prepares a snapshot (a stored result that the worker gets later). Then the task is `provider_pending`, and a later invocation makes a progress request or a download request. Each of these requests has its own one-unit commitment (`docs/user-guide.md:1626`, `:790`). A post is published locally only when its caption contains each term of the keyword and its creation time is in the approved window (`docs/source-integrations.md:137`). Thus a keyword of two words needs the two words in the caption.
+Facts of the route. One task sends one keyword and gets at most one post (`docs/source-integrations.md:103-172`). One command invocation makes at most one HTTP request. A reply 202 means that Bright Data prepares a snapshot (a stored result that the worker gets later). Then the task is `provider_pending`, and a later invocation makes a progress request or a download request. Each of these requests has its own one-unit commitment (`docs/user-guide.md:1626`, `:790`). A post is published locally only when its caption contains each term of the keyword and its creation time is in the approved window (`docs/source-integrations.md:138`). Thus a keyword of two words needs the two words in the caption.
 
 **The gate.** The three gates of `routes.brightdata_keyword` stay `false` in the file. The flags `--enable-live-discovery`, `--authorize-live-operation` and `--authorize-source-use` turn them on for one command (`docs/development.md:449`; flags from `--help`). With `--config`, the credential is the variable that `routes.brightdata_keyword.credential_env` names, that is `BRIGHTDATA_API_TOKEN` (`src/smi_review/configuration/composition.py:174-175`). The sentence in `docs/user-guide.md:1617` about `BRIGHT_DATA_API_TOKEN` is true only without `--config` (`src/smi_review/configuration/entrypoints.py:87-90`).
 
@@ -372,7 +392,7 @@ The policy also accepts the optional keys `expires_at` and `revoked`. Replace th
 uv run --env-file .env --locked smi-ingest --config ~/smi-pilot/pilot.toml save-proposal ~/smi-pilot/proposals/keyword-01.json --offline-manifest ~/smi-pilot/brightdata-keyword-manifest.json --offline-route-version <LIVE_ROUTE_VERSION> --enable-live-discovery --request-id s05-bd-01-proposal --actor local-assistant
 ```
 
-Source: `docs/user-guide.md:735`, `:1615`; `docs/tasks.md:540`; options from `--help`. This makes no request to the provider. Without the flag the result is `live_discovery_disabled` (`src/smi_tasks/store.py:306-345`). Write the `proposal_id`.
+Source: `docs/user-guide.md:735`, `:1615`; `docs/tasks.md:539`; options from `--help`. This makes no request to the provider. Without the flag the result is `live_discovery_disabled` (`src/smi_tasks/store.py:306-345`). Write the `proposal_id`.
 
 **B7.** Inspect the proposal. Make sure of the keyword, the route, the bounds and the window. Write the scope digest.
 
@@ -396,7 +416,7 @@ Source: `docs/user-guide.md:737`. Write the `approval_id`.
 uv run --env-file .env --locked smi-ingest --config ~/smi-pilot/pilot.toml submit-approved-task PROPOSAL_ID --approval-id APPROVAL_ID --scope-digest SCOPE_DIGEST --request-id s05-bd-01-task --enable-live-discovery --actor local-assistant
 ```
 
-Source: `docs/user-guide.md:738`; `docs/tasks.md:540`. Write the `task_id`.
+Source: `docs/user-guide.md:738`; `docs/tasks.md:539`. Write the `task_id`.
 
 **B10.** Run the worker one time. This is the live step. It makes at most one HTTP request.
 
@@ -428,7 +448,7 @@ Source: `docs/user-guide.md:754`. Read the status, the outcome and the coverage.
 
 **Unknown or lost reply.** An unknown status, a malformed or oversized reply, an HTTP error or a lost response keeps the uncertainty. The system sends no second POST (`docs/source-integrations.md:129`). `provider_operation_ambiguous` is never sent again (`docs/user-guide.md:790`). Do not make a new proposal for the same keyword. Record the `task_id`, the cost operation ID and the commitment as a liability. The scope state can be `awaiting_final_measurement` with `declared_source_commitment_only` (`docs/costs.md:286-300`).
 
-**Candidate detail fields for S28 and their observed coverage (S05-A03).** S28 takes its default fields from this row: follower count, post metrics and a post history window (`implementation-roadmap/specs/28-influencer-detail-fields.md:27`). Fill this table from the 10 tasks. "Present" means that the task did not list the field as missing.
+**Candidate detail fields for S28 and their observed coverage (S05-A03).** S28 takes its default fields from this row: follower count, post metrics and a post history window (`implementation-roadmap/specs/28-supplementary-detail-route.md:27`). Fill this table from the 10 tasks. "Present" means that the task did not list the field as missing.
 
 | Candidate field (keyword route) | Source field | Present in N of 10 tasks |
 | --- | --- | --- |
@@ -490,11 +510,11 @@ topic = recent.configure("<X_TOPIC_KEY>", {
 print(topic)
 ```
 
-Source: `docs/user-guide.md:928-932`; `docs/monitoring.md:71-82`. The alternative is **Save topic revision** at `/monitoring/topics` (`docs/user-guide.md:940`). Write the topic key and the topic version into the record. Close Python.
+Source: `docs/user-guide.md:928-932`; `docs/monitoring.md:71-82`. The alternative is **Save topic revision** at `/monitoring/topics` (`docs/user-guide.md:942`). Write the topic key and the topic version into the record. Close Python.
 
 **X4.** Remove the pause of the X ceiling (the command of step M2 with `<X_SCOPE_ID>` and `CEILING_X_USD`). Read the allowance (step C5). The available amount must cover 12 attempts of ten units.
 
-**X5.** Choose the first window end. It is timezone-aware, on a cadence boundary (the cadence counts from the UTC epoch) and inside the last seven days (`docs/user-guide.md:1158`; `docs/monitoring.md:77`). The M1 topic read gives a suggested value, `suggested_first_window_end` (`src/smi_monitoring/polling/store.py:243-262`). Use the next boundary after the current time (Q6).
+**X5.** Choose the first window end. It is timezone-aware, on a cadence boundary (the cadence counts from the UTC epoch) and inside the last seven days (`docs/user-guide.md:1158`; `docs/monitoring.md:76`). The M1 topic read gives a suggested value, `suggested_first_window_end` (`src/smi_monitoring/polling/store.py:206-236`, `topic_view`). Use the next boundary after the current time (Q6).
 
 **X6.** Write the plan into the record: topic key, topic version, first window end, cadence, and the 12 window ends.
 
@@ -550,7 +570,7 @@ curl -s http://127.0.0.1:<REVIEW_PORT>/api/v1/monitoring/topics/<X_TOPIC_KEY>/wi
 curl -s http://127.0.0.1:<REVIEW_PORT>/api/v1/monitoring/windows/WINDOW_ID
 ```
 
-Source: `docs/local-review.md:669-671` (MR2, MR3, MR5); the form of the call from `docs/local-review.md:690-693`. The screen is `/monitoring/topics/<X_TOPIC_KEY>`, part **Periodic X polling** (`docs/user-guide.md:1185`). Make sure that the topic state is `paused` and that the activation has `enabled: false` (`src/smi_monitoring/polling/store.py:217-262`). These reads make no source request (`docs/local-review.md:677`).
+Source: `docs/local-review.md:668-671` (MR2, MR3, MR5); the form of the call from `docs/local-review.md:690-693`. The screen is `/monitoring/topics/<X_TOPIC_KEY>`, part **Periodic X polling** (`docs/user-guide.md:1185`). Make sure that the topic state is `paused` and that the activation has `enabled: false` (`src/smi_monitoring/polling/store.py:189-236`, `_state` and `topic_view`). These reads make no source request (`docs/local-review.md:677`).
 
 - **Saturation rate.** For each collected window, read the sample kind and the saturation (`collection_saturated`; sample classes `complete_sample`, `saturated_sample`, `incomplete`; `docs/monitoring.md:151-166`). The rate is: windows with a next page ÷ collected windows. Write the two numbers and the rate, for example "3 of 12 = 25 %".
 - **Receipt-minus-publication ages.** For each post of a window, subtract its publication time (the X field `created_at`) from the receipt time of the window (`metrics_retrieved_at`). Write the smallest, the middle and the largest age for each window. **NOT DOCUMENTED: the name of the publication-time field in the MR5 member.** Read it from the reply.

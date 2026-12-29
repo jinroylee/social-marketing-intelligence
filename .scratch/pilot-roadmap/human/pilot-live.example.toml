@@ -44,10 +44,10 @@ display_max_age_seconds = 30           # default
 revalidation_interval_seconds = 15     # default
 
 [sources]
-capability_registry = "source-capabilities-v1"   # the only accepted value (docs/development.md:341)
+capability_registry = "source-capabilities-v1"   # the only accepted value (docs/development.md:342)
 
 [defaults]
-# Documented defaults (docs/development.md:346). Topic values fill only new topic forms.
+# Documented defaults (docs/development.md:348). Topic values fill only new topic forms.
 topic_cadence_minutes = 60
 topic_window_minutes = 120
 topic_max_records = 50
@@ -66,7 +66,7 @@ enabled = false                        # step E3 sets true; step E12 sets false 
 operation_authorized = false           # step E3 sets true; step E12 sets false again
 credential_env = "SMTP_PASSWORD"
 # No scope_id: a scope on this route gives email_cost_accounting_uninstalled
-# (docs/development.md:340). source_use_authorized and fixture have no effect on this route.
+# (docs/development.md:341). source_use_authorized and fixture have no effect on this route.
 
 [routes.model]
 mode = "provider"
@@ -98,8 +98,8 @@ timeout_seconds = "<MODEL_TIMEOUT_SECONDS>"         # integer, at most 30
 
 [routes.brightdata_keyword]
 mode = "provider"
-enabled = false                        # stays false. Step B6 and step B10 turn the gate on for
-operation_authorized = false           # one command with --enable-live-discovery,
+enabled = false                        # stays false. Steps B6, B9 and B10 turn the gates on for
+operation_authorized = false           # one command each with --enable-live-discovery,
 source_use_authorized = false          # --authorize-live-operation and --authorize-source-use
 credential_env = "BRIGHTDATA_API_TOKEN"   # (docs/development.md:449).
 
@@ -168,7 +168,7 @@ rate_version = "<X_RATE_VERSION>"
 unit_rate = "<X_UNIT_RATE>"            # USD for one declared post (ten units for each attempt)
 
 # ---------------------------------------------------------------------------
-# Optional hard bound on the HTTP attempts of one task (docs/development.md:343).
+# Optional hard bound on the HTTP attempts of one task (docs/development.md:344).
 # Leave it as a comment until the coordinator answers open question Q4 of the procedure.
 # ---------------------------------------------------------------------------
 # [offline.limits]
@@ -188,7 +188,7 @@ host = "smtp.gmail.com"
 port = 587
 security = "starttls"                  # starttls or implicit_tls
 username = "<SMTP_USERNAME>"
-timeout_seconds = 10                   # 1-300; value of the documented example (docs/user-guide.md:303)
+timeout_seconds = 10                   # 1-300; value of the documented example (docs/user-guide.md:285-323)
 max_attempts = 1                       # 1-10; the smallest value: no automatic second attempt
 retry_base_seconds = 60                # 1-86400
 retry_max_seconds = 3600               # retry_base_seconds-604800
@@ -197,7 +197,7 @@ batch_size = 1                         # 1-100; the smallest value
 retention_days = 30                    # 1-3650
 
 # ---------------------------------------------------------------------------
-# Runtime (docs/development.md:347-348). Only the email row uses it (step E9).
+# Runtime (docs/development.md:349-350). Only the email row uses it (step E9).
 # Do not add "polling" or "tasks": the operator starts each X and Bright Data call by hand.
 # ---------------------------------------------------------------------------
 
