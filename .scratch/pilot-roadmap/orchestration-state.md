@@ -1025,3 +1025,5 @@ UPDATE 2026-12-29 15:55
 
 UPDATE 2026-12-29 17:45
 - M2-r1b DONE (head 769909d8, base b2beb1b2). Merged. Holdout gate runs in /private/tmp/claude-501/m2-holdout-wt. 3 open failures of test_source_selection_gatefix2 (depth10000) are known at the base. Backlog: 9 mypy errors in tests/m2_support.py and tests/test_m2_configuration.py (the types stage does not read tests).
+
+- 17:55 M2 holdout gate PASS at 769909d8: Node 20 of 20, Python 286 of 286 after reruns (13 lost connections) and wording corrections in one holdout file (E61, E62; the documents hold the facts). M2 review: inputs written, review reader goes to 769909d8. L1 ticket text ready (scratchpad l1-r1-body.txt): dispatch to writer 2 after the merge of S28-r1corr.
