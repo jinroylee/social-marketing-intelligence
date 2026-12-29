@@ -1062,3 +1062,7 @@ UPDATE 2026-12-29 17:45
 - 21:40 M2-r1corr DONE (code head 0adadb77, head f7cb5d21), merged as d365b86c. 4 failures stay, all depth10000 and all also at the M2 base (new on the known list: test_source_selection_tasks test_r33 depth10000). Combined code: 311 L1 and M2 tests pass. D1-r1b goes to writer 2 now; the M2 focused check still runs.
 
 - 21:42 M2 focused check: NO FINDINGS at 0adadb77 (C1, C2, C4 corrected). Pack: reviews/M2-signoff-pack.md. New decision M2-C9: small ticket M2-r1fix for writer 1 (test limit 5 s, two texts). D1-r1b runs with writer 2.
+
+- 21:47 M2-r1fix DONE (0895984d) and merged: test limit 5 s, two texts; the old code still fails 7 of 7 cases. M2 is complete until the group record.
+
+- 21:47 Guard at dddfca81 against the group base 8cacd7d4: 58 diagnostics, 12 protected files and 20 existing test files, exactly the packs of S28, M2 and L1. Draft of the group approval ticket: scratchpad group-prep-body.txt (HEAD after D1).
