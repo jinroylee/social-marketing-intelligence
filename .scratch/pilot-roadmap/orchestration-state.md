@@ -945,3 +945,7 @@ UPDATE 2026-12-29 (M2 holdout complete)
 UPDATE 2026-12-29 12:38
 - M2 part A DONE (head 0c7c3b58, merged into coord as bb516f33); not reviewed. The coordinator's loopback check passes for all four reply forms. Part B (ticket M2-r1b) waits for the S28 merge. Protected edits: two AGENTS.md files (M2-C4).
 - L1 plan dispatched to writer 2 (waiter wait_role t8m L1-plan). S28 full pytest still runs (started 11:11, about 3.5 h).
+
+UPDATE 2026-12-29 13:15
+- L1 contract done (6 ACs, 36 rows; head 1e73ed6a merged as 7f55b6d5). Decisions Q1 to Q9 in reviews/L1-constraints.md. Gap exam by a fresh subagent -> reviews/L1-contract-gaps.md, then gapmerge by writer 2, then holdout. Build order: S28 merge, M2 part B, L1.
+- S28 full pytest 54 % at 13:08.
