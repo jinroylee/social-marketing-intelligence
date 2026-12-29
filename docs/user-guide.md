@@ -1472,7 +1472,7 @@ If prior exposure invalidates the baseline, leave that gate pending. A proposed 
 
 ### File configuration and readiness
 
-Use one validated local file for the server and the CLI. The [version-1 schema, full key table and override rules](development.md#toml-version-1) describe every accepted field. The [exact secret-reference rules](development.md#exact-secret-references-and-legacy-precedence) distinguish these examples: model `OPENAI_API_KEY`, X `X_BEARER_TOKEN`, keyword `BRIGHT_DATA_API_TOKEN`, profile `BRIGHTDATA_API_TOKEN`, email `SMTP_PASSWORD` and database `SMI_DATABASE_URL`. The file chooses each name explicitly. No file-mode alias uses the credential of one route for another route. You can omit unused references.
+Use one validated local file for the server and the CLI. The [version-1 schema, full key table and override rules](development.md#toml-version-1) describe every accepted field. The [exact secret-reference rules](development.md#exact-secret-references-and-legacy-precedence) distinguish these examples: model `LLM_API_KEY`, X `X_BEARER_TOKEN`, keyword `BRIGHT_DATA_API_TOKEN`, profile `BRIGHTDATA_API_TOKEN`, email `SMTP_PASSWORD` and database `SMI_DATABASE_URL`. The file chooses each name explicitly. No file-mode alias uses the credential of one route for another route. You can omit unused references.
 
 ```bash
 uv run --locked smi-ingest --config pilot.toml readiness
@@ -1582,7 +1582,7 @@ Select the schema-appropriate `transport` for the workflow that you demonstrate.
 
 ### 24.2 Provider model boundary
 
-Live Responses execution is installed behind `ResponsesHTTPTransport(enabled=False)` by default. Only a trusted construction that is independently authorized can dispatch. It needs `enabled=True`, a transient credential and a matching `execution_mode="provider"` route and scope. The installed allowlist of verified contracts contains these values:
+Live Responses execution is installed behind `ResponsesHTTPTransport(enabled=False)` by default. Only a trusted construction that is independently authorized can dispatch. It needs `enabled=True`, a transient credential and a matching `execution_mode="provider"` route and scope. The contract with the mark `verified` has these values:
 
 - the exact model snapshot `gpt-5.4-mini-2026-03-17`
 - `model_version` equal to that snapshot
@@ -1592,11 +1592,45 @@ Live Responses execution is installed behind `ResponsesHTTPTransport(enabled=Fal
 - a finite output cap of at most 10,000 under this journey
 - a cache-write weight equal to the uncached-input weight
 
-This records what **this code accepts**. It does not claim that the snapshot or the prices are the latest offering. Other provider models or aliases need a change to the code or the contract. No model default or commercial price is installed.
+These are the values that **this code verifies**. The list does not claim that the snapshot or the prices are the latest offering. A file that holds the model name accepts only this contract. An environment variable can select another model with no code change, and that model has the mark `operator_declared`. No model default or commercial price is installed.
 
-The operator supplies all byte, time and token bounds of the route, the rates and weights, the provider-reported `openai`/`responses` scope and the shared ceiling. The fixed HTTPS transport makes one `/v1/responses` request. The request has a strict schema, no tools, state, stream or background, `store=false`, the default tier and disabled truncation. There is no paid preflight or automatic retry.
+The operator supplies all byte, time and token bounds of the route, the rates and weights, the provider-reported `openai`/`responses` scope and the shared ceiling. The HTTPS transport makes one request to the configured endpoint. The default endpoint is `https://api.openai.com/v1`, and the request goes to `/v1/responses`. The request has a strict schema, no tools, state, stream or background, `store=false`, the default tier and disabled truncation. There is no paid preflight or automatic retry.
 
 Valid final usage can settle a result that is invalid, refused, incomplete or stale. Missing or invalid usage, model or tier, or a lost response, keeps the liability or the meter failure. Reconciliation cannot recover a response. No live acceptance receipt and no actual human model-quality gate is complete. [Model contract](campaigns.md#bounded-natural-language-interpretation), [cost basis](costs.md#responses-token-measurement-and-provider-provenance).
+
+#### Change the model and the endpoint
+
+Three environment variables set the model route. The configuration file names them, and the product reads no other variable for this route. The [complete example](development.md#model-name-and-endpoint-from-the-environment) shows the file.
+
+| Variable | Key in `[routes.model]` | Value |
+| --- | --- | --- |
+| `LLM_API_KEY` | `credential_env` | The credential of the endpoint |
+| `LLM_MODEL` | `model_env` | The exact dated name of the model |
+| `LLM_ENDPOINT` | `endpoint_env` | The base address of the API. For OpenAI, use `https://api.openai.com/v1` |
+
+To use another model, do these steps:
+
+1. Set `LLM_MODEL` to the exact dated name of the model, for example `gpt-5.4-mini-2026-03-17` and not `gpt-5.4-mini`. The response must name exactly the model of the request.
+2. Compare the token bounds and the weights in the contract table with the documentation of the model. The product cannot check them for a model with the mark `operator_declared`.
+3. Compare the `unit_rate` and the `rate_version` of the cost scope with the prices of the model. If the prices are different, make a new cost scope with its own `rate_version`. Put its ID and its `rate_version` in the contract table.
+4. Do not put a secret in the address or in the model name. The database, the readiness output and a quality packet can show the two values.
+5. Run `smi-ingest --config pilot.toml readiness`. Examine `model`, `endpoint`, `endpoint_default` and `model_contract` in the row `model`.
+6. Start the server and the runtime again. They read the variables only at the start.
+
+The endpoint gets the credential and the full request. Use only an endpoint that you trust.
+
+#### What the endpoint must report
+
+The product can calculate the cost only from a complete report. The response must contain these fields:
+
+- the model name of the request
+- `service_tier` with the value `default`
+- the input, output and total token counts
+- the cached, `cache_write_tokens` and reasoning token counts.
+
+If one of them is absent, or if the response names another model, the attempt gets the status `meter_failure`. The provider can charge for such a call, thus the call can have a cost. The product keeps the reservation. It then blocks each later call of the same cost scope with `cost_coverage_unavailable`, until the operator reconciles the usage and recovers the meter ([cost corrections](costs.md#responses-token-measurement-and-provider-provenance)).
+
+If the endpoint answers with a status other than 200, the reason of the attempt is `model_http_status_<number>`. The number is the HTTP status, for example 429. The reservation stays held, and there is no retry.
 
 ### 24.3 Direct live adapters and queued live keyword/profile work
 

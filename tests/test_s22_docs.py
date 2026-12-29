@@ -274,6 +274,100 @@ S28_DEVELOPMENT_CHANGES = (
     ('`field` is `nickname`, `profile_metrics` or `post_history` (S28). The two last values need `version = "supplementary-detail-v1"` and `route = "brightdata-tiktok-detail"`. Without this version, loading stops with `invalid_supplementation_policy`. With this version and another route, loading continues, but the kind and the route are not an installed pair, so the detail step makes no request |',
      'Owner validation keeps the scope to nicknames only |'))
 
+# The four texts that M2 changes in the same document (M2-G-C7): the model name and the endpoint from the environment, in the same form.
+M2_DEVELOPMENT_CHANGES = (
+    ('Provider configuration with a model name in the file uses the supported snapshot, weights, basis and bounds that [costs](costs.md#responses-token-measurement-and-provider-provenance) describes. For another model, use [the model name from the environment](#model-name-and-endpoint-from-the-environment).',
+     'Provider configuration uses the exact supported snapshot, weights, basis and bounds that [costs](costs.md#responses-token-measurement-and-provider-provenance) describes. Configuration cannot make it broader.'),
+    ('except `execution_mode` (its value comes from `mode`), `endpoint` and `model_contract`. The optional keys `model_env` and `endpoint_env` name [environment variables](#model-name-and-endpoint-from-the-environment). For enabled fixture',
+     'except `execution_mode`, which comes from `mode`. For enabled fixture'),
+    ('`routes.model.credential_env = "LLM_API_KEY"`',
+     '`routes.model.credential_env = "OPENAI_API_KEY"`'),
+    (
+        '### Model name and endpoint from the environment\n'
+        '\n'
+        '`[routes.model]` in the mode `provider` accepts two optional keys: `model_env` for the model name and `endpoint_env` for the address of the API. As with `credential_env`, each value is the name of an environment variable. The product reads only the variables that the file names. This example uses the three names of the [operator guide](user-guide.md#change-the-model-and-the-endpoint):\n'
+        '\n'
+        '```toml\n'
+        'version = 1\n'
+        '\n'
+        '[database]\n'
+        'url_env = "SMI_DATABASE_URL"\n'
+        '\n'
+        '[routes.model]\n'
+        'mode = "provider"\n'
+        'enabled = true\n'
+        'credential_env = "LLM_API_KEY"\n'
+        'model_env = "LLM_MODEL"\n'
+        'endpoint_env = "LLM_ENDPOINT"\n'
+        '\n'
+        '[routes.model.contract]\n'
+        'scope_id = "pilot-model"\n'
+        'rate_version = "operator-rates-v1"\n'
+        'input_weight = "1"\n'
+        'cached_weight = "0.5"\n'
+        'cache_write_weight = "1"\n'
+        'output_weight = "2"\n'
+        'max_input_tokens = 272000\n'
+        'max_output_tokens = 10000\n'
+        'max_request_bytes = 1000000\n'
+        'max_response_bytes = 1000000\n'
+        'timeout_seconds = 30\n'
+        'measurement_policy = "verified-model-context-v1"\n'
+        '```\n'
+        '\n'
+        'The weights are synthetic. Replace them with the values of your provider. With `model_env = "LLM_MODEL"`, the contract table has exactly these 12 keys:\n'
+        '\n'
+        '| Key | Accepted value |\n'
+        '| --- | --- |\n'
+        '| `scope_id`, `rate_version` | Text of 1 to 200 characters |\n'
+        '| `input_weight`, `cached_weight`, `cache_write_weight`, `output_weight` | A decimal number above 0 and at most 1,000 |\n'
+        '| `max_input_tokens` | 1 to 1,000,000 |\n'
+        '| `max_output_tokens` | 1 to 10,000 |\n'
+        '| `max_request_bytes`, `max_response_bytes` | 1 to 1,000,000 |\n'
+        '| `timeout_seconds` | 1 to 30 |\n'
+        '| `measurement_policy` | `verified-model-context-v1` |\n'
+        '\n'
+        'The table then has no `model`, no `model_version` and no `model_contract_version`. The model version is the resolved name. The product gives the contract one of two marks:\n'
+        '\n'
+        '- `verified`: the name, the bounds and the cache-write weight equal the [installed contract](campaigns.md#bounded-natural-language-interpretation).\n'
+        '- `operator_declared`: another name or another bound. The product cannot check the bounds and the weights of such a model.\n'
+        '\n'
+        'With only `endpoint_env = "LLM_ENDPOINT"`, the table keeps the model name of the file and must equal the installed contract.\n'
+        '\n'
+        'The endpoint is a base address: `https://`, a host name in lowercase, an optional port and a path. It has at most 200 characters. The product adds `/responses` to it. It removes one slash at the end and the port 443. These examples show the rule:\n'
+        '\n'
+        '| Value of the variable | Result |\n'
+        '| --- | --- |\n'
+        '| `https://api.openai.com/v1` | Accepted. This is the default endpoint when the file has no `endpoint_env` |\n'
+        '| `https://gateway.example.com:8443/openai/v1` | Accepted |\n'
+        '| `https://api.openai.com/v1/responses` | Refused, because the product adds the last part |\n'
+        '| `https://api.openai.com` | Refused, because it has no path |\n'
+        '\n'
+        'A model name has 1 to 200 characters from the printable ASCII set, with no space.\n'
+        '\n'
+        'These codes stop the load of the file. The load reads no variable:\n'
+        '\n'
+        '| Code | Cause |\n'
+        '| --- | --- |\n'
+        '| `incompatible_model_source:routes.model` | `model_env` together with a model name or a version in the table |\n'
+        '| `model_contract_required:routes.model` | `model_env` without a contract table |\n'
+        '| `incompatible_simulation:routes.model` | One of the two keys in the mode `simulated` |\n'
+        '| `secret_in_model_setting:routes.model.model_env` or `.endpoint_env` | The key names the variable of a credential or of the database address |\n'
+        '\n'
+        'These codes stop the start. Each one names the variable and not its value. A disabled route has the same checks:\n'
+        '\n'
+        '| Code | Cause |\n'
+        '| --- | --- |\n'
+        '| `missing_model_setting:VARIABLE_NAME` | The variable is absent or empty. No default value replaces it |\n'
+        '| `secret_in_model_setting:VARIABLE_NAME` | The value contains the value of a credential or of the database address |\n'
+        '| `invalid_model_name:VARIABLE_NAME` | The value is not a model name |\n'
+        '| `invalid_model_endpoint:VARIABLE_NAME` | The value is not a base address |\n'
+        '\n'
+        '`readiness` starts nothing. It lists the same codes in the row of the model route.\n'
+        '\n'
+        'The start reads the two variables one time. A later change of the environment has an effect only after a new start. The effective digest covers the names of the two variables, the resolved model name and the endpoint. It does not cover the credential. A file without the two keys keeps its digest.\n'
+        '\n',
+     ''))
 
 # --- AC16 -------------------------------------------------------------------------------------
 
@@ -312,9 +406,10 @@ def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
     assert semantic.count(S24_SEMANTIC_AGENTS_PARAGRAPH) == 1 and semantic.count(S29_PORTS_PARAGRAPH) == 1
     assert semantic.replace(S29_PORTS_PARAGRAPH, '').replace(S24_SEMANTIC_AGENTS_PARAGRAPH, '') == git('show', f'{BASE}:src/smi_monitoring/semantic/AGENTS.md')
     # S23-D9: docs/development.md stays pinned. Only the two S23 insertions of the engagement component and the two S27 texts
-    # of the maintenance row, the S29 changes of the email channel and the two S28 texts of the detail kinds may differ.
+    # of the maintenance row, the S29 changes of the email channel, the two S28 texts of the detail kinds and the four M2 texts of the
+    # model settings may differ.
     development = read('docs/development.md')
-    for inserted, base_text in (*S29_DEVELOPMENT_CHANGES, *S24_DEVELOPMENT_INSERTIONS, *S23_DEVELOPMENT_INSERTIONS, *S27_DEVELOPMENT_CHANGES,
+    for inserted, base_text in (*M2_DEVELOPMENT_CHANGES, *S29_DEVELOPMENT_CHANGES, *S24_DEVELOPMENT_INSERTIONS, *S23_DEVELOPMENT_INSERTIONS, *S27_DEVELOPMENT_CHANGES,
                                 *S28_DEVELOPMENT_CHANGES):
         assert development.count(inserted) == 1, inserted
         development = development.replace(inserted, base_text)
