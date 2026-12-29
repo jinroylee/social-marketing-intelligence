@@ -37,7 +37,9 @@ class ResponsesRoute:
     """Explicit model identity, token weighting policy and finite bounds.
 
     The input-token bound is a trusted simulated-service contract, not a text
-    tokenization estimate. Provider mode instead pins a verified model input cap.
+    tokenization estimate. In provider mode, a ``verified`` route has the input cap of the
+    installed contract, and an ``operator_declared`` route has the bounds of the file, which
+    the product did not check.
     Cache-read and cache-write counts partition the input with uncached tokens.
     ``output_tokens`` includes reasoning and nonvisible generated tokens.
 

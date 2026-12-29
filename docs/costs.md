@@ -111,7 +111,7 @@ The agent tool `cost.allowance` gives the allowance view and the decision of one
 
 The current source and model tools get no live monetary authority from accounting. Declared commitments and uncertain calls need the explicit final-evidence operations below. There is no automatic release after a timeout, no write-off (a decision to cancel an unpaid amount) and no fallback to a forecast. The bounded newest-100 list is only for presentation. Admission, below, reads the full scope. A pending synthetic declaration does not prove that a remote call was safely bounded or free.
 
-The original synthetic adapter enables only the bounded fake-service contract. The provider Responses route below has a separate configuration. It extends this ledger (the stored record of cost entries) with verified model input and output bounds. It also adds provider-reported provenance that is explicitly different.
+The original synthetic adapter enables only the bounded fake-service contract. The provider Responses route below has a separate configuration. It extends this ledger (the stored record of cost entries) with finite model input and output bounds. The bounds are `verified`, or they are `operator_declared` and the product did not check them. It also adds provider-reported provenance that is explicitly different.
 
 
 ## Shared bounded synthetic admission
