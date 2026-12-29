@@ -133,6 +133,7 @@ The operator sets three environment variables for the model route: `LLM_API_KEY`
 - `ResponsesHTTPTransport.create` returns each complete reply with status 200 that arrives within the deadline and the byte limit. This holds with `Content-Length`, with chunked encoding and with an end at the close of the connection, and when the server closes the connection and when it does not.
 - A reply that ends before its `Content-Length` or before its last chunk is not complete: `transport_uncertain`, `model_transport_outcome_unknown`.
 - The deadline applies to the full reply. The byte limit, the one connection, the one request and the close stay.
+  - Amendment M2-C8 (round 1, C2): the limit covers the time from the first byte that is sent to the last byte that is received, also with a TLS socket; it does not cover DNS, connect and the TLS handshake.
 - A status other than 200 gives `transport_uncertain` with the reason `model_http_status_<number>`, where `<number>` is the status with three digits. This holds for each of the five features. The reservation stays held, and there is no retry.
 - No body, header or credential of such a reply is in a row, read, log, output or exception text.
 - Each other failure of the transport keeps `model_transport_outcome_unknown`.
@@ -275,6 +276,7 @@ Catalog rows with no case in M2:
 - Protected files that the sign-off pack lists (M2-C3, M2-C4):
   - `tools/docs_freshness_allowlist.toml`: the item `OPENAI_API_KEY` of `docs/user-guide.md` becomes `LLM_API_KEY`; two new items `LLM_MODEL` and `LLM_ENDPOINT` of the same document.
     Amendment M2-C6 (M2-r1b question 1, option a) replaces this item: the allowlist loses the item `OPENAI_API_KEY` of `docs/user-guide.md` and gets no new item, because the three names resolve without an item.
+    Amendment M2-C7 (round 1, C4) adds one protected edit: the sentence of `src/smi_campaigns/interpretation/AGENTS.md:5` about the verified snapshot contract; ADR 0008 keeps its decision and its status.
   - `src/smi_review/configuration/AGENTS.md` and `src/smi_campaigns/responses/AGENTS.md` (each `CLAUDE.md` is a link).
   - `.env.example`: three comment lines.
 - Expected product diff size: about 230 to 340 lines without tests and documents.
