@@ -9,7 +9,7 @@ Own the plan of one keyword task: `acquisition_plans`, `acquisition_plan_steps` 
 Rules:
 
 - Write only on the connection of `TaskExecution.transaction`. No transaction spans a request. A decision row and the state of its step commit together.
-- The approved scope is the authority. A plan, a saved `selected` state and the status `authorized` permit no request. Read the support, the gates and the cost binding again before each dispatch.
+- The approved scope is the authority. A plan, a saved `selected` state and the status `authorized` permit no request. Read the support, the installed detail kinds, the gates and the cost binding again before each dispatch.
 - A step moves only forward. A repeat of a move writes nothing. Never send a request again that has a dispatch record.
 - Compare identities as exact strings. A URL, a handle or an equal number in another namespace is not a match.
 - Store IDs, codes, counts and times. Do not store source wording, nickname values, provider handles or amounts of money.
