@@ -10,3 +10,5 @@ Votes: two voters of the review lead and the Validator for each candidate. The C
 | C4 | accepted, 3 of 3 REAL, MINOR | The six sentences that the Validator lists are gone, or they name the two marks. |
 
 Class rule: fix each instance of the class and list it in the report.
+
+After the focused check (`focused-check.md`, no findings): C1, C2 and C4 are corrected at `0adadb77`. The ticket M2-r1fix changes only the time limit of one C2 test and two texts (M2-C9).
