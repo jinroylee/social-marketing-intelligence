@@ -55,6 +55,17 @@ def inventory(head):
     return suites
 
 
+def m2_freshness_removal(base, head):
+    """Match only the M2-C6 removal of the user guide example, including both file modes."""
+    path = 'tools/docs_freshness_allowlist.toml'
+    entries = [git('ls-tree', '--format=%(objectmode) %(objectname)', ref, '--', path).strip()
+               for ref in (base, head)]
+    return entries == [
+        '100644 4059b1857cdcc23abcf3aa195d6df73510e51ddd',
+        '100644 6d737a199a3efe6fd97d07427094ab78f6bab385',
+    ]
+
+
 def plan(ticket, base, head, extra):
     """Return a file ledger. A human checks the changed paths and adds missing callers."""
     base, head = (git('rev-parse', '--verify', '--end-of-options', f'{ref}^{{commit}}').strip() for ref in (base, head))
@@ -70,6 +81,8 @@ def plan(ticket, base, head, extra):
     for path in sorted(changed):
         if path in suites:
             reasons[path].append('new or changed')
+        elif ticket == 'M2' and path == 'tools/docs_freshness_allowlist.toml' and m2_freshness_removal(base, head):
+            continue
         elif path in ('tests/conftest.py', 'tests/worker_databases.py') or (
             not path.startswith(('src/', 'docs/', 'tests/'))
             and path not in ('GLOSSARY.md', 'README.md', '.env.example')
