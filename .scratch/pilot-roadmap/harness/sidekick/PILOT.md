@@ -33,6 +33,10 @@ node tools/check_client.mjs
    It selects changed suites, ticket tests, names and globs in the contract, shared checks,
    owner suites and references to changed test helpers. It follows references through other helpers.
    Each deferred file keeps every test in that same file in the group run.
+   For M2 only, the selector accepts the exact M2-C6 removal in
+   `tools/docs_freshness_allowlist.toml` from commit `8bc0d232`. It checks both file versions
+   and modes. Keep the path in review, the guard, owner approval, the docs check and
+   `tests/test_h3_docs_freshness.py`. Any other change under `tools/` still stops the pilot.
 4. For every path in `review_paths`, record the affected rule, callers and their tests.
    Check imports in both directions, dynamic calls, fixtures, SQL, routes, registries, documentation
    and client consumers. Check the contract rows by hand, including tests without a file name.

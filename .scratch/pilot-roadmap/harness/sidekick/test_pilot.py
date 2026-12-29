@@ -29,6 +29,20 @@ class PilotChecks(unittest.TestCase):
         self.assertIn('tests/test_m2_transport.py', result['python'])
         self.assertIn('tests/client/monitoring-shift.test.mjs', result['node'])
 
+    def test_m2_freshness_removal(self):
+        path = 'tools/docs_freshness_allowlist.toml'
+        result = pilot.plan('M2', '8bc0d232^', '8bc0d232', [])
+        self.assertEqual(result['review_paths'], [path])
+        self.assertIn('tests/test_h3_docs_freshness.py', result['python'])
+        with self.assertRaisesRegex(ValueError, 'outside the pilot scope'):
+            pilot.plan('D1', '8bc0d232^', '8bc0d232', [])
+
+    def test_m2_holds_other_tool_changes(self):
+        # An earlier allowance removal and a change to the checker itself.
+        for head in ('10f37cb9', 'e1e52d75'):
+            with self.subTest(head=head), self.assertRaisesRegex(ValueError, 'outside the pilot scope'):
+                pilot.plan('M2', head + '^', head, [])
+
     def test_l1_and_d1_contracts_on_s28_inventory(self):
         # Use the later contracts with the S28 tree. This is a selection check only.
         original = pilot.git
