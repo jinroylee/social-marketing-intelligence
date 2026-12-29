@@ -31,7 +31,7 @@ from smi_tasks.schedules import ScheduledDiscovery
 from ..app import ReviewApp
 from .settings import ConfigurationError, PilotConfig
 from .simulation import FixtureResponsesTransport
-from .credentials import LOCAL_DATABASE_URL, resolve_model, resolve_secrets
+from .credentials import LOCAL_DATABASE_URL, read_references, resolve_model, resolve_secrets
 from .readiness import readiness
 from .sources import source_capabilities
 
@@ -124,7 +124,7 @@ def _channel(config: PilotConfig, secrets) -> ChannelSettings:
 
 def compose(config: PilotConfig, *, environ=None, dsn=None, legacy_profile_credentials=False) -> PilotComposition:
     """Resolve credentials and the model settings, and construct owners without migration, admission or execution."""
-    environ = os.environ if environ is None else environ
+    environ = read_references(config, os.environ if environ is None else environ)
     secrets = resolve_secrets(config, environ)
     config = resolve_model(config, environ)
     url = dsn if dsn is not None else secrets.get(config.database_url_env, LOCAL_DATABASE_URL)

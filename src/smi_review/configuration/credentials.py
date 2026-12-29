@@ -10,6 +10,17 @@ from .settings import ConfigurationError, PilotConfig
 LOCAL_DATABASE_URL = 'postgresql://smi:local_only_change_me@127.0.0.1:6543/smi'
 
 
+def read_references(config: PilotConfig, environ) -> dict[str, str]:
+    """Look up each variable that the configuration names one time, and return the values that are present.
+
+    `secret_errors`, `resolve_secrets` and `resolve_model` then use this copy, so the checked value is the resolved value
+    also when the environment changes. The model settings of a resolved configuration are not read again.
+    """
+    names = [config.database_url_env, *(route.credential_env for _, route in config.routes), *(name for _, name in _unread(config))]
+    values = {name: environ.get(name) for name in dict.fromkeys(names) if name is not None}
+    return {name: value for name, value in values.items() if value is not None}
+
+
 def secret_errors(config, environ):
     """Name every unresolved declared reference without returning its value: the secrets, then the model name and the endpoint of `[routes.model]`.
 
