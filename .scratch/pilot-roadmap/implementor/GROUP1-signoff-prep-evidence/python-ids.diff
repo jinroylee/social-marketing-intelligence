@@ -1,0 +1,11 @@
+9383c9383
+---
+9388c9388
+---
+10416c10416,10417
+< tests/test_source_capabilities.py::test_ac1_entries_are_the_eleven_installed_routes_in_order
+---
+> tests/test_source_capabilities.py::test_ac1_entries_are_the_twelve_installed_routes_in_order
+> tests/test_source_capabilities.py::test_ac1_entry_has_exact_keys_and_contract_values[brightdata-tiktok-detail]
+10441a10443
+> tests/test_source_capabilities.py::test_entry_digest_is_canonical_json_of_material_keys[brightdata-tiktok-detail]
