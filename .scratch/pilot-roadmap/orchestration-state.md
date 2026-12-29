@@ -1076,3 +1076,5 @@ UPDATE 2026-12-29 17:45
 - 22:25 D1 review round 1 closed: C1 decided (a), no correction. D1 code 59c0d3a8 merged as fe7c533c (before the report of writer 2). Guard at fe7c533c: the same 58 diagnostics. Group approval ticket GROUP1-signoff-prep goes to writer 1.
 
 - 22:32 Record plan: PILOT.md blocks closure on a failed stage and forbids a PostgreSQL change for this pilot (the owner question about Homebrew PostgreSQL is withdrawn until the four tickets close). On Python 3.14 seven known tests fail, on 3.13 (the CI version) only the four depth10000 tests, with one cause in execute_next. Ticket G1-fix (reviews/GROUP1-r1/accepted.md) goes to writer 1 after GROUP1-prep; then the group record runs in the tree of writer 2 with Python 3.13.9.
+
+- 22:51 GROUP1-prep DONE: approval commit 4b3a2b72aa4c934ea4d1d769d1d1d68b859bc58c, manifest SHA-256 452207539bb721fe47530eb9e22aca13cbb62f514af180f31e97189401284b11 (32 paths, 58 diagnostics), report implementor/GROUP1-signoff-prep-report.md. N1 to N3 have replacements. Trust entry not installed yet. Ticket G1-fix goes to writer 1.
