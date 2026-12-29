@@ -127,7 +127,7 @@ test('E34: when DR3 gives no answer for longer than the stale bound, only the ru
 test('E36: a change of the locale changes the count text and the labels', async () => {
   const s = await mount({instances: E30()});
   s.translator.set('ko');
-  assert.deepEqual(s.lines(), ['예 (현재 실행 중)', '예 (오래됨: 최근 하트비트 없음) 마지막 기록 시각: 2026-10-28 19:00:00 (Asia/Seoul)',
+  assert.deepEqual(s.lines(), ['예 (실행 중)', '예 (오래됨: 최근 신호 없음) 마지막 기록 시각: 2026-10-28 19:00:00 (Asia/Seoul)',
     '예 (중지됨) 마지막 기록 시각: 2026-10-28 18:00:00 (Asia/Seoul) 이 목록의 중지된 인스턴스 3개',
     '아니요 (중지됨) 마지막 기록 시각: 2026-10-28 16:00:00 (Asia/Seoul)']);
   assert.ok(!s.root.textContent.includes('{'));

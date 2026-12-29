@@ -17,7 +17,7 @@
  */
 import {ERROR, RETRY} from './registry.mjs';
 import {DISCOVERY_DISPLAY as D, DISCOVERY_FIELD_TEXT, DISCOVERY_REASON_TEXT, discoveryDisplay, discoveryDisplayAt,
-  discoveryDisplayAttributes, discoveryZoneSupported, isUnreadable} from './catalogs.mjs';
+  discoveryDisplayAttributes, discoveryTime, discoveryZoneSupported, isUnreadable} from './catalogs.mjs';
 import {CONFLICT_EVENT, INTEGER_FIELDS, canonical, fieldErrors, fieldText, initialForm, isDirty, offers, reduceForm} from './schedule-form.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -379,16 +379,17 @@ export function mountDiscovery({document, api, translator, freshness, history = 
         : p.text('span', t => t.t('discovery.activation.facetRouteAbsent'), {'data-discovery-value': 'facet'}));
     } else facet.append(p.text('span', t => t.t('discovery.loading'), {'data-discovery-value': 'facet'}));
     nodes.push(facet);
-    // The schedule component switch of each runtime instance, with its state.
+    // The schedule component switch of the runtime instances, with their state.
     const instances = Array.isArray(health.data?.instances) ? health.data.instances : [];
     if (!instances.length) nodes.push(p.text('p', t => t.t('discovery.activation.noInstance'), {'data-discovery-switch': 'none'}));
-    instances.forEach((instance, index) => {
+    switchLines(instances).forEach(({instance, count}, index) => {
       const row = make('p', {'data-discovery-switch': String(index)});
       row.append(p.text('span', t => t.t('discovery.activation.runtimeSwitch')), mark(': '),
         p.value('span', D.health.fields.instances.item.fields.components.fields.schedule.fields.enabled,
           discoveryPart(instance, 'components', 'schedule', 'enabled')), mark(' ('),
         p.value('span', D.health.fields.instances.item.fields.state, discoveryPart(instance, 'state')), mark(')'));
       if (!healthCurrent() || discoveryPart(instance, 'state') !== 'running') row.append(mark(' '), lastRecorded(p, instance));
+      if (count > 1) row.append(mark(' '), p.text('span', t => t.t('discovery.activation.stoppedCount', {count})));
       nodes.push(row);
     });
     nodes.push(slot('activation.controls', 'span', {'data-discovery-activation-slot': ''}));
@@ -712,6 +713,27 @@ export function mountDiscovery({document, api, translator, freshness, history = 
       for (const view of [scheduleView, healthView, capabilityView]) view.close();
     },
   });
+}
+
+/** The switch lines of the activation panel (D1 AC4), each `{instance, count}`, in the order of the first instance of each line.
+ * The stopped instances with an equal schedule switch value share one line, and `instance` is the one with the newest "last recorded"
+ * time. Each other instance has its own line, also a stopped one whose switch value or "last recorded" time cannot be read. */
+function switchLines(instances) {
+  const lines = [], shared = new Map();
+  for (const instance of instances) {
+    const enabled = discoveryPart(instance, 'components', 'schedule', 'enabled'), recorded = discoveryPart(instance, 'heartbeat_at');
+    const shares = discoveryPart(instance, 'state') === 'stopped' && typeof enabled === 'boolean' && discoveryTime(recorded, 'UTC') !== null;
+    const line = shares ? shared.get(enabled) : undefined;
+    if (line) {
+      line.count++;
+      if (new Date(recorded) > new Date(discoveryPart(line.instance, 'heartbeat_at'))) line.instance = instance;
+      continue;
+    }
+    const first = {instance, count: 1};
+    lines.push(first);
+    if (shares) shared.set(enabled, first);
+  }
+  return lines;
 }
 
 /** The value at `path` below `value`; an unreadable parent gives the unreadable value, a missing key undefined. */
