@@ -92,6 +92,11 @@ def effective_config(args):
         for attr in ('max_records', 'max_requests', 'max_bytes'):
             if not args.config or explicit(attr):
                 doc.setdefault('offline', {}).setdefault('limits', {})[attr] = getattr(args, attr)
+    keyword = config.route('brightdata_keyword')
+    if getattr(args, 'command', None) == 'submit-campaign-task' and explicit('offline_manifest') and keyword.enabled and keyword.mode == 'simulated':
+        # This command admits only supplied references. Its explicit manifest replaces the keyword corpus of the file, so the simulated
+        # keyword route is off for this one invocation. `compose` keeps its route check for each other command.
+        assign('routes', 'brightdata_keyword', {**doc['routes']['brightdata_keyword'], 'enabled': False})
     config = PilotConfig.from_document(doc, base=config._base)
     dsn = args.dsn if not args.config or explicit('dsn') else None
     if dsn is None and not args.config:
