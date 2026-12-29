@@ -1060,3 +1060,5 @@ UPDATE 2026-12-29 17:45
 - 21:35 M2 holdout gate PASS at the correction head 0adadb77: Node 20 of 20, Python 286 of 286 (one stub correction, reason in the MANIFEST; no assertion changed). The Validator (t95, generation 2ca33ee4aae940b5905c61a36a5c5f2c) makes the focused check M2-r1check. Writer 2 still repeats files (67 in all). Next: merge M2-r1corr after its result, then D1-r1b to writer 2.
 
 - 21:40 M2-r1corr DONE (code head 0adadb77, head f7cb5d21), merged as d365b86c. 4 failures stay, all depth10000 and all also at the M2 base (new on the known list: test_source_selection_tasks test_r33 depth10000). Combined code: 311 L1 and M2 tests pass. D1-r1b goes to writer 2 now; the M2 focused check still runs.
+
+- 21:42 M2 focused check: NO FINDINGS at 0adadb77 (C1, C2, C4 corrected). Pack: reviews/M2-signoff-pack.md. New decision M2-C9: small ticket M2-r1fix for writer 1 (test limit 5 s, two texts). D1-r1b runs with writer 2.
