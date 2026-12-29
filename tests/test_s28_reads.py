@@ -165,7 +165,8 @@ def stored_support(owner):
 
 DAMAGED = ['[]', '"x"', '5', '{}', 'extra', 'no returned', 'observed true', 'observed -1', 'observed "1"', 'observed 1e400', 'observed ' + '9' * 4301,
            '101 items', 'deep', 'sum of a name', 'sum of the reasons', 'unknown reason', 'unknown name', 'missing name', 'other order', 'repeated name',
-           'repeated reason', 'zero reason', 'unknown unsupported', 'unsupported object', 'requested 2', 'requested 0', 'more returned']
+           'repeated reason', 'zero reason', 'unknown unsupported', 'unsupported object', 'requested 2', 'requested 0', 'more returned',
+           'no unsupported', 'unsupported of the other route', 'first unsupported missing', 'other order of unsupported']
 
 
 @pytest.mark.parametrize('case', DAMAGED, ids=[case[:24] for case in DAMAGED])
@@ -191,13 +192,51 @@ def test_e110_e111_a_damaged_value_hides_only_this_member(detail, case):
             'repeated reason': {'records': 1, 'unresolved': [{'reason': 'missing_stable_id', 'count': 0}] * 2},
             'zero reason': {'unresolved': [{'reason': 'missing_stable_id', 'count': 0}]}, 'unknown unsupported': {'unsupported': ['new_name']},
             'unsupported object': {'unsupported': [{'name': 'nickname'}]}, 'requested 2': {'requested': 2}, 'requested 0': {'requested': 0},
-            'more returned': {'returned': 2}}
+            'more returned': {'returned': 2}, 'no unsupported': {'unsupported': []}, 'unsupported of the other route': {'unsupported': ['profile_metrics']},
+            'first unsupported missing': {'unsupported': UNSUPPORTED[1:]}, 'other order of unsupported': {'unsupported': UNSUPPORTED[::-1]}}
         raw = json.dumps({key: item for key, item in value.items() if key != 'returned'} if case == 'no returned' else {**value, **changes[case]})
     execute(owner, 'UPDATE acquisition_plan_steps SET field_support=%s::jsonb WHERE number=2', (raw,))
     for before, after in zip(good, plans_of(owner, task_id), strict=True):
         assert after['steps'][1]['field_support'] == UNREADABLE
         assert {key: item for key, item in after['steps'][1].items() if key != 'field_support'} == {
             key: item for key, item in before['steps'][1].items() if key != 'field_support'}
+
+
+def damaged(owner, task_id, **changes):
+    """Change the stored field support of step 2; return the step of the owner read and of TR2."""
+    value = stored_support(owner)
+    execute(owner, 'UPDATE acquisition_plan_steps SET field_support=%s::jsonb WHERE number=2', (json.dumps({**value, **changes}),))
+    found = [plan['steps'][1] for plan in plans_of(owner, task_id)]
+    execute(owner, 'UPDATE acquisition_plan_steps SET field_support=%s::jsonb WHERE number=2', (json.dumps(value),))
+    return found
+
+
+@pytest.mark.parametrize('changes', [{'requested': 2}, {'requested': 9}, {'unsupported': []}, {'unsupported': ['profile_metrics']},
+                                     {'unsupported': UNSUPPORTED[1:]}])
+def test_d7_field_support_that_does_not_agree_with_its_step_is_not_readable(detail, changes):
+    owner = detail(broad(), ph(2), kind='post_history', limits=ELEVEN)
+    task_id = owner.run()['task_id']
+    good = [plan['steps'][1] for plan in plans_of(owner, task_id)]
+    assert [(found['bounds']['records'], found['field_support']['state'], found['field_support']['requested']) for found in good] == [(10, 'recorded', 10)] * 2
+    assert damaged(owner, task_id, **changes) == [{**found, 'field_support': UNREADABLE} for found in good]
+
+
+def test_d7_a_nickname_step_has_the_unsupported_names_of_its_route(detail):
+    owner = detail(broad(), (200, [profile()]), kind='nickname', version='missing-nickname-v1', route='brightdata-tiktok-profile')
+    task_id = owner.run()['task_id']
+    good = [plan['steps'][1] for plan in plans_of(owner, task_id)]
+    assert [found['field_support']['unsupported'] for found in good] == [['account_equivalence_unestablished', 'biography', 'profile_metrics']] * 2
+    for names in (['caption'], [], UNSUPPORTED):
+        assert damaged(owner, task_id, unsupported=names) == [{**found, 'field_support': UNREADABLE} for found in good]
+
+
+@pytest.mark.parametrize(('column', 'value', 'state'), [
+    ('bounds', None, 'recorded'), ('bounds', '[]', 'recorded'), ('route', '', 'recorded'), ('route', 'tiktok-web', 'unreadable'), ('route', 'no-route', 'unreadable')])
+def test_d7_another_damaged_member_hides_only_the_check_that_needs_it(detail, column, value, state):
+    owner = detail(broad(), ph(2), kind='post_history', limits=ELEVEN)
+    task_id = owner.run()['task_id']
+    execute(owner, f'UPDATE acquisition_plan_steps SET {column}=%s WHERE number=2', (value,))
+    assert [plan['steps'][1]['field_support']['state'] for plan in plans_of(owner, task_id)] == [state] * 2
 
 
 def test_e111_the_names_follow_the_version_of_the_step(detail):
