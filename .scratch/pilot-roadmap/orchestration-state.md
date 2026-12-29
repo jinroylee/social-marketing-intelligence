@@ -973,3 +973,6 @@ UPDATE 2026-12-29 13:50 (X row PASSED)
 - The owner approved the query クッションファンデ for the last 4 searches. 12 of 12 used: 40 real posts stored, 4 of 4 windows saturated, 21 of 40 are reposts. Record ~/smi-pilot/records/ROW-4-x.md with U3 recommendation (c)+(d) (the default, no change of the plan) and W02 evidence. X closed (gate off, ceiling paused, topics deactivated).
 - Idea for a later ticket (not approved): an option to exclude reposts from an X topic.
 - S05 left: model row (after M2), Bright Data row (after L1, needs a new request limit from the owner).
+
+UPDATE 2026-12-29 13:50 (D1)
+- D1 contract final (standard lane, 5 ACs, 41 rows; f26d4647 merged as d88bbad1). D1 holdout author started (~/smi-h2-holdout-reserved/D1/, base d88bbad1). Writer 2 is free until the S28 merge; next ticket M2-r1b (part B).
