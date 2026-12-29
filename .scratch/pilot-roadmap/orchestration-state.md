@@ -949,3 +949,6 @@ UPDATE 2026-12-29 12:38
 UPDATE 2026-12-29 13:15
 - L1 contract done (6 ACs, 36 rows; head 1e73ed6a merged as 7f55b6d5). Decisions Q1 to Q9 in reviews/L1-constraints.md. Gap exam by a fresh subagent -> reviews/L1-contract-gaps.md, then gapmerge by writer 2, then holdout. Build order: S28 merge, M2 part B, L1.
 - S28 full pytest 54 % at 13:08.
+
+UPDATE 2026-12-29 13:20
+- D1 (brief briefs/D1-operator-defects.md: items 1 to 4 of the demo defect list) plan dispatched to writer 2, plan only; build after S28, M2 part B and L1. The owner was told in the 13:20 message and can cancel it.
