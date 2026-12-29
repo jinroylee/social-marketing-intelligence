@@ -1022,3 +1022,6 @@ UPDATE 2026-12-29 15:55
 - S28 r1: C1 to C4 accepted (3 of 3 REAL, MINOR). S28-r1corr dispatched to writer 1 (t8k) with the selection tool and coverage; no full run; no merge of coord into the S28 branch before its measurements.
 
 - 16:20 The owner said yes: 0fff25da merged (selection rule for M2-C6). Use it for the M2 correction ticket. S28-r1corr: fixes committed, Python selection runs in 7 parts. M2-r1b: 19 Python groups run.
+
+UPDATE 2026-12-29 17:45
+- M2-r1b DONE (head 769909d8, base b2beb1b2). Merged. Holdout gate runs in /private/tmp/claude-501/m2-holdout-wt. 3 open failures of test_source_selection_gatefix2 (depth10000) are known at the base. Backlog: 9 mypy errors in tests/m2_support.py and tests/test_m2_configuration.py (the types stage does not read tests).
