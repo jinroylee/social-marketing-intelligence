@@ -1066,3 +1066,5 @@ UPDATE 2026-12-29 17:45
 - 21:47 M2-r1fix DONE (0895984d) and merged: test limit 5 s, two texts; the old code still fails 7 of 7 cases. M2 is complete until the group record.
 
 - 21:47 Guard at dddfca81 against the group base 8cacd7d4: 58 diagnostics, 12 protected files and 20 existing test files, exactly the packs of S28, M2 and L1. Draft of the group approval ticket: scratchpad group-prep-body.txt (HEAD after D1).
+
+- 21:52 D1 holdout gate PASS at 59c0d3a8 (Node 17, Python 41, first run). D1 review round 1 starts before the report of writer 2 (the code is committed): Codex Sol t96, generation 7d7d28afde3e4be49163fc353177f987; standard lane, L1 to L3. Validator tree ready: generation 02f751569d98471fb7adad1d04e8d19b (respawn before use).
