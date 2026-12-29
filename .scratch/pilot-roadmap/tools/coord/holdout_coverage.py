@@ -8,9 +8,9 @@ R = Path(__file__).resolve().parents[2]
 t = sys.argv[1]; lo, hi = (int(x) for x in sys.argv[2:4]) if len(sys.argv) > 3 else (1, 999)
 rows = {}
 for line in (R / f"contracts/{t}-contract.md").read_text().splitlines():
-    if re.match(r"\| E\d+ \|", line):
+    if re.match(r"\| E\d+\b", line):
         cells = [c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]]
-        rows[cells[0]] = {int(x) for x in re.findall(r"AC(\d+)", cells[-1])}
+        rows[cells[0].split()[0]] = {int(x) for x in re.findall(r"AC(\d+)", cells[-1])}
 root = Path.home() / f"smi-h2-holdout-reserved/{t}/tests"
 seen, acs, bad, count = {}, set(), [], 0
 def tag(text):
