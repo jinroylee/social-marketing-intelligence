@@ -621,7 +621,7 @@ The worker writes the plan at its first run, before the first request, in the tr
 
 A step moves only forward: `planned`, `selected`, `returned`, and then `completed` or `stopped`. The broad step starts as `selected`, because the approval covers it. Each reached state has one decision row with its reason, estimate, bounds, comparison and support IDs. The first writer of a state wins. A repeat after a recovery writes nothing.
 
-A saved `selected` state gives the scope of the step. It does not give permission to dispatch. After a restart, the worker reads the support, the runtime gates and the cost binding again. A request with a dispatch record is never sent again.
+A saved `selected` state gives the scope of the step. It does not give permission to dispatch. After a restart, the worker reads the support, the installed detail kinds, the runtime gates and the cost binding again. A request with a dispatch record is never sent again.
 
 ### Stop classes
 
@@ -676,7 +676,7 @@ One read uses one database snapshot. A damaged stored value reads as `{"state": 
 
 Each step has two keys from S28, `field_support` and `earlier_unknown`, directly after `source_outcome`.
 
-`field_support` says what the detail response gave. It has `state`, `requested`, `returned`, `records`, `fields`, `unresolved` and `unsupported`. It is null for the broad step and for a detail step with no accepted response. It holds counts and names only, and no source value.
+`field_support` says what the detail response gave. It has `state`, `requested`, `returned`, `records`, `fields`, `unresolved` and `unsupported`. It is null for the broad step and for a detail step with no accepted response. It holds counts and names only, and no source value. It is readable only when `requested` is the saved record bound of the step and `unsupported` is the list of the capability entry of its route.
 
 `state` has one of these values:
 

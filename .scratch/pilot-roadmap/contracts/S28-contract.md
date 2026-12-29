@@ -80,15 +80,18 @@ Two premises of the plan are now rules and are not provisional. P5: the order an
 - `bounds` from `selected` is `original_run_remaining` with 1 request, 1 page, the record bound and the remaining bytes of the run. The request body, the cost commitment and `bounds.charge_units` use the saved `bounds.records`, also after a second worker takes the task.
 - When the remaining bytes are 0, the step stops with `byte_limit_reached` and no request. When they are 1 or more, the step sends the request with this number as the strict byte bound.
 - A detail step never increases a limit of the task, and it makes at most one HTTP request.
+  - Amendment S28-D8: two workers that run one approved task at the same time give one detail HTTP request, one detail cost operation and no duplicate publication member.
 
 ### AC4 — One bounded request (S28 §Owners, §Failure, S28-A01)
 
 - `BrightDataTransport.fetch_detail(kind, profile_url, records, token, max_bytes)` sends one `POST https://api.brightdata.com/datasets/v3/scrape` with `format=json`, `include_errors=true`, the strict byte bound and the timeout of 65 seconds. For a 3xx reply, zero requests go to the host of `Location`.
+  - Amendment S28-D2: `fetch_detail` can have the optional keyword `names` with the requested names of the approved policy version.
 - For `profile_metrics`: the dataset `gd_l1villgoiiidt09ci` and the body `{"input": [{"url": <target URL>}], "limit_per_input": 1, "custom_output_fields": "id|account_id|url|followers|following|likes|videos_count"}`. (P1)
 - For `post_history`: the dataset `gd_m7n5v2gq296pex2f5m` and the body `{"input": [{"url": <target URL>, "num_of_posts": <record bound>}], "limit_per_input": <record bound>, "custom_output_fields": "post_id|profile_id|profile_url|url|create_time|play_count|digg_count|comment_count|share_count|collect_count"}`. (P2, P3)
 - `max_bytes` is the smaller of 262,144 and the remaining bytes of the run.
 - The class `BrightDataDetailCollector` (`adapter_id` `brightdata-tiktok-detail`, `format_version` `brightdata-tiktok-detail-v1`) returns at most one draft for the whole response. It never polls, resumes a snapshot, or starts a second dataset request.
 - The draft holds the response body as received, under the source policy. The mapper makes facts only from the requested names. A key that was not requested causes no refusal. (S28-G-Q8)
+  - Amendment S28-D9: the last value of a duplicate member name in one JSON object counts, as in the installed nickname decoder. This is a known limit.
 - The draft has `captured_at` null and `source_as_of` null. (S28-Q5) Its coverage has these keys: `retrieved_at`; `capture_time` `unknown`; `returned_records` 1 and `returned_records_known` true for a body that is a list, else 0 and false; `eligible_records` 1 when the mapper accepts the response, else 0; `expected_native_id`; `supplementary_field`; `unavailable_fields` `account_equivalence_unestablished`, `biography`, `comparison_grade_post_history`, `nickname`. (S28-G-Q9)
 - An empty list for `post_history` gives no draft. The step records its counts (AC6), and the run counts no record for it. (S28-G-Q3, S28-G-Q9)
 
@@ -98,9 +101,12 @@ Two premises of the plan are now rules and are not provisional. P5: the order an
 - For `profile_metrics`, the response must have exactly one row with no provider error, a `url` that agrees with the target URL, and the target native ID by the installed `_profile_identity`. Each other response is refused as a whole.
 - For `post_history`, each row gets the first reason that applies, in this order (the constant `UNRESOLVED_REASONS`):
   1. `provider_error_row`: the row is not an object, or it has a provider error.
+     - Amendment S28-D4: a row has a provider error when `error` or `error_code` has a true value, or when `status` is `error`. Null, an empty text and `false` are no error. The key `errors` is an ordinary key that was not requested.
   2. `missing_or_invalid_profile_url`: `profile_url` is not null and has no canonical profile address.
   3. `profile_reference_mismatch`: `profile_url` does not agree with the target URL.
+     - Amendment S28-D5: this reason applies only to a returned address. An absent or null `profile_url` goes to reason 4.
   4. `profile_not_corroborated`: `profile_url` is absent or null, and `url` is not a permalink of the target handle, with case, and of `post_id`.
+     - Amendment S28-D3: the permalink rule is the installed `_exact_permalink`. The hosts `tiktok.com`, `www.tiktok.com` and `m.tiktok.com` and a query are accepted. `http` and a fragment are not accepted.
   5. `missing_stable_id`: `post_id` is not a stable ID, or neither `profile_id` nor `author_id` is one.
   6. `conflicting_author_ids`: `profile_id` and `author_id` are two different stable IDs.
   7. `author_identity_mismatch`: the author ID is not equal to the target native ID.
@@ -183,15 +189,18 @@ The checks run in the order of this table.
 - Each step of `AcquisitionPlan.read` and of TR2 has two new keys, `field_support` and `earlier_unknown`, directly after `source_outcome`.
 - `field_support` is null for a broad step, and for a detail step with a null `field_state` that is not `completed`. Else it is `{state, requested, returned, records, fields, unresolved, unsupported}`. The closed set of `state` is: `recorded`; `no_rows_returned` when `returned` is 0; `legacy_unrecorded` with the six other keys null.
 - `earlier_unknown` is null for a broad step and for a `nickname` step. For the two new kinds it is a count from 0 to 100: of the 100 newest earlier tasks of the workspace with the same approved native ID, those with the same policy field and a detail step with the stop class `response_unknown`. The read calculates it. No row stores it. (S28-G-Q7)
+  - Amendment S28-D6: "earlier" is the order of (`submitted_at`, task ID). The read takes the 100 newest earlier tasks with the same native ID, and then counts those with the same field and the stop class `response_unknown`.
 - The AR2 proposal read does not have this count, because it needs a new read. A person sees it in the plan after the approval. `docs/tasks.md` and `docs/user-guide.md` state this. (S28-G-Q13)
 - The counts say what the response gave. `available_count` says what evidence is available now.
 - A stored `field_support` that is not readable shows as the unreadable marker for this key only. The read gives 200.
+  - Amendment S28-D7: it is readable only when `requested` is the saved record bound of the step and at least 1, `returned` is at most `requested`, and `unsupported` is the list of the capability entry of the route. A null or unreadable `bounds` skips the comparison with the bound.
 - The reads make no request, and they show no metric value, post ID or post address.
 - `/api/v1` gets no new route. `GET /source-capabilities` returns the 12 entries.
 
 ### AC12 — Screens (S28 §UI)
 
 - T1 shows the detail step with its field, route, bounds, state, reason, stop class, source outcome, field support and `earlier_unknown`, in EN and KO. The order of the lines is the key order of AC11.
+  - Amendment S28-D1: the lines of a step keep the installed order (`purpose` after `namespace`). The new members come directly after `source_outcome`, and "the key order of AC11" applies to the new members only.
 - Each value that a producer can write has a catalog text in EN and KO. The maps and their owner sets are:
 
 | Catalog prefix | Owner set |

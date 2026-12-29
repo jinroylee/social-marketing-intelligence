@@ -85,3 +85,10 @@ def test_ac16_the_documents_have_each_name_that_the_route_requests():
     guide = read('docs/source-integrations.md')
     names = {name.removeprefix('brightdata.').removesuffix('.v1') for kinds in policy.DETAIL_NAMES.values() for values in kinds.values() for name in values}
     assert [name for name in sorted(names) if f'`{name}`' not in guide] == []
+
+
+def test_ac5_the_source_contract_states_the_empty_list_of_posts():
+    section = read('docs/source-integrations.md').split('\n## Profile counts and post history\n')[1].split('\n## ')[0]
+    assert 'A response with no mapped record' not in section
+    assert [text for text in ('one or more rows and no mapped record', 'An empty list is refused for `profile_metrics`', 'field_still_unknown',
+                              'does not show that the account has no posts') if text not in section] == []

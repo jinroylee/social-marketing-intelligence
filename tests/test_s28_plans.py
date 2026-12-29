@@ -222,6 +222,7 @@ def test_e19_the_operator_points_stop_the_step(detail, points):
     (Raw(b'[{"id": "9876", "followers": ' + b'1' * 5000 + b'}]'), None), ([1], 2)],
     ids=['object', 'null', 'text', 'not JSON', 'empty', 'too deep', 'too many digits', 'not an object'])
 def test_e48_e190_a_response_that_is_not_mapped_is_refused(detail, kind, body, returned):
+    body = Raw(body.replace(b'followers', b'play_count')) if isinstance(body, Raw) and kind == 'post_history' else body
     owner = detail(broad(), (200, body), kind=kind, limits=ELEVEN)
     done = owner.run()
     refused(owner, done)
@@ -306,6 +307,18 @@ def test_e53_the_payload_is_saved_as_received(detail, kind, row):
     extra = members(owner, done)[1]
     assert not {'nickname', 'caption', 'biography', 'video_url'} & {a['field'] for a in extra['assertions']} and result(done, 2) == COMPLETED
     _, payload = owner.evidence.load(extra['observation_id'])
+    assert payload == bytes(body)
+
+
+@pytest.mark.parametrize('value', ['1' * 5000, '[' * 100 + ']' * 100], ids=['long integer', 'deep list'])
+@pytest.mark.parametrize(('kind', 'row', 'names'), [('profile_metrics', metrics_row(), METRICS), ('post_history', post_row(1), POSTS)])
+def test_ac4_an_unrequested_value_that_is_not_readable_does_not_stop_the_step(detail, kind, row, names, value):
+    body = Raw(('[' + json.dumps(row)[:-1] + f', "validator_extra": {value}' + '}]').encode())
+    owner = detail(broad(), (200, body), kind=kind, limits=ELEVEN)
+    done = owner.run()
+    assert (result(done, 2), done['outcome'], done['failure'], len(owner.calls)) == (COMPLETED, 'usable_update', None, 2)
+    assert support_of(done)['fields'] == counts(names, 1)
+    _, payload = owner.evidence.load(members(owner, done)[1]['observation_id'])
     assert payload == bytes(body)
 
 
@@ -647,6 +660,47 @@ def test_e87_two_tasks_share_only_the_ceiling(detail, ceiling, details, outstand
     assert (datasets(owner).count(POSTS_DATASET), owner.outstanding()) == (details, outstanding)
 
 
+def sent_once(owner, done, outstanding):
+    """One detail request, one cost operation and no duplicate publication member."""
+    assert (result(done, 2), len(owner.calls), owner.outstanding()) == (COMPLETED, 2, outstanding)
+    assert query(owner, "SELECT count(*) AS n FROM cost_operations WHERE method='brightdata-tiktok-detail-http-v1'") == [{'n': 1}]
+    found = [member['observation_id'] for member in members(owner, done)]
+    assert len(done['publication_ids']) == 1 and len(found) == len(set(found)) == 2
+
+
+TWO_KINDS = [('profile_metrics', PM, '2'), ('post_history', ph(10), '11')]
+
+
+@pytest.mark.parametrize(('kind', 'reply', 'outstanding'), TWO_KINDS)
+def test_d8_two_workers_that_start_together_send_one_request(detail, kind, reply, outstanding):
+    owner = detail(broad(), reply, kind=kind, limits=ELEVEN)
+    task_id, barrier = owner.submit(), threading.Barrier(2, timeout=20)
+
+    def run(_):
+        barrier.wait()
+        return owner.work(task_id)
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(run, range(2)))
+    sent_once(owner, owner.tasks.read(task_id, HUMAN), outstanding)
+
+
+@pytest.mark.parametrize(('phase', 'number'), [('plan_permission', 1), ('cost_dispatch', 2)])
+@pytest.mark.parametrize(('kind', 'reply', 'outstanding'), TWO_KINDS)
+def test_d8_a_second_worker_at_the_dispatch_sends_nothing(detail, kind, reply, outstanding, phase, number):
+    owner = detail(broad(), reply, kind=kind, limits=ELEVEN)
+    task_id, seen, other = owner.submit(), [], []
+
+    def observe(current):
+        # The first worker holds the task directly before the commit of the phase. The other worker runs in this time.
+        seen.append(current)
+        if current == phase and seen.count(phase) == number:
+            other.append(pool.submit(owner.work, task_id).result(60))
+    with ThreadPoolExecutor(1) as pool:
+        done = owner.work(task_id, before_commit=observe)
+    assert [(found['outcome'], result(found, 2)[0]) for found in other] == [(None, 'selected')]
+    sent_once(owner, done, outstanding)
+
+
 # --- AC15: the credential of the new kinds ---
 
 @pytest.mark.parametrize('key', ['', '  ', 'a\r\nb', 'é', 'x' * 4097])
@@ -708,6 +762,50 @@ def test_e197_a_new_version_requests_its_own_names(detail, monkeypatch):
     done = owner.run('new')
     assert (result(done, 2), [item['name'] for item in support_of(done)['fields']]) == (COMPLETED, list(METRICS[:3]))
     assert owner.body(2)['custom_output_fields'] == 'id|account_id|url|followers|following|likes'
+
+
+def retire(monkeypatch):
+    """Install only the version 2 of the two new kinds."""
+    new = 'supplementary-detail-v2'
+    monkeypatch.setitem(policies.DETAIL_NAMES, new, {'profile_metrics': METRICS[:3], 'post_history': POSTS[:4]})
+    monkeypatch.setattr(policies, 'INSTALLED_DETAILS', frozenset({(new, 'profile_metrics', ROUTE), (new, 'post_history', ROUTE)}))
+
+
+KINDS = [('profile_metrics', PM, '2'), ('post_history', ph(10), '11'), ('nickname', (200, [profile()]), '2')]
+
+
+def of_kind(detail, kind, reply):
+    changes = {'version': 'missing-nickname-v1', 'route': 'brightdata-tiktok-profile'} if kind == 'nickname' else {}
+    return detail(broad(), reply, kind=kind, limits=ELEVEN, **changes)
+
+
+@pytest.mark.parametrize('ceiling', [None, '1'], ids=['allowance', 'no allowance'])
+@pytest.mark.parametrize(('kind', 'reply', '_'), KINDS)
+def test_e197_a_selected_step_of_a_retired_version_makes_no_request(detail, monkeypatch, kind, reply, _, ceiling):
+    owner = of_kind(detail, kind, reply)
+    task_id = owner.submit()
+    with pytest.raises(Interrupted):
+        owner.work(task_id, before_commit=interrupt('plan_permission'))
+    assert query(owner, 'SELECT state FROM acquisition_plan_steps WHERE number=2') == [{'state': 'selected'}] and len(owner.calls) == 1
+    retire(monkeypatch)
+    if ceiling:
+        owner.ceiling(ceiling)
+    done = owner.work(task_id)
+    assert result(done, 2) == ('stopped', 'capability_unavailable', 'capability_unavailable')
+    assert (len(owner.calls), owner.outstanding(), done['outcome'], done['failure'], support_of(done)) == (1, '1', 'usable_update', None, None)
+
+
+@pytest.mark.parametrize(('kind', 'reply', 'outstanding'), KINDS)
+def test_e93_e197_a_dispatched_step_of_a_retired_version_stays_an_unknown_response(detail, monkeypatch, kind, reply, outstanding):
+    owner = of_kind(detail, kind, reply)
+    task_id = owner.submit()
+    with pytest.raises(Interrupted):
+        owner.work(task_id, before_commit=interrupt('plan_decision', 2))
+    assert (len(owner.calls), owner.outstanding()) == (2, outstanding)
+    retire(monkeypatch)
+    done = owner.work(task_id)
+    assert result(done, 2) == ('stopped', 'cost_operation_in_flight_or_uncertain', 'response_unknown')
+    assert (len(owner.calls), owner.outstanding(), done['outcome'], done['failure'], support_of(done)) == (2, outstanding, 'usable_update', None, None)
 
 
 def test_e62_e171_e196_the_nickname_step_does_not_change(detail):

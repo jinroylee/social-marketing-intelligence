@@ -45,6 +45,8 @@ POST_METRICS = frozenset({'brightdata.play_count.v1', 'brightdata.digg_count.v1'
                           'brightdata.collect_count.v1'})
 _STEP_KEYS = frozenset({'kind', 'route', 'query', 'subject_ids', 'published_from', 'published_before', 'field', 'target', 'limits'})
 _LIMIT_KEYS = ('max_requests', 'max_pages', 'max_records', 'max_bytes')
+# The cost method of the one request of a detail step: of a nickname, and of the two kinds of S28.
+_NICKNAME_METHOD, _DETAIL_METHOD = 'brightdata-profile-nickname-http-v1', 'brightdata-tiktok-detail-http-v1'
 
 
 @dataclass
@@ -339,7 +341,7 @@ class AcquisitionPlan:
         reason, control, comparison = checked.reason, None, checked.comparison
         if reason in ('field_already_supported', 'unchanged_evidence'):
             estimate = {**estimate, 'marginal': 0}
-        if reason is None and not detail_policy.is_installed(self._policy['version'], self._policy['field'], self._policy['route']):
+        if reason is None and not self._installed():
             reason = 'capability_unavailable'
         if reason is None:
             estimate = {**estimate, 'marginal': estimate['expected']}
@@ -362,8 +364,9 @@ class AcquisitionPlan:
         return True
 
     def _permission(self, manifest: dict[str, Any]) -> tuple[dict[str, Any], int] | None:
-        """Read the support, the runtime gates and the cost binding again before a dispatch; a refusal stops the step.
+        """Read the support, the installed kinds, the runtime gates and the cost binding again before a dispatch; a refusal stops the step.
 
+        A request that has a dispatch record continues to the cost admission, which gives its unknown result and sends nothing.
         Return the cost binding and the saved record bound. An imported step has no bounds; its nickname request has one record.
         """
         with self._execution.transaction('plan_permission') as connection:
@@ -375,6 +378,9 @@ class AcquisitionPlan:
                 changes['estimate'] = {**step['estimate'], 'marginal': 0}
             self._stop(checked.reason, age=checked.comparison.age, **changes)
             return None
+        if not self._installed() and not self._was_dispatched():
+            self._stop('capability_unavailable')
+            return None
         if reason := self._gate():
             self._stop(reason)
             return None
@@ -384,6 +390,16 @@ class AcquisitionPlan:
             return None
         return control, step['bounds']['records'] if step['bounds'] else 1
 
+    def _installed(self) -> bool:
+        policy = self._policy
+        return detail_policy.is_installed(policy['version'], policy['field'], policy['route'])
+
+    def _was_dispatched(self) -> bool:
+        """Whether the detail request of this task has a dispatch record. A refused admission is no dispatch."""
+        method = _NICKNAME_METHOD if self._policy['field'] == codes.FIELD else _DETAIL_METHOD
+        found = self.costs.task_operations(self._execution.task_id, self._execution.actor)['operations']
+        return any(item['method'] == method and item['admission'] and item['admission']['state'] != 'refused' for item in found)
+
     def _dispatch(self, manifest: dict[str, Any], checkpoint: dict[str, Any], limits: RunLimits, control: dict[str, Any],
                   records: int) -> CollectedBatch:
         """Send the one request of the step with its cost admission. The commitment is the saved record bound in units."""
@@ -391,10 +407,10 @@ class AcquisitionPlan:
         policy, target, token = self._policy, self._scope['profile_supplement'], self._token() or ''
         collector: BrightDataProfileFieldCollector | BrightDataDetailCollector
         if policy['field'] == codes.FIELD:
-            operation, method = 'profile', 'brightdata-profile-nickname-http-v1'
+            operation, method = 'profile', _NICKNAME_METHOD
             collector = BrightDataProfileFieldCollector(target, token, clock=self._now)
         else:
-            operation, method = 'detail', 'brightdata-tiktok-detail-http-v1'
+            operation, method = 'detail', _DETAIL_METHOD
             collector = BrightDataDetailCollector(target, policy['field'], records, token, clock=self._now,
                                                   names=detail_policy.requested_names(policy['version'], policy['field']))
         # The checkpoint identifies the one paid request of the step across each recovery.

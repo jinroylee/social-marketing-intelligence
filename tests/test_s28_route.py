@@ -188,11 +188,81 @@ def test_ac4_the_draft_has_the_contract_members(monkeypatch, kind, item):
                                   Raw(b'[{"id": "9876", "followers": ' + b'1' * 5000 + b'}]')])
 @pytest.mark.parametrize('kind', ['profile_metrics', 'post_history'])
 def test_e48_a_body_that_is_not_a_bounded_list_is_refused(monkeypatch, kind, body):
+    body = Raw(body.replace(b'followers', b'play_count')) if kind == 'post_history' else body
     batch, _ = detail_batch(monkeypatch, kind, (200, body))
     draft, = batch.items
     assert (draft.coverage['returned_records'], draft.coverage['returned_records_known'], draft.coverage['eligible_records']) == (0, False, 0)
     with pytest.raises(ValueError):
         BrightDataDetailMapper().normalize(observed(draft), draft.payload)
+
+
+FIRST = {'profile_metrics': metrics_row(), 'post_history': posts(1)[0]}
+LONG, DEEP = '1' * 5000, '[' * 100 + ']' * 100
+
+
+def with_text(kind, name, *values):
+    """The first valid row of a kind with one more key ``name`` for each raw JSON text in ``values``."""
+    return Raw(('[' + json.dumps(FIRST[kind])[:-1] + ''.join(f', "{name}": {value}' for value in values) + '}]').encode())
+
+
+@pytest.mark.parametrize('value', [LONG, DEEP, '{"a": ' * 100 + LONG + '}' * 100, '[' * 100_000 + ']' * 100_000],
+                         ids=['long integer', 'deep list', 'long integer in a deep object', 'very deep list'])
+@pytest.mark.parametrize('kind', ['profile_metrics', 'post_history'])
+def test_ac4_an_unrequested_value_that_is_not_readable_causes_no_refusal(monkeypatch, kind, value):
+    body = with_text(kind, 'validator_extra', value)
+    batch, _ = detail_batch(monkeypatch, kind, (200, body))
+    draft, = batch.items
+    assert (draft.coverage['returned_records'], draft.coverage['returned_records_known'], draft.coverage['eligible_records']) == (1, True, 1)
+    assert draft.payload == bytes(body)
+    found = BrightDataDetailMapper().normalize(observed(draft), draft.payload)
+    assert found == mapped(monkeypatch, kind, [FIRST[kind]]) and len(found.metrics) == {'profile_metrics': 4, 'post_history': 5}[kind]
+
+
+@pytest.mark.parametrize('value', [LONG, DEEP], ids=['long integer', 'deep list'])
+@pytest.mark.parametrize(('kind', 'name'), [
+    *[('profile_metrics', name) for name in ('id', 'account_id', 'url', 'followers', 'videos_count', 'error', 'error_code', 'status')],
+    *[('post_history', name) for name in ('post_id', 'profile_id', 'author_id', 'profile_url', 'url', 'create_time', 'play_count', 'collect_count',
+                                          'error', 'error_code', 'status')]])
+def test_ac4_e48_a_value_that_the_reader_uses_must_be_readable(monkeypatch, kind, name, value):
+    batch, _ = detail_batch(monkeypatch, kind, (200, with_text(kind, name, value)))
+    draft, = batch.items
+    assert (draft.coverage['returned_records'], draft.coverage['returned_records_known'], draft.coverage['eligible_records']) == (0, False, 0)
+    with pytest.raises(ValueError):
+        BrightDataDetailMapper().normalize(observed(draft), draft.payload)
+
+
+@pytest.mark.parametrize(('kind', 'name'), [('profile_metrics', 'author_id'), ('profile_metrics', 'play_count'), ('post_history', 'followers')])
+def test_ac4_a_key_of_the_other_kind_is_a_key_that_was_not_requested(monkeypatch, kind, name):
+    assert mapped(monkeypatch, kind, with_text(kind, name, LONG)) == mapped(monkeypatch, kind, [FIRST[kind]])
+
+
+@pytest.mark.parametrize('value', ['NaN', 'Infinity', '-Infinity', '[' * 100 + 'NaN' + ']' * 100, '[' * 100 + 'x' + ']' * 100, '[' * 100 + ']' * 99 + '}',
+                                   '[' * 100 + ']' * 99, '[' * 99 + ']' * 100, '[' * 100 + '"' + ']' * 100])
+@pytest.mark.parametrize('kind', ['profile_metrics', 'post_history'])
+def test_e48_text_that_is_not_json_is_refused_under_each_key_and_at_each_depth(monkeypatch, kind, value):
+    batch, _ = detail_batch(monkeypatch, kind, (200, with_text(kind, 'validator_extra', value)))
+    draft, = batch.items
+    assert (draft.coverage['returned_records'], draft.coverage['returned_records_known'], draft.coverage['eligible_records']) == (0, False, 0)
+    with pytest.raises(ValueError):
+        BrightDataDetailMapper().normalize(observed(draft), draft.payload)
+
+
+@pytest.mark.parametrize('text', ['NaN', '[[[ NaN Infinity', '\\"NaN['])
+def test_ac4_a_text_can_hold_brackets_and_the_name_of_a_constant(monkeypatch, text):
+    assert mapped(monkeypatch, 'profile_metrics', with_text('profile_metrics', 'validator_extra', json.dumps(text), DEEP)).entities == (ACCOUNT,)
+
+
+@pytest.mark.parametrize('first', ['5', 'null', LONG, DEEP], ids=['number', 'null', 'long integer', 'deep list'])
+def test_d9_the_last_value_of_a_duplicate_key_counts(monkeypatch, first):
+    found = mapped(monkeypatch, 'profile_metrics', with_text('profile_metrics', 'followers', first, '7'))
+    assert [metric.value for metric in found.metrics if metric.definition == METRICS[0]] == [7]
+
+
+@pytest.mark.parametrize(('ids', 'eligible'), [(('"5555"', '"9876"'), 1), (('"9876"', '"5555"'), 0)])
+@pytest.mark.parametrize(('kind', 'name'), [('profile_metrics', 'id'), ('post_history', 'profile_id')])
+def test_d9_the_last_identity_of_a_duplicate_key_counts(monkeypatch, kind, name, ids, eligible):
+    batch, _ = detail_batch(monkeypatch, kind, (200, with_text(kind, name, *ids)))
+    assert batch.items[0].coverage['eligible_records'] == eligible
 
 
 def test_e27_no_text_form_of_the_collector_holds_the_token(monkeypatch):
@@ -307,6 +377,51 @@ def test_e43_e44_e45_e180_e183_each_row_gets_the_first_reason(monkeypatch, chang
     assert reasons(batch) == ([('$[0]', reason)] if reason else [])
     assert [key.native_id for key in batch.entities if key.kind == 'content'] == (['8002'] if reason else ['8001', '8002'])
     assert all(reason in codes.UNRESOLVED_REASONS for _, reason in reasons(batch))
+
+
+POST = 'https://www.tiktok.com/@example/video/8001'
+
+
+@pytest.mark.parametrize(('url', 'accepted'), [
+    ('https://m.tiktok.com/@example/video/8001', True), (POST + '?lang=en', True), (POST + '#comments', False),
+    ('http://www.tiktok.com/@example/video/8001', False)], ids=['mobile host', 'query', 'fragment', 'http'])
+def test_d3_the_installed_permalink_rule_decides_each_address_form(monkeypatch, url, accepted):
+    batch = mapped(monkeypatch, 'post_history', posts(2, {'profile_url': ..., 'url': url}))
+    assert reasons(batch) == ([] if accepted else [('$[0]', 'profile_not_corroborated')])
+    if accepted:
+        assert [field.value for field in batch.fields if (field.subject.native_id, field.field) == ('8001', 'post_url')] == [POST]
+    else:
+        refused(monkeypatch, 'post_history', posts(1, {'profile_url': ..., 'url': url}))
+    # With an agreeing profile address, the row is mapped and the same rule gives only the state of the address.
+    batch = mapped(monkeypatch, 'post_history', posts(2, {'url': url}))
+    assert reasons(batch) == [] and states(batch)['8001', 'post_url'] == ('observed' if accepted else 'unavailable')
+
+
+NO_ERROR = [{'error': None}, {'error': ''}, {'error': False}, {'error': 0}, {'error': []}, {'error_code': None}, {'error_code': ''}, {'error_code': False},
+            {'status': None}, {'status': ''}, {'status': 'ok'}, {'status': 'Error'}, {'status': True}, {'errors': []}, {'errors': ['provider failed']}]
+ERROR = [{'error': 'provider failed'}, {'error': True}, {'error': 1}, {'error': {'code': 5}}, {'error_code': 'x'}, {'error_code': 404}, {'status': 'error'}]
+
+
+@pytest.mark.parametrize('changes', NO_ERROR, ids=json.dumps)
+def test_d4_a_value_that_is_not_true_is_no_provider_error(monkeypatch, changes):
+    assert len(mapped(monkeypatch, 'profile_metrics', [metrics_row(**changes)]).metrics) == 4
+    batch = mapped(monkeypatch, 'post_history', posts(2, changes))
+    assert reasons(batch) == [] and len(batch.metrics) == 10
+
+
+@pytest.mark.parametrize('changes', ERROR, ids=json.dumps)
+def test_d4_a_true_value_or_the_error_status_is_a_provider_error(monkeypatch, changes):
+    refused(monkeypatch, 'profile_metrics', [metrics_row(**changes)])
+    batch = mapped(monkeypatch, 'post_history', posts(2, changes))
+    assert reasons(batch) == [('$[0]', 'provider_error_row')] and len(batch.metrics) == 5
+
+
+@pytest.mark.parametrize('absent', [..., None], ids=['absent', 'null'])
+@pytest.mark.parametrize(('changes', 'reason'), [({}, None), ({'url': 'https://www.tiktok.com/@other/video/8001'}, 'profile_not_corroborated'),
+                                                 ({'url': None}, 'profile_not_corroborated')])
+def test_d5_an_absent_or_null_profile_address_goes_to_the_permalink_rule(monkeypatch, absent, changes, reason):
+    batch = mapped(monkeypatch, 'post_history', posts(2, {'profile_url': absent, **changes}))
+    assert reasons(batch) == ([('$[0]', reason)] if reason else [])
 
 
 @pytest.mark.parametrize(('rows', 'content', 'expected'), [

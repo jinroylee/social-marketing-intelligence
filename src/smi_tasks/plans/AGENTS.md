@@ -9,14 +9,14 @@ Own the plan of one keyword task: `acquisition_plans`, `acquisition_plan_steps` 
 Rules:
 
 - Write only on the connection of `TaskExecution.transaction`. No transaction spans a request. A decision row and the state of its step commit together.
-- The approved scope is the authority. A plan, a saved `selected` state and the status `authorized` permit no request. Read the support, the gates and the cost binding again before each dispatch.
+- The approved scope is the authority. A plan, a saved `selected` state and the status `authorized` permit no request. Read the support, the installed detail kinds, the gates and the cost binding again before each dispatch.
 - A step moves only forward. A repeat of a move writes nothing. Never send a request again that has a dispatch record.
 - Compare identities as exact strings. A URL, a handle or an equal number in another namespace is not a match.
 - Store IDs, codes, counts and times. Do not store source wording, nickname values, provider handles or amounts of money.
 - The value estimate comes from the operator. Do not call it a measurement.
 - Do not write `acquisition_tasks.supplementation`. Read it only for tasks from before S27.
 - A read never raises for a damaged stored value. Mark the smallest member.
-- The detail step collects the one kind of the pinned policy (S28). `_field_support` in `__init__.py` counts what the response gave; `store.py` writes `field_support` with `field_state` and reads it with the names of the version in `estimate.policy_version`. An old step without it reads `legacy_unrecorded`. Do not backfill it.
+- The detail step collects the one kind of the pinned policy (S28). `_field_support` in `__init__.py` counts what the response gave; `store.py` writes `field_support` with `field_state` and reads it with the names of the version in `estimate.policy_version`, the saved `bounds.records` and the unsupported names of its route. An old step without it reads `legacy_unrecorded`. Do not backfill it.
 - Send, admit and commit the saved `bounds.records`. Do not calculate the record bound again after `selected`.
 - `earlier_unknown` is a calculated read of the 100 newest earlier tasks. Do not store it, and do not put it in the avoidance object.
 - Let the owner decide what is readable. `check_steps` accepts a stored scope only when the admission validators accept it. A plan read shows saved support only when the support owner has each ID of its references. Do not write a second rule for these values here.
