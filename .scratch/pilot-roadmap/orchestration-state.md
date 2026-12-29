@@ -1035,3 +1035,5 @@ UPDATE 2026-12-29 17:45
 - 18:25 M2 round 1 accepted: C1 MINOR, C2 MAJOR, C4 MINOR; C3 not accepted (Validator). Decisions M2-C7, M2-C8. S28-r1corr DONE (code head 9e2a8d9b, head 38089202; coverage 98.82 %): merge into coord next, then the hidden S28 tests, the focused Validator check, M2-r1corr to writer 2 and L1 to writer 1.
 
 - 18:35 coord caca986c holds S28 with its corrections. Tickets: M2-r1corr to writer 2 (t8m; no merge of coord), L1-r1 to writer 1 (t8k; L1 was planned by writer 2, moved to use the idle writer). Hidden S28 tests run at 9e2a8d9b (gate-py-3.log). Validator generation 338a4ba7 at 9e2a8d9b for S28-r1check.
+
+- 18:15 S28-r1check to the Validator t92 (generation 338a4ba7, 9e2a8d9b). The times 18:25 and 18:35 of the two notes above are wrong: both are before 18:15.
