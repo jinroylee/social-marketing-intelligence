@@ -6,6 +6,7 @@ import os
 
 import psycopg
 
+from smi_campaigns.responses import DEFAULT_ENDPOINT
 from smi_costs import UsageAccounting
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError
@@ -14,7 +15,7 @@ from smi_knowledge import KnowledgeStore
 from smi_runtime import codes as runtime_codes
 from smi_tasks.supplementation import SupplementationPolicy, is_installed, planned_records
 
-from .credentials import LOCAL_DATABASE_URL, secret_errors
+from .credentials import LOCAL_DATABASE_URL, resolve_model, secret_errors
 
 
 SOURCE_CONTRACTS = {
@@ -30,6 +31,16 @@ def installed_policy(config) -> SupplementationPolicy | None:
     return policy if policy is not None and is_installed(policy.version, policy.field, policy.route) else None
 
 
+def model_settings(config, errors) -> dict:
+    """The model name, the endpoint and the mark of a configuration with the model settings; a value whose reference is in `errors` is null."""
+    references, route = config.model_references, config.model_route
+    model = route if route is not None and references.model_env not in errors else None
+    endpoint = config.model_endpoint if references.endpoint_env not in errors else None
+    return {'model': model.model if model else None, 'endpoint': endpoint,
+            'endpoint_default': None if endpoint is None else endpoint == DEFAULT_ENDPOINT,
+            'model_contract': (model.model_contract or 'verified') if model else None}
+
+
 def readiness(config, *, environ=None, database=None):
     """Return only mode, installed state, digest and fixed prerequisite diagnostics.
 
@@ -38,6 +49,12 @@ def readiness(config, *, environ=None, database=None):
     """
     environ = os.environ if environ is None else environ
     errors = secret_errors(config, environ)
+    references = config.model_references
+    names = [] if references is None else [name for name in (references.model_env, references.endpoint_env) if name is not None]
+    resolved = resolve_model(config, environ, errors)
+    # The digest of a reference that is not resolved stays the digest of the file.
+    if not any(name in errors for name in names):
+        config = resolved
     database_reason = None
     if config.database_url_env in errors and database is None:
         database_reason = 'database_configuration_unavailable'
@@ -65,7 +82,7 @@ def readiness(config, *, environ=None, database=None):
     rows = {}
     for name, setting in config.routes:
         missing = []
-        for reference in (config.database_url_env, setting.credential_env):
+        for reference in (config.database_url_env, setting.credential_env, *(names if name == 'model' else ())):
             if reference in errors:
                 missing.append(str(errors[reference]))
         if database_reason and setting.enabled:
@@ -144,6 +161,8 @@ def readiness(config, *, environ=None, database=None):
             'state': 'disabled' if not setting.enabled else 'uninstalled' if not installed else 'blocked' if missing else 'local_prerequisites_satisfied',
             'missing_prerequisites': sorted(set(missing)),
             'live_acceptance': 'unverified' if setting.mode == 'provider' else 'not_applicable'}
+        if name == 'model' and references is not None:
+            rows[name] |= model_settings(resolved, errors)
         if name in ('x_recent', 'brightdata_keyword'):
             rows[name]['recorded_authority'] = 'required_per_topic_or_schedule_and_task'
         if name == 'model' and setting.mode == 'simulated':
