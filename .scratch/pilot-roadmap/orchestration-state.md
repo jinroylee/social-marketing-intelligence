@@ -1007,3 +1007,5 @@ UPDATE 2026-12-29 15:05
 - 15:08 M2-r1b question 1 answered: M2-C5 (option a: remove the unused allowlist item, add none). Waiter runs again. Refresh of the readers to 79efeaa4 started.
 
 - 15:06 readers refreshed to 79efeaa4: review 29aab7f1 (t8x, Codex Sol high), validator f7dd0391 (t8y, Opus 5.6 high). S28-r1-review dispatched to the Codex lead.
+
+- 15:12 The allowlist decision is M2-C6 (it was sent as M2-C5, a number that the build order has). Hourly check: all agents run; review hunters L1 to L3 work; M2 part B waits for its test groups. The sidekick finished its pilot at b8e20820 and waits for the owner to name the merge.
