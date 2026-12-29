@@ -205,6 +205,15 @@ def file_f(db=None, *, reference='LLM_API_KEY', route=None, contract=None, witho
     return document
 
 
+def file_g(db=None, *, references=('model_env', 'endpoint_env'), route=None, without=(), **options) -> dict:
+    """File F with the named model references; with `model_env` the contract has no model name and no version."""
+    names = {name: {'model_env': 'LLM_MODEL', 'endpoint_env': 'LLM_ENDPOINT'}[name] for name in references}
+    absent = ('model', 'model_version', 'model_contract_version') if 'model_env' in references else ()
+    return file_f(db, route={**names, **(route or {})}, without=(*absent, *without), **options)
+
+
+V = {'LLM_API_KEY': CREDENTIAL, 'LLM_MODEL': 'gpt-5.5', 'LLM_ENDPOINT': N}
+W = {**V, 'LLM_MODEL': INSTALLED, 'LLM_ENDPOINT': 'https://api.openai.com/v1'}
 CONTRACT_F = {name: getattr(route_f(), name) for name in (
     'model', 'model_version', 'model_contract_version', 'scope_id', 'rate_version', 'input_weight', 'cached_weight', 'cache_write_weight', 'output_weight',
     'max_input_tokens', 'max_output_tokens', 'max_request_bytes', 'max_response_bytes', 'timeout_seconds', 'measurement_policy')}
