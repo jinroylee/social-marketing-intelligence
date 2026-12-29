@@ -316,7 +316,7 @@ Before any external I/O, the owner commits a source-free claim. The claim contai
 - the method, schema, threshold, model and bounds
 - the actor, the actor kind and the time.
 
-Exact request retries bind the actor, the workspace and the configuration, and changed reuse causes a conflict. New requests for the same configured window reopen its first result. Each workspace keeps at most **5,000 assessments** and **20,000 request receipts**, and the caps fail atomically. These failures are visible and create no alert:
+Exact request retries bind the actor, the workspace and the configuration, and changed reuse causes a conflict. New requests for the same configured window reopen its first result. An endpoint that is not the default, the model and the mark `operator_declared` are part of the configuration. Thus, the same window with another endpoint or another model gives a new assessment and a new call, and a retry with the old request ID causes a conflict. Each workspace keeps at most **5,000 assessments** and **20,000 request receipts**, and the caps fail atomically. These failures are visible and create no alert:
 
 - a missing model route, credential or enablement
 - invalid bounds
@@ -327,9 +327,9 @@ Exact request retries bind the actor, the workspace and the configuration, and c
 
 After the claim, an interruption or a failed final local commit never causes a silent redispatch, even if the usage already settled. A fresh configuration or window creates explicit new work. It is not the recovery of a missing response.
 
-Calls use the installed shared Responses transport, which is disabled by default. They also use the exact verified provider snapshot contract, the one-call and no-tools bounds, and the shared cost admission. This module introduces no provider, no rate and no default enablement. The cost actor is the human operator who starts the operation. The generated authorship is separately attributed to automation. A semantic result that is invalid or incomplete can still consume final metered usage.
+Calls use the installed shared Responses transport, which is disabled by default. They also use the configured model contract with its mark (`verified` or `operator_declared`, see [the campaign contract](campaigns.md#bounded-natural-language-interpretation)), the one-call and no-tools bounds, and the shared cost admission. This module introduces no provider, no rate and no default enablement. The cost actor is the human operator who starts the operation. The generated authorship is separately attributed to automation. A semantic result that is invalid or incomplete can still consume final metered usage.
 
-If the response is lost or the final usage is invalid, the module keeps the outstanding liability (the cost that the system can still owe for the call) and the no-reissue identity. Attribution and usage records contain no prompt, excerpt, raw response, generated prose or credential. A provider configuration that already exists requires its established concrete readiness gates. Default software verification uses only counted simulated I/O.
+If the endpoint answers with a status other than 200, the reason is `model_http_status_<number>`. If the response is lost or the final usage is invalid, the module keeps the outstanding liability (the cost that the system can still owe for the call) and the no-reissue identity. Attribution and usage records contain no prompt, excerpt, raw response, generated prose or credential. A provider configuration that already exists requires its established concrete readiness gates. Default software verification uses only counted simulated I/O.
 
 The admission `dispatch_guard(connection)` reopens the **full exact input** after accounting contention and before the dispatch commit. The full input includes the unresolved text and all source context that influenced the classification. The public recent owner holds its policy lock through that commit. Model I/O occurs after the transaction closes.
 
@@ -524,7 +524,7 @@ With no baseline the outcome is `snapshot_only`, also with a result limitation. 
 The statuses are the nine statuses of the controversy method. A model that is not ready refuses before the claim, in this order, and writes no row: `model_route_unavailable`, `model_credential_unavailable`, `model_transport_classification_mismatch`, `model_live_disabled`. The same request can run after the configuration. The claim commits before the call, and no database transaction spans the call. After the claim, these statuses can occur:
 
 - `blocked`: `model_request_bound_exceeded`, a refusal of the cost owner, or `semantic_support_changed_before_dispatch`. There is no model call.
-- `transport_uncertain`: `model_transport_outcome_unknown`. The liability stays.
+- `transport_uncertain`: `model_transport_outcome_unknown`. The liability stays. A status other than 200 gives `model_http_status_<number>`.
 - `meter_failure`: the code of the cost owner. The liability stays.
 - `incomplete`: `model_response_incomplete`.
 - `invalid`: `model_output_invalid_or_unsupported`.
