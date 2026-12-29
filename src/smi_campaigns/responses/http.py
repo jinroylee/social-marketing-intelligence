@@ -1,6 +1,8 @@
 """One opt-in HTTPS Responses request with a total deadline, byte limit and no redirects, and the form of its base address."""
 
+from collections.abc import Callable
 from http.client import HTTPSConnection
+from io import BufferedReader, RawIOBase
 import json
 import re
 from time import monotonic
@@ -46,6 +48,45 @@ class ResponseStatusError(RuntimeError):
         self.status = status
 
 
+class _DeadlineReader(RawIOBase):
+    """The receiving side of a socket. `remaining` gives the time that is left before each receive, or raises."""
+
+    def __init__(self, socket, remaining: Callable[[], float]):
+        self._socket, self._remaining, self._raw = socket, remaining, socket.makefile('rb', buffering=0)
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer) -> int | None:
+        self._socket.settimeout(self._remaining())
+        return self._raw.readinto(buffer)
+
+    def close(self) -> None:
+        self._raw.close()
+        super().close()
+
+
+class _DeadlineSocket:
+    """A connected socket for `http.client` with one deadline for all its sends and receives.
+
+    `http.client` receives many times in one call: a status line, a header, a `100 Continue` reply, a chunk size or a
+    trailer that arrives in pieces. A timeout that is set before the call starts again for each piece.
+    """
+
+    def __init__(self, socket, remaining: Callable[[], float]):
+        self._socket, self._remaining = socket, remaining
+
+    def sendall(self, data) -> None:
+        self._socket.settimeout(self._remaining())
+        self._socket.sendall(data)
+
+    def makefile(self, mode: str) -> BufferedReader:
+        return BufferedReader(_DeadlineReader(self._socket, self._remaining))
+
+    def close(self) -> None:
+        self._socket.close()
+
+
 class ResponsesHTTPTransport:
     """Concrete provider adapter for one endpoint, disabled until trusted opt-in.
 
@@ -76,33 +117,26 @@ class ResponsesHTTPTransport:
         port = {} if self._port == 443 else {'port': self._port}
         connection = self.connection_factory(self._host, timeout=timeout_seconds, **port)
         deadline = monotonic() + timeout_seconds
-        active_socket = None
-        def remaining():
+
+        def remaining() -> float:
             value = deadline - monotonic()
             if value <= 0:
                 raise TimeoutError('model_transport_timeout')
-            socket = active_socket if active_socket is not None else connection.sock
-            if socket is not None:
-                try:
-                    socket.settimeout(value)
-                except OSError:
-                    # The socket closes with the last byte of a reply. The next read gives the end or the error of the reply.
-                    if socket.fileno() != -1:
-                        raise
+            return value
         try:
             connection.connect()
-            active_socket = connection.sock
-            remaining()
+            if connection.sock is not None:
+                connection.sock = _DeadlineSocket(connection.sock, remaining)
             connection.request('POST', self._path + '/responses', body, {'Authorization': f'Bearer {credential}',
                                'Content-Type': 'application/json', 'Accept': 'application/json', 'Connection': 'close'})
             remaining()
             response = connection.getresponse()
+            remaining()
             if response.status != 200:
                 # Do not follow redirects or retain provider error bodies/headers.
                 raise ResponseStatusError(response.status)
             result = bytearray()
             while True:
-                remaining()
                 chunk = response.read1(min(65536, max_response_bytes + 1 - len(result)))
                 remaining()
                 if not chunk:
