@@ -1037,3 +1037,7 @@ UPDATE 2026-12-29 17:45
 - 18:35 coord caca986c holds S28 with its corrections. Tickets: M2-r1corr to writer 2 (t8m; no merge of coord), L1-r1 to writer 1 (t8k; L1 was planned by writer 2, moved to use the idle writer). Hidden S28 tests run at 9e2a8d9b (gate-py-3.log). Validator generation 338a4ba7 at 9e2a8d9b for S28-r1check.
 
 - 18:15 S28-r1check to the Validator t92 (generation 338a4ba7, 9e2a8d9b). The times 18:25 and 18:35 of the two notes above are wrong: both are before 18:15.
+
+- 18:26 DATABASE: two different faults today. (1) Runs of "server closed the connection unexpectedly" with nothing in the PostgreSQL log (18:16 to 18:20, about 18:21): the cause is not proven; they occur when three or four agents test at the same time. (2) 18:25:15 one PostgreSQL backend ended with exit code 2, all backends restarted, recovery was complete at 18:26:10 (redo clean). The sender of the signal is not known; my monitor (SSL request, then close) ran at that time, so it is stopped and not to be used again. Runs of this time need a repeat.
+- Hidden S28 tests at 9e2a8d9b: Node 22 of 22; Python: every failure so far is a database error (gate-py-3, 4 (second start), 5). The files from s28B_stops on run again one by one with scratchpad s28-gate-files.sh AFTER the Validator's S28-r1check, to have fewer database users.
+- For the group record: no other database user at that time.
