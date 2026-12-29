@@ -1044,3 +1044,5 @@ UPDATE 2026-12-29 17:45
 
 - 19:01 S28-r1check DONE: C1 to C4 corrected, 0 BLOCKER, 0 MAJOR, 1 MINOR (V1, older than the correction) = known issue S28-V1 (S28-D12). List also at sign-off: two more changed lines of tests/test_s28_reads.py (added cases only). Hidden S28 files run one by one (gate-py-6-*). L1 code is committed (228bb037), M2 corrections too (0adadb77); both writers run their selections.
 - Sign-off for the group: one exact approval manifest on the combined base (PILOT.md: ticket approvals do not transfer to a new base), one pack for each ticket.
+
+- 19:07 Hidden S28 tests PASS at 9e2a8d9b (Node 22, Python all). S28 waits for its sign-off pack and the group record. L1 gate at 228bb037: Node 5 of 5 after one test correction (E42 KO); Python runs now (gate-py-*).
