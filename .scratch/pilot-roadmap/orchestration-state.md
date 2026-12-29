@@ -976,3 +976,5 @@ UPDATE 2026-12-29 13:50 (X row PASSED)
 
 UPDATE 2026-12-29 13:50 (D1)
 - D1 contract final (standard lane, 5 ACs, 41 rows; f26d4647 merged as d88bbad1). D1 holdout author started (~/smi-h2-holdout-reserved/D1/, base d88bbad1). Writer 2 is free until the S28 merge; next ticket M2-r1b (part B).
+
+- 13:52 D1-r1 part A (AC1, AC2; cli.py, entrypoints.py, docs/evaluation.md: no file of S28, M2 or L1) dispatched to writer 2. Part B later. The owner asked about a third and fourth Implementor with Codex GPT-6.2 Sol high.
