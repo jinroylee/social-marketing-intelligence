@@ -3,7 +3,6 @@
 import uuid
 from contextlib import nullcontext
 from collections.abc import Callable
-from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -136,7 +135,7 @@ class SemanticAlerts:
         except (TypeError, ValueError, AttributeError):
             raise EvidenceError(codes.INVALID_MONITORING_WINDOW_ID) from None
         method = method_document(self.threshold, self.method_version)
-        config = asdict(self.model_route) if self.model_route is not None else {}
+        config = self.model_route.configuration() if self.model_route is not None else {}
         key = fingerprint({'window': window_id, 'method': method, 'configuration': config})
         request_digest = fingerprint({'assessment': key, 'actor': actor.actor_id, 'kind': actor.kind})
         with self.db.connect() as connection:

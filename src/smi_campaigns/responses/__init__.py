@@ -106,7 +106,14 @@ class ResponsesRoute:
         else:
             require(self.measurement_policy == 'verified-model-context-v1' and (self.model_contract == OPERATOR_DECLARED or self._verified()),
                     'model_verified_bounds_unavailable')
+        return self._document()
+
+    def _document(self) -> dict:
         return {**self.configuration(), 'provider': 'openai-responses', 'execution': 'provider_enabled' if self.execution_mode == 'provider' else 'simulated_only'}
+
+    def claimed(self) -> dict:
+        """What a claim stores before the checks of the call: the document when the route has ``endpoint`` or ``model_contract``, else nothing."""
+        return {} if self.endpoint is None and self.model_contract is None else self._document()
 
     def max_units(self) -> str:
         """Return the conservative weighted-unit bound for the configured contract."""

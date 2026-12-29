@@ -197,10 +197,12 @@ class CampaignStore:
             self.require_current_brief(campaign_id, brief_id, actor, expected_version=expected_version, connection=connection)
             brief = connection.execute('SELECT document FROM campaign_briefs WHERE id=%s', (brief_id,)).fetchone()['document']
             identity = {'interpretation_id': str(uuid.uuid4()), 'brief_id': brief_id, 'brief_version': expected_version}
-            connection.execute('INSERT INTO campaign_criteria_interpretations(id,campaign_id,brief_id,request_id,request_digest,requested_by,status) '
-                               "VALUES (%s,%s,%s,%s,%s,%s,'in_progress')",
-                               (identity['interpretation_id'], campaign_id, brief_id, request_id, digest, actor.actor_id))
-        configuration = None
+            claimed = self.model_route.claimed() if self.model_route is not None else {}
+            configuration = {**claimed, 'method_version': METHOD_VERSION, 'schema_version': SCHEMA_VERSION} if claimed else None
+            connection.execute('INSERT INTO campaign_criteria_interpretations(id,campaign_id,brief_id,request_id,request_digest,requested_by,configuration,status) '
+                               "VALUES (%s,%s,%s,%s,%s,%s,%s,'in_progress')",
+                               (identity['interpretation_id'], campaign_id, brief_id, request_id, digest, actor.actor_id,
+                                Jsonb(configuration) if configuration else None))
         try:
             require(self.model_route is not None and self.model_transport is not None, 'model_route_unavailable')
             require(text(self.model_credential), 'model_credential_unavailable')
@@ -561,14 +563,16 @@ class CampaignStore:
                 inputs = {'brief': connection.execute('SELECT document FROM campaign_briefs WHERE id=%s', (brief_id,)).fetchone()['document'],
                           'executable_profile': draft['executable_profile'], 'ranking_profile': PROFILE, 'candidates': candidates}
                 assessment_id = str(uuid.uuid4())
-                connection.execute('INSERT INTO campaign_ranking_assessments(id,campaign_id,brief_id,comparison_id,request_id,request_digest,producer_id,candidate_ids,expected_brief_version,expected_shortlist_version,include_synthetic,status) '
-                                   "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'in_progress')",
+                claimed = self.model_route.claimed() if candidates and self.model_route is not None else {}
+                config = {**claimed, 'method_version': METHOD_VERSION, 'schema_version': SCHEMA_VERSION, 'ranking_profile': PROFILE,
+                          'model_status': 'not_requested' if candidates else 'not_called_empty_batch'}
+                connection.execute('INSERT INTO campaign_ranking_assessments(id,campaign_id,brief_id,comparison_id,request_id,request_digest,producer_id,candidate_ids,expected_brief_version,expected_shortlist_version,include_synthetic,configuration,status) '
+                                   "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'in_progress')",
                                    (assessment_id, campaign_id, brief_id, comparison_id, request_id, digest, actor.actor_id,
-                                    [c['candidate_id'] for c in candidates], expected_brief_version, expected_shortlist_version, include_synthetic))
+                                    [c['candidate_id'] for c in candidates], expected_brief_version, expected_shortlist_version, include_synthetic,
+                                    Jsonb(config) if claimed else None))
         if prior:
             return self.read_ranking_assessment(assessment_id, actor, include_synthetic=include_synthetic)
-        config = {'method_version': METHOD_VERSION, 'schema_version': SCHEMA_VERSION, 'ranking_profile': PROFILE,
-                  'model_status': 'not_requested' if candidates else 'not_called_empty_batch'}
         outcome: dict[str, Any] = {'status': 'succeeded', 'reason': None, 'candidates': []}
         if candidates:
             try:

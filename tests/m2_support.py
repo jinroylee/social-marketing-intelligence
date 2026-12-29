@@ -6,6 +6,7 @@ Nothing here opens a connection to a host other than 127.0.0.1. Each credential 
 from __future__ import annotations
 
 import json
+import re
 import socket
 import threading
 import time
@@ -22,6 +23,7 @@ from psycopg import sql
 from smi_campaigns.responses import ResponsesRoute
 from smi_costs import CostScope, UsageAccounting
 from smi_review.configuration import PilotConfig, compose
+from smi_review.quality import OperationalReviews
 from s24_support import Shift
 from support.clock import BASE
 from test_assistant import publish
@@ -233,6 +235,23 @@ class Attempt:
         return self.row['status'], self.row['reason']
 
 
+def stable(value: str) -> str:
+    """The text with a mark in place of each UUID, digest and time of day, which differ between two runs."""
+    value = re.sub(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', '<uuid>', value)
+    return re.sub(r'\d{4}-\d\d-\d\d[T ][0-9:.]+(?:\+[0-9:]+|Z)?', '<time>', re.sub(r'(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])', '<digest>', value))
+
+
+def ordered(value: dict) -> str:
+    """The stable text of a reply. A list of records is in text order, because the owner orders some of them by a random ID."""
+    def walk(item):
+        if isinstance(item, dict):
+            return {name: walk(part) for name, part in item.items()}
+        if isinstance(item, list):
+            return sorted((walk(part) for part in item), key=lambda part: json.dumps(part, sort_keys=True))
+        return item
+    return json.dumps(walk(json.loads(stable(json.dumps(value)))), sort_keys=True)
+
+
 class Features:
     """The five model features of one composed application, over one database with a campaign, one published account and two X windows."""
 
@@ -285,6 +304,37 @@ class Features:
         """The text of each row of the feature tables and the cost tables."""
         return [row['t'] for table in (*FEATURES.values(), 'cost_operations', 'cost_admissions', 'cost_entries')
                 for row in self.rows(sql.SQL('SELECT t::text AS t FROM {} t').format(sql.Identifier(table)))]
+
+    def packet(self, attempts: dict[str, Attempt]) -> dict:
+        """The quality packet of the answer."""
+        owner = OperationalReviews(self.db)
+        owner.migrate()
+        return owner.export('answer', str(attempts['answer'].row['id']), HUMAN, request_id='m2-answer')
+
+    def record(self, app) -> dict:
+        """Run the five features, and give the stored configurations, the reads and the quality packet with no value that differs between two runs."""
+        attempts = {feature: self.run(app, feature) for feature in FEATURES}
+        assert {attempt.outcome for attempt in attempts.values()} == {('succeeded', None)}
+        rows = {name: row['t'] for name, table in FEATURES.items()
+                for row in self.rows(sql.SQL('SELECT configuration::text AS t FROM {}').format(sql.Identifier(table)))}
+        return {'rows': {name: stable(value) for name, value in rows.items()},
+                'reads': {name: ordered(value) for name, value in self.reads(app, attempts).items()},
+                'packet': ordered(self.packet(attempts))}
+
+    def reads(self, app, attempts: dict[str, Attempt]) -> dict[str, dict]:
+        """The data of each API read that shows one of the five attempts."""
+        ids = {feature: str(attempt.row['id']) for feature, attempt in attempts.items()}
+        paths = {'campaign': f'/campaigns/{self.campaign["campaign_id"]}', 'answer': f'/answers/{ids["answer"]}',
+                 'interpretation': f'/interpretations/{ids["criteria"]}',
+                 'comparisons': f'/campaigns/{self.campaign["campaign_id"]}/comparisons', 'comparison': f'/comparisons/{attempts["ranking"].row["comparison_id"]}',
+                 'shortlist': f'/shortlists/{attempts["ranking"].row["shortlist_id"]}',
+                 'controversy': f'/monitoring/assessments/controversy/{ids["controversy"]}', 'shift': f'/monitoring/assessments/semantic_shift/{ids["shift"]}'}
+        found = {}
+        for name, path in paths.items():
+            response = app.api.handle('GET', '/api/v1' + path)
+            found[name] = json.loads(response.body)
+            assert response.status == 200, (path, found[name])
+        return found
 
     def admission(self, attempt: Attempt) -> str:
         return self.costs.read(str(attempt.row['operation_id']), HUMAN)['admission']['state']
