@@ -9,3 +9,11 @@ The product owner approved this pilot on 2026-12-29 (in the sidekick tab at abou
 5. No test is deleted. No parallel Python run.
 
 The full run of S28 that started at 11:11 finishes, because it was above 85 % at the approval. The sidekick (branch `harness/sidekick`) prepares the selection tool. The Orchestrator merges it when the owner names the commit.
+
+## Selection tool (merged 2026-12-29 at 8ff71149; the owner said "yes")
+
+- From the next dispatch of each of the four tickets, the writer obeys `harness/sidekick/PILOT.md`, "Implementor instructions": `pilot.py TICKET BASE` gives the minimum list, the writer adds the callers, and the changed-line coverage of the ticket is measured on this selection. A running dispatch does not change.
+- `HOLD` from the tool means the normal full check. Nobody edits the tool to avoid a HOLD without the owner: the sidekick owns the tool.
+- S28 at `79efeaa4`: 201 Python and 33 Node files. Its full run exists. The selection runs after the corrections, with the coverage.
+- M2 with part B: HOLD, because M2 changes `tools/docs_freshness_allowlist.toml` (M2-C6). The tool accepts changes below `src/`, `docs/` and `tests/` and three named files only. Open: the owner asks the sidekick for a rule for this file, or M2 gets a full run.
+- Group check: `uv run --locked python tools/check_record.py --base GROUP_BASE --label S28-M2-L1-D1-final` on the clean combined head. The group base is a commit before the four product changes.
