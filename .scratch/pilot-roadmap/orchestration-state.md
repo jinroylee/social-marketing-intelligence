@@ -941,3 +941,7 @@ UPDATE 2026-12-29 11:55
 UPDATE 2026-12-29 (M2 holdout complete)
 - M2 holdout: authors A and B done, MANIFEST.md written (hash base 5510b8e7), 286 Python items and 13 Node tests; the coverage script result is in the commit before this line's turn. The gate runs after part B.
 - Waiting: S28-r1 result (full pytest runs), M2-r1 part A result, X API credit from the owner.
+
+UPDATE 2026-12-29 12:38
+- M2 part A DONE (head 0c7c3b58, merged into coord as bb516f33); not reviewed. The coordinator's loopback check passes for all four reply forms. Part B (ticket M2-r1b) waits for the S28 merge. Protected edits: two AGENTS.md files (M2-C4).
+- L1 plan dispatched to writer 2 (waiter wait_role t8m L1-plan). S28 full pytest still runs (started 11:11, about 3.5 h).
