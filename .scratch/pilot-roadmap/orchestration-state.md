@@ -920,3 +920,7 @@ UPDATE 2026-12-29 11:12
 
 UPDATE 2026-12-29 11:25 (S05 ready for the owner)
 - human/S05-procedure.md has section 0 with the decisions on Q2 to Q11. Operator tool ~/smi-pilot/s05 (+ pilot.toml, x_topic.py, proposals/, brightdata-keyword-manifest.json, records/), all outside the repository. Rehearsed offline with dummy secrets; databases smi_pilot (empty, for the real run) and smi_pilot_rehearsal. Open with the owner: Q1 (email through the product channel) and the retain/display permission for the probe data. First owner commands: s05 check, setup, costs.
+
+UPDATE 2026-12-29 (S28 holdout complete)
+- S28 holdout: A, B and C written, MANIFEST.md with the hash base and file hashes. 763 Python items, 22 Node tests; coverage script: only E170 has no test (it is the run of the installed tests); E199 last case by hand. Next for S28: the implement result, then the holdout gate.
+- Two owner questions are open for S05: Q1 (product channel for 3 test mails) and store/display of the collected posts.
