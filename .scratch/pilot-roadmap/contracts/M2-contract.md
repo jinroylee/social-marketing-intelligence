@@ -133,7 +133,7 @@ The operator sets three environment variables for the model route: `LLM_API_KEY`
 - `ResponsesHTTPTransport.create` returns each complete reply with status 200 that arrives within the deadline and the byte limit. This holds with `Content-Length`, with chunked encoding and with an end at the close of the connection, and when the server closes the connection and when it does not.
 - A reply that ends before its `Content-Length` or before its last chunk is not complete: `transport_uncertain`, `model_transport_outcome_unknown`.
 - The deadline applies to the full reply. The byte limit, the one connection, the one request and the close stay.
-  - Amendment M2-C8 (round 1, C2): the limit covers the time from the first byte that is sent to the last byte that is received, also with a TLS socket; it does not cover DNS, connect and the TLS handshake.
+  - Amendment M2-C8 (round 1, C2): the limit covers the time from the first byte that is sent to the last byte that is received, also with a TLS socket. The clock starts before the connect, as installed (M2-C9). Thus the time of DNS, connect and the TLS handshake counts. M2 adds no separate limit that stops these steps.
 - A status other than 200 gives `transport_uncertain` with the reason `model_http_status_<number>`, where `<number>` is the status with three digits. This holds for each of the five features. The reservation stays held, and there is no retry.
 - No body, header or credential of such a reply is in a row, read, log, output or exception text.
 - Each other failure of the transport keeps `model_transport_outcome_unknown`.
