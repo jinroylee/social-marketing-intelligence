@@ -18,7 +18,7 @@ from smi_ingestion.evidence import EvidenceError
 from smi_tasks import ProfileSupplement, SupplementationPolicy
 from smi_tasks.plans import codes
 from smi_tasks.supplementation import policy as policies
-from s28_support import (AT, MANIFEST, METRICS, POST_METRICS, POSTS, ROUTE, SECRET, UNSUPPORTED, URL, VERSION, Raw, detail_batch, mapped,
+from s28_support import (AT, MANIFEST, METRICS, POST_METRICS, POSTS, ROUTE, CREDENTIAL, UNSUPPORTED, URL, VERSION, Raw, detail_batch, mapped,
                          metrics_row, observed, post_row, posts)
 
 ACCOUNT = ExternalKey('tiktok', 'tiktok:public', 'account', '9876')
@@ -127,8 +127,8 @@ def test_e20_e21_the_request_is_literal(monkeypatch, kind, records, dataset, bod
     assert (request.get_method(), parts.scheme, parts.netloc, parts.path) == ('POST', 'https', 'api.brightdata.com', '/datasets/v3/scrape')
     assert parse_qsl(parts.query) == [('dataset_id', dataset), ('format', 'json'), ('include_errors', 'true')]
     assert json.loads(request.data) == body
-    assert [value for name, value in request.header_items() if name.casefold() == 'authorization'] == [f'Bearer {SECRET}']
-    assert SECRET.encode() not in request.data and request.timeout_used == 65
+    assert [value for name, value in request.header_items() if name.casefold() == 'authorization'] == [f'Bearer {CREDENTIAL}']
+    assert CREDENTIAL.encode() not in request.data and request.timeout_used == 65
 
 
 @pytest.mark.parametrize(('remaining', 'read'), [(300_000, 262_144), (262_144, 262_144), (5_000, 5_000), (20, 20), (1, 1)])
@@ -181,7 +181,7 @@ def test_ac4_the_draft_has_the_contract_members(monkeypatch, kind, item):
                 'eligible_records': 1, 'expected_native_id': '9876', 'supplementary_field': kind, 'unavailable_fields': [
                     'account_equivalence_unestablished', 'biography', 'comparison_grade_post_history', 'nickname']}
     assert {key: draft.coverage[key] for key in expected} == expected
-    assert SECRET not in json.dumps(draft.coverage)
+    assert CREDENTIAL not in json.dumps(draft.coverage)
 
 
 @pytest.mark.parametrize('body', [Raw(b'{}'), Raw(b'null'), Raw(b'"x"'), Raw(b'not json'), Raw(b''), Raw(b'[' * 10_000 + b']' * 10_000),
@@ -196,10 +196,10 @@ def test_e48_a_body_that_is_not_a_bounded_list_is_refused(monkeypatch, kind, bod
 
 
 def test_e27_no_text_form_of_the_collector_holds_the_token(monkeypatch):
-    collector = BrightDataDetailCollector({'profile_url': URL, 'native_id': '9876'}, 'profile_metrics', 1, SECRET, clock=lambda: AT)
+    collector = BrightDataDetailCollector({'profile_url': URL, 'native_id': '9876'}, 'profile_metrics', 1, CREDENTIAL, clock=lambda: AT)
     transport = BrightDataTransport()
     for value in (collector, transport):
-        assert SECRET not in repr(value) + str(value) + repr(vars(value)) + str(vars(value))
+        assert CREDENTIAL not in repr(value) + str(value) + repr(vars(value)) + str(vars(value))
     batch, _ = detail_batch(monkeypatch, 'profile_metrics', (202, {'snapshot_id': 'sd_safe123'}))
     assert 'sd_safe123' not in repr(batch)
 
@@ -207,7 +207,7 @@ def test_e27_no_text_form_of_the_collector_holds_the_token(monkeypatch):
 @pytest.mark.parametrize('kind', ['nickname', 'caption', '', None])
 def test_ac4_the_transport_refuses_another_kind_before_a_request(kind):
     with pytest.raises(EvidenceError):
-        BrightDataTransport().fetch_detail(kind, URL, 1, SECRET, 100)
+        BrightDataTransport().fetch_detail(kind, URL, 1, CREDENTIAL, 100)
 
 
 # --- AC5 and AC6: the mapper ---

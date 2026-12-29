@@ -15,7 +15,7 @@ from smi_ingestion.contracts import RawObservation, RunLimits
 ROUTE = 'brightdata-tiktok-detail'
 VERSION = 'supplementary-detail-v1'
 URL = 'https://www.tiktok.com/@example'
-SECRET = 'detail-dummy-secret'
+CREDENTIAL = 'detail-dummy-secret'
 METRICS = ('brightdata.followers.v1', 'brightdata.following.v1', 'brightdata.likes.v1', 'brightdata.videos_count.v1')
 POST_METRICS = ('brightdata.play_count.v1', 'brightdata.digg_count.v1', 'brightdata.comment_count.v1', 'brightdata.share_count.v1',
                 'brightdata.collect_count.v1')
@@ -95,7 +95,7 @@ def detail_batch(monkeypatch, kind, body, *, records=None, limit=1_000_000, url=
     """Collect one scripted response; return the collected batch and the calls."""
     calls = scripted(monkeypatch, [body if isinstance(body, (tuple, BaseException)) else (200, body)])
     collector = BrightDataDetailCollector({'profile_url': url, 'native_id': native_id}, kind,
-                                          records or (1 if kind == 'profile_metrics' else 10), SECRET, names=names, clock=lambda: AT)
+                                          records or (1 if kind == 'profile_metrics' else 10), CREDENTIAL, names=names, clock=lambda: AT)
     return collector.collect(MANIFEST, {}, RunLimits(1, 1, 1, limit)), calls
 
 

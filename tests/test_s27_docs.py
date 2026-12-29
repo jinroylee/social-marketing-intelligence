@@ -200,7 +200,7 @@ BASE_DIGESTS = {
 
 
 def test_e149_the_capability_registry_does_not_change():
-    assert capabilities.REGISTRY_VERSION == 'source-capabilities-v1' and len(capabilities.BASELINE_DIGESTS) == 11
+    assert capabilities.REGISTRY_VERSION == 'source-capabilities-v1' and len(capabilities.BASELINE_DIGESTS) == 12
     assert {route: capabilities.BASELINE_DIGESTS[route] for route in BASE_DIGESTS} == BASE_DIGESTS
     assert {route: capabilities.entry(route).digest() for route in capabilities.BASELINE_DIGESTS} == capabilities.BASELINE_DIGESTS
     assert (codes.PLAN_METHOD_VERSION, codes.LEGACY_METHOD_VERSION) == ('broad-detail-plan-v1', 'missing-nickname-v1')

@@ -16,7 +16,7 @@ from smi_ingestion.evidence_sets import ActorContext
 ROOT = Path(__file__).parents[1]
 ACTOR = ActorContext('local', 'local-reviewer', 'human')
 ORDER = ['fixture-json', 'fixture-html', 'snapshot-json', 'offline-keyword-json', 'brightdata-tiktok-keyword',
-         'brightdata-tiktok', 'brightdata-tiktok-profile', 'tiktok-oembed', 'tiktok-web', 'x-recent-search', 'monitoring-x']
+         'brightdata-tiktok', 'brightdata-tiktok-profile', 'brightdata-tiktok-detail', 'tiktok-oembed', 'tiktok-web', 'x-recent-search', 'monitoring-x']
 POST_FIELDS = ['author_account', 'caption', 'handle', 'published_at']
 def times(published, captured, measured):
     return {'published_at': published, 'captured_at': captured, 'measured_at': measured}
@@ -60,6 +60,13 @@ EXPECTED = {
                                   ['account_equivalence_unestablished', 'biography', 'profile_metrics'], [],
                                   times('not_returned', 'unknown', 'not_applicable'),
                                   {'max_requests': 1, 'max_response_bytes': 262144}, 'manifest', 'task_supplementation', True),
+    'brightdata-tiktok-detail': (['profile_field_supplement'], 'tiktok', 'tiktok:public', ['author_account', 'post_url', 'published_at'],
+                                 ['account_equivalence_unestablished', 'biography', 'caption', 'comparison_grade_post_history', 'nickname'],
+                                 ['brightdata.collect_count.v1', 'brightdata.comment_count.v1', 'brightdata.digg_count.v1',
+                                  'brightdata.followers.v1', 'brightdata.following.v1', 'brightdata.likes.v1', 'brightdata.play_count.v1',
+                                  'brightdata.share_count.v1', 'brightdata.videos_count.v1'],
+                                 times('returned', 'unknown', 'unknown'),
+                                 {'max_requests': 1, 'max_records': 10, 'max_response_bytes': 262144}, 'manifest', 'task_supplementation', True),
     'tiktok-oembed': (['reference_lookup'], 'tiktok', None, [],
                       ['audience_geography', 'engagement_counts', 'follower_count', 'post_history', 'sales_outcomes', 'view_count'], [],
                       times('not_returned', 'retrieval_clock', 'not_applicable'),
@@ -82,6 +89,8 @@ KEYS = ('operations', 'platform', 'native_namespace', 'fields', 'unavailable_fie
         'limits', 'policy_basis', 'task_integration', 'acquires_task_records')
 SUPPLEMENT = {'field': 'nickname', 'subject': 'account', 'billing': 'shared_cost_scope_with:brightdata-tiktok-keyword',
               'parent_scope': 'original_run_remaining', 'policy_version': 'missing-nickname-v1'}
+DETAIL_SUPPLEMENT = {'field': 'profile_metrics|post_history', 'subject': 'account', 'billing': 'shared_cost_scope_with:brightdata-tiktok-keyword',
+                     'parent_scope': 'original_run_remaining', 'policy_version': 'supplementary-detail-v1'}
 
 
 def canonical_digest(value):
@@ -90,10 +99,10 @@ def canonical_digest(value):
     return hashlib.sha256(text.encode('utf-8')).hexdigest()
 
 
-def test_ac1_entries_are_the_eleven_installed_routes_in_order():
+def test_ac1_entries_are_the_twelve_installed_routes_in_order():
     entries = capabilities.entries()
     assert [entry['route_id'] for entry in entries] == ORDER
-    assert len(entries) == 11
+    assert len(entries) == 12
 
 
 @pytest.mark.parametrize('route_id', ORDER)
@@ -103,7 +112,7 @@ def test_ac1_entry_has_exact_keys_and_contract_values(route_id):
     assert entry['registry_version'] == 'source-capabilities-v1'
     assert isinstance(entry['label'], str) and entry['label'].strip()
     assert tuple(entry[key] for key in KEYS) == EXPECTED[route_id]
-    assert entry['supplement'] == (SUPPLEMENT if route_id == 'brightdata-tiktok-profile' else None)
+    assert entry['supplement'] == {'brightdata-tiktok-profile': SUPPLEMENT, 'brightdata-tiktok-detail': DETAIL_SUPPLEMENT}.get(route_id)
 
 
 def test_ac1_only_the_two_keyword_routes_discover():
@@ -203,7 +212,7 @@ def test_ac3_registry_module_opens_no_file_network_or_database(monkeypatch):
     monkeypatch.setattr(socket, 'create_connection', forbidden)
     monkeypatch.setattr(urllib.request.OpenerDirector, 'open', forbidden)
     reader, calls = counting_reader()
-    assert len(SourceCapabilities('local', reader).read_all(ACTOR)) == 11
+    assert len(SourceCapabilities('local', reader).read_all(ACTOR)) == 12
     assert calls == [1]
 
 

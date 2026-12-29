@@ -8,8 +8,11 @@ from __future__ import annotations
 
 from smi_costs import codes as cost_codes
 from smi_ingestion import codes as wait_codes
+from smi_ingestion.adapters import capabilities
+from smi_ingestion.adapters.bright_data import UNRESOLVED_REASONS as UNRESOLVED_REASONS
 
 from .. import runnable
+from ..supplementation import policy as detail_policy
 
 PLAN_METHOD_VERSION = 'broad-detail-plan-v1'
 LEGACY_METHOD_VERSION = 'missing-nickname-v1'
@@ -17,9 +20,17 @@ LEGACY_METHOD_VERSION = 'missing-nickname-v1'
 BROAD, DETAIL = 'broad', 'detail'
 STEP_KINDS = (BROAD, DETAIL)
 STEP_PURPOSES = {BROAD: 'discover_scope', DETAIL: 'fill_missing_field'}
-FIELD = 'nickname'
+FIELD = detail_policy.NICKNAME
 PROFILE_ROUTE = 'brightdata-tiktok-profile'
+DETAIL_ROUTE = 'brightdata-tiktok-detail'
+DETAIL_FIELDS = (FIELD, detail_policy.PROFILE_METRICS, detail_policy.POST_HISTORY)
+DETAIL_ROUTES = (PROFILE_ROUTE, DETAIL_ROUTE)
 NAMESPACE = 'tiktok:public'
+RECORDED, NO_ROWS_RETURNED, LEGACY_UNRECORDED = 'recorded', 'no_rows_returned', 'legacy_unrecorded'
+FIELD_SUPPORT_STATES = (RECORDED, NO_ROWS_RETURNED, LEGACY_UNRECORDED)
+# Each requested name of each policy version, and the fields that no detail route supplies.
+SUPPORT_NAMES = tuple(dict.fromkeys((FIELD, *(name for fields in detail_policy.DETAIL_NAMES.values() for names in fields.values() for name in names))))
+UNSUPPORTED_NAMES = tuple(sorted({name for route in DETAIL_ROUTES for name in capabilities.entry(route).unavailable_fields}))
 
 STEP_STATES = ('planned', 'selected', 'returned', 'completed', 'stopped')
 TERMINAL_STATES = frozenset({'completed', 'stopped'})
