@@ -985,3 +985,5 @@ UPDATE 2026-12-29 14:00 (harness sidekick)
 - Owner order: a Codex Astra agent (medium effort) that the OWNER controls directly manages the harness and works on a smaller test set for the Implementors. NOT a role of this loop: no dispatch, no messages from the Orchestrator. Worktree ~/smi-harness, branch harness/sidekick, launcher ~/smilaunch/rh, handoff P/harness/sidekick/HANDOFF.md. Never run `agents.py tabs --apply` without a check that its tab stays; never add it to roles.json.
 - My proposal "one full run for S28, M2, L1 and D1" has no answer. Present rules stay until the owner tells me a change. Merge harness/sidekick only when the owner names the commit.
 - Correction of what I told the owner: parallel runs are blocked by H5-N1 (Docker Desktop drops connections).
+
+- 14:10 D1 holdout complete: 26 Python functions (41 items), 9 Node definitions, all 41 rows and 5 ACs covered (~/smi-h2-holdout-reserved/D1/MANIFEST.md). Holdout tests of S28, M2, L1 and D1 are ready.
