@@ -980,3 +980,8 @@ UPDATE 2026-12-29 13:50 (D1)
 - 13:52 D1-r1 part A (AC1, AC2; cli.py, entrypoints.py, docs/evaluation.md: no file of S28, M2 or L1) dispatched to writer 2. Part B later. The owner asked about a third and fourth Implementor with Codex GPT-6.2 Sol high.
 
 - 13:58 L1 holdout complete: 31 Python functions (112 items), 5 Node tests, all 44 rows and 7 ACs covered (~/smi-h2-holdout-reserved/L1/MANIFEST.md). The Node test needs a worktree with commit 79efeaa4. Question to the owner open: one third Implementor (GPT-6.2 Sol high) to split the full test run.
+
+UPDATE 2026-12-29 14:00 (harness sidekick)
+- Owner order: a Codex Astra agent (medium effort) that the OWNER controls directly manages the harness and works on a smaller test set for the Implementors. NOT a role of this loop: no dispatch, no messages from the Orchestrator. Worktree ~/smi-harness, branch harness/sidekick, launcher ~/smilaunch/rh, handoff P/harness/sidekick/HANDOFF.md. Never run `agents.py tabs --apply` without a check that its tab stays; never add it to roles.json.
+- My proposal "one full run for S28, M2, L1 and D1" has no answer. Present rules stay until the owner tells me a change. Merge harness/sidekick only when the owner names the commit.
+- Correction of what I told the owner: parallel runs are blocked by H5-N1 (Docker Desktop drops connections).
