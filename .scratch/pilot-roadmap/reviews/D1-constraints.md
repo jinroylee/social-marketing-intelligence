@@ -25,3 +25,9 @@ Decided by the coordinator on 2026-12-29 with the recommended option of the plan
 - **D1-G12**: "Screens" is each registered page route, with a valid ID where the route has one. The test reads the route table and does not hold a closed list.
 - **Two readings (section 3)**: `data-discovery-switch` holds the index of the line. E13, second case: a new workspace. E14: three request IDs. AC3: "the first publication of this post in the workspace". E25: `daily_at` before the clock of the case. AC1: "a database that exists" has the meaning of G8.
 - **Documents (section 4)**: add guide section 24 (the override sentence gets the exception). `docs/development.md` and `src/smi_review/configuration/AGENTS.md` do not change: their rule stays true, and the exception is in `docs/tasks.md` and in the guide. The contract says so.
+
+## Answers to the gapmerge questions (dispatch/D1-gapmerge.question-1.md)
+
+- **D1-G12 (changed)**: option A. The test reads the page addresses from their sources in the code (the method `_get`, the two patterns, the four address tables). An address with no sample fails the test. No product code changes for this.
+- **D1-G10 (changed)**: option A. The health panel does not change: with 20 of 25 instances it shows `Instance count: 25` and `More instances exist: Yes`, and the KO texts.
+- **D1-G1 (added)**: option B. A stopped instance with a "last recorded" time that cannot be read keeps its own line with the installed text, and the count of the shared line does not include it. This is the same rule as for an unreadable state or switch value.
