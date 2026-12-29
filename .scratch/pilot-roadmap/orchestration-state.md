@@ -987,3 +987,5 @@ UPDATE 2026-12-29 14:00 (harness sidekick)
 - Correction of what I told the owner: parallel runs are blocked by H5-N1 (Docker Desktop drops connections).
 
 - 14:10 D1 holdout complete: 26 Python functions (41 items), 9 Node definitions, all 41 rows and 5 ACs covered (~/smi-h2-holdout-reserved/D1/MANIFEST.md). Holdout tests of S28, M2, L1 and D1 are ready.
+
+- 14:12 The D1 rows E27 and E28 are covered (names from a template in the Node file; the script cannot see them). The sidekick gave the owner its proposal at 13:57; the owner decides.
