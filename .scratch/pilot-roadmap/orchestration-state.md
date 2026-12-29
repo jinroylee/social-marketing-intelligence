@@ -1029,3 +1029,5 @@ UPDATE 2026-12-29 17:45
 - 17:55 M2 holdout gate PASS at 769909d8: Node 20 of 20, Python 286 of 286 after reruns (13 lost connections) and wording corrections in one holdout file (E61, E62; the documents hold the facts). M2 review: inputs written, review reader goes to 769909d8. L1 ticket text ready (scratchpad l1-r1-body.txt): dispatch to writer 2 after the merge of S28-r1corr.
 
 - 18:10 M2 review round 1: Codex Sol lead finished plan gate, hunts, merge (C1 to C4) and the C1, C2 votes; the OpenAI content notice ended its turn at 18:03 (no retry, owner rule). Claude Opus fallback lead t91 votes C3 and C4 (ticket M2-r1-cont); Validator t90 votes C1 to C4 (M2-r1-validate). Reader generations: review 754e443b, validator 967c149d, both at 769909d8. The next round starts with Codex again (launcher rr, roles.json agent codex).
+
+- 18:15 M2-r1-cont DONE: C1 REAL MINOR x2, C2 REAL BLOCKER x2, C4 REAL MINOR x2 (one more instance: docs/costs.md:114). C3 is 2 REAL (late Codex votes) and 2 NOT REAL (fallback); the Validator decides, rule in reviews/M2-r1/C3-vote-rule.md.
