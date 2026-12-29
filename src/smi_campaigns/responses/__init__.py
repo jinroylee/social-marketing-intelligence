@@ -11,7 +11,7 @@ from smi_costs import SyntheticOperationAdapter, SyntheticResult, ProviderOperat
 from smi_costs.contracts import amount, decimal
 from smi_ingestion.evidence import EvidenceError
 from ..contracts import require, text
-from .http import ResponsesHTTPTransport, ResponseBoundExceeded
+from .http import ResponsesHTTPTransport, ResponseBoundExceeded, ResponseStatusError
 
 __all__ = ["ResponsesRoute", "ResponsesTransport", "ResponsesHTTPTransport", "decode_json", "generated_document", "execute_request"]
 
@@ -135,7 +135,11 @@ def execute_request(route: ResponsesRoute, transport: ResponsesTransport, creden
             actor, *, operation_request: str, method_version: str, request: dict,
                     validate: Callable[[dict], dict], attach_operation: Callable[[str], None],
                     dispatch_guard: Callable[[object], str | None] | None = None) -> dict:
-    """Admit one bounded call; retain liability on missing/invalid metering."""
+    """Admit one bounded call; retain liability on missing/invalid metering.
+
+    A status other than 200 returns `transport_uncertain` with the reason `model_http_status_<number>`; the
+    reservation stays held. Each other transport failure raises, and the caller stores its own fixed reason.
+    """
     require(len(json.dumps(request, ensure_ascii=False).encode()) <= route.max_request_bytes, 'model_request_bound_exceeded')
     operation = accounting.begin_operation(route.scope_id, actor, request_id=operation_request, method=method_version)
     attach_operation(operation['operation_id'])
@@ -153,6 +157,8 @@ def execute_request(route: ResponsesRoute, transport: ResponsesTransport, creden
             raw = transport.create(request, credential=credential, timeout_seconds=route.timeout_seconds, max_response_bytes=route.max_response_bytes)
         except ResponseBoundExceeded:
             return result_type({'status': 'invalid', 'reason': 'model_response_bound_exceeded'}, None)
+        except ResponseStatusError:
+            raise
         except Exception:
             raise RuntimeError('model_transport_outcome_unknown') from None
         if monotonic() - started > route.timeout_seconds:
@@ -174,8 +180,11 @@ def execute_request(route: ResponsesRoute, transport: ResponsesTransport, creden
                 else SyntheticResult({**value, 'usage': usage}, units))
 
     adapter = ProviderOperationAdapter if route.execution_mode == 'provider' else SyntheticOperationAdapter
-    result = adapter(accounting, route.scope_id, max_units=route.max_units()).execute(
-        actor, request_id=operation_request, method=method_version, call=call, dispatch_guard=dispatch_guard)
+    try:
+        result = adapter(accounting, route.scope_id, max_units=route.max_units()).execute(
+            actor, request_id=operation_request, method=method_version, call=call, dispatch_guard=dispatch_guard)
+    except ResponseStatusError as error:
+        return {'status': 'transport_uncertain', 'reason': str(error)}
     if result['status'] != 'executed':
         return {'status': 'blocked', 'reason': result['reason']}
     return result['value']

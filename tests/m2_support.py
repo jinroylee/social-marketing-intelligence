@@ -1,4 +1,4 @@
-"""Shared builders of the M2 tests: a loopback HTTP server, provider bodies and the provider route of file F.
+"""Shared builders of the M2 tests: a loopback HTTP server, a fake connection, provider bodies, files F and G, and the five features.
 
 Nothing here opens a connection to a host other than 127.0.0.1. Each credential is synthetic.
 """
@@ -10,12 +10,20 @@ import socket
 import threading
 import time
 from contextlib import suppress
+from dataclasses import dataclass
 from datetime import timedelta
 from http.client import HTTPConnection
+from pathlib import Path
+
+from psycopg import sql
 
 from smi_campaigns.responses import ResponsesRoute
 from smi_costs import CostScope, UsageAccounting
+from smi_review.configuration import PilotConfig, compose
+from s24_support import Shift
 from support.clock import BASE
+from test_assistant import publish
+from test_current_comparisons import current_campaign
 from test_publications import HUMAN
 
 CREDENTIAL = 'synthetic-test-key-not-a-real-credential'
@@ -50,7 +58,7 @@ def chunked_reply(*chunks: bytes, headers: tuple[str, ...] = (), last: bool = Tr
 class Loopback:
     """A real HTTP server on 127.0.0.1 that answers each request with `reply`, and the factory of the connections to it.
 
-    `reply` holds bytes to send and numbers of seconds to wait. After a reply the server closes the connection, or with
+    `reply` holds bytes to send, numbers of seconds to wait and functions of the request document that give the bytes. After a reply the server closes the connection, or with
     `hold` it waits for the next request until the client closes. `connections` and `requests` count what arrives.
     """
 
@@ -97,10 +105,10 @@ class Loopback:
                 headers[name.lower()] = value.strip()
             self.requests.append((line.decode().strip(), headers, stream.read(int(headers['content-length']))))
             for part in self.reply:
-                if isinstance(part, bytes):
-                    client.sendall(part)
-                else:
+                if isinstance(part, (int, float)):
                     time.sleep(part)
+                else:
+                    client.sendall(part if isinstance(part, bytes) else part(json.loads(self.requests[-1][2])))
             if not self.hold:
                 return
 
@@ -125,3 +133,119 @@ def provider_scope(db, **changes) -> UsageAccounting:
     costs.configure_scope(CostScope(**scope), HUMAN)
     costs.configure_ceiling(scope['scope_id'], HUMAN, amount='100000', currency='USD', period_start=start, period_end=end)
     return costs
+
+
+def file_f(db=None, *, reference='LLM_API_KEY', route=None, contract=None, without=(), **sections) -> dict:
+    """The document of file F of the M2 contract; `route` and `contract` replace keys, and `without` removes contract keys.
+
+    With `db` the file also has the database, the monitoring definitions and the monitoring operator of the feature tests.
+    """
+    values = {name: value for name, value in {**CONTRACT_F, **(contract or {})}.items() if name not in without}
+    document = {'version': 1, 'local': {'actor_id': HUMAN.actor_id},
+                'routes': {'model': {'mode': 'provider', 'enabled': True, 'credential_env': reference, 'contract': values, **(route or {})}}, **sections}
+    if db is not None:
+        document |= {'database': {'url_env': 'M2_DATABASE', 'schema': db.schema}, 'review': {'monitoring_operator': True}, 'monitoring': {
+            'controversy': {'minimum_concern_posts': 1, 'minimum_counterposition_posts': 1},
+            'semantic_shift': {'minimum_resolved_posts': 5, 'maximum_unresolved_percent': 25, 'minimum_change_points': 20,
+                               'maximum_language_difference_points': 10}}}
+    return document
+
+
+CONTRACT_F = {name: getattr(route_f(), name) for name in (
+    'model', 'model_version', 'model_contract_version', 'scope_id', 'rate_version', 'input_weight', 'cached_weight', 'cache_write_weight', 'output_weight',
+    'max_input_tokens', 'max_output_tokens', 'max_request_bytes', 'max_response_bytes', 'timeout_seconds', 'measurement_policy')}
+FEATURES = {'criteria': 'campaign_criteria_interpretations', 'ranking': 'campaign_ranking_assessments', 'answer': 'knowledge_answers',
+            'controversy': 'monitoring_semantic_assessments', 'shift': 'monitoring_semantic_shift_assessments'}
+
+
+@dataclass
+class Attempt:
+    """The stored row of one attempt and the document that the feature returned."""
+
+    row: dict
+    result: dict
+
+    @property
+    def outcome(self):
+        return self.row['status'], self.row['reason']
+
+
+class Features:
+    """The five model features of one composed application, over one database with a campaign, one published account and two X windows."""
+
+    def __init__(self, stack, tmp_path):
+        store, self.campaign = current_campaign(stack, original_input='Prefer skincare')
+        publish(stack, 'account-1', 'Aster skincare', captured_at=BASE - timedelta(days=1))
+        self.db, self.env = store.db, Shift(stack, tmp_path)
+        self.baseline, self.window = self.env.fixture_g()
+        self.costs = provider_scope(self.db)
+
+    def app(self, document: dict, connect, environ: dict | None = None):
+        """Compose `document` with `connect` as the connection factory of its transport."""
+        environ = {'LLM_API_KEY': CREDENTIAL, **(environ or {}), 'M2_DATABASE': self.db.dsn}
+        app = compose(PilotConfig.from_document(document, base=Path('/m2')), environ=environ).app
+        app.campaigns.model_transport.connection_factory = connect
+        for owner in (app.recent, app.semantic_alerts, app.semantic_shift):
+            owner.clock = self.env.clock
+        for owner in (app.assistant, app.semantic_alerts, app.semantic_shift):
+            owner.migrate()
+        return app
+
+    def run(self, app, feature: str, request_id: str = 'm2', *, window: str | None = None) -> Attempt:
+        """Run one feature with the request ID, and return its stored row."""
+        campaign, actor, window = self.campaign, app.actor, window or self.window
+        if feature == 'criteria':
+            result = app.campaigns.interpret_criteria(campaign['campaign_id'], campaign['brief_id'], actor, expected_version=1, request_id=request_id)
+        elif feature == 'ranking':
+            saved = self.rows('SELECT expected_shortlist_version AS v FROM campaign_ranking_assessments WHERE request_id=%s '
+                              'UNION ALL SELECT shortlist_version FROM campaigns WHERE id=%s', request_id, campaign['campaign_id'])
+            result = app.campaigns.recommend_ranked(campaign['campaign_id'], campaign['brief_id'], app.worker, expected_brief_version=1,
+                                                    expected_shortlist_version=saved[0]['v'], request_id=request_id)
+        elif feature == 'answer':
+            result = app.assistant.ask('What skincare account is in our knowledge?', actor, request_id=request_id)
+        elif feature == 'controversy':
+            result = app.semantic_alerts.detect(window, actor, request_id=request_id)
+        else:
+            result = app.semantic_shift.assess(window, self.baseline, actor, request_id=request_id)
+        key = {'criteria': 'interpretation_id', 'answer': 'answer_id'}.get(feature, 'assessment_id')
+        return Attempt(self.rows(sql.SQL('SELECT * FROM {} WHERE id=%s').format(sql.Identifier(FEATURES[feature])), result[key])[0], result)
+
+    def rows(self, statement, *values) -> list[dict]:
+        return self.env.rows(statement, *values)
+
+    def newest(self, feature: str) -> dict:
+        """The one row of the feature that is `in_progress`."""
+        (row,) = self.rows(sql.SQL("SELECT * FROM {} WHERE status='in_progress'").format(sql.Identifier(FEATURES[feature])))
+        return row
+
+    def texts(self) -> list[str]:
+        """The text of each row of the feature tables and the cost tables."""
+        return [row['t'] for table in (*FEATURES.values(), 'cost_operations', 'cost_admissions', 'cost_entries')
+                for row in self.rows(sql.SQL('SELECT t::text AS t FROM {} t').format(sql.Identifier(table)))]
+
+    def admission(self, attempt: Attempt) -> str:
+        return self.costs.read(str(attempt.row['operation_id']), HUMAN)['admission']['state']
+
+    def generated(self, request: dict) -> dict:
+        """The valid generated output for the request of each feature."""
+        name, data = request['text']['format']['name'], request['input'][0]['content'][0]['text']
+        if name == 'campaign_criteria':
+            return CRITERIA
+        data = json.loads(data)
+        if name == 'campaign_supported_ranking':
+            fit = {'satisfied': 'supported_fit', 'not_satisfied_on_evidence': 'contradicted_preference', 'unknown': 'limited_evidence'}
+            return {'candidates': [{'candidate_id': candidate['candidate_id'], 'reasons': [
+                {'criterion_id': item['criterion_id'], 'judgment': fit[item['state']], 'support_ids': item['support_ids'] if item['state'] != 'unknown' else []}
+                for item in candidate['judgments']]} for candidate in data['candidates']]}
+        if name == 'knowledge_answer':
+            return {'support_ids': [data['support'][0]['support_id']], 'limitation': 'bounded_support'}
+        if name == 'quality_positions':
+            places = ['quality_concern', 'quality_counterposition'] + ['unresolved'] * len(data['observations'])
+            return {'judgments': [{'observation_id': post['observation_id'], 'position': place, 'start': None if place == 'unresolved' else 0,
+                                   'end': None if place == 'unresolved' else len(post['text'])}
+                                  for post, place in zip(data['observations'], places, strict=False)]}
+        return self.env.output()(data['observations'])
+
+    def answer(self, request: dict, **changes) -> bytes:
+        """The completed Responses body for the request of each feature; it names the model of the request."""
+        return responses_body(self.generated(request), **{'model': request['model'], **changes})

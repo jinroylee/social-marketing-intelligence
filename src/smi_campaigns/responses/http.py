@@ -11,6 +11,14 @@ class ResponseBoundExceeded(Exception):
     """The HTTP response exceeded its finite admitted transport contract."""
 
 
+class ResponseStatusError(RuntimeError):
+    """The endpoint answered with a status other than 200. Only the number stays: no phrase, header or body."""
+
+    def __init__(self, status: int):
+        super().__init__(f'model_http_status_{status}')
+        self.status = status
+
+
 class ResponsesHTTPTransport:
     """Concrete fixed-endpoint provider adapter, disabled until trusted opt-in.
 
@@ -61,7 +69,7 @@ class ResponsesHTTPTransport:
             response = connection.getresponse()
             if response.status != 200:
                 # Do not follow redirects or retain provider error bodies/headers.
-                raise RuntimeError('model_http_outcome_unavailable')
+                raise ResponseStatusError(response.status)
             result = bytearray()
             while True:
                 remaining()
