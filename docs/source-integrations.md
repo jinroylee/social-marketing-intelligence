@@ -212,7 +212,7 @@ The names come from the existing direct adapter and from the retained receipts o
 
 `BrightDataDetailMapper` makes facts only from the requested names, and only in `tiktok:public`. The metrics keep their installed definitions, for example `brightdata.followers.v1`. The facts of a post are `author_account`, `post_url`, `published_at` and its five metrics. A count that is absent is not returned, and a count that is not a number is unavailable. Neither is a zero. A handle alone identifies no account. An integer that is too long or a container that is too deep causes a refusal only under a key that the mapper uses. When one JSON object has a key two times, the last value counts.
 
-A row with a provider error, another profile, another author or a repeated post ID stays unresolved with one reason. A response with no mapped record, or with more rows than the record bound, is refused as a whole. The posts are not a complete history of the account.
+A row with a provider error, another profile, another author or a repeated post ID stays unresolved with one reason. A response with one or more rows and no mapped record, or with more rows than the record bound, is refused as a whole. An empty list is refused for `profile_metrics`. For `post_history`, an empty list completes the step with `field_still_unknown`, and it does not show that the account has no posts. The posts are not a complete history of the account.
 
 `tiktok-web`, `tiktok-oembed` and the direct `brightdata-tiktok` adapter do not change and are not task-integrated. Actual credentials, source-use permission, the final charges and a live receipt stay unmet external prerequisites. See [the task contract](tasks.md#other-detail-kinds).
 
