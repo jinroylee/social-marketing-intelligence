@@ -15,7 +15,7 @@ from smi_knowledge import KnowledgeStore
 from smi_runtime import codes as runtime_codes
 from smi_tasks.supplementation import SupplementationPolicy, is_installed, planned_records
 
-from .credentials import LOCAL_DATABASE_URL, resolve_model, secret_errors
+from .credentials import LOCAL_DATABASE_URL, read_references, resolve_model, secret_errors
 
 
 SOURCE_CONTRACTS = {
@@ -47,7 +47,7 @@ def readiness(config, *, environ=None, database=None):
     This works before startup and never resolves source responses, changes business
     state, or asserts live acceptance. Credentials and owner receipts stay private.
     """
-    environ = os.environ if environ is None else environ
+    environ = read_references(config, os.environ if environ is None else environ)
     errors = secret_errors(config, environ)
     references = config.model_references
     names = [] if references is None else [name for name in (references.model_env, references.endpoint_env) if name is not None]

@@ -10,6 +10,7 @@ import logging
 import os
 import subprocess
 import shutil
+from collections import Counter
 from collections.abc import Mapping
 from itertools import combinations
 from pathlib import Path
@@ -293,6 +294,40 @@ def test_e43_the_credential_and_the_last_slash_are_not_in_the_digest():
     first = start(file_g(), V).config.digest
     assert first == start(file_g(), {**V, 'LLM_API_KEY': 'another-synthetic-key'}).config.digest == start(file_g(), {**V, 'LLM_ENDPOINT': N + '/'}).config.digest
     assert start(file_g(), W).config.digest == start(file_g(), {**W, 'LLM_ENDPOINT': 'https://api.openai.com:443/v1'}).config.digest
+
+
+class Changing(dict):
+    """An environment that counts the lookups of each name, and gives the value of `later` from the second lookup on."""
+
+    def __init__(self, values, later=()):
+        super().__init__(values)
+        self.later, self.lookups = dict(later), Counter()
+
+    def _look(self, name, default=None):
+        self.lookups[name] += 1
+        return self.later[name] if self.lookups[name] > 1 and name in self.later else super().get(name, default)
+
+    def get(self, name, default=None):
+        return self._look(name, default)
+
+    def __getitem__(self, name):
+        return self._look(name) if name in self else super().__getitem__(name)
+
+
+@pytest.mark.parametrize('call', [compose, readiness])
+def test_ac2_each_model_reference_is_read_one_time(call):
+    """C1: the value that passed the checks is the value in the route, the transport and the digest."""
+    config, other = load(file_g()), {'LLM_MODEL': CREDENTIAL, 'LLM_ENDPOINT': 'x'}
+    expected, environ = call(config, environ=V), Changing(V, other)
+    result = call(config, environ=environ)
+    assert (environ.lookups['LLM_MODEL'], environ.lookups['LLM_ENDPOINT']) == (1, 1)
+    if call is readiness:
+        assert result == expected
+        return
+    app = result.app
+    assert (app.campaigns.model_route.model, result.config.model_endpoint, result.config.digest) == ('gpt-5.5', N, expected.config.digest)
+    transport = app.campaigns.model_transport
+    assert (transport._host, transport._port, transport._path) == ('gateway.example.com', 8443, '/openai/v1')
 
 
 def test_e46_the_schema_and_the_database_identity_stay_in_the_digest():
