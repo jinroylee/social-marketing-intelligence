@@ -952,3 +952,6 @@ UPDATE 2026-12-29 13:15
 
 UPDATE 2026-12-29 13:20
 - D1 (brief briefs/D1-operator-defects.md: items 1 to 4 of the demo defect list) plan dispatched to writer 2, plan only; build after S28, M2 part B and L1. The owner was told in the 13:20 message and can cancel it.
+
+UPDATE 2026-12-29 13:20 (L1 gaps)
+- L1 gap exam: 12 gaps, all accepted; decisions in reviews/L1-constraints.md. Ticket L1-gapmerge rendered; dispatch to writer 2 after the D1-plan result. Then L1 holdout.
