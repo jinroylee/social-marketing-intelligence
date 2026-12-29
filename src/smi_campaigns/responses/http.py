@@ -45,7 +45,12 @@ class ResponsesHTTPTransport:
                 raise TimeoutError('model_transport_timeout')
             socket = active_socket if active_socket is not None else connection.sock
             if socket is not None:
-                socket.settimeout(value)
+                try:
+                    socket.settimeout(value)
+                except OSError:
+                    # The socket closes with the last byte of a reply. The next read gives the end or the error of the reply.
+                    if socket.fileno() != -1:
+                        raise
         try:
             connection.connect()
             active_socket = connection.sock
@@ -63,6 +68,9 @@ class ResponsesHTTPTransport:
                 chunk = response.read1(min(65536, max_response_bytes + 1 - len(result)))
                 remaining()
                 if not chunk:
+                    # http.client reports a short `Content-Length` reply as its end; only the open count shows it.
+                    if getattr(response, 'length', None):
+                        raise RuntimeError('model_http_reply_incomplete')
                     return bytes(result)
                 result.extend(chunk)
                 if len(result) > max_response_bytes:
