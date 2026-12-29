@@ -24,7 +24,7 @@ from ..contracts import (
     UnresolvedCandidate,
 )
 from ..evidence import EvidenceError, policy_from_json
-from ..stored_json import cut_deep
+from ..stored_json import DAMAGED, DECODE_DEPTH, intact
 
 
 _HANDLE = re.compile(r"[A-Za-z0-9._]{1,64}")
@@ -91,12 +91,14 @@ def metric_key(name: str) -> str | None:
 
 @dataclass(frozen=True)
 class _DetailKind:
-    """One detail kind: its dataset, the most rows, the keys that prove the identity and the names that it can give."""
+    """One detail kind: its dataset, the most rows, the keys that prove the identity, the names that it can give and the keys that
+    its reader also uses without a request."""
 
     dataset: str
     max_records: int
     identity: tuple[str, ...]
     names: tuple[str, ...]
+    unrequested: tuple[str, ...]
 
     def output_fields(self, names: tuple[str, ...]) -> tuple[str, ...]:
         """The provider keys of a request: the identity keys, then one key for each other requested name."""
@@ -106,10 +108,12 @@ class _DetailKind:
 
 _DETAIL_KINDS = {
     'profile_metrics': _DetailKind('profile', 1, ('id', 'account_id', 'url'), (
-        'brightdata.followers.v1', 'brightdata.following.v1', 'brightdata.likes.v1', 'brightdata.videos_count.v1')),
+        'brightdata.followers.v1', 'brightdata.following.v1', 'brightdata.likes.v1', 'brightdata.videos_count.v1'),
+        ('error', 'error_code', 'status')),
     'post_history': _DetailKind('posts', 10, ('post_id', 'profile_id', 'profile_url', 'url'), (
         'author_account', 'post_url', 'published_at', 'brightdata.play_count.v1', 'brightdata.digg_count.v1',
-        'brightdata.comment_count.v1', 'brightdata.share_count.v1', 'brightdata.collect_count.v1'))}
+        'brightdata.comment_count.v1', 'brightdata.share_count.v1', 'brightdata.collect_count.v1'),
+        ('error', 'error_code', 'status', 'author_id'))}
 
 
 class BrightDataTransport:
@@ -717,18 +721,61 @@ class BrightDataNicknameMapper:
         return NormalizedBatch((key,), (field,), ())
 
 
-def _strict_constant(name: str) -> Any:
-    raise ValueError('invalid_detail_response')
+# A JSON string, or a bracket, a quote that starts no string, or a constant that is not JSON.
+_DETAIL_TOKENS = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"|["\[\]{}]|NaN|Infinity')
 
 
-def _detail_rows(payload: bytes) -> list[Any]:
-    """The rows of a detail response. Another JSON value, a too deep value and text that is not JSON raise ``ValueError``."""
+def _cut_detail(text: str) -> str:
+    """Put ``NaN`` in place of each container of ``text`` below ``DECODE_DEPTH``, and raise ``ValueError`` for text that is not JSON there.
+
+    ``stored_json.cut_deep`` does not read the text that it cuts, and it keeps a constant of the source. Here each cut part
+    is decoded, at most ``DECODE_DEPTH`` levels at a time and each character one time, so no result depends on the decoder limit.
+    """
+    parts: list[list[str]] = [[]]
+    depth = last = 0
+    for match in _DETAIL_TOKENS.finditer(text):
+        mark = match.group()
+        if mark in ('"', 'NaN', 'Infinity'):
+            raise ValueError('invalid_detail_response')
+        if mark in ('[', '{'):
+            depth += 1
+            if depth > 1 and depth % DECODE_DEPTH == 1:
+                parts[-1].append(text[last:match.start()])
+                parts.append([])
+                last = match.start()
+        elif mark in (']', '}'):
+            if depth > 1 and depth % DECODE_DEPTH == 1:
+                json.loads(''.join(parts.pop()) + text[last:match.end()], parse_int=str)
+                parts[-1].append('NaN')
+                last = match.end()
+            depth -= 1
+    if depth:
+        raise ValueError('invalid_detail_response')
+    return ''.join(parts[0]) + text[last:]
+
+
+def _detail_integer(digits: str) -> Any:
     try:
-        # ``cut_deep`` puts NaN in place of a too deep container, so the result does not depend on the decoder limit.
-        rows = json.loads(cut_deep(payload), parse_constant=_strict_constant)
-    except (ValueError, RecursionError) as error:
-        raise ValueError('invalid_detail_response') from error
-    if not isinstance(rows, list):
+        return int(digits)
+    except ValueError:
+        return DAMAGED
+
+
+def _detail_rows(payload: bytes, kind: str, names: tuple[str, ...]) -> list[Any]:
+    """The rows of a detail response: the one decoding rule of the collector and the mapper.
+
+    Text that is not JSON, another value than a list, and a too deep container or a too long integer that the reader of
+    ``kind`` uses for ``names`` raise ``ValueError``. Under another key such a value has no effect. The last value of a
+    duplicate key counts.
+    """
+    detail = _DETAIL_KINDS[kind]
+    used = (*detail.output_fields(names), *detail.unrequested)
+    try:
+        text = payload.decode()
+    except UnicodeDecodeError:
+        text = payload.decode(json.detect_encoding(payload), 'surrogatepass')
+    rows = json.loads(_cut_detail(text), parse_int=_detail_integer, parse_constant=lambda _: DAMAGED)
+    if not isinstance(rows, list) or not all(intact([row.get(key) for key in used] if isinstance(row, dict) else row) for row in rows):
         raise ValueError('invalid_detail_response')
     return rows
 
@@ -882,7 +929,7 @@ class BrightDataDetailCollector:
                        else 'provider_pending_unresumed' if response.status == 202 else 'source_http_failure')
             return self._no_draft(outcome, response)
         try:
-            rows: list[Any] | None = _detail_rows(response.body)
+            rows: list[Any] | None = _detail_rows(response.body, self.kind, self.names)
         except ValueError:
             rows = None
         if rows == [] and self.kind == 'post_history':
@@ -925,5 +972,6 @@ class BrightDataDetailMapper:
                 or observation.format_version != BrightDataDetailCollector.format_version or kind not in _DETAIL_KINDS):
             raise ValueError('unsupported_detail_observation')
         detail = _DETAIL_KINDS[kind]
-        return _read_detail(kind, tuple(coverage.get('requested_names', detail.names)), observation.reference, coverage['expected_native_id'],
-                            coverage.get('requested_records', detail.max_records), _detail_rows(payload))
+        names = tuple(coverage.get('requested_names', detail.names))
+        return _read_detail(kind, names, observation.reference, coverage['expected_native_id'],
+                            coverage.get('requested_records', detail.max_records), _detail_rows(payload, kind, names))
