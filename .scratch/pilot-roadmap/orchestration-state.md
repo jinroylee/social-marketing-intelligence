@@ -1046,3 +1046,5 @@ UPDATE 2026-12-29 17:45
 - Sign-off for the group: one exact approval manifest on the combined base (PILOT.md: ticket approvals do not transfer to a new base), one pack for each ticket.
 
 - 19:07 Hidden S28 tests PASS at 9e2a8d9b (Node 22, Python all). S28 waits for its sign-off pack and the group record. L1 gate at 228bb037: Node 5 of 5 after one test correction (E42 KO); Python runs now (gate-py-*).
+
+- 19:11 S28 sign-off pack written (reviews/S28-signoff-pack.md; group check and approval manifest pending). L1 gate at 228bb037: Node 5 of 5, handle 45 of 45, versions 16 of 16 (Python 3.14), docs 16 of 16; polling 29 of 35 with only database errors open, repeats run. Hourly check: all roles healthy, no new database restart since 18:26.
