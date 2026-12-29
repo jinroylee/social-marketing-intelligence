@@ -1084,3 +1084,5 @@ UPDATE 2026-12-29 17:45
 - 23:31 G1-C1 focused check: NO FINDINGS (031ab913), merged as b52bb4c6. Trust entry S28-M2-L1-D1-signoff installed (27 approvals, backup context.json.bak-*), guard exit 0 at b52bb4c6. A run of the 45 files that never ran on Python 3.13 goes first; then the record (ticket body: scratchpad group-record-body.txt, CODE b52bb4c6).
 
 - 23:32 Group pack written: reviews/GROUP-1-signoff-pack.md. L1 files on Python 3.13: 112 of 112 passed. The other files that never ran on 3.13 run now (background, log scratchpad py313-rest.log). After a clean result: render and dispatch the group record to writer 2 from scratchpad group-record-final.txt (id GROUP1-record, phase gate); all other agents stay idle.
+
+- 00:13 The 45 files pass on Python 3.13: 112 L1, 950 others, and 401 of test_h1_round3/4 after `npm ci --prefix tools` in my test folder (the first 311 failures came only from the absent Node parser there). Dispatch: GROUP1-record to writer 2. All other agents stay idle.
