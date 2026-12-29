@@ -963,3 +963,6 @@ UPDATE 2026-12-29 13:32
 UPDATE 2026-12-29 13:42
 - D1 gap exam: 12 gaps, all accepted (reviews/D1-constraints.md). Ticket D1-gapmerge rendered; dispatch to writer 2 with phase "plan" after the L1-gapmerge result. Lanes: L1 full, D1 standard.
 - S28 full pytest at 71 % (13:31): 5 failures and 3 errors, no one points at S28 code: test_edge_cases_library e31 (.hypothesis cache in the tree), test_graph_pages e16 and e53 depth_10000 (Python 3.14 list), test_role_worktrees_round3 long path [status] (also in S30-final-record-report), test_s20_monitoring_reads e24[1], e25, e26 and one more (probably a lost connection; confirm in the tracebacks).
+
+UPDATE 2026-12-29 13:45 (X row)
+- The owner added X credit. X: 8 of 12 used, 7 collected with HTTP 200 and 0 posts (27 bytes each), 1 uncertain (402, before the credit). The approved query is one exact phrase and gives no post. Topic deactivated, gate off, ceiling paused. Asked the owner for a broader query for at most 4 more searches. Record: ~/smi-pilot/records/ROW-4-x.md.
