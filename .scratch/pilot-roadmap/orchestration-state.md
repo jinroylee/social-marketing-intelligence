@@ -1082,3 +1082,5 @@ UPDATE 2026-12-29 17:45
 - 22:56 D1-r1b DONE (head 8958496d, code head 59c0d3a8): 4342 Python and 643 Node tests passed, 0 failed, no lost connection. Pack: reviews/D1-signoff-pack.md. Next: G1-fix result, its focused check, trust entry, group record in the tree of writer 2 (Python 3.13.9).
 
 - 23:31 G1-C1 focused check: NO FINDINGS (031ab913), merged as b52bb4c6. Trust entry S28-M2-L1-D1-signoff installed (27 approvals, backup context.json.bak-*), guard exit 0 at b52bb4c6. A run of the 45 files that never ran on Python 3.13 goes first; then the record (ticket body: scratchpad group-record-body.txt, CODE b52bb4c6).
+
+- 23:32 Group pack written: reviews/GROUP-1-signoff-pack.md. L1 files on Python 3.13: 112 of 112 passed. The other files that never ran on 3.13 run now (background, log scratchpad py313-rest.log). After a clean result: render and dispatch the group record to writer 2 from scratchpad group-record-final.txt (id GROUP1-record, phase gate); all other agents stay idle.

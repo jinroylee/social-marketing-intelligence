@@ -1,0 +1,33 @@
+# Group sign-off pack: S28, M2, L1 and D1 (2026-12-29)
+
+The four ticket packs give the details: `S28-signoff-pack.md`, `M2-signoff-pack.md`, `L1-signoff-pack.md`, `D1-signoff-pack.md`. This page lists only what is common to the group.
+
+## 1. State
+
+- All four tickets are built and reviewed. The combined code is at `b52bb4c6`.
+- No BLOCKER and no MAJOR finding is open. One MINOR known issue is open: S28-V1.
+- The one full recorded check is pending. No ticket closes before it.
+
+## 2. The approval
+
+- You pre-approved the sign-offs on 2026-12-24. The approval entry `S28-M2-L1-D1-signoff` is installed. The earlier 26 entries did not change, and a backup of the file exists.
+- It covers 32 exact files: 12 protected files and 20 existing test files. The guard refuses each other change.
+- D1 needs no approval.
+
+| Note | Check that existed before | Now |
+| --- | --- | --- |
+| N1 (L1) | A post with a display name that is not the handle is refused. | Reversed on purpose. The handle in `account_id` is checked in its place. |
+| N2 (L1) | The next request waits 10 seconds. | 30 seconds. New tests check the exact time on both sides. |
+| N3 (S28) | No code word shows on the screen. | The new code `caption` is exempt, because it is also an ordinary word. One new test checks it on two cases. |
+
+## 3. One extra correction (G1-C1)
+
+- This is outside the four tickets. You did not ask for it, so please look at it.
+- **What**: one line in `src/smi_tasks/plans/__init__.py` (from ticket S27). A damaged saved checkpoint stopped the task with a program error. Now the task gives the normal refusal.
+- **Why now**: four known tests failed on Python 3.13 because of this line. The group rule says that a failed stage blocks closure.
+- **Check**: 595 of 595 tests of the seven affected files pass on Python 3.13 and on 3.14. The Validator had no finding.
+
+## 4. The recorded check
+
+- It uses Python 3.13, as the CI does. The earlier records used Python 3.14, where seven other known tests fail. The seven failures existed before this group. They stay in the backlog.
+- Result: pending.
