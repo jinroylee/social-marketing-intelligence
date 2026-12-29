@@ -924,3 +924,5 @@ UPDATE 2026-12-29 11:25 (S05 ready for the owner)
 UPDATE 2026-12-29 (S28 holdout complete)
 - S28 holdout: A, B and C written, MANIFEST.md with the hash base and file hashes. 763 Python items, 22 Node tests; coverage script: only E170 has no test (it is the run of the installed tests); E199 last case by hand. Next for S28: the implement result, then the holdout gate.
 - Two owner questions are open for S05: Q1 (product channel for 3 test mails) and store/display of the collected posts.
+
+UPDATE 2026-12-29 (owner answers for S05): yes to the product channel for 3 test mails, yes to store and display in the local database only. Grant record updated. The owner now runs ~/smi-pilot/s05 check, setup, costs, then the email row. Then model, Bright Data, X.

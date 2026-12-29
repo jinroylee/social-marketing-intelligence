@@ -23,11 +23,11 @@ The operator tool `~/smi-pilot/s05` (outside the repository) wraps the commands 
 
 | Question | Decision |
 | --- | --- |
-| Q1 email | Open: the owner decides if the product channel can send at most 3 messages to the owner's mailbox |
+| Q1 email | Yes (owner, 2026-12-29): the product channel can send at most 3 messages about synthetic tasks to the owner's own mailbox |
 | Q2 ceiling | Model USD 5, Bright Data USD 1, X USD 2: USD 8 of the granted USD 25 |
 | Q3 model | Criteria interpretation on a brief of the operator's own prose |
 | Q4 Bright Data attempts | `offline.limits.max_requests = 10` for one task; at most 40 HTTP requests for the row (the tool counts them) |
-| Q5 proposals | Subject `product:cushion-foundation`; window 2026-01-01 to 2026-12-29; route version `s05-brightdata-keyword-v1`; process, retain and display `true` (the owner confirms). Follower counts: "not observed in S05" |
+| Q5 proposals | Subject `product:cushion-foundation`; window 2026-01-01 to 2026-12-29; route version `s05-brightdata-keyword-v1`; process, retain and display `true` (owner, 2026-12-29: only in the local database; the same holds for the X posts). Follower counts: "not observed in S05" |
 | Q6 X | Cadence 60 minutes, window 120 minutes, 50 records, 24 hours retention; the first window ended about 10 hours before the start, thus about 11 windows are due at once and the last one or two follow in real time. The writer's counting rule applies. Report the ages of the past and the real-time windows separately |
 | Q7 port | 8782 |
 | Q8 records | `~/smi-pilot/records/` |
