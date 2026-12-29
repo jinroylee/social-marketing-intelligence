@@ -129,3 +129,70 @@ Older owners: `BrightDataTransport`, `UsageAccounting.configure_route`, `route_c
 5. TR2, readiness, facets, client texts (E110 to E127, E150 to E154).
 6. Publication and readers, result rule (E130 to E141).
 7. Documents and the edits T1 to T7 (E160 to E171).
+
+## Gap merge
+
+Input: `reviews/S28-contract-gaps.md` (41 gaps, 10 questions, 14 criteria, 12 conflicts), `reviews/S28-constraints.md` (S28-Q1 to Q15, S28-G-Q1 to G-Q13) and the two decision files in `answers/`. The contract changed. No product code, test or tool in the worktree changed.
+
+### What changed in the contract
+
+- Header: the questions have decisions. Each rule cites its constraint. The text "(Q<n>)" is gone.
+- Premises: P5 and P6 are rules now (S28-Q6, S28-Q7). P1 to P4 stay provisional until the S05 row (S28-Q3).
+- Definitions: planned bound, canonical profile address, state of a name, `returned` and `unresolved` in the field support, owner constants, the refused detail result.
+- AC2 to AC16: rewritten where a constraint or a gap needs it. AC1 and AC17 have no new rule.
+- Rows: 24 new rows (E180 to E203) and changed rows. Each of G1 to G41 is named in the column "Catalog class" of at least one row.
+
+### Where each question of intent is
+
+| Decision | Place |
+| --- | --- |
+| S28-G-Q1 | definition of the canonical address; AC5; E180 |
+| S28-G-Q2 | AC6; E187 |
+| S28-G-Q3 | AC4, AC5, AC6; E185 |
+| S28-G-Q4 | definition of the states; E40, E50 |
+| S28-G-Q5 | AC2, AC3; E197 |
+| S28-G-Q6 | AC7; E73 |
+| S28-G-Q7 | AC8, AC11; E192 |
+| S28-G-Q8 | AC4; E53 |
+| S28-G-Q9 | definition of the record bound; AC4; E3, E44, E186 |
+| S28-G-Q10 | AC8; E47, E48, E84, E93, E97 |
+| S28-G-Q11 | AC10; E199 |
+| S28-G-Q12 | T1, T8, T10, T11 |
+| S28-G-Q13 | AC10, AC11; E192, E199; the risk flags |
+
+### Choices with no constraint: the installed rule or the smallest addition
+
+- G2: a contradicting permalink does not remove the row. The author ID and the profile address identify the subject.
+- G4: the reason order is the order of the installed post mapper, with `ambiguous_stable_id` last (G5). A row of another creator cannot remove a valid post.
+- G9: a request runs with 1 remaining byte, as the runner does at the base. It costs a full commitment and gives no data. A minimum useful size would be a new product rule.
+- G13: the text of `followers` was "Follower list". The same key serves `metric:followers`, so "Follower count" is the correct text. No existing test has the literal text.
+- G15: the collector catches each `Exception` of the transport for the two new kinds only.
+- G18: the credential check is new for the two new kinds only. The nickname result stays.
+- G21: `earlier_unknown` is one derived read key. The avoidance object keeps its six keys, so its tests stay.
+- G30: readiness gets no new code for a pair that is not installed. The form tells the person before the approval.
+- G34: `returned` and `unresolved` in the field support show the rows that are not mapped.
+- S28-G-Q3 and S28-G-Q8 together: an empty list is not saved as an observation, because the run must count 0 records for it. The step counts are its record.
+
+### Existing tests that the trace added
+
+T8 (`E45_LEAVES`), T9 (`test_s27_signoff_checks.py:112`, an exact member set that no gap names), T10 and T11 (guards), the lines 93 and 206 in T1, and T12 (`CODE_WORDS` in `tests/client/tasks.test.mjs`). `git grep` did not find T12. The run in the copy found it.
+
+### Check of the list with a throwaway copy
+
+I made a copy of the branch in the session scratchpad, outside the worktree. In the copy I added the registry entry, the two step keys, the catalog maps of AC12 and the two coded A1 leaves. Then I ran tests that need no database. This is not product code, and no part of it goes into the branch.
+
+- Client: all 48 files pass with no change. With the change, 3 files fail: `task-plan.test.mjs` (T5, T6), `research.test.mjs` (T8) and `tasks.test.mjs` (T12). With the edits T8 and T12 and the EN texts of AC12, `research.test.mjs` and `tasks.test.mjs` pass.
+- Python: 42 files that read the changed values. 7 tests fail, in `test_source_capabilities.py` (T1), `test_s27_docs.py` (T2), `test_task_parity.py` (T4), `test_discovery_display.py` (T7) and `test_source_capability_docs.py`. The last one needs only the documentation row of AC16.
+- Not run: each test that uses the database, and the other Python files. T3, T9, T10 and T11 come from `git grep` and from reading the tests.
+
+### Lessons applied
+
+IMPLEM-014 and C4.7 (the trace above), IMPLEM-016 and C6.5 (E101, E194, E197), IMPLEM-020 (E22, E24, E73, E193), IMPLEM-021 and IMPLEM-023 (the literals of E40, E43, E50, E180, E182 and E184 come from the installed functions), IMPLEM-022 and C8.6 (the literal table of AC14).
+
+### Limits for the sign-off
+
+1. A person sees an earlier unknown detail result only in the plan after the approval (S28-G-Q13).
+2. Each change of the one configured detail policy stops the active live schedules (S28-G-Q13).
+3. A build before S28 cannot migrate a database that has a detail binding (G24).
+4. `profile_metrics` gives `field_observed` for each of the four counts, but only the follower count is a match (S28-Q9). A response with likes and no follower count is `field_observed`, and a later task pays again. S28-G-Q2 decides this point for the posts kind only.
+5. T12 is an existing-test edit that S28-G-Q12 does not name.
