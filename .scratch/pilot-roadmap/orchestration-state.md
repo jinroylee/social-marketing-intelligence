@@ -1072,3 +1072,5 @@ UPDATE 2026-12-29 17:45
 - 22:13 D1 review round 1: one candidate C1 (two simultaneous first migrations at the new review-table step), two votes PRODUCT DECISION MINOR. The Validator votes now; then the Answerer gets a card. Two coverage gaps of the plan gate (PG1, PG2) are not findings.
 
 - 22:19 D1-r1 C1: votes 2 PRODUCT DECISION, Validator NOT REAL (the base fails in the same way on an empty schema, 6 of 6). Card to the Answerer (D1-r1-ans).
+
+- 22:25 D1 review round 1 closed: C1 decided (a), no correction. D1 code 59c0d3a8 merged as fe7c533c (before the report of writer 2). Guard at fe7c533c: the same 58 diagnostics. Group approval ticket GROUP1-signoff-prep goes to writer 1.
