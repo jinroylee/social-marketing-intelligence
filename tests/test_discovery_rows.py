@@ -448,6 +448,8 @@ def test_e70_dr3_follows_a_graceful_stop_a_kill_a_sigstop_and_a_restart(stack, t
         paused = spawn(h.db, path)
         processes.append(paused)
         third = started({first['instance_id'], second['instance_id']})
+        # An instance reads as running before its first tick: wait for the tick, so the last two assertions compare saved values.
+        third = until(lambda: states()[third['instance_id']] if states()[third['instance_id']]['last_tick_at'] else None, what='a tick')
         paused.send_signal(signal.SIGSTOP)
         try:
             while True:
