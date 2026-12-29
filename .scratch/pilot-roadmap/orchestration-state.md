@@ -1068,3 +1068,5 @@ UPDATE 2026-12-29 17:45
 - 21:47 Guard at dddfca81 against the group base 8cacd7d4: 58 diagnostics, 12 protected files and 20 existing test files, exactly the packs of S28, M2 and L1. Draft of the group approval ticket: scratchpad group-prep-body.txt (HEAD after D1).
 
 - 21:52 D1 holdout gate PASS at 59c0d3a8 (Node 17, Python 41, first run). D1 review round 1 starts before the report of writer 2 (the code is committed): Codex Sol t96, generation 7d7d28afde3e4be49163fc353177f987; standard lane, L1 to L3. Validator tree ready: generation 02f751569d98471fb7adad1d04e8d19b (respawn before use).
+
+- 22:13 D1 review round 1: one candidate C1 (two simultaneous first migrations at the new review-table step), two votes PRODUCT DECISION MINOR. The Validator votes now; then the Answerer gets a card. Two coverage gaps of the plan gate (PG1, PG2) are not findings.
