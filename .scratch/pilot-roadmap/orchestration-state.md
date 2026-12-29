@@ -1080,3 +1080,5 @@ UPDATE 2026-12-29 17:45
 - 22:51 GROUP1-prep DONE: approval commit 4b3a2b72aa4c934ea4d1d769d1d1d68b859bc58c, manifest SHA-256 452207539bb721fe47530eb9e22aca13cbb62f514af180f31e97189401284b11 (32 paths, 58 diagnostics), report implementor/GROUP1-signoff-prep-report.md. N1 to N3 have replacements. Trust entry not installed yet. Ticket G1-fix goes to writer 1.
 
 - 22:56 D1-r1b DONE (head 8958496d, code head 59c0d3a8): 4342 Python and 643 Node tests passed, 0 failed, no lost connection. Pack: reviews/D1-signoff-pack.md. Next: G1-fix result, its focused check, trust entry, group record in the tree of writer 2 (Python 3.13.9).
+
+- 23:31 G1-C1 focused check: NO FINDINGS (031ab913), merged as b52bb4c6. Trust entry S28-M2-L1-D1-signoff installed (27 approvals, backup context.json.bak-*), guard exit 0 at b52bb4c6. A run of the 45 files that never ran on Python 3.13 goes first; then the record (ticket body: scratchpad group-record-body.txt, CODE b52bb4c6).
