@@ -23,6 +23,15 @@ ROUTE = 'brightdata-tiktok-keyword'
 PRIMARY_METRIC = 'brightdata.tiktok.play_count.v1'
 FORMAT = 'tiktok-posts-2026-10-23'
 DATASET = 'gd_lu702nij2f790tmv9h'
+PROGRESS_DELAY, DOWNLOAD_DELAY = '30', '10'  # Seconds before the next request when a reply has no Retry-After.
+
+
+def _retry_seconds(headers: Any, default: str) -> int | None:
+    """The delay of a pending reply: ``Retry-After`` from 1 to 3600, ``default`` without the header, or None for another value."""
+    value = headers.get('Retry-After', default)
+    if not isinstance(value, str) or re.fullmatch(r'[0-9]{1,4}', value) is None or not 1 <= int(value) <= 3600:
+        return None
+    return int(value)
 
 
 def usable_credential(value: object) -> bool:
@@ -154,7 +163,7 @@ class TikTokKeywordCollector:
         try:
             with open_no_redirect(request, timeout=75) as response:
                 status = response.status
-                retry_after = response.headers.get('Retry-After', '10')
+                delay = _retry_seconds(response.headers, DOWNLOAD_DELAY if phase == 'download' else PROGRESS_DELAY)
                 raw = response.read(cap)
         except (HTTPError, URLError, OSError, TimeoutError):
             return wait()
@@ -169,16 +178,15 @@ class TikTokKeywordCollector:
             if not isinstance(snapshot, str) or re.fullmatch(r'[A-Za-z0-9_-]{1,128}', snapshot) is None:
                 return wait(consumed=len(raw))
             following.update(phase='progress', snapshot_id=snapshot)
-            if not isinstance(retry_after, str) or re.fullmatch(r'[0-9]{1,4}', retry_after) is None or not 1 <= int(retry_after) <= 3600:
+            if delay is None:
                 return wait(consumed=len(raw))
-            following.update(not_before=(self.clock() + timedelta(seconds=int(retry_after))).isoformat())
+            following.update(not_before=(self.clock() + timedelta(seconds=delay)).isoformat())
             return wait(wait_codes.PROVIDER_PENDING, len(raw))
         if phase == 'download' and status == 202:
             if (not isinstance(records, dict) or not isinstance(records.get('status'), str)
-                    or not 1 <= len(records['status']) <= 64 or not isinstance(retry_after, str)
-                    or re.fullmatch(r'[0-9]{1,4}', retry_after) is None or not 1 <= int(retry_after) <= 3600):
+                    or not 1 <= len(records['status']) <= 64 or delay is None):
                 return wait(consumed=len(raw))
-            following['not_before'] = (self.clock() + timedelta(seconds=int(retry_after))).isoformat()
+            following['not_before'] = (self.clock() + timedelta(seconds=delay)).isoformat()
             return wait(wait_codes.PROVIDER_PENDING, len(raw))
         if status != 200:
             return wait(consumed=len(raw))
@@ -190,10 +198,13 @@ class TikTokKeywordCollector:
             if records['status'] in {'failed', 'canceled'}:
                 terminal = records['status']
             else:
-                if not isinstance(retry_after, str) or re.fullmatch(r'[0-9]{1,4}', retry_after) is None or not 1 <= int(retry_after) <= 3600:
+                ready = records['status'] == 'ready'
+                if ready:
+                    delay = 0  # The snapshot is complete, so the header of this reply has no effect.
+                if delay is None:
                     return wait(consumed=len(raw))
-                following['phase'] = 'download' if records['status'] == 'ready' else 'progress'
-                following['not_before'] = (self.clock() + timedelta(seconds=0 if records['status'] == 'ready' else int(retry_after))).isoformat()
+                following['phase'] = 'download' if ready else 'progress'
+                following['not_before'] = (self.clock() + timedelta(seconds=delay)).isoformat()
                 return wait(wait_codes.PROVIDER_PENDING, len(raw))
         if terminal:
             draft = self._draft(raw, manifest, {'outcome': 'snapshot_' + terminal, 'terminal_failure': terminal,
@@ -270,9 +281,12 @@ class TikTokKeywordCollector:
 
 
 class TikTokKeywordMapper:
-    """Map this route's versioned source schema, never a fixture namespace."""
+    """Map this route's versioned source schema, never a fixture namespace.
 
-    version = 'v1'
+    v2 reads the handle from ``account_id``. v1 read it from ``profile_username``, which holds the display name.
+    """
+
+    version = 'v2'
 
     def normalize(self, observation: RawObservation, payload: bytes) -> NormalizedBatch:
         """Validate optional full fields without inventing identity, capture or metric times."""
@@ -290,9 +304,9 @@ class TikTokKeywordMapper:
         if (not isinstance(post_id, str) or re.fullmatch(r'[0-9]{1,30}', post_id) is None
                 or not isinstance(profile_id, str) or re.fullmatch(r'[0-9]{1,30}', profile_id) is None):
             raise EvidenceError('discovery_native_identity_missing')
-        handle = record.get('profile_username')
+        handle = record.get('account_id')
         url = record.get('url')
-        if not isinstance(url, str) or re.fullmatch(r'https://www\.tiktok\.com/@[A-Za-z0-9._]{1,64}/video/' + post_id, url) is None:
+        if not isinstance(url, str) or re.fullmatch(r'https://www\.tiktok\.com/@[A-Za-z0-9._]{1,64}/(?:video|photo)/' + post_id, url) is None:
             raise EvidenceError('discovery_identity_conflict')
         if handle is not None and (not isinstance(handle, str) or re.fullmatch(r'[A-Za-z0-9._]{1,64}', handle) is None):
             raise EvidenceError('discovery_identity_conflict')
@@ -300,7 +314,7 @@ class TikTokKeywordMapper:
             raise EvidenceError('discovery_identity_conflict')
         post = ExternalKey('tiktok', 'brightdata:tiktok-posts', 'content', post_id)
         account = ExternalKey('tiktok', 'brightdata:tiktok-posts', 'account', profile_id)
-        fields = [FieldCandidate(account, 'handle', 'observed' if handle else 'not_returned', handle, '$[0].profile_username'),
+        fields = [FieldCandidate(account, 'handle', 'observed' if handle else 'not_returned', handle, '$[0].account_id'),
                   FieldCandidate(post, 'author_account', 'observed', {'platform': account.platform, 'namespace': account.namespace,
                       'kind': account.kind, 'native_id': account.native_id}, '$[0].profile_id'),
                   FieldCandidate(post, 'caption', 'observed', record['description'], '$[0].description'),

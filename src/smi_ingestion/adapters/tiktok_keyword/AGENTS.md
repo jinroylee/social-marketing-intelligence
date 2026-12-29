@@ -8,6 +8,8 @@ The keyword output schema guarantees URL/discovery context only. Validate option
 
 `LiveDiscoveryConfig.profile_api_key` is an optional transient distinct profile secret. It stays absent from repr/persistence. Legacy callers with `None` preserve the primary-key fallback; a configured missing/invalid profile reference must never substitute a different route credential.
 
+`account_id` of a returned row is the handle, and it must equal the handle in `url` with the same letter case. `profile_username` is a display name: do not compare it with a handle and do not store it as one. An absent `account_id` gives the handle state `not_returned`. `TikTokKeywordMapper` is at v2; v1 read the handle from `profile_username`. A change of the meaning of a field needs a new mapper version, and the rows of an earlier version stay as they are.
+
 With a pinned selection policy the one returned record gets rank 1 and its rank inputs (creation time, `play_count`); the live order ranks one record and the request size never changes. A record outside the approved window keeps its observation and request/cost history but gets no rank and no rank inputs, and the checkpoint records it as `outside_query_scope`. A checkpoint that is not an object is `invalid_discovery_checkpoint`.
 
 A collect checkpoint in the phase `start`, `progress` or `download`, or with no phase, that has a `selection` member (also null) is refused with `invalid_discovery_checkpoint` before a retry-time, cost or HTTP step: the response was already ranked, so a new request is a second paid request. The worker checks this after the runtime gates and before the daily allowance. A `not_before` that is not a time is refused with the same code.
