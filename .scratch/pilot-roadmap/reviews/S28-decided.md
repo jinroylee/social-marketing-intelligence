@@ -7,6 +7,8 @@ Ticket base and guard base `8cacd7d4bfa4331551b55ff473bbdcf80806ac1b`. Code head
 S28-Q1 to Q15 (plan gate) and S28-G-Q1 to G-Q15 (gap decisions). Where a gap decision says AMENDED or "replaces", the later text binds.
 
 - S28-Q14, G-Q12, G-Q14, G-Q15: the contract lists the edits T1 to T13 of existing tests and the `AGENTS.md` edits. The product owner approves each line at sign-off. `tools/`, `conftest.py`, `pyproject.toml` and CI do not change. Judge if an edit makes a check weaker.
+- S28-D1: the lines of a step on T1 keep the installed order (`purpose` after `namespace`); the new members come directly after `source_outcome`.
+- S28-D2: `fetch_detail` has the optional keyword `names` for the names of the approved policy version.
 
 ## Holdout gate (facts only)
 

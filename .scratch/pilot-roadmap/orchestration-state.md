@@ -998,3 +998,8 @@ UPDATE 2026-12-29 14:47
 - D1 part A DONE (c636a671, base 76d25560; 24 rows, 37 new tests), merged as b9d24968. Note: run tools/check.py with --base <ticket base>.
 - M2-r1b (part B) dispatched to writer 2.
 - Sidekick committed b8e20820 on harness/sidekick; merge only when the owner names it.
+
+UPDATE 2026-12-29 15:05
+- S28 holdout gate PASS at f42747ad: Node 22 of 22, Python 763 of 763 after the correction of 6 test faults in 6 files (reasons in the S28 MANIFEST). No product change. E199 last case checked by hand. Decisions S28-D1 and D2 (list at sign-off).
+- M2-r1b (part B) DONE; see P/dispatch/M2-r1b.result.md.
+- Next: readers refreshed to 79efeaa4, S28-r1-review with Codex Sol lead (body scratchpad s28-review-body.txt, inputs s28-review-inputs.txt).
