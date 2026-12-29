@@ -31,3 +31,7 @@ Decided by the coordinator on 2026-12-29 with the recommended option of the plan
 - **D1-G12 (changed)**: option A. The test reads the page addresses from their sources in the code (the method `_get`, the two patterns, the four address tables). An address with no sample fails the test. No product code changes for this.
 - **D1-G10 (changed)**: option A. The health panel does not change: with 20 of 25 instances it shows `Instance count: 25` and `More instances exist: Yes`, and the KO texts.
 - **D1-G1 (added)**: option B. A stopped instance with a "last recorded" time that cannot be read keeps its own line with the installed text, and the count of the shared line does not include it. This is the same rule as for an unreadable state or switch value.
+
+## Round 1
+
+- **D1-r1-C1** (Answerer, a): D1 does not change for simultaneous first runs of `smi-ingest migrate`, and the backlog gets one item for one lock around the full setup command.
