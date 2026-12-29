@@ -474,6 +474,10 @@ uv run smi-ingest run-offline-task TASK_ID --worker-id local-offline-task-worker
 
 The submission returns immediately. Run the bounded worker separately. To resume interrupted work, use the same command and task ID again. The worker uses the persisted configuration and needs no route from the caller. A failed task command exits with a nonzero code.
 
+`submit-campaign-task` also works with `smi-ingest --config FILE`. When the operator gives `--offline-manifest` explicitly, the manifest of the flag replaces the manifest of the file. If the keyword route of the file (`[routes.brightdata_keyword]`) is enabled and its resolved mode is `simulated`, the keyword route is off for this one command. A file with no `mode` key has this mode. The command admits only supplied references, so it has no use for a keyword route.
+
+The file, a provider route and the other commands keep their behavior. Without the flag, and for `save-proposal` and `smi-review`, a manifest of supplied references with an enabled simulated keyword route gives `incompatible_route_mode`. An equal request ID with another route version gives `task_request_conflict`. Use a new request ID when the configuration is different.
+
 Operators can run `smi-review --offline-manifest examples/synthetic/json-manifest.json`. The campaign history screen links to a submission form with same-origin and CSRF protection. `/tasks` and `/tasks/TASK_ID` serve the task screen T1: the filtered task list and the timeline of one task ([T1](local-review.md#task-screen-t1)). Inspection needs no route configuration. The server establishes the browser actor, origin and limits. It rejects forged authority fields.
 
 Supply and review an assistant proposal locally. Then explicitly approve its exact displayed digest:

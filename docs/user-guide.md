@@ -66,7 +66,7 @@ uv run --locked smi-ingest migrate
 uv run --locked smi-review --actor local-marketer
 ```
 
-Open <http://127.0.0.1:8765>. Run the migration explicitly at first setup and after you pull schema changes. The migration is idempotent. It installs the prerequisites for ingestion, knowledge, query, graph, campaigns, planning, monitoring, tasks, the assistant, the inbox and costs. It keeps historical records. It does not populate the sample.
+Open <http://127.0.0.1:8765>. Run the migration explicitly at first setup and after you pull schema changes. The migration is idempotent. It installs the prerequisites for ingestion, knowledge, query, graph, campaigns, planning, monitoring, tasks, the assistant, the inbox and costs. It also installs the review packets, the conversations, the preferences, the runtime state and the notifications. No other migration command is necessary. It keeps historical records. It does not populate the sample.
 
 When `smi-review` starts, it does not migrate, import or contact a source. To populate the database, do [section 4](#4-offline-smoke-walkthrough).
 
@@ -457,6 +457,8 @@ uv run --locked smi-ingest inspect-completion EVENT_ID --actor local-marketer
 
 The submission returns `task_id` and `status="accepted"` before collection. Inspect the task before you run it. Queued work has no attempt. The worker returns the same task with its attempt and run, actual coverage, outcome and publication metadata. The inbox supplies `event_id`. In the browser, open **Tasks**, the **Lineage** page of the exact task and **Inbox**.
 
+The first command also works with a configuration file: `smi-ingest --config pilot.toml submit-campaign-task …`. Then the manifest of the flag replaces the manifest of the file. If the file has an enabled simulated keyword route, the simulated keyword route is off for this command. The file does not change. A command with another configuration needs a new request ID. An equal request ID with another route version gives `task_request_conflict`.
+
 Synthetic source values are visible only with explicit development visibility (`include_synthetic=yes` where the page offers it). Metadata stays visible by default. Usable captures that exist and are identical can produce `no_usable_update`. Thus a repeat demonstration does not guarantee a new publication. To verify persistence, restart the server and reopen the saved IDs. [Section 25](#25-check-build-and-troubleshoot) describes automated verification separately.
 
 ## 5. Direct ingestion, replay, resume and source policy
@@ -781,6 +783,8 @@ sequenceDiagram
 
 A partial collection or normalization can publish a valid subset. Pending or unpublished records are not KB knowledge. Empty or unchanged captures that are currently usable make no new publication. They do not establish that the content is absent from the market.
 
+**Expected outcome.** With the supplied proposal and keyword manifest of [section 12.1](#121-save-scope-approve-it-then-acknowledge-a-task), the first publication of this post in the workspace gives `usable_update` with one published post. The post has the publication time 2026-10-03, and the proposal has an explicit interval that includes it. Thus the date of the run does not change this result. An equal later run with new request IDs gives `no_usable_update` and makes no new publication.
+
 ### 12.3 Recovery, inbox and stopping boundaries
 
 After a process interruption, inspect and invoke **the same `task_id`** again. A PostgreSQL session advisory lock and an execution ID fence workers that compete, and all dependent local effects. A disconnected worker loses authority. Recovery keeps the committed attempt, run, prepared support and publication producer. It does not start again from the beginning. A paused worker that is still connected still owns the task.
@@ -877,7 +881,7 @@ print(schedules.tick(human))
 
 Use expected version 0 only for the first save. Later, use `schedules.read(human)["version"]`. Most writes are bound to a request, but schedule configuration is protected by `expected_version` and **has no `request_id` parameter**. A repeat of a successful save with its old version causes a conflict. Reopen first.
 
-**Observe/execute.** Save the configuration version and digest, the stable keyword keys, `accounting_day`, `occurrence_id`, the disposition and reason, and every returned `task_id`. **Acknowledge due tasks** (`POST /api/v1/schedules/tick`) or `tick(human)` handles at most ten due occurrences of the current day. It does not collect. Execute each returned task with `run-offline-task`. The fixed example corpus has historical publication dates in October. Thus a current seven-day scope at a later time can correctly return no matches. A schedule does not rewrite the corpus or the window to make a yield.
+**Observe/execute.** Save the configuration version and digest, the stable keyword keys, `accounting_day`, `occurrence_id`, the disposition and reason, and every returned `task_id`. **Acknowledge due tasks** (`POST /api/v1/schedules/tick`) or `tick(human)` handles at most ten due occurrences of the current day. It does not collect. Execute each returned task with `run-offline-task`. The fixed example corpus has historical publication dates in October. Thus a current seven-day scope at a later time can correctly return no matches. A schedule does not rewrite the corpus or the window to make a yield. A schedule over the bundled corpus gives `no_usable_update` when its lookback does not include 2026-10-03. For a result that does not depend on the date, use the proposal of [section 12](#12-proposals-task-acknowledgment-worker-and-recovery), which has an explicit interval.
 
 **Technical path/boundaries.** `ScheduledDiscovery` pins original configuration/initiator/local day → `AcquisitionTasks.submit_scheduled` acknowledgment → explicit worker → normalized identity/current-policy check → atomic shared `ScheduledPostAllowance` admission with canonical writes → publication/completion. The first configured accounting timezone is fixed. Day boundaries are at local midnight. Edits, removal, re-registration and restart do not reset an occurrence or its consumption. The system does not catch up missed earlier days.
 
@@ -1483,7 +1487,7 @@ Readiness diagnoses local prerequisites before startup. It does no collection or
 
 Missing cost, catalog or business setup stays a no-call prerequisite that the owner guards. Explicit migration, catalog registration and accounting setup are still necessary. For the shipped scope and ceiling commands and the separate source-route binding, follow [section 22.1](#221-explicit-scope-rates-binding-and-allowance).
 
-Explicit flags override the corresponding file fields and update the effective non-secret digest of the file. Defaults that you omit keep the file values. Negative live-gate flags disable only their corresponding gate. `run-offline-task` always stays offline. New default values in topic forms and new catalog defaults for campaigns and investigations do not rewrite revisions, briefs or admitted work that exist. File settings and environment references do not activate live topics or schedules, and they do not approve assistant scope.
+Explicit flags override the corresponding file fields and update the effective non-secret digest of the file. There is one exception. `submit-campaign-task` with an explicit `--offline-manifest` also turns off an enabled simulated keyword route of the file for that one command ([section 4.4](#44-acknowledge-and-execute-one-independent-offline-task)). Defaults that you omit keep the file values. Negative live-gate flags disable only their corresponding gate. `run-offline-task` always stays offline. New default values in topic forms and new catalog defaults for campaigns and investigations do not rewrite revisions, briefs or admitted work that exist. File settings and environment references do not activate live topics or schedules, and they do not approve assistant scope.
 
 The shipped fixture model demonstrates three local workflows with published support and synthetic accounting. It returns additive criteria that the operator configures. It keeps the deterministic candidate order and selects the first exact support ID. Treat these as composition checks. They do not show language understanding, recommendation quality or a useful semantic answer.
 
