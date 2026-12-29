@@ -1015,3 +1015,5 @@ UPDATE 2026-12-29 15:20
 
 UPDATE 2026-12-29 15:42
 - S28 review round 1: 4 candidates, all MINOR, each 2 REAL votes (C1 unrequested metadata refuses, C2 stored support check too wide, C3 retired version after recovery, C4 document sentence). 9 contract questions in reviews/S28-r1/plan-gate.md: decide with the accepted list. S28-r1-validate dispatched (t8y).
+
+- 15:50 The nine contract questions of the S28 review are decided (S28-D3 to D11). They go into S28-r1corr with the accepted candidates.
