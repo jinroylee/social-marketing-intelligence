@@ -8,7 +8,7 @@
  "result": "/Users/makinarocks/smi-h2/outputs/review/754e443bca48412aa66e717c789191f6/dispatches/M2-r1-review/result.md",
  "terminal": {
   "agent": "codex",
-  "handle": "t93",
+  "handle": "t96",
   "where": "smi / Reviewer"
  },
  "database_label": "review",
