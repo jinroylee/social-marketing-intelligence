@@ -1031,3 +1031,5 @@ UPDATE 2026-12-29 17:45
 - 18:10 M2 review round 1: Codex Sol lead finished plan gate, hunts, merge (C1 to C4) and the C1, C2 votes; the OpenAI content notice ended its turn at 18:03 (no retry, owner rule). Claude Opus fallback lead t91 votes C3 and C4 (ticket M2-r1-cont); Validator t90 votes C1 to C4 (M2-r1-validate). Reader generations: review 754e443b, validator 967c149d, both at 769909d8. The next round starts with Codex again (launcher rr, roles.json agent codex).
 
 - 18:15 M2-r1-cont DONE: C1 REAL MINOR x2, C2 REAL BLOCKER x2, C4 REAL MINOR x2 (one more instance: docs/costs.md:114). C3 is 2 REAL (late Codex votes) and 2 NOT REAL (fallback); the Validator decides, rule in reviews/M2-r1/C3-vote-rule.md.
+
+- 18:25 M2 round 1 accepted: C1 MINOR, C2 MAJOR, C4 MINOR; C3 not accepted (Validator). Decisions M2-C7, M2-C8. S28-r1corr DONE (code head 9e2a8d9b, head 38089202; coverage 98.82 %): merge into coord next, then the hidden S28 tests, the focused Validator check, M2-r1corr to writer 2 and L1 to writer 1.
