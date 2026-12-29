@@ -31,7 +31,7 @@ def batches():
                'video': {'id': '123', 'author_id': '456', 'caption': 'Night serum', 'published_at': '2026-10-30T00:00:00Z'}}
     keyword = observation('offline-keyword-json', 'v1', {'discovery': {'selection_status': 'matched'}}, True)
     live = observation('brightdata-tiktok-keyword', FORMAT, {'discovery': {'selection_status': 'matched'}}, False)
-    live_payload = json.dumps([{'url': VIDEO, 'post_id': '123', 'profile_id': '456', 'profile_username': 'brand',
+    live_payload = json.dumps([{'url': VIDEO, 'post_id': '123', 'profile_id': '456', 'account_id': 'brand', 'profile_username': 'brand',
                                 'description': 'Night serum', 'create_time': '2026-10-30T00:00:00Z'}]).encode()
     item = {'id': '123', 'desc': 'Night serum', 'createTime': '1780233600', 'author': {'id': '456', 'uniqueId': 'brand'},
             'stats': {'playCount': 1, 'diggCount': 1, 'commentCount': 1, 'shareCount': 1}}
@@ -46,7 +46,7 @@ def batches():
                              SourcePolicy('c', True, True, True), False, 'hash', None, {'outcome': 'resolved', 'dataset_kind': 'profile'})
     profile_payload = json.dumps([{'account_id': '456', 'url': 'https://www.tiktok.com/@brand', 'nickname': 'Brand'}]).encode()
     return {'offline-keyword:public': (KeywordFixtureMapper().normalize(keyword, json.dumps(fixture).encode()), 'offline-keyword-json:v1', True),
-            'brightdata:tiktok-posts': (TikTokKeywordMapper().normalize(live, live_payload), 'brightdata-tiktok-keyword:v1', False),
+            'brightdata:tiktok-posts': (TikTokKeywordMapper().normalize(live, live_payload), 'brightdata-tiktok-keyword:v2', False),
             'web:public': (TikTokWebMapper().normalize(web, page.encode()), 'tiktok-web:v2', False),
             'tiktok:public': (BrightDataTikTokMapper().normalize(profile, profile_payload), 'brightdata-tiktok:v2', False),
             'oembed': (TikTokOEmbedMapper().normalize(oembed, oembed_payload), 'tiktok-oembed:v1', False)}

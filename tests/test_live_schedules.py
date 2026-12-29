@@ -163,7 +163,7 @@ def test_pending_snapshot_get_recovery_survives_cap_exhaustion_restart_and_sched
     not_due = worker(pending['task_id'])
     assert not_due['progress']['reason'] == 'provider_retry_not_due'
     assert len(requests) == 2
-    clock.at += timedelta(seconds=10)
+    clock.at += timedelta(seconds=30)
     assert worker(pending['task_id'])['progress']['code'] == 'provider_pending'
     completed = worker(pending['task_id'])
     assert completed['outcome'] == 'no_usable_update'
@@ -224,7 +224,7 @@ def test_scheduled_live_work_uses_shared_money_ceiling_before_every_snapshot_get
     task_id = owner.tick(WORKER)['created_occurrences'][0]['task_id']
     worker = lambda: OfflineTaskWorker(tasks.db, evidence.root, live_discovery=enabled(), clock=clock).run_one(task_id, WORKER)
     assert worker()['progress']['code'] == 'provider_pending'
-    clock.at += timedelta(seconds=10)
+    clock.at += timedelta(seconds=30)
     stopped = worker()
     assert stopped['outcome'] is None
     assert stopped['progress']['reason'] == 'cost_allowance_exhausted'

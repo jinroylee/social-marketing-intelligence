@@ -75,7 +75,7 @@ def live_costs(tasks, ceiling_amount='10'):
 
 def post(**changes):
     return {'url': 'https://www.tiktok.com/@example/video/1234', 'post_id': '1234',
-        'profile_id': '9876', 'profile_username': 'example', 'description': 'Daily sunscreen review',
+        'profile_id': '9876', 'account_id': 'example', 'profile_username': 'Example Studio', 'description': 'Daily sunscreen review',
         'create_time': '2026-10-03T00:00:00Z', 'play_count': 42, **changes}
 
 
@@ -132,9 +132,9 @@ def test_pending_snapshot_resumes_gets_without_paid_post_reissue_and_counts_each
     assert pending['progress']['code'] == 'provider_pending'
     assert pending['progress']['resumable'] is True
     assert 'sd_safe123' not in json.dumps(pending)
-    at[0] += timedelta(seconds=10)
+    at[0] += timedelta(seconds=30)
     assert worker()['progress']['code'] == 'provider_pending'
-    at[0] += timedelta(seconds=10)
+    at[0] += timedelta(seconds=30)
     assert worker()['progress']['code'] == 'provider_pending'
     completed = worker()
     assert completed['outcome'] == 'usable_update'
@@ -172,7 +172,7 @@ def test_runtime_prerequisites_refuse_without_http_or_fabricated_cost(stack, tmp
 
 @pytest.mark.parametrize('value', [
     {'url': 'https://www.tiktok.com/@example/video/1234', 'discovery_input': {'search_keyword': 'sunscreen review'}},
-    post(post_id='5555'), post(profile_username='other'), post(profile_id=None), post(play_count=True),
+    post(post_id='5555'), post(account_id='other'), post(profile_id=None), post(play_count=True),
     post(create_time='not-a-date'), post(description=None), post(error='provider-error'),
     post(create_time=123), post(create_time=[]), post(create_time={})])
 def test_minimal_schema_and_conflicting_records_never_become_invented_usable_facts(stack, tmp_path, monkeypatch, value):
@@ -318,7 +318,7 @@ def test_unknown_capture_prevents_false_fresh_reuse_while_unchanged_publication_
     assert second['outcome'] == 'no_usable_update'
     assert second['coverage']['unchanged_members'] == 1
     assert second['discovery_history']['reason'] == 'capture_time_unknown'
-    assert second['discovery_history']['retrieval_context']['mapper_key'] == 'brightdata-tiktok-keyword:v1'
+    assert second['discovery_history']['retrieval_context']['mapper_key'] == 'brightdata-tiktok-keyword:v2'
     assert second['publication_ids'] == []
     assert len(requests) == 2
 
@@ -459,7 +459,7 @@ def test_pending_response_bytes_cannot_escape_the_original_cumulative_budget(sta
     task_id = approved_task(tasks)
     worker = lambda: OfflineTaskWorker(tasks.db, evidence.root, live_discovery=enabled(), clock=lambda: at[0]).run_one(task_id, WORKER)
     worker()
-    at[0] += timedelta(seconds=10)
+    at[0] += timedelta(seconds=30)
     waiting = worker()
     assert waiting['coverage']['bytes_used'] == cap
     assert waiting['coverage']['requests_used'] == 2
@@ -502,7 +502,7 @@ def test_download_202_retains_same_snapshot_and_honors_delay_before_download_ret
     task_id = approved_task(tasks)
     worker = lambda: OfflineTaskWorker(tasks.db, evidence.root, live_discovery=enabled(), clock=lambda: at[0]).run_one(task_id, WORKER)
     worker()
-    at[0] += timedelta(seconds=10)
+    at[0] += timedelta(seconds=30)
     worker()
     waiting = worker()
     assert waiting['progress']['code'] == 'provider_pending'

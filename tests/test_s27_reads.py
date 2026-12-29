@@ -595,7 +595,7 @@ def test_e220_the_retired_column_stays_null_in_each_state(live):
     for _ in range(3):
         owner.work(task_id, clock=lambda: at[0], before_commit=column)
         column('run')
-        at[0] += timedelta(seconds=20)
+        at[0] += timedelta(seconds=30)
     assert {'queued', 'collecting', 'waiting', 'publishing', 'completed'} <= set(seen)
 
 

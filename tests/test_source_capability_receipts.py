@@ -154,7 +154,7 @@ def test_brightdata_keyword_receipt_and_request_bounds(monkeypatch):
     def send(opener, request, data=None, timeout=None):
         sent.append(request)
         body = io.BytesIO(json.dumps([{'url': 'https://www.tiktok.com/@example/video/1234', 'post_id': '1234', 'profile_id': '9876',
-                                       'profile_username': 'example', 'description': 'Night serum routine',
+                                       'account_id': 'example', 'profile_username': 'example', 'description': 'Night serum routine',
                                        'create_time': '2026-10-30T00:00:00Z', 'play_count': 42}]).encode())
         body.status, body.headers = 200, {}
         return body
