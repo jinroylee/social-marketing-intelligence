@@ -723,6 +723,50 @@ def test_e197_a_new_version_requests_its_own_names(detail, monkeypatch):
     assert owner.body(2)['custom_output_fields'] == 'id|account_id|url|followers|following|likes'
 
 
+def retire(monkeypatch):
+    """Install only the version 2 of the two new kinds."""
+    new = 'supplementary-detail-v2'
+    monkeypatch.setitem(policies.DETAIL_NAMES, new, {'profile_metrics': METRICS[:3], 'post_history': POSTS[:4]})
+    monkeypatch.setattr(policies, 'INSTALLED_DETAILS', frozenset({(new, 'profile_metrics', ROUTE), (new, 'post_history', ROUTE)}))
+
+
+KINDS = [('profile_metrics', PM, '2'), ('post_history', ph(10), '11'), ('nickname', (200, [profile()]), '2')]
+
+
+def of_kind(detail, kind, reply):
+    changes = {'version': 'missing-nickname-v1', 'route': 'brightdata-tiktok-profile'} if kind == 'nickname' else {}
+    return detail(broad(), reply, kind=kind, limits=ELEVEN, **changes)
+
+
+@pytest.mark.parametrize('ceiling', [None, '1'], ids=['allowance', 'no allowance'])
+@pytest.mark.parametrize(('kind', 'reply', '_'), KINDS)
+def test_e197_a_selected_step_of_a_retired_version_makes_no_request(detail, monkeypatch, kind, reply, _, ceiling):
+    owner = of_kind(detail, kind, reply)
+    task_id = owner.submit()
+    with pytest.raises(Interrupted):
+        owner.work(task_id, before_commit=interrupt('plan_permission'))
+    assert query(owner, 'SELECT state FROM acquisition_plan_steps WHERE number=2') == [{'state': 'selected'}] and len(owner.calls) == 1
+    retire(monkeypatch)
+    if ceiling:
+        owner.ceiling(ceiling)
+    done = owner.work(task_id)
+    assert result(done, 2) == ('stopped', 'capability_unavailable', 'capability_unavailable')
+    assert (len(owner.calls), owner.outstanding(), done['outcome'], done['failure'], support_of(done)) == (1, '1', 'usable_update', None, None)
+
+
+@pytest.mark.parametrize(('kind', 'reply', 'outstanding'), KINDS)
+def test_e93_e197_a_dispatched_step_of_a_retired_version_stays_an_unknown_response(detail, monkeypatch, kind, reply, outstanding):
+    owner = of_kind(detail, kind, reply)
+    task_id = owner.submit()
+    with pytest.raises(Interrupted):
+        owner.work(task_id, before_commit=interrupt('plan_decision', 2))
+    assert (len(owner.calls), owner.outstanding()) == (2, outstanding)
+    retire(monkeypatch)
+    done = owner.work(task_id)
+    assert result(done, 2) == ('stopped', 'cost_operation_in_flight_or_uncertain', 'response_unknown')
+    assert (len(owner.calls), owner.outstanding(), done['outcome'], done['failure'], support_of(done)) == (2, outstanding, 'usable_update', None, None)
+
+
 def test_e62_e171_e196_the_nickname_step_does_not_change(detail):
     owner = detail(broad(), (200, [profile()]))
     owner.configure('nickname', version=VERSION)
