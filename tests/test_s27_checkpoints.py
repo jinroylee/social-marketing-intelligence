@@ -123,7 +123,7 @@ def pending(stack, tmp_path, monkeypatch, replies=(), *, policy=POLICY):
     task_id = approved_task(tasks)
     at = [BASE]
     assert work(tasks, evidence, task_id, clock=lambda: at[0])['progress']['code'] == 'provider_pending'
-    at[0] += timedelta(seconds=20)
+    at[0] += timedelta(seconds=30)
     return tasks, evidence, requests, task_id, at
 
 
@@ -155,7 +155,7 @@ def test_e141_a_checkpoint_without_a_selection_resumes(stack, tmp_path, monkeypa
     tasks, evidence, requests, task_id, at = pending(stack, tmp_path, monkeypatch, replies)
     for _ in replies:
         done = work(tasks, evidence, task_id, clock=lambda: at[0])
-        at[0] += timedelta(seconds=20)
+        at[0] += timedelta(seconds=30)
     assert done['outcome'] == 'usable_update' and len(requests) == 1 + len(replies)
 
 

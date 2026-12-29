@@ -1,0 +1,80 @@
+"""L1 AC6: the documents of the contract table have the new text and not the old text (E35, E36)."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parents[1]
+SOURCES, TASKS = 'docs/source-integrations.md', 'docs/tasks.md'
+V2 = '`brightdata-tiktok-keyword:v2`'
+
+# The file, the old text of the contract table and literal parts of the new text.
+CHANGED = [
+    (SOURCES, 'an HTTPS TikTok URL and any returned username that are consistent',
+     ['an HTTPS TikTok URL with the form `/@<handle>/video/<post_id>` or `/@<handle>/photo/<post_id>`',
+      'a returned `account_id` that equals the handle in this URL, with the same letter case.',
+      'The provider field `profile_username` is the display name of the creator, and the system does not compare it.']),
+    (SOURCES, 'If Retry-After is absent, the delay is ten seconds.',
+     ['If Retry-After is absent, the delay is 30 seconds before a progress request and 10 seconds before a new download request.',
+      'A `ready` reply does not use Retry-After',
+      'A task that has no request left while the snapshot is pending ends with no result, and its cost commitments stay.']),
+    (SOURCES, 'keeps the same download phase and its retry delay', ['keeps the same download phase and has the delay of a download request.']),
+    (SOURCES, 'There is no live receipt for this route.',
+     ['A live probe of 2026-12-29 returned five rows. It published no post,', 'compared the display name of the creator with the handle in the URL.',
+      'The charges of the probe are not known.', f'There is no live receipt for {V2}.']),
+    (SOURCES, 'The existing exact history of queries and context records the actual mapper and processing revision.',
+     ['records the mapper and the processing revision at the time of the decision. The derivation records the mapper that made the values.',
+      'The two differ when the system decided the task before an upgrade of the mapper']),
+    (SOURCES, 'Get a bounded live verification, with its own authorization, for the installed keyword route below.',
+     [f'Get a bounded live verification of {V2}, with its own authorization,', 'The probe of 2026-12-29 is not this verification.']),
+    (SOURCES, 'Its measured live behavior and the stop rule based on expected information value stay unverified.',
+     ['The probe of 2026-12-29 measured only the requests and the returned rows.',
+      f'The live behavior of {V2} and the stop rule based on expected information value stay unverified.']),
+    (SOURCES, 'current commercial bounds and rates, and a bounded live receipt', [f'current commercial bounds and rates, and one bounded live receipt of {V2}.']),
+    (TASKS, 'The actual mapper is `brightdata-tiktok-keyword:v1`.',
+     [f'The actual mapper is {V2}. Results from before L1 name the earlier version, `brightdata-tiktok-keyword:v1`.']),
+    (TASKS, 'A download 202 keeps the same pending GET phase and delay.',
+     ['A download 202 keeps the same pending GET phase and has the delay of a download request.']),
+    (TASKS, 'a separately authorized live receipt.', [f'a separately authorized live receipt of {V2}. The probe of 2026-12-29 is not this receipt.']),
+    ('docs/data-model.md', '`discovery_history.retrieval_context` keeps the actual live mapper key',
+     ['`discovery_history.retrieval_context` keeps the live mapper key at the time of the decision', 'The derivation has the key of the mapper that made the values.']),
+    ('docs/user-guide.md', 'The actual requests, usable fields, final charges and live language quality are still not verified here.',
+     ['A live probe of 2026-12-29 returned five rows and published no post.', f'The live behavior of the present mapper, {V2}, the final charges and the live '
+      'language quality are not verified.']),
+]
+ADDED = [
+    (SOURCES, [f'- {V2} is the installed mapper. It reads the handle from `account_id`.',
+               '- `brightdata-tiktok-keyword:v1` is the earlier mapper. It read the handle from `profile_username`',
+               'The results of v1 keep their values and their version.']),
+    ('docs/costs.md', ['GET attempts for progress or download also get independent conservative commitments.',
+                       'a result that needed N requests holds N declared units, also if the provider charges for one record.',
+                       'Final evidence from the provider settles the difference.']),
+    ('src/smi_ingestion/adapters/tiktok_keyword/AGENTS.md', ['`account_id` of a returned row is the handle', '`profile_username` is a display name',
+                                                            'A change of the meaning of a field needs a new mapper version'])]
+
+
+def text(path):
+    return (ROOT / path).read_text(encoding='utf-8')
+
+
+@pytest.mark.parametrize(('path', 'old', 'new'), CHANGED, ids=[f'{path}-{index}' for index, (path, _, _) in enumerate(CHANGED)])
+def test_e35_a_changed_sentence_has_its_new_text_only(path, old, new):
+    assert old not in text(path)
+    assert [part for part in new if part not in text(path)] == []
+
+
+@pytest.mark.parametrize(('path', 'new'), ADDED, ids=[path for path, _ in ADDED])
+def test_e35_an_added_or_kept_text_is_present(path, new):
+    assert [part for part in new if part not in text(path)] == []
+
+
+def test_e36_each_document_names_v1_only_as_the_earlier_version():
+    files = [*(ROOT / 'docs').rglob('*.md'), ROOT / 'GLOSSARY.md', ROOT / 'AGENTS.md', *(ROOT / 'src').rglob('AGENTS.md')]
+    assert len(files) > 40
+    found = []
+    for path in files:
+        content = path.read_text(encoding='utf-8')
+        assert 'returned username' not in content and 'the delay is ten seconds' not in content, path
+        found += [sentence for sentence in re.split(r'(?<=[.:])\s', content) if 'keyword:v1' in sentence]
+    assert len(found) == 3 and all('earlier' in sentence for sentence in found), found

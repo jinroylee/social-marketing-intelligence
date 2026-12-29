@@ -282,7 +282,7 @@ def test_e37_e163_a_reply_without_broad_evidence_has_nothing_to_complete(live, r
 
 
 def test_e163_a_post_of_another_account_does_not_discover_the_profile(live):
-    owner = live((200, [post(profile_id='1111', profile_username='other', url='https://www.tiktok.com/@other/video/1234')]))
+    owner = live((200, [post(profile_id='1111', account_id='other', url='https://www.tiktok.com/@other/video/1234')]))
     assert result(owner.run(), 2) == ('stopped', 'approved_profile_not_discovered', 'policy_denied') and len(owner.calls) == 1
 
 

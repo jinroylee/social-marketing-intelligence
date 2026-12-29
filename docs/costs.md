@@ -297,7 +297,7 @@ Replays, conflicts, source-free evidence and the one-use and no-reissue invarian
 - `declared-record-bound` units
 - a maximum of one declared unit for each HTTP attempt.
 
-The operator supplies the exact rate, version, currency, period and ceiling. The software has no built-in commercial rate. GET attempts for progress or download also get independent conservative commitments. The reason is that the response does not establish a final bill or a free retrieval contract.
+The operator supplies the exact rate, version, currency, period and ceiling. The software has no built-in commercial rate. GET attempts for progress or download also get independent conservative commitments. The reason is that the response does not establish a final bill or a free retrieval contract. Thus a result that needed N requests holds N declared units, also if the provider charges for one record. Final evidence from the provider settles the difference.
 
 Admission commits on `TaskExecution.transaction` before I/O. Every response keeps its original dispatched reservation and `awaiting_final_measurement`. The known output count is separate from the billed units. `declared_source_commitment_only` describes the enforcement: the bound status is declared, the billing lag is unknown and zero-overshoot is false. Unknown charges never become zero and never expire.
 

@@ -28,7 +28,7 @@ ACCOUNT = ('tiktok', 'tiktok:public', 'account')
 
 def broad(number, *, handle='example', **changes):
     """A reply with one new post of the approved profile."""
-    return 200, [post(post_id=str(number), url=f'https://www.tiktok.com/@{handle}/video/{number}', profile_username=handle, **changes)]
+    return 200, [post(post_id=str(number), url=f'https://www.tiktok.com/@{handle}/video/{number}', account_id=handle, **changes)]
 
 
 @pytest.fixture
