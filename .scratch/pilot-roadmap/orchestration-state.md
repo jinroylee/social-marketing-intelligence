@@ -955,3 +955,7 @@ UPDATE 2026-12-29 13:20
 
 UPDATE 2026-12-29 13:20 (L1 gaps)
 - L1 gap exam: 12 gaps, all accepted; decisions in reviews/L1-constraints.md. Ticket L1-gapmerge rendered; dispatch to writer 2 after the D1-plan result. Then L1 holdout.
+
+UPDATE 2026-12-29 13:32
+- D1 contract done (standard lane, 5 ACs, 37 rows, no existing test changes; head d00aa988 merged). Decisions Q1 to Q5 in reviews/D1-constraints.md. Build after L1.
+- L1-gapmerge dispatched to writer 2 (waiter wait_role t8m).
