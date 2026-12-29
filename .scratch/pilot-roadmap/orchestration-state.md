@@ -1005,3 +1005,5 @@ UPDATE 2026-12-29 15:05
 - Next: readers refreshed to 79efeaa4, S28-r1-review with Codex Sol lead (body scratchpad s28-review-body.txt, inputs s28-review-inputs.txt).
 
 - 15:08 M2-r1b question 1 answered: M2-C5 (option a: remove the unused allowlist item, add none). Waiter runs again. Refresh of the readers to 79efeaa4 started.
+
+- 15:06 readers refreshed to 79efeaa4: review 29aab7f1 (t8x, Codex Sol high), validator f7dd0391 (t8y, Opus 5.6 high). S28-r1-review dispatched to the Codex lead.
