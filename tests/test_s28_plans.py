@@ -222,6 +222,7 @@ def test_e19_the_operator_points_stop_the_step(detail, points):
     (Raw(b'[{"id": "9876", "followers": ' + b'1' * 5000 + b'}]'), None), ([1], 2)],
     ids=['object', 'null', 'text', 'not JSON', 'empty', 'too deep', 'too many digits', 'not an object'])
 def test_e48_e190_a_response_that_is_not_mapped_is_refused(detail, kind, body, returned):
+    body = Raw(body.replace(b'followers', b'play_count')) if isinstance(body, Raw) and kind == 'post_history' else body
     owner = detail(broad(), (200, body), kind=kind, limits=ELEVEN)
     done = owner.run()
     refused(owner, done)
@@ -306,6 +307,18 @@ def test_e53_the_payload_is_saved_as_received(detail, kind, row):
     extra = members(owner, done)[1]
     assert not {'nickname', 'caption', 'biography', 'video_url'} & {a['field'] for a in extra['assertions']} and result(done, 2) == COMPLETED
     _, payload = owner.evidence.load(extra['observation_id'])
+    assert payload == bytes(body)
+
+
+@pytest.mark.parametrize('value', ['1' * 5000, '[' * 100 + ']' * 100], ids=['long integer', 'deep list'])
+@pytest.mark.parametrize(('kind', 'row', 'names'), [('profile_metrics', metrics_row(), METRICS), ('post_history', post_row(1), POSTS)])
+def test_ac4_an_unrequested_value_that_is_not_readable_does_not_stop_the_step(detail, kind, row, names, value):
+    body = Raw(('[' + json.dumps(row)[:-1] + f', "validator_extra": {value}' + '}]').encode())
+    owner = detail(broad(), (200, body), kind=kind, limits=ELEVEN)
+    done = owner.run()
+    assert (result(done, 2), done['outcome'], done['failure'], len(owner.calls)) == (COMPLETED, 'usable_update', None, 2)
+    assert support_of(done)['fields'] == counts(names, 1)
+    _, payload = owner.evidence.load(members(owner, done)[1]['observation_id'])
     assert payload == bytes(body)
 
 
