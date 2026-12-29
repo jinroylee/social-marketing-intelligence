@@ -1074,3 +1074,5 @@ UPDATE 2026-12-29 17:45
 - 22:19 D1-r1 C1: votes 2 PRODUCT DECISION, Validator NOT REAL (the base fails in the same way on an empty schema, 6 of 6). Card to the Answerer (D1-r1-ans).
 
 - 22:25 D1 review round 1 closed: C1 decided (a), no correction. D1 code 59c0d3a8 merged as fe7c533c (before the report of writer 2). Guard at fe7c533c: the same 58 diagnostics. Group approval ticket GROUP1-signoff-prep goes to writer 1.
+
+- 22:32 Record plan: PILOT.md blocks closure on a failed stage and forbids a PostgreSQL change for this pilot (the owner question about Homebrew PostgreSQL is withdrawn until the four tickets close). On Python 3.14 seven known tests fail, on 3.13 (the CI version) only the four depth10000 tests, with one cause in execute_next. Ticket G1-fix (reviews/GROUP1-r1/accepted.md) goes to writer 1 after GROUP1-prep; then the group record runs in the tree of writer 2 with Python 3.13.9.
