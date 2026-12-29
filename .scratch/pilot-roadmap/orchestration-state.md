@@ -1003,3 +1003,5 @@ UPDATE 2026-12-29 15:05
 - S28 holdout gate PASS at f42747ad: Node 22 of 22, Python 763 of 763 after the correction of 6 test faults in 6 files (reasons in the S28 MANIFEST). No product change. E199 last case checked by hand. Decisions S28-D1 and D2 (list at sign-off).
 - M2-r1b (part B) DONE; see P/dispatch/M2-r1b.result.md.
 - Next: readers refreshed to 79efeaa4, S28-r1-review with Codex Sol lead (body scratchpad s28-review-body.txt, inputs s28-review-inputs.txt).
+
+- 15:08 M2-r1b question 1 answered: M2-C5 (option a: remove the unused allowlist item, add none). Waiter runs again. Refresh of the readers to 79efeaa4 started.
