@@ -968,3 +968,8 @@ UPDATE 2026-12-29 13:45 (X row)
 - The owner added X credit. X: 8 of 12 used, 7 collected with HTTP 200 and 0 posts (27 bytes each), 1 uncertain (402, before the credit). The approved query is one exact phrase and gives no post. Topic deactivated, gate off, ceiling paused. Asked the owner for a broader query for at most 4 more searches. Record: ~/smi-pilot/records/ROW-4-x.md.
 
 - 13:45 L1 contract final (7 ACs, 44 rows; 925dbe61 merged as 9c0d6c4d). L1 holdout author started (~/smi-h2-holdout-reserved/L1/, base 9c0d6c4d). D1-gapmerge dispatched to writer 2.
+
+UPDATE 2026-12-29 13:50 (X row PASSED)
+- The owner approved the query クッションファンデ for the last 4 searches. 12 of 12 used: 40 real posts stored, 4 of 4 windows saturated, 21 of 40 are reposts. Record ~/smi-pilot/records/ROW-4-x.md with U3 recommendation (c)+(d) (the default, no change of the plan) and W02 evidence. X closed (gate off, ceiling paused, topics deactivated).
+- Idea for a later ticket (not approved): an option to exclude reposts from an X topic.
+- S05 left: model row (after M2), Bright Data row (after L1, needs a new request limit from the owner).
