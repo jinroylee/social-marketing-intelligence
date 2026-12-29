@@ -63,16 +63,15 @@ More facts:
 - **Conversation storage is off.** The S15 items need a configuration with a `[conversations]` section and `enabled = true` (`docs/client-review-checklist.md:54`, `docs/development.md:359`). Without it, `/knowledge/questions` shows only the text that asking needs conversation storage (`docs/local-review.md:1153`).
 - **No model route is configured.** Item S12-02 (interpretation) and the ranked method of S12-03 need a model route. This is an inference from `.scratch/pilot-roadmap/contracts/S12-contract.md:290` ("No model route configured ... each records `blocked`") and from the demo notes.
 
-The demo run used a configuration that has both: `~/smi-architecture-artifact/demo-kit/pilot.toml` (simulated model, `[conversations]` enabled). The demo notes give this start command, which worked in the demo run on port 8791:
+The demo configuration has both (simulated model, `[conversations]` enabled, all operator roles). Use this start command for item S12-02 and for section 4.4. The coordinator tested it on 2026-12-29 (each main page answered, the campaign list showed the demo campaign, and the "needs conversation storage" text did not show):
 
 ```sh
-D=/private/tmp/claude-501/s/053420427986/scratchpad/demo
-. $D/env.sh
-uv run --locked smi-review --config $D/pilot.toml      # http://127.0.0.1:8791
+make app-demo                 # demo database smi_demo, http://127.0.0.1:8780
+make app-demo APP_PORT=8781   # if port 8780 is in use
+make runtime-demo             # optional, in a second terminal: executes queued work
 ```
 
-That directory is temporary. If it is gone, read section 1 of `/Users/makinarocks/smi-architecture-artifact/demo-notes.md`.
-The command `make app-offline DB_NAME=smi_demo CONFIG=<path of that pilot.toml>` is a possible alternative. Nobody tested it. Ask the coordinator to confirm one start command before you start S12-02 and section 4.4.
+The demo configuration is `~/smi-architecture-artifact/demo-kit/pilot-local.toml`. Write this path in the record header.
 
 ### 3.3 Caution: the database server is shared
 
