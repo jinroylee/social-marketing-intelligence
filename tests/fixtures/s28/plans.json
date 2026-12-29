@@ -1,0 +1,1812 @@
+{
+ "E2": {
+  "state": "recorded",
+  "method_version": "broad-detail-plan-v1",
+  "revision": 1,
+  "value_policy_version": "supplementary-detail-v1",
+  "steps": [
+   {
+    "number": 1,
+    "kind": "broad",
+    "route": "brightdata-tiktok-keyword",
+    "purpose": "discover_scope",
+    "field": null,
+    "namespace": null,
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "broad_sample_collected",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": null,
+    "earlier_unknown": null,
+    "estimate": {
+     "basis": "human_approved_scope",
+     "minimum": null,
+     "expected": null,
+     "marginal": null,
+     "policy_version": null
+    },
+    "bounds": {
+     "basis": "task_limit",
+     "bytes": 1048576,
+     "pages": 10,
+     "records": 10,
+     "requests": 10,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "1"
+    },
+    "avoidance": null,
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   },
+   {
+    "number": 2,
+    "kind": "detail",
+    "route": "brightdata-tiktok-detail",
+    "purpose": "fill_missing_field",
+    "field": "profile_metrics",
+    "namespace": "tiktok:public",
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "field_observed",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": {
+     "state": "recorded",
+     "requested": 1,
+     "returned": 1,
+     "records": 1,
+     "fields": [
+      {
+       "name": "brightdata.followers.v1",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.following.v1",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.likes.v1",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.videos_count.v1",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      }
+     ],
+     "unresolved": [],
+     "unsupported": [
+      "account_equivalence_unestablished",
+      "biography",
+      "caption",
+      "comparison_grade_post_history",
+      "nickname"
+     ]
+    },
+    "earlier_unknown": 0,
+    "estimate": {
+     "basis": "operator_points",
+     "minimum": 1,
+     "expected": 1,
+     "marginal": 1,
+     "policy_version": "supplementary-detail-v1"
+    },
+    "bounds": {
+     "basis": "original_run_remaining",
+     "bytes": 1048351,
+     "pages": 1,
+     "records": 1,
+     "requests": 1,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "1"
+    },
+    "avoidance": {
+     "reason": "no_support",
+     "matched": 0,
+     "reusable": false,
+     "superseded": 0,
+     "unavailable": 0,
+     "other_namespace": 0
+    },
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   }
+  ],
+  "result_statement": {
+   "decision": {
+    "code": "plan_completed",
+    "data": {
+     "steps": [
+      {
+       "number": 1,
+       "state": "completed",
+       "stop_class": null
+      },
+      {
+       "number": 2,
+       "state": "completed",
+       "stop_class": null
+      }
+     ]
+    }
+   },
+   "population": {
+    "code": "approved_query_sample",
+    "data": {
+     "route": "brightdata-tiktok-keyword",
+     "subject_count": 1
+    }
+   },
+   "market_coverage": {
+    "code": "unknown",
+    "data": {}
+   },
+   "source_coverage": {
+    "code": "bounded_sample",
+    "data": {
+     "requests_used": 2,
+     "returned_records": 2,
+     "published_members": 2
+    }
+   },
+   "time_window": {
+    "code": "publication_window",
+    "data": {
+     "published_from": "2026-10-01T00:00:00Z",
+     "published_before": "2026-10-10T00:00:00Z"
+    }
+   },
+   "method_versions": {
+    "code": "registered",
+    "data": {
+     "plan": "broad-detail-plan-v1",
+     "capability_registry": "source-capabilities-v1",
+     "selection_policy": null,
+     "value_policy": "supplementary-detail-v1"
+    }
+   },
+   "evidence": {
+    "code": "support_counts",
+    "data": {
+     "support_count": 2,
+     "available_count": 2
+    }
+   },
+   "uncertainty": {
+    "code": "estimate_not_measurement",
+    "data": {}
+   },
+   "freshness": {
+    "code": "not_compared",
+    "data": {}
+   },
+   "limits": {
+    "code": "hard_limits",
+    "data": {
+     "max_requests": 10,
+     "max_pages": 10,
+     "max_records": 10,
+     "max_bytes": 1048576
+    }
+   }
+  }
+ },
+ "E3": {
+  "state": "recorded",
+  "method_version": "broad-detail-plan-v1",
+  "revision": 1,
+  "value_policy_version": "supplementary-detail-v1",
+  "steps": [
+   {
+    "number": 1,
+    "kind": "broad",
+    "route": "brightdata-tiktok-keyword",
+    "purpose": "discover_scope",
+    "field": null,
+    "namespace": null,
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "broad_sample_collected",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": null,
+    "earlier_unknown": null,
+    "estimate": {
+     "basis": "human_approved_scope",
+     "minimum": null,
+     "expected": null,
+     "marginal": null,
+     "policy_version": null
+    },
+    "bounds": {
+     "basis": "task_limit",
+     "bytes": 1048576,
+     "pages": 10,
+     "records": 11,
+     "requests": 10,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "1"
+    },
+    "avoidance": null,
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   },
+   {
+    "number": 2,
+    "kind": "detail",
+    "route": "brightdata-tiktok-detail",
+    "purpose": "fill_missing_field",
+    "field": "post_history",
+    "namespace": "tiktok:public",
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "field_observed",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": {
+     "state": "recorded",
+     "requested": 10,
+     "returned": 10,
+     "records": 10,
+     "fields": [
+      {
+       "name": "author_account",
+       "observed": 10,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "post_url",
+       "observed": 10,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "published_at",
+       "observed": 10,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.play_count.v1",
+       "observed": 10,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.digg_count.v1",
+       "observed": 10,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.comment_count.v1",
+       "observed": 10,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.share_count.v1",
+       "observed": 10,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.collect_count.v1",
+       "observed": 10,
+       "unavailable": 0,
+       "not_returned": 0
+      }
+     ],
+     "unresolved": [],
+     "unsupported": [
+      "account_equivalence_unestablished",
+      "biography",
+      "caption",
+      "comparison_grade_post_history",
+      "nickname"
+     ]
+    },
+    "earlier_unknown": 0,
+    "estimate": {
+     "basis": "operator_points",
+     "minimum": 1,
+     "expected": 1,
+     "marginal": 1,
+     "policy_version": "supplementary-detail-v1"
+    },
+    "bounds": {
+     "basis": "original_run_remaining",
+     "bytes": 1048351,
+     "pages": 1,
+     "records": 10,
+     "requests": 1,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "10"
+    },
+    "avoidance": {
+     "reason": "no_support",
+     "matched": 0,
+     "reusable": false,
+     "superseded": 0,
+     "unavailable": 0,
+     "other_namespace": 0
+    },
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   }
+  ],
+  "result_statement": {
+   "decision": {
+    "code": "plan_completed",
+    "data": {
+     "steps": [
+      {
+       "number": 1,
+       "state": "completed",
+       "stop_class": null
+      },
+      {
+       "number": 2,
+       "state": "completed",
+       "stop_class": null
+      }
+     ]
+    }
+   },
+   "population": {
+    "code": "approved_query_sample",
+    "data": {
+     "route": "brightdata-tiktok-keyword",
+     "subject_count": 1
+    }
+   },
+   "market_coverage": {
+    "code": "unknown",
+    "data": {}
+   },
+   "source_coverage": {
+    "code": "bounded_sample",
+    "data": {
+     "requests_used": 2,
+     "returned_records": 2,
+     "published_members": 2
+    }
+   },
+   "time_window": {
+    "code": "publication_window",
+    "data": {
+     "published_from": "2026-10-01T00:00:00Z",
+     "published_before": "2026-10-10T00:00:00Z"
+    }
+   },
+   "method_versions": {
+    "code": "registered",
+    "data": {
+     "plan": "broad-detail-plan-v1",
+     "capability_registry": "source-capabilities-v1",
+     "selection_policy": null,
+     "value_policy": "supplementary-detail-v1"
+    }
+   },
+   "evidence": {
+    "code": "support_counts",
+    "data": {
+     "support_count": 2,
+     "available_count": 2
+    }
+   },
+   "uncertainty": {
+    "code": "estimate_not_measurement",
+    "data": {}
+   },
+   "freshness": {
+    "code": "not_compared",
+    "data": {}
+   },
+   "limits": {
+    "code": "hard_limits",
+    "data": {
+     "max_requests": 10,
+     "max_pages": 10,
+     "max_records": 11,
+     "max_bytes": 1048576
+    }
+   }
+  }
+ },
+ "E42": {
+  "state": "recorded",
+  "method_version": "broad-detail-plan-v1",
+  "revision": 1,
+  "value_policy_version": "supplementary-detail-v1",
+  "steps": [
+   {
+    "number": 1,
+    "kind": "broad",
+    "route": "brightdata-tiktok-keyword",
+    "purpose": "discover_scope",
+    "field": null,
+    "namespace": null,
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "broad_sample_collected",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": null,
+    "earlier_unknown": null,
+    "estimate": {
+     "basis": "human_approved_scope",
+     "minimum": null,
+     "expected": null,
+     "marginal": null,
+     "policy_version": null
+    },
+    "bounds": {
+     "basis": "task_limit",
+     "bytes": 1048576,
+     "pages": 10,
+     "records": 11,
+     "requests": 10,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "1"
+    },
+    "avoidance": null,
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   },
+   {
+    "number": 2,
+    "kind": "detail",
+    "route": "brightdata-tiktok-detail",
+    "purpose": "fill_missing_field",
+    "field": "post_history",
+    "namespace": "tiktok:public",
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "field_observed",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": {
+     "state": "recorded",
+     "requested": 10,
+     "returned": 3,
+     "records": 3,
+     "fields": [
+      {
+       "name": "author_account",
+       "observed": 3,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "post_url",
+       "observed": 3,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "published_at",
+       "observed": 3,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.play_count.v1",
+       "observed": 3,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.digg_count.v1",
+       "observed": 3,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.comment_count.v1",
+       "observed": 3,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.share_count.v1",
+       "observed": 1,
+       "unavailable": 1,
+       "not_returned": 1
+      },
+      {
+       "name": "brightdata.collect_count.v1",
+       "observed": 3,
+       "unavailable": 0,
+       "not_returned": 0
+      }
+     ],
+     "unresolved": [],
+     "unsupported": [
+      "account_equivalence_unestablished",
+      "biography",
+      "caption",
+      "comparison_grade_post_history",
+      "nickname"
+     ]
+    },
+    "earlier_unknown": 0,
+    "estimate": {
+     "basis": "operator_points",
+     "minimum": 1,
+     "expected": 1,
+     "marginal": 1,
+     "policy_version": "supplementary-detail-v1"
+    },
+    "bounds": {
+     "basis": "original_run_remaining",
+     "bytes": 1048351,
+     "pages": 1,
+     "records": 10,
+     "requests": 1,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "10"
+    },
+    "avoidance": {
+     "reason": "no_support",
+     "matched": 0,
+     "reusable": false,
+     "superseded": 0,
+     "unavailable": 0,
+     "other_namespace": 0
+    },
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   }
+  ],
+  "result_statement": {
+   "decision": {
+    "code": "plan_completed",
+    "data": {
+     "steps": [
+      {
+       "number": 1,
+       "state": "completed",
+       "stop_class": null
+      },
+      {
+       "number": 2,
+       "state": "completed",
+       "stop_class": null
+      }
+     ]
+    }
+   },
+   "population": {
+    "code": "approved_query_sample",
+    "data": {
+     "route": "brightdata-tiktok-keyword",
+     "subject_count": 1
+    }
+   },
+   "market_coverage": {
+    "code": "unknown",
+    "data": {}
+   },
+   "source_coverage": {
+    "code": "bounded_sample",
+    "data": {
+     "requests_used": 2,
+     "returned_records": 2,
+     "published_members": 2
+    }
+   },
+   "time_window": {
+    "code": "publication_window",
+    "data": {
+     "published_from": "2026-10-01T00:00:00Z",
+     "published_before": "2026-10-10T00:00:00Z"
+    }
+   },
+   "method_versions": {
+    "code": "registered",
+    "data": {
+     "plan": "broad-detail-plan-v1",
+     "capability_registry": "source-capabilities-v1",
+     "selection_policy": null,
+     "value_policy": "supplementary-detail-v1"
+    }
+   },
+   "evidence": {
+    "code": "support_counts",
+    "data": {
+     "support_count": 2,
+     "available_count": 2
+    }
+   },
+   "uncertainty": {
+    "code": "estimate_not_measurement",
+    "data": {}
+   },
+   "freshness": {
+    "code": "not_compared",
+    "data": {}
+   },
+   "limits": {
+    "code": "hard_limits",
+    "data": {
+     "max_requests": 10,
+     "max_pages": 10,
+     "max_records": 11,
+     "max_bytes": 1048576
+    }
+   }
+  }
+ },
+ "E70": {
+  "state": "recorded",
+  "method_version": "broad-detail-plan-v1",
+  "revision": 1,
+  "value_policy_version": "supplementary-detail-v1",
+  "steps": [
+   {
+    "number": 1,
+    "kind": "broad",
+    "route": "brightdata-tiktok-keyword",
+    "purpose": "discover_scope",
+    "field": null,
+    "namespace": null,
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "broad_sample_collected",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": null,
+    "earlier_unknown": null,
+    "estimate": {
+     "basis": "human_approved_scope",
+     "minimum": null,
+     "expected": null,
+     "marginal": null,
+     "policy_version": null
+    },
+    "bounds": {
+     "basis": "task_limit",
+     "bytes": 1048576,
+     "pages": 10,
+     "records": 10,
+     "requests": 10,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "1"
+    },
+    "avoidance": null,
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   },
+   {
+    "number": 2,
+    "kind": "detail",
+    "route": "brightdata-tiktok-detail",
+    "purpose": "fill_missing_field",
+    "field": "profile_metrics",
+    "namespace": "tiktok:public",
+    "state": "stopped",
+    "decision": "stop",
+    "reason": "field_already_supported",
+    "stop_class": "low_marginal_value",
+    "source_outcome": null,
+    "field_support": null,
+    "earlier_unknown": 0,
+    "estimate": {
+     "basis": "operator_points",
+     "minimum": 1,
+     "expected": 1,
+     "marginal": 0,
+     "policy_version": "supplementary-detail-v1"
+    },
+    "bounds": {
+     "basis": "task_limit",
+     "bytes": 1048576,
+     "pages": 10,
+     "records": 10,
+     "requests": 10,
+     "charge_basis": null,
+     "charge_units": null
+    },
+    "avoidance": {
+     "reason": "capture_unknown",
+     "matched": 1,
+     "reusable": false,
+     "superseded": 0,
+     "unavailable": 0,
+     "other_namespace": 1
+    },
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   }
+  ],
+  "result_statement": {
+   "decision": {
+    "code": "plan_stopped",
+    "data": {
+     "steps": [
+      {
+       "number": 1,
+       "state": "completed",
+       "stop_class": null
+      },
+      {
+       "number": 2,
+       "state": "stopped",
+       "stop_class": "low_marginal_value"
+      }
+     ]
+    }
+   },
+   "population": {
+    "code": "approved_query_sample",
+    "data": {
+     "route": "brightdata-tiktok-keyword",
+     "subject_count": 1
+    }
+   },
+   "market_coverage": {
+    "code": "unknown",
+    "data": {}
+   },
+   "source_coverage": {
+    "code": "bounded_sample",
+    "data": {
+     "requests_used": 1,
+     "returned_records": 1,
+     "published_members": 1
+    }
+   },
+   "time_window": {
+    "code": "publication_window",
+    "data": {
+     "published_from": "2026-10-01T00:00:00Z",
+     "published_before": "2026-10-10T00:00:00Z"
+    }
+   },
+   "method_versions": {
+    "code": "registered",
+    "data": {
+     "plan": "broad-detail-plan-v1",
+     "capability_registry": "source-capabilities-v1",
+     "selection_policy": null,
+     "value_policy": "supplementary-detail-v1"
+    }
+   },
+   "evidence": {
+    "code": "support_counts",
+    "data": {
+     "support_count": 2,
+     "available_count": 2
+    }
+   },
+   "uncertainty": {
+    "code": "estimate_not_measurement",
+    "data": {}
+   },
+   "freshness": {
+    "code": "capture_unknown",
+    "data": {}
+   },
+   "limits": {
+    "code": "hard_limits",
+    "data": {
+     "max_requests": 10,
+     "max_pages": 10,
+     "max_records": 10,
+     "max_bytes": 1048576
+    }
+   }
+  }
+ },
+ "E90": {
+  "state": "recorded",
+  "method_version": "broad-detail-plan-v1",
+  "revision": 1,
+  "value_policy_version": "supplementary-detail-v1",
+  "steps": [
+   {
+    "number": 1,
+    "kind": "broad",
+    "route": "brightdata-tiktok-keyword",
+    "purpose": "discover_scope",
+    "field": null,
+    "namespace": null,
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "broad_sample_collected",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": null,
+    "earlier_unknown": null,
+    "estimate": {
+     "basis": "human_approved_scope",
+     "minimum": null,
+     "expected": null,
+     "marginal": null,
+     "policy_version": null
+    },
+    "bounds": {
+     "basis": "task_limit",
+     "bytes": 1048576,
+     "pages": 10,
+     "records": 10,
+     "requests": 10,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "1"
+    },
+    "avoidance": null,
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   },
+   {
+    "number": 2,
+    "kind": "detail",
+    "route": "brightdata-tiktok-detail",
+    "purpose": "fill_missing_field",
+    "field": "profile_metrics",
+    "namespace": "tiktok:public",
+    "state": "stopped",
+    "decision": "stop",
+    "reason": "source_failure",
+    "stop_class": "response_unknown",
+    "source_outcome": "provider_pending_unresumed",
+    "field_support": null,
+    "earlier_unknown": 0,
+    "estimate": {
+     "basis": "operator_points",
+     "minimum": 1,
+     "expected": 1,
+     "marginal": 1,
+     "policy_version": "supplementary-detail-v1"
+    },
+    "bounds": {
+     "basis": "original_run_remaining",
+     "bytes": 1048351,
+     "pages": 1,
+     "records": 1,
+     "requests": 1,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "1"
+    },
+    "avoidance": {
+     "reason": "no_support",
+     "matched": 0,
+     "reusable": false,
+     "superseded": 0,
+     "unavailable": 0,
+     "other_namespace": 0
+    },
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   }
+  ],
+  "result_statement": {
+   "decision": {
+    "code": "plan_stopped",
+    "data": {
+     "steps": [
+      {
+       "number": 1,
+       "state": "completed",
+       "stop_class": null
+      },
+      {
+       "number": 2,
+       "state": "stopped",
+       "stop_class": "response_unknown"
+      }
+     ]
+    }
+   },
+   "population": {
+    "code": "approved_query_sample",
+    "data": {
+     "route": "brightdata-tiktok-keyword",
+     "subject_count": 1
+    }
+   },
+   "market_coverage": {
+    "code": "unknown",
+    "data": {}
+   },
+   "source_coverage": {
+    "code": "bounded_sample",
+    "data": {
+     "requests_used": 2,
+     "returned_records": 1,
+     "published_members": 1
+    }
+   },
+   "time_window": {
+    "code": "publication_window",
+    "data": {
+     "published_from": "2026-10-01T00:00:00Z",
+     "published_before": "2026-10-10T00:00:00Z"
+    }
+   },
+   "method_versions": {
+    "code": "registered",
+    "data": {
+     "plan": "broad-detail-plan-v1",
+     "capability_registry": "source-capabilities-v1",
+     "selection_policy": null,
+     "value_policy": "supplementary-detail-v1"
+    }
+   },
+   "evidence": {
+    "code": "support_counts",
+    "data": {
+     "support_count": 2,
+     "available_count": 2
+    }
+   },
+   "uncertainty": {
+    "code": "estimate_not_measurement",
+    "data": {}
+   },
+   "freshness": {
+    "code": "not_compared",
+    "data": {}
+   },
+   "limits": {
+    "code": "hard_limits",
+    "data": {
+     "max_requests": 10,
+     "max_pages": 10,
+     "max_records": 10,
+     "max_bytes": 1048576
+    }
+   }
+  }
+ },
+ "E101": {
+  "state": "recorded",
+  "method_version": "broad-detail-plan-v1",
+  "revision": 1,
+  "value_policy_version": "supplementary-detail-v1",
+  "steps": [
+   {
+    "number": 1,
+    "kind": "broad",
+    "route": "brightdata-tiktok-keyword",
+    "purpose": "discover_scope",
+    "field": null,
+    "namespace": null,
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "broad_sample_collected",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": null,
+    "earlier_unknown": null,
+    "estimate": {
+     "basis": "human_approved_scope",
+     "minimum": null,
+     "expected": null,
+     "marginal": null,
+     "policy_version": null
+    },
+    "bounds": {
+     "basis": "task_limit",
+     "bytes": 1048576,
+     "pages": 10,
+     "records": 10,
+     "requests": 10,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "1"
+    },
+    "avoidance": null,
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   },
+   {
+    "number": 2,
+    "kind": "detail",
+    "route": "brightdata-tiktok-detail",
+    "purpose": "fill_missing_field",
+    "field": "profile_metrics",
+    "namespace": "tiktok:public",
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "field_observed",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": {
+     "state": "legacy_unrecorded",
+     "requested": null,
+     "returned": null,
+     "records": null,
+     "fields": null,
+     "unresolved": null,
+     "unsupported": null
+    },
+    "earlier_unknown": 0,
+    "estimate": {
+     "basis": "operator_points",
+     "minimum": 1,
+     "expected": 1,
+     "marginal": 1,
+     "policy_version": "supplementary-detail-v1"
+    },
+    "bounds": {
+     "basis": "original_run_remaining",
+     "bytes": 1048351,
+     "pages": 1,
+     "records": 1,
+     "requests": 1,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "1"
+    },
+    "avoidance": {
+     "reason": "no_support",
+     "matched": 0,
+     "reusable": false,
+     "superseded": 0,
+     "unavailable": 0,
+     "other_namespace": 0
+    },
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   }
+  ],
+  "result_statement": {
+   "decision": {
+    "code": "plan_completed",
+    "data": {
+     "steps": [
+      {
+       "number": 1,
+       "state": "completed",
+       "stop_class": null
+      },
+      {
+       "number": 2,
+       "state": "completed",
+       "stop_class": null
+      }
+     ]
+    }
+   },
+   "population": {
+    "code": "approved_query_sample",
+    "data": {
+     "route": "brightdata-tiktok-keyword",
+     "subject_count": 1
+    }
+   },
+   "market_coverage": {
+    "code": "unknown",
+    "data": {}
+   },
+   "source_coverage": {
+    "code": "bounded_sample",
+    "data": {
+     "requests_used": 2,
+     "returned_records": 2,
+     "published_members": 2
+    }
+   },
+   "time_window": {
+    "code": "publication_window",
+    "data": {
+     "published_from": "2026-10-01T00:00:00Z",
+     "published_before": "2026-10-10T00:00:00Z"
+    }
+   },
+   "method_versions": {
+    "code": "registered",
+    "data": {
+     "plan": "broad-detail-plan-v1",
+     "capability_registry": "source-capabilities-v1",
+     "selection_policy": null,
+     "value_policy": "supplementary-detail-v1"
+    }
+   },
+   "evidence": {
+    "code": "support_counts",
+    "data": {
+     "support_count": 2,
+     "available_count": 2
+    }
+   },
+   "uncertainty": {
+    "code": "estimate_not_measurement",
+    "data": {}
+   },
+   "freshness": {
+    "code": "not_compared",
+    "data": {}
+   },
+   "limits": {
+    "code": "hard_limits",
+    "data": {
+     "max_requests": 10,
+     "max_pages": 10,
+     "max_records": 10,
+     "max_bytes": 1048576
+    }
+   }
+  }
+ },
+ "E185": {
+  "state": "recorded",
+  "method_version": "broad-detail-plan-v1",
+  "revision": 1,
+  "value_policy_version": "supplementary-detail-v1",
+  "steps": [
+   {
+    "number": 1,
+    "kind": "broad",
+    "route": "brightdata-tiktok-keyword",
+    "purpose": "discover_scope",
+    "field": null,
+    "namespace": null,
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "broad_sample_collected",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": null,
+    "earlier_unknown": null,
+    "estimate": {
+     "basis": "human_approved_scope",
+     "minimum": null,
+     "expected": null,
+     "marginal": null,
+     "policy_version": null
+    },
+    "bounds": {
+     "basis": "task_limit",
+     "bytes": 1048576,
+     "pages": 10,
+     "records": 10,
+     "requests": 10,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "1"
+    },
+    "avoidance": null,
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   },
+   {
+    "number": 2,
+    "kind": "detail",
+    "route": "brightdata-tiktok-detail",
+    "purpose": "fill_missing_field",
+    "field": "post_history",
+    "namespace": "tiktok:public",
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "field_still_unknown",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": {
+     "state": "no_rows_returned",
+     "requested": 9,
+     "returned": 0,
+     "records": 0,
+     "fields": [
+      {
+       "name": "author_account",
+       "observed": 0,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "post_url",
+       "observed": 0,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "published_at",
+       "observed": 0,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.play_count.v1",
+       "observed": 0,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.digg_count.v1",
+       "observed": 0,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.comment_count.v1",
+       "observed": 0,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.share_count.v1",
+       "observed": 0,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.collect_count.v1",
+       "observed": 0,
+       "unavailable": 0,
+       "not_returned": 0
+      }
+     ],
+     "unresolved": [],
+     "unsupported": [
+      "account_equivalence_unestablished",
+      "biography",
+      "caption",
+      "comparison_grade_post_history",
+      "nickname"
+     ]
+    },
+    "earlier_unknown": 0,
+    "estimate": {
+     "basis": "operator_points",
+     "minimum": 1,
+     "expected": 1,
+     "marginal": 1,
+     "policy_version": "supplementary-detail-v1"
+    },
+    "bounds": {
+     "basis": "original_run_remaining",
+     "bytes": 1048351,
+     "pages": 1,
+     "records": 9,
+     "requests": 1,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "9"
+    },
+    "avoidance": {
+     "reason": "no_support",
+     "matched": 0,
+     "reusable": false,
+     "superseded": 0,
+     "unavailable": 0,
+     "other_namespace": 0
+    },
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   }
+  ],
+  "result_statement": {
+   "decision": {
+    "code": "plan_completed",
+    "data": {
+     "steps": [
+      {
+       "number": 1,
+       "state": "completed",
+       "stop_class": null
+      },
+      {
+       "number": 2,
+       "state": "completed",
+       "stop_class": null
+      }
+     ]
+    }
+   },
+   "population": {
+    "code": "approved_query_sample",
+    "data": {
+     "route": "brightdata-tiktok-keyword",
+     "subject_count": 1
+    }
+   },
+   "market_coverage": {
+    "code": "unknown",
+    "data": {}
+   },
+   "source_coverage": {
+    "code": "bounded_sample",
+    "data": {
+     "requests_used": 2,
+     "returned_records": 1,
+     "published_members": 1
+    }
+   },
+   "time_window": {
+    "code": "publication_window",
+    "data": {
+     "published_from": "2026-10-01T00:00:00Z",
+     "published_before": "2026-10-10T00:00:00Z"
+    }
+   },
+   "method_versions": {
+    "code": "registered",
+    "data": {
+     "plan": "broad-detail-plan-v1",
+     "capability_registry": "source-capabilities-v1",
+     "selection_policy": null,
+     "value_policy": "supplementary-detail-v1"
+    }
+   },
+   "evidence": {
+    "code": "support_counts",
+    "data": {
+     "support_count": 2,
+     "available_count": 2
+    }
+   },
+   "uncertainty": {
+    "code": "estimate_not_measurement",
+    "data": {}
+   },
+   "freshness": {
+    "code": "not_compared",
+    "data": {}
+   },
+   "limits": {
+    "code": "hard_limits",
+    "data": {
+     "max_requests": 10,
+     "max_pages": 10,
+     "max_records": 10,
+     "max_bytes": 1048576
+    }
+   }
+  }
+ },
+ "E192": {
+  "state": "recorded",
+  "method_version": "broad-detail-plan-v1",
+  "revision": 1,
+  "value_policy_version": "supplementary-detail-v1",
+  "steps": [
+   {
+    "number": 1,
+    "kind": "broad",
+    "route": "brightdata-tiktok-keyword",
+    "purpose": "discover_scope",
+    "field": null,
+    "namespace": null,
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "broad_sample_collected",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": null,
+    "earlier_unknown": null,
+    "estimate": {
+     "basis": "human_approved_scope",
+     "minimum": null,
+     "expected": null,
+     "marginal": null,
+     "policy_version": null
+    },
+    "bounds": {
+     "basis": "task_limit",
+     "bytes": 1048576,
+     "pages": 10,
+     "records": 10,
+     "requests": 10,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "1"
+    },
+    "avoidance": null,
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   },
+   {
+    "number": 2,
+    "kind": "detail",
+    "route": "brightdata-tiktok-detail",
+    "purpose": "fill_missing_field",
+    "field": "profile_metrics",
+    "namespace": "tiktok:public",
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "field_observed",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": {
+     "state": "recorded",
+     "requested": 1,
+     "returned": 1,
+     "records": 1,
+     "fields": [
+      {
+       "name": "brightdata.followers.v1",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.following.v1",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.likes.v1",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.videos_count.v1",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      }
+     ],
+     "unresolved": [],
+     "unsupported": [
+      "account_equivalence_unestablished",
+      "biography",
+      "caption",
+      "comparison_grade_post_history",
+      "nickname"
+     ]
+    },
+    "earlier_unknown": 1,
+    "estimate": {
+     "basis": "operator_points",
+     "minimum": 1,
+     "expected": 1,
+     "marginal": 1,
+     "policy_version": "supplementary-detail-v1"
+    },
+    "bounds": {
+     "basis": "original_run_remaining",
+     "bytes": 1048351,
+     "pages": 1,
+     "records": 1,
+     "requests": 1,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "1"
+    },
+    "avoidance": {
+     "reason": "namespace_differs",
+     "matched": 0,
+     "reusable": false,
+     "superseded": 0,
+     "unavailable": 0,
+     "other_namespace": 1
+    },
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   }
+  ],
+  "result_statement": {
+   "decision": {
+    "code": "plan_completed",
+    "data": {
+     "steps": [
+      {
+       "number": 1,
+       "state": "completed",
+       "stop_class": null
+      },
+      {
+       "number": 2,
+       "state": "completed",
+       "stop_class": null
+      }
+     ]
+    }
+   },
+   "population": {
+    "code": "approved_query_sample",
+    "data": {
+     "route": "brightdata-tiktok-keyword",
+     "subject_count": 1
+    }
+   },
+   "market_coverage": {
+    "code": "unknown",
+    "data": {}
+   },
+   "source_coverage": {
+    "code": "bounded_sample",
+    "data": {
+     "requests_used": 2,
+     "returned_records": 2,
+     "published_members": 2
+    }
+   },
+   "time_window": {
+    "code": "publication_window",
+    "data": {
+     "published_from": "2026-10-01T00:00:00Z",
+     "published_before": "2026-10-10T00:00:00Z"
+    }
+   },
+   "method_versions": {
+    "code": "registered",
+    "data": {
+     "plan": "broad-detail-plan-v1",
+     "capability_registry": "source-capabilities-v1",
+     "selection_policy": null,
+     "value_policy": "supplementary-detail-v1"
+    }
+   },
+   "evidence": {
+    "code": "support_counts",
+    "data": {
+     "support_count": 2,
+     "available_count": 2
+    }
+   },
+   "uncertainty": {
+    "code": "estimate_not_measurement",
+    "data": {}
+   },
+   "freshness": {
+    "code": "not_compared",
+    "data": {}
+   },
+   "limits": {
+    "code": "hard_limits",
+    "data": {
+     "max_requests": 10,
+     "max_pages": 10,
+     "max_records": 10,
+     "max_bytes": 1048576
+    }
+   }
+  }
+ },
+ "E200": {
+  "state": "recorded",
+  "method_version": "broad-detail-plan-v1",
+  "revision": 1,
+  "value_policy_version": "supplementary-detail-v1",
+  "steps": [
+   {
+    "number": 1,
+    "kind": "broad",
+    "route": "brightdata-tiktok-keyword",
+    "purpose": "discover_scope",
+    "field": null,
+    "namespace": null,
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "broad_sample_collected",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": null,
+    "earlier_unknown": null,
+    "estimate": {
+     "basis": "human_approved_scope",
+     "minimum": null,
+     "expected": null,
+     "marginal": null,
+     "policy_version": null
+    },
+    "bounds": {
+     "basis": "task_limit",
+     "bytes": 1048576,
+     "pages": 10,
+     "records": 11,
+     "requests": 10,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "1"
+    },
+    "avoidance": null,
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   },
+   {
+    "number": 2,
+    "kind": "detail",
+    "route": "brightdata-tiktok-detail",
+    "purpose": "fill_missing_field",
+    "field": "post_history",
+    "namespace": "tiktok:public",
+    "state": "completed",
+    "decision": "retrieve",
+    "reason": "field_observed",
+    "stop_class": null,
+    "source_outcome": null,
+    "field_support": {
+     "state": "recorded",
+     "requested": 10,
+     "returned": 10,
+     "records": 1,
+     "fields": [
+      {
+       "name": "author_account",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "post_url",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "published_at",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.play_count.v1",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.digg_count.v1",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.comment_count.v1",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.share_count.v1",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      },
+      {
+       "name": "brightdata.collect_count.v1",
+       "observed": 1,
+       "unavailable": 0,
+       "not_returned": 0
+      }
+     ],
+     "unresolved": [
+      {
+       "count": 9,
+       "reason": "author_identity_mismatch"
+      }
+     ],
+     "unsupported": [
+      "account_equivalence_unestablished",
+      "biography",
+      "caption",
+      "comparison_grade_post_history",
+      "nickname"
+     ]
+    },
+    "earlier_unknown": 0,
+    "estimate": {
+     "basis": "operator_points",
+     "minimum": 1,
+     "expected": 1,
+     "marginal": 1,
+     "policy_version": "supplementary-detail-v1"
+    },
+    "bounds": {
+     "basis": "original_run_remaining",
+     "bytes": 1048351,
+     "pages": 1,
+     "records": 10,
+     "requests": 1,
+     "charge_basis": "operator_declared_commitment_final_charge_unknown",
+     "charge_units": "10"
+    },
+    "avoidance": {
+     "reason": "no_support",
+     "matched": 0,
+     "reusable": false,
+     "superseded": 0,
+     "unavailable": 0,
+     "other_namespace": 0
+    },
+    "support_count": 1,
+    "available_count": 1,
+    "decided_at": "2026-11-01T00:00:03+00:00"
+   }
+  ],
+  "result_statement": {
+   "decision": {
+    "code": "plan_completed",
+    "data": {
+     "steps": [
+      {
+       "number": 1,
+       "state": "completed",
+       "stop_class": null
+      },
+      {
+       "number": 2,
+       "state": "completed",
+       "stop_class": null
+      }
+     ]
+    }
+   },
+   "population": {
+    "code": "approved_query_sample",
+    "data": {
+     "route": "brightdata-tiktok-keyword",
+     "subject_count": 1
+    }
+   },
+   "market_coverage": {
+    "code": "unknown",
+    "data": {}
+   },
+   "source_coverage": {
+    "code": "bounded_sample",
+    "data": {
+     "requests_used": 2,
+     "returned_records": 2,
+     "published_members": 2
+    }
+   },
+   "time_window": {
+    "code": "publication_window",
+    "data": {
+     "published_from": "2026-10-01T00:00:00Z",
+     "published_before": "2026-10-10T00:00:00Z"
+    }
+   },
+   "method_versions": {
+    "code": "registered",
+    "data": {
+     "plan": "broad-detail-plan-v1",
+     "capability_registry": "source-capabilities-v1",
+     "selection_policy": null,
+     "value_policy": "supplementary-detail-v1"
+    }
+   },
+   "evidence": {
+    "code": "support_counts",
+    "data": {
+     "support_count": 2,
+     "available_count": 2
+    }
+   },
+   "uncertainty": {
+    "code": "estimate_not_measurement",
+    "data": {}
+   },
+   "freshness": {
+    "code": "not_compared",
+    "data": {}
+   },
+   "limits": {
+    "code": "hard_limits",
+    "data": {
+     "max_requests": 10,
+     "max_pages": 10,
+     "max_records": 11,
+     "max_bytes": 1048576
+    }
+   }
+  }
+ }
+}

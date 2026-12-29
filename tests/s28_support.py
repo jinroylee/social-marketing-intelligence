@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from email.message import Message
 import io
@@ -11,6 +12,10 @@ from urllib.request import OpenerDirector
 
 from smi_ingestion.adapters.bright_data import BrightDataDetailCollector, BrightDataDetailMapper
 from smi_ingestion.contracts import RawObservation, RunLimits
+from smi_tasks import AcquisitionTasks, SupplementationPolicy
+from s27_support import Live
+from test_live_discovery import post
+from test_tasks import HUMAN
 
 ROUTE = 'brightdata-tiktok-detail'
 VERSION = 'supplementary-detail-v1'
@@ -109,3 +114,30 @@ def mapped(monkeypatch, kind, body, **options):
     batch, _ = detail_batch(monkeypatch, kind, body, **options)
     draft, = batch.items
     return BrightDataDetailMapper().normalize(observed(draft), draft.payload)
+
+
+def broad(number=1234, **changes):
+    """The broad reply with one post of the approved profile; another ``number`` is new broad evidence."""
+    return 200, [post(post_id=str(number), url=f'{URL}/video/{number}', **changes)]
+
+
+class Detail(Live):
+    """Live keyword tasks with one new detail kind over a scripted HTTP boundary."""
+
+    def __init__(self, stack, tmp_path, monkeypatch, *replies, kind='profile_metrics', limits=None, ceiling='100', bind=True, **policy):
+        super().__init__(stack, tmp_path, monkeypatch, (), limits=limits, ceiling=ceiling,
+                         **{'field': kind, 'version': VERSION, 'route': ROUTE, **policy})
+        if bind:
+            self.costs.configure_route(ROUTE, 'live-oct', HUMAN, max_units='10')
+        self.replies = list(replies)
+        self.calls = scripted(monkeypatch, self.replies)
+
+    def configure(self, kind=None, **changes):
+        """Set another operator policy (``kind`` None removes it) or other limits; saved tasks keep their pinned scope."""
+        policy = SupplementationPolicy(**{'version': VERSION if kind != 'nickname' else 'missing-nickname-v1', 'field': kind,
+                                          'route': ROUTE if kind != 'nickname' else 'brightdata-tiktok-profile', **changes}) if kind else None
+        self.tasks = AcquisitionTasks(self.db, route=replace(self.tasks.route, supplementation=policy), authority=self.tasks.authority,
+                                      live_discovery_enabled=True)
+
+    def body(self, number):
+        return json.loads(self.calls[number].data)
