@@ -932,3 +932,8 @@ UPDATE 2026-12-29 11:30 (S05 live rows; the owner lets the Orchestrator make the
 - Row 2 model: request 1 of 10 = transport_uncertain; stopped, gate off, ceiling paused, USD 0.222 held. The product hides the HTTP status (responses/http.py raises for each status other than 200): backlog item for the correction ticket (keep a finite reason such as provider_status_401/429 without the body). Asked the owner for one diagnostic request.
 - Rows 3 and 4: not started. Records in ~/smi-pilot/records/.
 - An app password line of .env was printed once by uv (unquoted spaces); the owner rotated it; the tool now holds such text back.
+
+UPDATE 2026-12-29 11:55
+- M2: contract final (11 ACs, 71 rows; writer 2 head 44e2e8ac merged). Part A implement dispatched 11:47 (M2-r1, waiter wait_role t8m); part B after the S28 merge (readiness.py, catalogs.mjs, six documents, tests/test_s22_docs.py). Holdout authors A and B for M2 started.
+- S05 row 2: a diagnostic request gave 200; the cause was the transport defect (M2-G-C8). 2 of 10 used. Row 3: 39 of 40 requests, no post published, defect -> new ticket L1 (briefs/L1-live-keyword-handle.md). Row 4: HTTP 402, the owner must add X API credit; 1 of 12 used. All gates off, all ceilings paused.
+- S28 live use depends on L1 (the broad step must publish a post first).
