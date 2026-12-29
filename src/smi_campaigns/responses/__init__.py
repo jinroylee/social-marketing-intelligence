@@ -1,7 +1,7 @@
 """Shared concrete Responses route, transport bounds and monetary settlement."""
 
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from decimal import Context, Decimal, localcontext
 import json
 from time import monotonic
@@ -11,9 +11,15 @@ from smi_costs import SyntheticOperationAdapter, SyntheticResult, ProviderOperat
 from smi_costs.contracts import amount, decimal
 from smi_ingestion.evidence import EvidenceError
 from ..contracts import require, text
-from .http import ResponsesHTTPTransport, ResponseBoundExceeded, ResponseStatusError
+from .http import DEFAULT_ENDPOINT, ResponsesHTTPTransport, ResponseBoundExceeded, ResponseStatusError, endpoint_text
 
-__all__ = ["ResponsesRoute", "ResponsesTransport", "ResponsesHTTPTransport", "decode_json", "generated_document", "execute_request"]
+__all__ = ["ResponsesRoute", "ResponsesTransport", "ResponsesHTTPTransport", "decode_json", "generated_document", "execute_request",
+           "DEFAULT_ENDPOINT", "OPERATOR_DECLARED", "endpoint_text"]
+
+# The one model whose bounds and weights the product states; each other model has the mark `operator_declared`.
+VERIFIED_MODEL = 'gpt-5.4-mini-2026-03-17'
+VERIFIED_CONTRACT_VERSION = 'openai-gpt-5.4-mini-2026-03-17:2026-10-20'
+OPERATOR_DECLARED = 'operator_declared'
 
 class ResponsesTransport(Protocol):
     """One-call service, bounded in time and bytes with no retries.
@@ -34,6 +40,11 @@ class ResponsesRoute:
     tokenization estimate. Provider mode instead pins a verified model input cap.
     Cache-read and cache-write counts partition the input with uncached tokens.
     ``output_tokens`` includes reasoning and nonvisible generated tokens.
+
+    ``endpoint`` is the text of an endpoint that is not the default one. ``model_contract`` is
+    ``operator_declared`` for a model outside the verified contract. Null means the default
+    endpoint and the verified contract, and `configuration` leaves a null value out, so that
+    the stored rows, the digests and the assessment keys of an installed route stay equal.
     """
 
     model: str
@@ -52,12 +63,37 @@ class ResponsesRoute:
     measurement_policy: str
     execution_mode: str = 'simulated'
     model_contract_version: str | None = None
+    endpoint: str | None = None
+    model_contract: str | None = None
+
+    def configuration(self) -> dict:
+        """The fields of the route; ``endpoint`` and ``model_contract`` are present only when they are not null."""
+        return {name: value for name, value in asdict(self).items() if value is not None or name not in ('endpoint', 'model_contract')}
+
+    def with_model(self, model: str) -> 'ResponsesRoute':
+        """The route for a model that the operator selects: with the verified contract when the name and the bounds equal it, else with the mark."""
+        verified = replace(self, model=model, model_version=model, model_contract_version=VERIFIED_CONTRACT_VERSION, model_contract=None)
+        return verified if verified._verified() else replace(verified, model_contract_version=None, model_contract=OPERATOR_DECLARED)
+
+    def _verified(self) -> bool:
+        return (self.model == self.model_version == VERIFIED_MODEL and self.model_contract_version == VERIFIED_CONTRACT_VERSION
+                and self.max_input_tokens == 272000 and 0 < self.max_output_tokens <= 128000
+                and decimal(self.cache_write_weight) == decimal(self.input_weight))
+
+    def _stored_values(self) -> bool:
+        """Whether the two optional values have the one form that a row stores."""
+        try:
+            endpoint = self.endpoint is None or endpoint_text(self.endpoint) == self.endpoint != DEFAULT_ENDPOINT
+        except EvidenceError:
+            return False
+        return endpoint and (self.model_contract is None or self.model_contract == OPERATOR_DECLARED and self.model_contract_version is None)
 
     def document(self) -> dict:
         """Validate server configuration without deriving rates or model defaults."""
         for name in ('model', 'model_version', 'scope_id', 'rate_version'):
             value = getattr(self, name)
             require(text(value) and len(value) <= 200, 'model_configuration_invalid')
+        require(self._stored_values(), 'model_configuration_invalid')
         require(isinstance(self.execution_mode, str) and self.execution_mode in {'simulated', 'provider'}, 'model_execution_mode_invalid')
         for name, limit in [('max_input_tokens', 1000000), ('max_output_tokens', 10000),
                             ('max_request_bytes', 1000000), ('max_response_bytes', 1000000), ('timeout_seconds', 30)]:
@@ -68,13 +104,9 @@ class ResponsesRoute:
         if self.execution_mode == 'simulated':
             require(self.measurement_policy == 'synthetic-transport-input-bound-v1', 'model_measurement_policy_unavailable')
         else:
-            require(self.measurement_policy == 'verified-model-context-v1'
-                    and self.model == self.model_version == 'gpt-5.4-mini-2026-03-17'
-                    and self.model_contract_version == 'openai-gpt-5.4-mini-2026-03-17:2026-10-20'
-                    and self.max_input_tokens == 272000 and 0 < self.max_output_tokens <= 128000
-                    and decimal(self.cache_write_weight) == decimal(self.input_weight),
+            require(self.measurement_policy == 'verified-model-context-v1' and (self.model_contract == OPERATOR_DECLARED or self._verified()),
                     'model_verified_bounds_unavailable')
-        return {**asdict(self), 'provider': 'openai-responses', 'execution': 'provider_enabled' if self.execution_mode == 'provider' else 'simulated_only'}
+        return {**self.configuration(), 'provider': 'openai-responses', 'execution': 'provider_enabled' if self.execution_mode == 'provider' else 'simulated_only'}
 
     def max_units(self) -> str:
         """Return the conservative weighted-unit bound for the configured contract."""

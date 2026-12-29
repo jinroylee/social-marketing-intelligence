@@ -13,7 +13,9 @@ from contextlib import suppress
 from dataclasses import dataclass
 from datetime import timedelta
 from http.client import HTTPConnection
+from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 
 from psycopg import sql
 
@@ -31,6 +33,21 @@ INSTALLED = 'gpt-5.4-mini-2026-03-17'
 INSTALLED_VERSION = 'openai-gpt-5.4-mini-2026-03-17:2026-10-20'
 CRITERIA = {'criteria': [{'id': 'topic', 'label': 'Prefer skincare', 'kind': 'topic_mention', 'value': 'skincare', 'required': False,
                           'operator': 'include', 'unknown_handling': 'acknowledge'}]}
+N = 'https://gateway.example.com:8443/openai/v1'
+# Rows E20 to E28: each value breaks only the rule of its row.
+_AFTER_HOST = ['/v1?x=1', '/v1?', '/v1#a', '/v1//', '//v1', '/v1/../v2', '/./v1', '/v1/..', '/%761']
+_PORTS = [':0', ':65536', ':', ':0443', ':٤٤٣', ':' + '9' * 5000]
+_HOSTS = ['API.openai.com', 'api.openai.com.', 'api..com', 'a_b.com', '-a.com', 'a-.com', 'a' * 64 + '.com', '[::1]', '쿠션.example']
+REFUSED_ENDPOINTS = [
+    'https://api.openai.com/v1/responses', 'https://api.openai.com/v1/responses/', 'https://gateway.example.com/responses',
+    'https://api.openai.com', 'https://api.openai.com/', 'https://gateway.example.com:8443',
+    'http://api.openai.com/v1', 'HTTPS://api.openai.com/v1', 'api.openai.com/v1',
+    'https://user:pass@api.openai.com/v1', 'https://user@api.openai.com/v1', 'https://api.openai.com\\@evil.example/v1',
+    *(f'https://api.openai.com{end}' for end in _AFTER_HOST), *(f'https://api.openai.com{port}/v1' for port in _PORTS),
+    *(f'https://{host}/v1' for host in _HOSTS),
+    ' https://api.openai.com/v1', 'https://api.openai.com/v1\n', 'https://api.openai.com/v1\r\nX: y', 'https://api.openai.com/\0v1', 'https://api.openai.com/v1\udcff',
+    'https://gateway.example.com/' + 'a' * (201 - len('https://gateway.example.com/')), '',
+]
 USAGE = {'input_tokens': 100, 'output_tokens': 40, 'total_tokens': 140, 'input_tokens_details': {'cached_tokens': 20, 'cache_write_tokens': 10},
          'output_tokens_details': {'reasoning_tokens': 12}}
 
@@ -111,6 +128,43 @@ class Loopback:
                     client.sendall(part if isinstance(part, bytes) else part(json.loads(self.requests[-1][2])))
             if not self.hold:
                 return
+
+
+class EndpointConnection:
+    """A connection factory that opens no socket: it records each request and answers with status 200 and the bytes of `answer(request)`.
+
+    `calls` holds one record for each connection. `status` replaces the status, and an exception in `failure` is raised by `connect`.
+    """
+
+    def __init__(self, answer, *, status: int = 200, failure: Exception | None = None):
+        self.answer, self.status, self.failure = answer, status, failure
+        self.calls, self.options = [], []
+
+    def __call__(self, host, **options):
+        self.options.append(options)
+        self.calls.append({'host': host, 'port': options.get('port'), 'timeout': options['timeout']})
+        return _Connection(self, self.calls[-1])
+
+
+class _Connection:
+    sock = None
+
+    def __init__(self, fake, call):
+        self.fake, self.call = fake, call
+
+    def connect(self):
+        if self.fake.failure is not None:
+            raise self.fake.failure
+
+    def request(self, method, path, body, headers):
+        self.call.update(method=method, path=path, body=json.loads(body), headers=headers)
+
+    def getresponse(self):
+        response = BytesIO(self.fake.answer(self.call['body']))
+        return SimpleNamespace(status=self.fake.status, read1=response.read1)
+
+    def close(self):
+        self.call['closed'] = True
 
 
 def route_f(**changes) -> ResponsesRoute:
