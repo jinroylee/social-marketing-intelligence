@@ -16,6 +16,7 @@ import uuid
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from smi_ingestion.adapters import capabilities
 from smi_ingestion.adapters.keyword_fixture import ROUTE
 from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE
 from smi_ingestion.stored_json import bounded, marked_cursor
@@ -341,11 +342,24 @@ def _support_names(field_name: str, version: Any) -> list[list[str]]:
     return [list(fields[field_name]) for fields in versions.values() if field_name in fields]
 
 
-def _field_support(value: Any, field_name: Any, version: Any) -> dict[str, Any]:
-    """Stored field support with its state. Its counts must agree with each other and with the names of the policy version."""
+def _unsupported_names(route: Any) -> list[list[str]]:
+    """The lists of unsupported names that a step of this route can have. A route that is not readable allows each detail route.
+
+    The registry has no history: a changed list of an entry needs a rule here for the rows of before the change.
+    """
+    routes = codes.DETAIL_ROUTES if is_unreadable(route) else (route,) if route in codes.DETAIL_ROUTES else ()
+    return [list(capabilities.entry(name).unavailable_fields) for name in routes]
+
+
+def _field_support(value: Any, field_name: Any, version: Any, route: Any, records: int | None) -> dict[str, Any]:
+    """Stored field support with its state. Its counts must agree with each other and with the names of the policy version.
+
+    It must also agree with its step: with the ``route``, and with the saved record bound when ``records`` is not null.
+    """
     _keys(value, FIELD_SUPPORT_KEYS)
     _member(codes.DETAIL_FIELDS)(field_name)
     _need(_count(value['requested'], detail_policy.KIND_RECORDS[field_name]) >= 1)
+    _need(records is None or value['requested'] == records)
     _count(value['returned'], value['requested'])
     _count(value['records'], value['returned'])
     _need(_tally(value['fields'], 'name', codes.FIELD_STATES) in _support_names(field_name, version))
@@ -353,9 +367,7 @@ def _field_support(value: Any, field_name: Any, version: Any) -> dict[str, Any]:
     _need(set(_tally(value['unresolved'], 'reason', ('count',))) <= set(codes.UNRESOLVED_REASONS))
     _need(all(item['count'] for item in value['unresolved']))
     _need(value['records'] + sum(item['count'] for item in value['unresolved']) == value['returned'])
-    unsupported = value['unsupported']
-    _need(isinstance(unsupported, list) and all(isinstance(name, str) for name in unsupported))
-    _need(len(set(unsupported)) == len(unsupported) and set(unsupported) <= set(codes.UNSUPPORTED_NAMES))
+    _need(value['unsupported'] in _unsupported_names(route))
     return {'state': codes.RECORDED if value['returned'] else codes.NO_ROWS_RETURNED, **{key: value[key] for key in FIELD_SUPPORT_KEYS}}
 
 
@@ -370,7 +382,8 @@ def _field_support_view(row: dict[str, Any], view: dict[str, Any]) -> dict[str, 
     if row['field_support'] is None:
         return _legacy_field_support()
     version = None if is_unreadable(view['estimate']) else view['estimate']['policy_version'] or ''
-    found: dict[str, Any] = _guard(lambda value: _field_support(value, view['field'], version), row['field_support'])
+    records = None if view['bounds'] is None or is_unreadable(view['bounds']) else view['bounds']['records']
+    found: dict[str, Any] = _guard(lambda value: _field_support(value, view['field'], version, view['route'], records), row['field_support'])
     return found
 
 

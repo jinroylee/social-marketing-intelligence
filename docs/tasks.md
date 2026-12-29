@@ -676,7 +676,7 @@ One read uses one database snapshot. A damaged stored value reads as `{"state": 
 
 Each step has two keys from S28, `field_support` and `earlier_unknown`, directly after `source_outcome`.
 
-`field_support` says what the detail response gave. It has `state`, `requested`, `returned`, `records`, `fields`, `unresolved` and `unsupported`. It is null for the broad step and for a detail step with no accepted response. It holds counts and names only, and no source value.
+`field_support` says what the detail response gave. It has `state`, `requested`, `returned`, `records`, `fields`, `unresolved` and `unsupported`. It is null for the broad step and for a detail step with no accepted response. It holds counts and names only, and no source value. It is readable only when `requested` is the saved record bound of the step and `unsupported` is the list of the capability entry of its route.
 
 `state` has one of these values:
 

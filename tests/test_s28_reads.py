@@ -230,12 +230,15 @@ def test_d7_a_nickname_step_has_the_unsupported_names_of_its_route(detail):
         assert damaged(owner, task_id, unsupported=names) == [{**found, 'field_support': UNREADABLE} for found in good]
 
 
-@pytest.mark.parametrize(('column', 'value', 'state'), [
-    ('bounds', None, 'recorded'), ('bounds', '[]', 'recorded'), ('route', '', 'recorded'), ('route', 'tiktok-web', 'unreadable'), ('route', 'no-route', 'unreadable')])
-def test_d7_another_damaged_member_hides_only_the_check_that_needs_it(detail, column, value, state):
+@pytest.mark.parametrize(('statement', 'state'), [
+    ('UPDATE acquisition_plan_steps SET bounds=NULL WHERE number=2', 'recorded'), ("UPDATE acquisition_plan_steps SET bounds='[]' WHERE number=2", 'recorded'),
+    ("UPDATE acquisition_plan_steps SET route='' WHERE number=2", 'recorded'), ("UPDATE acquisition_plan_steps SET route='tiktok-web' WHERE number=2", 'unreadable'),
+    ("UPDATE acquisition_plan_steps SET route='no-route' WHERE number=2", 'unreadable')],
+    ids=['null bounds', 'damaged bounds', 'damaged route', 'route of another kind', 'unknown route'])
+def test_d7_another_damaged_member_hides_only_the_check_that_needs_it(detail, statement, state):
     owner = detail(broad(), ph(2), kind='post_history', limits=ELEVEN)
     task_id = owner.run()['task_id']
-    execute(owner, f'UPDATE acquisition_plan_steps SET {column}=%s WHERE number=2', (value,))
+    execute(owner, statement)
     assert [plan['steps'][1]['field_support']['state'] for plan in plans_of(owner, task_id)] == [state] * 2
 
 
