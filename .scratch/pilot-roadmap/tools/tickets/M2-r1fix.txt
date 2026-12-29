@@ -1,5 +1,5 @@
 IMPLEMENTOR TASK — M2 small test and text correction (M2-C9; harness v2.1 step 8). You are writer 1 (managed tree, branch integration/pilot-roadmap). Start: git status must be clean, then `git merge --ff-only coord/pilot-roadmap`; the head after it is the base. Write new text in ASD-STE100.
-Input: .scratch/pilot-roadmap/reviews/M2-constraints.md (M2-C8 and M2-C9 bind) and .scratch/pilot-roadmap/reviews/M2-r1/focused-check.md (the two observations at its end).
+Input: .scratch/pilot-roadmap/reviews/M2-r1/accepted.md (C2 is the origin of this ticket; its three corrections are complete), .scratch/pilot-roadmap/reviews/M2-constraints.md (M2-C8 and M2-C9 bind) and .scratch/pilot-roadmap/reviews/M2-r1/focused-check.md (the two observations at its end).
 Change ONLY these three things. No product code and no other test:
 1. `tests/test_m2_transport.py`, `test_e68_the_deadline_applies_to_the_full_reply`: the upper limit 3.5 becomes 5. The lower limit and each other assertion stay. Add one short comment: the time includes the database setup, and code without the total deadline takes more than 5.5 s.
 2. The docstring of `test_e68_the_deadline_applies_to_the_request_with_tls`: it says that the limit starts at the first byte that is sent. The clock starts before the connect. Correct the sentence.
