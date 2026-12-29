@@ -25,6 +25,11 @@ FORMAT = 'tiktok-posts-2026-10-23'
 DATASET = 'gd_lu702nij2f790tmv9h'
 
 
+def usable_credential(value: object) -> bool:
+    """Whether a credential can go in a request header: 1 to 4,096 ASCII characters with no whitespace."""
+    return isinstance(value, str) and 1 <= len(value) <= 4096 and value.isascii() and not any(c.isspace() for c in value)
+
+
 @dataclass(frozen=True)
 class LiveDiscoveryConfig:
     """Trusted process configuration; default construction authorizes no source I/O.
@@ -48,7 +53,7 @@ class LiveDiscoveryConfig:
             return 'live_operation_authorization_required'
         if self.source_use_authorized is not True:
             return 'live_source_use_authorization_required'
-        if not isinstance(self.api_key, str) or not self.api_key.strip() or len(self.api_key) > 4096 or not self.api_key.isascii() or any(c.isspace() for c in self.api_key):
+        if not usable_credential(self.api_key):
             return 'live_discovery_credentials_required'
         return None
 

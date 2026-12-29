@@ -268,6 +268,11 @@ S29_PORTS_PARAGRAPH = (
 # The two texts that S27 changes in the row `runtime.maintenance` of the same document (I1), in the same form.
 S27_DEVELOPMENT_CHANGES = (('Each of the four maintenance stages has', 'Each of the three maintenance stages has'),
                            ('up to 4 × `max_items` items', 'up to 3 × `max_items` items'))
+# The two texts that S28 changes in the rows `routes.brightdata_profile` and `offline.supplementation` of the same document (AC16), in the same form.
+S28_DEVELOPMENT_CHANGES = (
+    ('and to the approved detail step of tasks (each installed kind).', 'and to the approved nickname supplementation of tasks.'),
+    ('`field` is `nickname`, `profile_metrics` or `post_history` (S28). The two last values need `version = "supplementary-detail-v1"` and `route = "brightdata-tiktok-detail"`. Without this version, loading stops with `invalid_supplementation_policy`. With this version and another route, loading continues, but the kind and the route are not an installed pair, so the detail step makes no request |',
+     'Owner validation keeps the scope to nicknames only |'))
 
 
 # --- AC16 -------------------------------------------------------------------------------------
@@ -307,9 +312,10 @@ def test_ac16_each_document_names_m2_and_the_pinned_files_stay():
     assert semantic.count(S24_SEMANTIC_AGENTS_PARAGRAPH) == 1 and semantic.count(S29_PORTS_PARAGRAPH) == 1
     assert semantic.replace(S29_PORTS_PARAGRAPH, '').replace(S24_SEMANTIC_AGENTS_PARAGRAPH, '') == git('show', f'{BASE}:src/smi_monitoring/semantic/AGENTS.md')
     # S23-D9: docs/development.md stays pinned. Only the two S23 insertions of the engagement component and the two S27 texts
-    # of the maintenance row and the S29 changes of the email channel may differ.
+    # of the maintenance row, the S29 changes of the email channel and the two S28 texts of the detail kinds may differ.
     development = read('docs/development.md')
-    for inserted, base_text in (*S29_DEVELOPMENT_CHANGES, *S24_DEVELOPMENT_INSERTIONS, *S23_DEVELOPMENT_INSERTIONS, *S27_DEVELOPMENT_CHANGES):
+    for inserted, base_text in (*S29_DEVELOPMENT_CHANGES, *S24_DEVELOPMENT_INSERTIONS, *S23_DEVELOPMENT_INSERTIONS, *S27_DEVELOPMENT_CHANGES,
+                                *S28_DEVELOPMENT_CHANGES):
         assert development.count(inserted) == 1, inserted
         development = development.replace(inserted, base_text)
     assert development == git('show', f'{BASE}:docs/development.md')

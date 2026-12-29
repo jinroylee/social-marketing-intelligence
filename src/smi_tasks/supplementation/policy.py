@@ -1,10 +1,25 @@
-"""Exact human target and operator-owned value policy for one missing profile field."""
+"""Exact human target and operator-owned value policy for the one detail kind of a task."""
 
 from dataclasses import dataclass
 import re
 from urllib.parse import urlsplit
 
 from smi_ingestion.evidence import EvidenceError
+
+
+NICKNAME, PROFILE_METRICS, POST_HISTORY = 'nickname', 'profile_metrics', 'post_history'
+# Policy version, then field, then the requested names in order. A changed list of names needs a new version; an old version stays.
+DETAIL_NAMES: dict[str, dict[str, tuple[str, ...]]] = {
+    'supplementary-detail-v1': {
+        PROFILE_METRICS: ('brightdata.followers.v1', 'brightdata.following.v1', 'brightdata.likes.v1', 'brightdata.videos_count.v1'),
+        POST_HISTORY: ('author_account', 'post_url', 'published_at', 'brightdata.play_count.v1', 'brightdata.digg_count.v1',
+                       'brightdata.comment_count.v1', 'brightdata.share_count.v1', 'brightdata.collect_count.v1')}}
+# The triples of version, field and route that can run.
+INSTALLED_DETAILS = frozenset({
+    ('missing-nickname-v1', NICKNAME, 'brightdata-tiktok-profile'),
+    ('supplementary-detail-v1', PROFILE_METRICS, 'brightdata-tiktok-detail'),
+    ('supplementary-detail-v1', POST_HISTORY, 'brightdata-tiktok-detail')})
+KIND_RECORDS = {NICKNAME: 1, PROFILE_METRICS: 1, POST_HISTORY: 10}
 
 
 @dataclass(frozen=True)
@@ -30,10 +45,10 @@ class ProfileSupplement:
 
 @dataclass(frozen=True)
 class SupplementationPolicy:
-    """Trusted nickname-fill policy; value points are configured estimates, not source truth.
+    """Trusted policy of one detail kind; value points are configured estimates, not source truth.
 
-    The sole supported secondary capability is a profile-only Bright Data read.
-    Other configured route names report unavailable capability without fallback.
+    ``field`` is one kind: ``nickname`` of any version, or a kind that ``DETAIL_NAMES`` has for the version. The route can
+    be a name that is not installed for the kind: the detail step then stops with no request and no fallback.
     """
 
     version: str = 'missing-nickname-v1'
@@ -44,9 +59,27 @@ class SupplementationPolicy:
     minimum_information_value: int = 1
 
     def validate(self) -> None:
-        """Validate finite operator estimates and the sole field before pinning approval."""
-        if (self.field != 'nickname' or not isinstance(self.version, str) or not 1 <= len(self.version) <= 100
+        """Validate the kind, its version and finite operator estimates before pinning approval."""
+        if (not isinstance(self.version, str) or not 1 <= len(self.version) <= 100
+                or not isinstance(self.field, str) or self.field != NICKNAME and self.field not in DETAIL_NAMES.get(self.version, {})
                 or not isinstance(self.route, str) or not 1 <= len(self.route) <= 100
                 or any(type(v) is not int or not 0 <= v <= 31_536_000 for v in (
                     self.max_capture_age_seconds, self.expected_information_value, self.minimum_information_value))):
             raise EvidenceError('invalid_supplementation_policy')
+
+
+def is_installed(version: str, field: str, route: str) -> bool:
+    """Whether a policy can run. ``nickname`` ignores the version, as each pinned nickname policy does."""
+    if field == NICKNAME:
+        return any((kind, name) == (field, route) for _, kind, name in INSTALLED_DETAILS)
+    return (version, field, route) in INSTALLED_DETAILS
+
+
+def requested_names(version: str, field: str) -> tuple[str, ...]:
+    """The names that a policy requests, in order. A nickname policy requests the one name ``nickname``."""
+    return (NICKNAME,) if field == NICKNAME else DETAIL_NAMES[version][field]
+
+
+def planned_records(field: str, max_records: int) -> int:
+    """The record bound of a detail request before a run exists: the broad step uses one record of the task limit."""
+    return min(KIND_RECORDS[field], max_records - 1)

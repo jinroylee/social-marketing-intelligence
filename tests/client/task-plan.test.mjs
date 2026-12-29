@@ -65,6 +65,13 @@ const PLACES = {
   'steps.decision': [decision => one({decision}), s => s.field(2, 'decision'), 'task.planDecision.'],
   'steps.stop_class': [stop_class => one({stop_class}), s => s.field(2, 'stop_class'), 'task.planStopClass.'],
   'steps.source_outcome': [source_outcome => one({source_outcome}), s => s.field(2, 'source_outcome'), 'task.planSourceOutcome.'],
+  'steps.field_support.state': [state => one({field_support: {...DETAIL.field_support, state}}), s => s.field(2, 'field_support.state'), 'task.planFieldSupport.'],
+  'steps.field_support.fields.name': [name => one({field_support: {...DETAIL.field_support, fields: [{name}]}}), s => s.field(2, 'field_support.fields'),
+    'task.planSupportName.'],
+  'steps.field_support.unresolved.reason': [reason => one({field_support: {...DETAIL.field_support, unresolved: [{reason}]}}),
+    s => s.field(2, 'field_support.unresolved'), 'task.planUnresolved.'],
+  'steps.field_support.unsupported': [name => one({field_support: {...DETAIL.field_support, unsupported: [name]}}),
+    s => s.field(2, 'field_support.unsupported'), 'task.planUnsupportedName.'],
   'steps.estimate.basis': [basis => one({estimate: {...DETAIL.estimate, basis}}), s => s.field(2, 'estimate.basis'), 'task.planEstimateBasis.'],
   'steps.bounds.basis': [basis => one({bounds: {...DETAIL.bounds, basis}}), s => s.field(2, 'bounds.basis'), 'task.planBoundsBasis.'],
   'steps.bounds.charge_basis': [charge_basis => one({bounds: {...DETAIL.bounds, charge_basis}}), s => s.field(2, 'bounds.charge_basis'), 'task.planChargeBasis.'],
@@ -126,6 +133,7 @@ test('E108: a statement shows its ten items in order, with the coded data in bot
 test('AC12: a step shows its members in the contract order, with the estimate, bounds and charge texts', async () => {
   const s = await mount([PLAN]), names = s.step(2).querySelectorAll('[data-plan-field]').map(node => node.getAttribute('data-plan-field'));
   assert.deepEqual(names, ['kind', 'route', 'field', 'namespace', 'purpose', 'state', 'decision', 'reason', 'stop_class', 'source_outcome',
+    ...['state', 'requested', 'returned', 'records', 'fields', 'unresolved', 'unsupported'].map(key => `field_support.${key}`), 'earlier_unknown',
     ...['basis', 'policy_version', 'expected', 'minimum', 'marginal'].map(key => `estimate.${key}`),
     ...['basis', 'requests', 'pages', 'records', 'bytes', 'charge_units', 'charge_basis'].map(key => `bounds.${key}`),
     ...['matched', 'other_namespace', 'unavailable', 'superseded', 'reusable', 'reason'].map(key => `avoidance.${key}`),

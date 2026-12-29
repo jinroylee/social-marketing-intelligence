@@ -25,8 +25,8 @@ from task_events_support import served_tasks
 from test_tasks import HUMAN, WORKER, setup_task, submit
 
 UNREADABLE = {'state': 'unreadable', 'code': 'task_value_unreadable'}
-STEP = {'number', 'kind', 'route', 'purpose', 'field', 'namespace', 'state', 'decision', 'reason', 'stop_class', 'source_outcome', 'estimate',
-        'bounds', 'avoidance', 'support_count', 'available_count', 'decided_at'}
+STEP = {'number', 'kind', 'route', 'purpose', 'field', 'namespace', 'state', 'decision', 'reason', 'stop_class', 'source_outcome',
+        'field_support', 'earlier_unknown', 'estimate', 'bounds', 'avoidance', 'support_count', 'available_count', 'decided_at'}
 
 
 @pytest.fixture
@@ -673,7 +673,10 @@ def test_e108_the_client_value_sets_are_the_owner_sets():
     sets = {name: set(values) for name, values in client_values()['SETS'].items()}
     assert sets == {
         'state': set(codes.PLAN_STATES), 'steps.kind': set(codes.STEP_KINDS), 'steps.purpose': set(codes.STEP_PURPOSES.values()),
-        'steps.field': {codes.FIELD}, 'steps.route': {'offline-keyword-json', 'brightdata-tiktok-keyword', codes.PROFILE_ROUTE},
+        'steps.field': {'nickname', 'profile_metrics', 'post_history'},
+        'steps.route': {'offline-keyword-json', 'brightdata-tiktok-keyword', 'brightdata-tiktok-profile', 'brightdata-tiktok-detail'},
+        'steps.field_support.state': set(codes.FIELD_SUPPORT_STATES), 'steps.field_support.fields.name': set(codes.SUPPORT_NAMES),
+        'steps.field_support.unresolved.reason': set(codes.UNRESOLVED_REASONS), 'steps.field_support.unsupported': set(codes.UNSUPPORTED_NAMES),
         'steps.namespace': {codes.NAMESPACE}, 'steps.state': set(codes.STEP_STATES), 'steps.decision': set(codes.DECISIONS),
         'steps.stop_class': set(codes.STOP_CLASSES), 'steps.source_outcome': set(codes.SOURCE_OUTCOMES), 'steps.reason': codes.PLAN_REASONS | {codes.UNCLASSIFIED_WAIT},
         'steps.estimate.basis': set(codes.ESTIMATE_BASES.values()), 'steps.bounds.basis': set(codes.BOUND_BASES),

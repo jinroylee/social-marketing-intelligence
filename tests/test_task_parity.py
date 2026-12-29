@@ -372,8 +372,8 @@ def test_r3_c1_the_display_schema_equals_the_wire_and_the_owner_sets():
     step = plan['fields']['steps']['item']
     assert fields(plan) == {'state', 'method_version', 'revision', 'value_policy_version', 'steps', 'result_statement'}
     assert fields(step) == set(task_status.PLAN_STEP_KEYS) == {
-        'number', 'kind', 'route', 'purpose', 'field', 'namespace', 'state', 'decision', 'reason', 'stop_class', 'source_outcome', 'estimate',
-        'bounds', 'avoidance', 'support_count', 'available_count', 'decided_at'}
+        'number', 'kind', 'route', 'purpose', 'field', 'namespace', 'state', 'decision', 'reason', 'stop_class', 'source_outcome',
+        'field_support', 'earlier_unknown', 'estimate', 'bounds', 'avoidance', 'support_count', 'available_count', 'decided_at'}
     assert fields(plan['fields']['result_statement']) == set(plan_codes.STATEMENT_CODES)
     attempt = lineage['fields']['attempts']['item']
     assert fields(attempt['fields']['run']) == set(current.RUN_KEYS) | {'sources'}
@@ -403,8 +403,12 @@ def test_r3_c1_the_display_schema_equals_the_wire_and_the_owner_sets():
         (plan, ('state',), set(plan_codes.PLAN_STATES)), (step, ('state',), set(plan_codes.STEP_STATES)),
         (step, ('decision',), set(plan_codes.DECISIONS)), (step, ('stop_class',), set(plan_codes.STOP_CLASSES)),
         (step, ('kind',), set(plan_codes.STEP_KINDS)), (step, ('purpose',), set(plan_codes.STEP_PURPOSES.values())),
-        (step, ('field',), {plan_codes.FIELD}), (step, ('namespace',), {plan_codes.NAMESPACE}),
-        (step, ('route',), set(task_status.TASK_ROUTES) - {'fixture-json'} | {plan_codes.PROFILE_ROUTE}), (step, ('source_outcome',), set(plan_codes.SOURCE_OUTCOMES)),
+        (step, ('field',), set(plan_codes.DETAIL_FIELDS)), (step, ('namespace',), {plan_codes.NAMESPACE}),
+        (step, ('route',), set(task_status.TASK_ROUTES) - {'fixture-json'} | set(plan_codes.DETAIL_ROUTES)), (step, ('source_outcome',), set(plan_codes.SOURCE_OUTCOMES)),
+        (step, ('field_support', 'state'), set(plan_codes.FIELD_SUPPORT_STATES)),
+        (step['fields']['field_support']['fields']['fields']['item'], ('name',), set(plan_codes.SUPPORT_NAMES)),
+        (step['fields']['field_support']['fields']['unresolved']['item'], ('reason',), set(plan_codes.UNRESOLVED_REASONS)),
+        ({'fields': step['fields']['field_support']['fields']['unsupported']}, ('item',), set(plan_codes.UNSUPPORTED_NAMES)),
         (step, ('estimate', 'basis'), set(plan_codes.ESTIMATE_BASES.values())), (step, ('bounds', 'basis'), set(plan_codes.BOUND_BASES)),
         (step, ('bounds', 'charge_basis'), {plan_codes.CHARGE_BASIS}), (step, ('avoidance', 'reason'), set(plan_codes.AVOIDANCE_REASONS)),
         *((plan['fields']['result_statement'], (item, 'code'), set().union(*plan_codes.STATEMENT_CODES.values())) for item in plan_codes.STATEMENT_CODES),

@@ -109,8 +109,8 @@ def test_t7_the_detail_step_of_the_status_has_exactly_its_members(stack, tmp_pat
         status, body = client.get(f'/tasks/{task_id}')
     detail = body['data']['plan']['steps'][1]
     assert status == 200 and {key: detail.pop(key) for key in expected} == expected
-    assert set(detail) == {'number', 'kind', 'route', 'purpose', 'field', 'namespace', 'stop_class', 'source_outcome', 'estimate', 'bounds',
-                           'avoidance', 'decided_at'}
+    assert set(detail) == {'number', 'kind', 'route', 'purpose', 'field', 'namespace', 'stop_class', 'source_outcome', 'field_support',
+                           'earlier_unknown', 'estimate', 'bounds', 'avoidance', 'decided_at'}
 
 
 def test_t9_no_module_of_the_plan_owner_writes_a_cost_code_as_a_literal(monkeypatch):

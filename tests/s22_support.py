@@ -215,7 +215,7 @@ def forbidden_ports(monkeypatch):
 
     monkeypatch.setattr(socket.socket, 'connect', local_only)
     monkeypatch.setattr(ResponsesHTTPTransport, 'create', fail('model'))
-    for transport, method in ((BrightDataTransport, 'fetch'), (BrightDataTransport, 'fetch_profile_field'), (BrightDataTransport, 'progress'),
+    for transport, method in ((BrightDataTransport, 'fetch'), (BrightDataTransport, 'fetch_profile_field'), (BrightDataTransport, 'fetch_detail'), (BrightDataTransport, 'progress'),
                               (BrightDataTransport, 'snapshot'), (TikTokOEmbedTransport, 'fetch'), (TikTokWebTransport, 'fetch')):
         monkeypatch.setattr(transport, method, fail('acquisition'))
     yield counts

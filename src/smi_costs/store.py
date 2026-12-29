@@ -22,6 +22,11 @@ from .contracts import CostScope, amount, decimal, text, timestamp
 from .reconciliation import reconcile_usage, recover_meter
 from smi_costs import codes as cost_codes
 
+# The declared units of each route that can have a binding. The CHECK of ``cost_route_controls`` has the same rule.
+_ROUTE_UNITS = {'fixture-json': 1, 'offline-keyword-json': 1, 'brightdata-tiktok-keyword': 1, 'brightdata-tiktok-profile': 1,
+                'brightdata-tiktok-detail': 10, 'x-recent-search': 10}
+_TIKTOK_ROUTES = frozenset({'brightdata-tiktok-keyword', 'brightdata-tiktok-profile', 'brightdata-tiktok-detail'})
+
 
 class UsageAccounting:
     """Persist source-free costs and authoritative bounded synthetic allowance in one workspace.
@@ -60,11 +65,11 @@ class UsageAccounting:
         """Bind an installed route immutably to its trusted one-attempt declared bound."""
         actor.require_workspace(self.workspace_id, importing=True)
         units = decimal(max_units)
-        if adapter_id not in {'fixture-json', 'offline-keyword-json', 'brightdata-tiktok-keyword', 'brightdata-tiktok-profile', 'x-recent-search'} or units != (10 if adapter_id == 'x-recent-search' else 1):
+        if adapter_id not in _ROUTE_UNITS or units != _ROUTE_UNITS[adapter_id]:
             raise EvidenceError(cost_codes.UNSUPPORTED_COST_ROUTE_CONTRACT)
         with self.db.connect() as connection:
             self._lock_scope(connection, scope_id)
-            if adapter_id in {'brightdata-tiktok-keyword', 'brightdata-tiktok-profile'}:
+            if adapter_id in _TIKTOK_ROUTES:
                 scope = self._scope(connection, scope_id)
                 if (scope.get('measurement_basis') != 'provider_reported' or scope['provider'] != 'brightdata'
                         or scope['service'] != 'tiktok-keyword' or scope['unit'] != 'declared-record-bound'):

@@ -229,10 +229,10 @@ def owner_sets() -> dict[str, set[str]]:
         'discovery.taskIntegration.': set(capabilities.TASK_INTEGRATIONS),
         'discovery.selection.': set(selection._CLOSED.values()),
         'discovery.trend.': {selection.TREND_UNKNOWN},
-        # S16-R3-C6: `SupplementationPolicy.validate` accepts only the field `nickname`; the supplementation owner serves only the
-        # profile route (`smi_tasks/plans/`), and any other route name reads as an unavailable capability.
-        'discovery.supplementationField.': {'nickname'},
-        'discovery.supplementationRoute.': {'brightdata-tiktok-profile'},
+        # S16-R3-C6, S28: `SupplementationPolicy.validate` accepts the kinds `nickname`, `profile_metrics` and `post_history`; the
+        # supplementation owner serves only the two detail routes (`smi_tasks/plans/`), and any other route name reads as an unavailable capability.
+        'discovery.supplementationField.': {'nickname', 'profile_metrics', 'post_history'},
+        'discovery.supplementationRoute.': {'brightdata-tiktok-profile', 'brightdata-tiktok-detail'},
     }
 
 

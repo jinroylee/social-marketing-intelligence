@@ -6,9 +6,12 @@ from collections.abc import Callable
 from smi_ingestion.adapters import capabilities
 from smi_ingestion.adapters.capabilities import SourceCapabilities
 
+from .readiness import installed_policy
+
 # Registry routes whose configuration facet is the S02 state of a pilot route entry.
 S02_ROUTES = {'x-recent-search': 'x_recent', 'brightdata-tiktok-keyword': 'brightdata_keyword',
-              'brightdata-tiktok-profile': 'brightdata_profile'}
+              'brightdata-tiktok-profile': 'brightdata_profile', 'brightdata-tiktok-detail': 'brightdata_profile'}
+DETAIL_ROUTES = ('brightdata-tiktok-profile', 'brightdata-tiktok-detail')
 MANIFEST_ROUTES = ('offline-keyword-json', 'fixture-json')
 
 
@@ -17,15 +20,21 @@ def source_facets(config, projection: dict[str, Any], switches: dict[str, bool])
 
     ``projection`` is one ``readiness(config)`` result; ``switches`` holds the trusted runtime
     switch of each S02 route. No manifest file is read: a set manifest path counts as configured,
-    and the file is checked when a task is admitted.
+    and the file is checked when a task is admitted. The two detail routes share one S02 route: only the route of the
+    configured policy has its facets, and the other one is ``not_configured``. Without an installed policy that is the
+    nickname route.
     """
+    policy = installed_policy(config)
+    active_detail = policy.route if policy else 'brightdata-tiktok-profile'
     facets = {}
     for item in capabilities.entries():
         route = item['route_id']
         result = {'installed': True, 'configuration': 'not_configurable', 'missing_prerequisites': [],
                   'manifest_check': 'not_applicable', 'permission': 'unrecorded', 'access': 'not_applicable',
                   'activation': 'not_applicable'}
-        if route in S02_ROUTES:
+        if route in DETAIL_ROUTES and route != active_detail:
+            result.update(configuration='not_configured')
+        elif route in S02_ROUTES:
             name = S02_ROUTES[route]
             row, setting = projection['routes'][name], config.route(name)
             provider = setting.mode == 'provider'

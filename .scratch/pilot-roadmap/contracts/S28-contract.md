@@ -475,13 +475,13 @@ The row numbers have gaps. The column "Catalog class" also names the gap that a 
 - Auth/secrets/credentials/live provider: yes. A new paid request path uses the installed permission gates and the installed credential reference. Tests use simulated HTTP only.
 - Public /api/v1 change: yes. Two reads get additive content.
 - tools/check.py, CI, agent configuration, protected files: the 7 `AGENTS.md` files of AC16. No change to `tools/`, `conftest.py`, `pyproject.toml` or CI.
-- Existing tests: 12 entries (T1 to T12). T12 is not in S28-G-Q12 and adds one word to an exemption list.
+- Existing tests: 13 entries (T1 to T13). T13 is approved in S28-G-Q15. T12 is not in S28-G-Q12 and adds one word to an exemption list.
 - Limits to name at sign-off: a person sees an earlier unknown detail result only in the plan after the approval; each change of the one configured detail policy stops the active live schedules; a build before S28 cannot migrate a database with a detail binding; `field_observed` of `profile_metrics` accepts each of the four counts, and the match rule accepts only the follower count.
 - Expected product diff size: about 800 to 1,200 lines without tests and documents.
 
 ### Existing tests that change
 
-Found with `git grep` at `5ded9548`. The implementation may edit only these entries and the 7 `AGENTS.md` files. (S28-Q14, S28-G-Q12) Each edit is listed at sign-off.
+Found with `git grep` at `5ded9548`. The implementation may edit only these entries and the 7 `AGENTS.md` files. (S28-Q14, S28-G-Q12, S28-G-Q14, S28-G-Q15) Each edit is listed at sign-off.
 
 | Entry | Test, helper or guard | Base | Exact change |
 | --- | --- | --- | --- |
@@ -497,8 +497,9 @@ Found with `git grep` at `5ded9548`. The implementation may edit only these entr
 | T10 | `tests/s22_support.py:218-219` | the no-network guard patches 4 methods of `BrightDataTransport` | adds `fetch_detail` |
 | T11 | `tests/test_alert_investigations.py:59-61` | the no-network guard patches 4 methods of `BrightDataTransport` | adds `fetch_detail` |
 | T12 | `tests/client/tasks.test.mjs:644-663` | `CODE_WORDS`: the codes that are also ordinary words of a T1 text | adds the word `caption` with its reason, the installed text `Missing caption/catalog pairs`. The unsupported name `caption` is a new code of the T1 schema. E203 checks this word exactly |
+| T13 | `tests/test_s22_docs.py:268-320`, `test_ac16_each_document_names_m2_and_the_pinned_files_stay` | `docs/development.md` equals the S22 base text without the listed S23, S24, S27 and S29 texts | adds the literal `S28_DEVELOPMENT_CHANGES` with two text pairs, its comment and its use in the loop. The rest of the document stays pinned byte for byte. (S28-G-Q15) |
 
-No assertion becomes weaker. T12 exempts one word in one test, and E203 replaces the check for this word.
+No assertion becomes weaker. T12 exempts one word in one test, and E203 replaces the check for this word. T13 adds two exact text pairs to a pinned document. Another test that pins a document of AC16 byte for byte can get literal pairs in the same form, only for text that AC16 requires (S28-G-Q15).
 
 ### Existing tests and checks that the change reaches and that stay unchanged
 

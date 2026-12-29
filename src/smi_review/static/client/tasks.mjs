@@ -479,7 +479,8 @@ export function mountTasks({document, api, translator, freshness, location = glo
       }
       head.add(section);
     }
-    /** Add the lines of one record: one line for a null, unreadable or plain member, and one line `<member>.<key>` for each key of a nested record. */
+    /** Add the lines of one record: one line for a null, unreadable or plain member, one line `<member>.<key>` for each key of a nested record,
+     *  and one line for each item of a list of records. */
     function planLines(parent, kind, value, attribute, prefix = '') {
       for (const [key, field] of Object.entries(kind.fields)) {
         const member = part(value, key);
@@ -488,8 +489,10 @@ export function mountTasks({document, api, translator, freshness, location = glo
           planLines(parent, field, member, attribute, `${prefix}${key}.`);
           continue;
         }
-        const shown = taskDisplay(field, member);
-        parent.append(head.text('p', tr => `${TASK_FIELD_TEXT[key](tr)}: ${shown.text(tr)}`, {[attribute]: prefix + key, ...taskDisplayAttributes(shown)}));
+        const items = field.kind === 'list' && field.item.kind === 'record' && Array.isArray(member) && member.length > 0;
+        for (const shown of items ? member.map(item => taskDisplay(field.item, item)) : [taskDisplay(field, member)]) {
+          parent.append(head.text('p', tr => `${TASK_FIELD_TEXT[key](tr)}: ${shown.text(tr)}`, {[attribute]: prefix + key, ...taskDisplayAttributes(shown)}));
+        }
       }
     }
     /** The acquisition plan (S27): the plan state, its method, each step and, for a finished plan, the ten items of its statement. */

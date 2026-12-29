@@ -33,7 +33,9 @@ from smi_knowledge import InterpretationFailure, KnowledgePublications, Knowledg
 from . import progress as task_events
 from .store import AcquisitionTasks
 from .plans import AcquisitionPlan
-from smi_ingestion.adapters.bright_data import BrightDataNicknameMapper
+from .plans.codes import DETAIL_ROUTE
+from .supplementation.policy import is_installed
+from smi_ingestion.adapters.bright_data import BrightDataDetailMapper, BrightDataNicknameMapper
 from .discovery import DiscoveryHistory
 from .contracts import OfflineRoute, execution_configuration_digest
 from .lineage import SOURCE_CAPABILITY_CHANGED
@@ -383,6 +385,9 @@ class OfflineTaskWorker:
             registry = AdapterRegistry()
             if live and row['scope'].get('supplementation_policy') and row['scope'].get('profile_supplement'):
                 registry.register('brightdata-tiktok-profile', collector, BrightDataNicknameMapper())
+                policy = row['scope']['supplementation_policy']
+                if policy['route'] == DETAIL_ROUTE and is_installed(policy['version'], policy['field'], policy['route']):
+                    registry.register(DETAIL_ROUTE, collector, BrightDataDetailMapper())
             registry.register(row['scope']['route'], collector, mapper)
             runner = IngestionRunner(self.evidence, CanonicalWriter(self.db), registry)
             publications = KnowledgePublications(self.db, self.workspace_id)

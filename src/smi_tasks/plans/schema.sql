@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS acquisition_plan_steps (
     stop_class text CHECK (stop_class IN ('sufficient_fresh','low_marginal_value','capability_unavailable','policy_denied',
         'hard_bound_exhausted','monetary_refusal','response_unknown','source_failed')),
     source_outcome text,
+    field_support jsonb,
     field_state text CHECK (field_state IN ('observed','not_returned','unavailable')),
     estimate jsonb NOT NULL,
     bounds jsonb,
@@ -37,6 +38,8 @@ CREATE TABLE IF NOT EXISTS acquisition_plan_steps (
     updated_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (plan_id,number)
 );
+-- S28: the counts of one detail response for each requested name. A step from before S28 keeps null.
+ALTER TABLE acquisition_plan_steps ADD COLUMN IF NOT EXISTS field_support jsonb;
 -- One row for each state that a step reached. The first writer of a state wins.
 CREATE TABLE IF NOT EXISTS acquisition_plan_decisions (
     plan_id uuid NOT NULL,

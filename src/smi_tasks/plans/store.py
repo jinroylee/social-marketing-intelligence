@@ -21,6 +21,7 @@ from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE
 from smi_ingestion.stored_json import bounded, marked_cursor
 
 from .. import runnable
+from ..supplementation import policy as detail_policy
 from . import codes
 
 UNREADABLE = {'state': 'unreadable', 'code': 'task_value_unreadable'}
@@ -30,6 +31,7 @@ MAX_COUNT = 2**53 - 1
 MAX_REFERENCES = 100
 BOUND_COUNTS = ('requests', 'pages', 'records', 'bytes')
 AVOIDANCE_COUNTS = ('matched', 'other_namespace', 'unavailable', 'superseded')
+FIELD_SUPPORT_KEYS = ('requested', 'returned', 'records', 'fields', 'unresolved', 'unsupported')
 EMPTY_SUPPORT: dict[str, list[dict[str, Any]]] = {'basis': [], 'matched': [], 'collected': []}
 _CONTENT = ('reason', 'stop_class', 'source_outcome', 'estimate', 'avoidance', 'bounds', 'support', 'operation_id')
 _JSON = frozenset({'estimate', 'avoidance', 'bounds', 'support', 'target'})
@@ -60,7 +62,7 @@ def migrate(db: Any) -> None:
 
 
 _PLAN = ('id', 'revision', 'method_version', 'scope_digest', 'capability', 'selection_policy', 'value_policy', 'created_at')
-_STEP = ('number', 'kind', 'route', 'purpose', 'field', 'target', 'state', 'reason', 'stop_class', 'source_outcome', 'field_state',
+_STEP = ('number', 'kind', 'route', 'purpose', 'field', 'target', 'state', 'reason', 'stop_class', 'source_outcome', 'field_support', 'field_state',
          'estimate', 'bounds', 'avoidance', 'support', 'operation_id', 'updated_at')
 _DECISION = ('step_number', 'state', 'reason', 'stop_class', 'source_outcome', 'estimate', 'avoidance', 'bounds', 'support',
              'operation_id', 'recorded_at')
@@ -161,13 +163,13 @@ def move(connection: Any, rows: Rows, number: int, state: str, reason: str | Non
     if kept['support'] is None:
         kept['support'] = EMPTY_SUPPORT
     values = {**kept, 'source_outcome': None, **changes, 'reason': reason, 'stop_class': stop_class}
-    field_state = values.pop('field_state', None)
+    field_state, field_support = values.pop('field_state', None), _json(values.pop('field_support', None))
     if not _insert_decision(connection, plan_id, number, state, values):
         return False
     connection.execute(
         'UPDATE acquisition_plan_steps SET state=%s,reason=%s,stop_class=%s,source_outcome=%s,estimate=%s,avoidance=%s,bounds=%s,support=%s,'
-        'operation_id=%s,field_state=coalesce(%s,field_state),updated_at=now() WHERE plan_id=%s AND number=%s',
-        (state, *_content(values), field_state, plan_id, number))
+        'operation_id=%s,field_state=coalesce(%s,field_state),field_support=coalesce(%s,field_support),updated_at=now() WHERE plan_id=%s AND number=%s',
+        (state, *_content(values), field_state, field_support, plan_id, number))
     return True
 
 
@@ -295,7 +297,7 @@ def _support(value: Any) -> dict[str, Any]:
 
 _CHECKS: dict[str, Any] = {
     'kind': _member(codes.STEP_KINDS), 'route': _text, 'purpose': _member(codes.STEP_PURPOSES.values()),
-    'field': _optional(_member((codes.FIELD,))), 'target': _optional(_target), 'state': _member(codes.STEP_STATES),
+    'field': _optional(_member(codes.DETAIL_FIELDS)), 'target': _optional(_target), 'state': _member(codes.STEP_STATES),
     'stop_class': _optional(_member(codes.STOP_CLASSES)), 'source_outcome': _optional(_member(codes.SOURCE_OUTCOMES)),
     'field_state': _optional(_member(codes.FIELD_STATES)), 'estimate': _estimate, 'bounds': _optional(_bounds),
     'avoidance': _optional(_avoidance), 'support': _support, 'operation_id': _optional(_text), 'updated_at': instant, 'recorded_at': instant}
@@ -318,9 +320,72 @@ def decision_of(state: Any) -> Any:
     return {'planned': None, 'stopped': 'stop'}.get(state, 'retrieve')
 
 
+def _tally(items: Any, key: str, counts: tuple[str, ...]) -> list[str]:
+    """The names of a stored list of counts: each item has the closed keys, and each name occurs one time."""
+    _need(isinstance(items, list) and len(items) <= MAX_REFERENCES)
+    for item in items:
+        _keys(item, (key, *counts))
+        _text(item[key])
+        for count in counts:
+            _count(item[count])
+    names = [item[key] for item in items]
+    _need(len(set(names)) == len(names))
+    return names
+
+
+def _support_names(field_name: str, version: Any) -> list[list[str]]:
+    """The lists of requested names that a step of this field can have. A version that is not readable allows each version."""
+    if field_name == codes.FIELD:
+        return [[codes.FIELD]]
+    versions = detail_policy.DETAIL_NAMES if version is None else {version: detail_policy.DETAIL_NAMES.get(version, {})}
+    return [list(fields[field_name]) for fields in versions.values() if field_name in fields]
+
+
+def _field_support(value: Any, field_name: Any, version: Any) -> dict[str, Any]:
+    """Stored field support with its state. Its counts must agree with each other and with the names of the policy version."""
+    _keys(value, FIELD_SUPPORT_KEYS)
+    _member(codes.DETAIL_FIELDS)(field_name)
+    _need(_count(value['requested'], detail_policy.KIND_RECORDS[field_name]) >= 1)
+    _count(value['returned'], value['requested'])
+    _count(value['records'], value['returned'])
+    _need(_tally(value['fields'], 'name', codes.FIELD_STATES) in _support_names(field_name, version))
+    _need(all(sum(item[state] for state in codes.FIELD_STATES) == value['records'] for item in value['fields']))
+    _need(set(_tally(value['unresolved'], 'reason', ('count',))) <= set(codes.UNRESOLVED_REASONS))
+    _need(all(item['count'] for item in value['unresolved']))
+    _need(value['records'] + sum(item['count'] for item in value['unresolved']) == value['returned'])
+    unsupported = value['unsupported']
+    _need(isinstance(unsupported, list) and all(isinstance(name, str) for name in unsupported))
+    _need(len(set(unsupported)) == len(unsupported) and set(unsupported) <= set(codes.UNSUPPORTED_NAMES))
+    return {'state': codes.RECORDED if value['returned'] else codes.NO_ROWS_RETURNED, **{key: value[key] for key in FIELD_SUPPORT_KEYS}}
+
+
+def _legacy_field_support() -> dict[str, Any]:
+    return {'state': codes.LEGACY_UNRECORDED, **dict.fromkeys(FIELD_SUPPORT_KEYS)}
+
+
+def _field_support_view(row: dict[str, Any], view: dict[str, Any]) -> dict[str, Any] | None:
+    """The field support of one step: null for a step with no counted response, and a marker for a step from before S28."""
+    if view['kind'] == codes.BROAD or row['field_state'] is None and row['state'] != 'completed':
+        return None
+    if row['field_support'] is None:
+        return _legacy_field_support()
+    version = None if is_unreadable(view['estimate']) else view['estimate']['policy_version'] or ''
+    found: dict[str, Any] = _guard(lambda value: _field_support(value, view['field'], version), row['field_support'])
+    return found
+
+
 def step_view(rows: Rows, number: int) -> dict[str, Any]:
-    """One stored step with its checked members and the time of the decision for its present state."""
-    view = _checked(rows.steps[number])
+    """One stored step with its checked members and the time of the decision for its present state.
+
+    ``earlier_unknown`` is null here: its value comes from other tasks, and ``AcquisitionPlan.read`` adds it.
+    """
+    row = rows.steps[number]
+    checked = _checked(row)
+    view: dict[str, Any] = {}
+    for key, value in checked.items():
+        view[key] = value
+        if key == 'field_support':
+            view.update(field_support=_field_support_view(row, checked), earlier_unknown=None)
     recorded = [row['recorded_at'] for row in rows.decisions if row['step_number'] == number and row['state'] == view['state']]
     return {**view, 'decision': decision_of(view['state']),
             'decided_at': _guard(instant, recorded[0]) if recorded else dict(UNREADABLE)}
@@ -366,7 +431,8 @@ def legacy_step(document: Any) -> dict[str, Any]:
 
     return {'number': 2, 'kind': codes.DETAIL, 'route': _guard(_optional(lambda value: _text(_object(value).get('route'))), policy),
             'purpose': codes.STEP_PURPOSES[codes.DETAIL], 'field': codes.FIELD, 'target': None, 'state': state, 'reason': reason,
-            'stop_class': stopped, 'source_outcome': outcome, 'field_state': None, 'estimate': _guard(_optional(points), policy),
+            'stop_class': stopped, 'source_outcome': outcome,
+            'field_support': _legacy_field_support() if state == 'completed' else None, 'earlier_unknown': None, 'field_state': None, 'estimate': _guard(_optional(points), policy),
             'bounds': None, 'avoidance': None, 'support': _guard(support, {key: document.get(key) for key in ('basis', 'support')}),
             'operation_id': _guard(_optional(_text), document.get('operation_id')), 'updated_at': None,
             'decision': decision_of(state),
@@ -403,6 +469,21 @@ def plan_view(rows: Rows) -> dict[str, Any] | None:
     return {'state': 'recorded', 'method_version': plan['method_version'], 'revision': plan['revision'], 'scope_digest': plan['scope_digest'],
             **{key: _guard(_optional(_object), plan[key]) for key in ('capability', 'selection_policy', 'value_policy')},
             'created_at': _guard(instant, plan['created_at']), 'steps': steps, 'decisions': [_checked(row) for row in rows.decisions]}
+
+
+def earlier_unknown(connection: Any, workspace_id: str, task_id: str, field_name: str, limit: int) -> int:
+    """Count the earlier tasks whose detail step for this field ended with an unknown response.
+
+    Only the ``limit`` newest tasks that came before this one with the same approved native ID are read.
+    """
+    found = connection.execute(
+        'WITH earlier AS (SELECT t.id FROM acquisition_tasks t JOIN acquisition_tasks c ON c.id=%s AND c.workspace_id=t.workspace_id '
+        "WHERE t.workspace_id=%s AND t.scope->'profile_supplement'->>'native_id'=c.scope->'profile_supplement'->>'native_id' "
+        'AND (t.submitted_at,t.id)<(c.submitted_at,c.id) ORDER BY t.submitted_at DESC,t.id DESC LIMIT %s) '
+        'SELECT count(*) AS n FROM earlier e WHERE EXISTS(SELECT 1 FROM acquisition_plans p JOIN acquisition_plan_steps s ON s.plan_id=p.id '
+        "WHERE p.task_id=e.id AND s.kind='detail' AND s.field=%s AND s.stop_class='response_unknown')",
+        (task_id, workspace_id, limit, field_name)).fetchone()
+    return int(found['n'])
 
 
 def _wait_reason(task: dict[str, Any]) -> str:

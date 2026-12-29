@@ -2,7 +2,26 @@
 
 import uuid
 
+from smi_tasks.supplementation import is_installed, planned_records
+
 from .views import e, error_message, hidden, options, value
+
+
+def _detail_sentence(route) -> str:
+    """The one sentence of the configured detail kind. It states what the plan asks for and gives no authority."""
+    policy = route.supplementation
+    if not is_installed(policy.version, policy.field, policy.route):
+        return 'The configured detail kind and route are not an installed pair. The plan makes no detail request.'
+    if policy.field == 'nickname':
+        return 'Optional nickname supplementation: approve one exact profile URL and stable native ID. The discovered identity must corroborate this target. Profile support retains its own namespace; account equivalence remains unestablished.'
+    records = planned_records(policy.field, route.limits.max_records)
+    if records < 1:
+        return 'The configured limits leave no record for a detail request. The plan makes no detail request.'
+    if policy.field == 'profile_metrics':
+        return 'Optional profile counts: approve one exact profile URL and stable native ID. The plan requests one profile record with the follower, following, like and video counts. The returned identity must corroborate this target. Account equivalence remains unestablished.'
+    return ('Optional post history: approve one exact profile URL and stable native ID. The plan requests the posts of this profile. '
+            f'The record bound is {records}. The posts can be outside the publication window, and the list is not a complete history. '
+            'The returned identity must corroborate this target. Account equivalence remains unestablished.')
 
 
 def supplied_form(csrf, route, submitted=None, error=None, *, live_enabled=False):
@@ -34,7 +53,7 @@ def supplied_form(csrf, route, submitted=None, error=None, *, live_enabled=False
         for name, label in (('published_from', 'Published from (inclusive, timestamp with timezone)'), ('published_before', 'Published before (exclusive, timestamp with timezone)')):
             content += f'<label>{e(label)}<input name="{e(name)}" value="{e(value(submitted, name))}" required maxlength="100"></label>'
     if capability['route'] == 'brightdata-tiktok-keyword' and route.supplementation is not None:
-        content += '<p>Optional nickname supplementation: approve one exact profile URL and stable native ID. The discovered identity must corroborate this target. Profile support retains its own namespace; account equivalence remains unestablished.</p>'
+        content += f'<p>{e(_detail_sentence(route))}</p>'
         for name, label in (('profile_url', 'Exact profile URL'), ('profile_native_id', 'Expected stable native account ID')):
             content += f'<label>{e(label)}<input name="{e(name)}" value="{e(value(submitted, name))}" maxlength="200"></label>'
     return content + '<button type="submit">Save proposal for review</button></form>'

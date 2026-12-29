@@ -23,7 +23,8 @@ from ..contracts import (
     ObservationDraft, RawObservation, RunLimits, SourcePolicy, SourceReference,
     UnresolvedCandidate,
 )
-from ..evidence import EvidenceError
+from ..evidence import EvidenceError, policy_from_json
+from ..stored_json import cut_deep
 
 
 _HANDLE = re.compile(r"[A-Za-z0-9._]{1,64}")
@@ -40,9 +41,12 @@ _MAX_RESPONSE_BYTES = 262_144
 _SNAPSHOT_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 _ERROR_CODE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 _POLICY = SourcePolicy("brightdata-unpublished-local-prototype-unverified", True, True, True)
+# The reasons of a detail row that is not mapped, in the order of the checks.
+UNRESOLVED_REASONS = ('provider_error_row', 'missing_or_invalid_profile_url', 'profile_reference_mismatch', 'profile_not_corroborated',
+                      'missing_stable_id', 'conflicting_author_ids', 'author_identity_mismatch', 'ambiguous_stable_id')
 
 
-def _profile_reference(value: str) -> SourceReference:
+def _profile_reference(value: object) -> SourceReference:
     """Canonicalize a supplied direct HTTPS profile URL without trusting its handle as identity."""
     if not isinstance(value, str) or len(value) > 2048:
         raise EvidenceError("invalid_tiktok_profile_reference")
@@ -78,6 +82,34 @@ def _provider_error_code(body: bytes) -> str | None:
         return None
     value = data.get("error_code") or data.get("code")
     return value if isinstance(value, str) and _ERROR_CODE.fullmatch(value) else None
+
+
+def metric_key(name: str) -> str | None:
+    """The provider key of a metric definition (``brightdata.<key>.v1``), or None for a name that is not a metric."""
+    return name.split('.')[1] if name.startswith('brightdata.') else None
+
+
+@dataclass(frozen=True)
+class _DetailKind:
+    """One detail kind: its dataset, the most rows, the keys that prove the identity and the names that it can give."""
+
+    dataset: str
+    max_records: int
+    identity: tuple[str, ...]
+    names: tuple[str, ...]
+
+    def output_fields(self, names: tuple[str, ...]) -> tuple[str, ...]:
+        """The provider keys of a request: the identity keys, then one key for each other requested name."""
+        keys = ('create_time' if name == 'published_at' else metric_key(name) for name in names)
+        return (*self.identity, *(key for key in keys if key))
+
+
+_DETAIL_KINDS = {
+    'profile_metrics': _DetailKind('profile', 1, ('id', 'account_id', 'url'), (
+        'brightdata.followers.v1', 'brightdata.following.v1', 'brightdata.likes.v1', 'brightdata.videos_count.v1')),
+    'post_history': _DetailKind('posts', 10, ('post_id', 'profile_id', 'profile_url', 'url'), (
+        'author_account', 'post_url', 'published_at', 'brightdata.play_count.v1', 'brightdata.digg_count.v1',
+        'brightdata.comment_count.v1', 'brightdata.share_count.v1', 'brightdata.collect_count.v1'))}
 
 
 class BrightDataTransport:
@@ -142,6 +174,24 @@ class BrightDataTransport:
             query={'dataset_id': _DATASETS['profile'], 'format': 'json', 'include_errors': 'true'},
             timeout=self.timeout_seconds, strict_bound=True)
 
+    def fetch_detail(self, kind: str, profile_url: str, records: int, token: str, max_bytes: int, *,
+                     names: tuple[str, ...] | None = None) -> BrightDataHTTPResponse:
+        """Send the one request of a detail kind for at most ``records`` rows with a strict response-byte bound.
+
+        ``names`` are the requested names of the policy version; without them the request has each name of the kind.
+        """
+        if kind not in _DETAIL_KINDS:
+            raise EvidenceError('invalid_brightdata_detail_kind')
+        detail = _DETAIL_KINDS[kind]
+        row: dict[str, Any] = {'url': _profile_reference(profile_url).original}
+        if kind == 'post_history':
+            row['num_of_posts'] = records
+        return self._request('/datasets/v3/scrape', token, max_bytes,
+            body=json.dumps({'input': [row], 'limit_per_input': records,
+                             'custom_output_fields': '|'.join(detail.output_fields(names or detail.names))}).encode(),
+            query={'dataset_id': _DATASETS[detail.dataset], 'format': 'json', 'include_errors': 'true'},
+            timeout=self.timeout_seconds, strict_bound=True)
+
     def progress(self, snapshot_id: str, token: str) -> BrightDataHTTPResponse:
         if not _SNAPSHOT_ID.fullmatch(snapshot_id):
             raise EvidenceError("invalid_snapshot_id")
@@ -194,7 +244,7 @@ class BrightDataTikTokCollector:
         used = checkpoint.get("requests_used", 0)
         paid_used = checkpoint.get("paid_requests_used", 0)
         polls = checkpoint.get("progress_polls", 0)
-        snapshot_id = checkpoint.get("snapshot_id")
+        snapshot_id: Any = checkpoint.get("snapshot_id")
         corroborated_account_id = checkpoint.get("account_id")
         kind = stage.split("_")[0] if isinstance(stage, str) else None
         phase = stage[len(kind):].lstrip("_") if kind else None
@@ -515,7 +565,7 @@ class BrightDataTikTokMapper:
                  metrics: list[MetricCandidate], unresolved: list[UnresolvedCandidate]) -> None:
         account_id, id_source, reason = _profile_identity(row, observation.reference)
         if account_id is None:
-            unresolved.append(UnresolvedCandidate("account", f"{locator}.{id_source}", reason))
+            unresolved.append(UnresolvedCandidate("account", f"{locator}.{id_source}", reason or "missing_stable_id"))
             return
         key = ExternalKey("tiktok", "tiktok:public", "account", account_id)
         entities.append(key)
@@ -580,7 +630,7 @@ class BrightDataTikTokMapper:
 
 
 class BrightDataProfileFieldCollector:
-    """Read one supplied profile once; never transition to posts or poll paid work.
+    """Read one supplied profile once for the nickname kind; never transition to posts or poll paid work.
 
     Source capture time remains unknown. The response retrieval clock is separate;
     the full source response retains provenance while canonical mapping selects
@@ -656,7 +706,7 @@ class BrightDataNicknameMapper:
         row = data[0]
         reference = _profile_reference(row.get('url'))
         native, _, reason = _profile_identity(row, reference)
-        if (reason or native != observation.coverage['expected_native_id']
+        if (reason or native is None or native != observation.coverage['expected_native_id']
                 or reference.original != observation.reference.original):
             raise ValueError('profile_identity_conflict')
         key = ExternalKey('tiktok', 'tiktok:public', 'account', native)
@@ -665,3 +715,215 @@ class BrightDataNicknameMapper:
         field = FieldCandidate(key, 'nickname', 'observed' if valid else 'not_returned' if value is None else 'unavailable',
                                value if valid else None, '$[0].nickname')
         return NormalizedBatch((key,), (field,), ())
+
+
+def _strict_constant(name: str) -> Any:
+    raise ValueError('invalid_detail_response')
+
+
+def _detail_rows(payload: bytes) -> list[Any]:
+    """The rows of a detail response. Another JSON value, a too deep value and text that is not JSON raise ``ValueError``."""
+    try:
+        # ``cut_deep`` puts NaN in place of a too deep container, so the result does not depend on the decoder limit.
+        rows = json.loads(cut_deep(payload), parse_constant=_strict_constant)
+    except (ValueError, RecursionError) as error:
+        raise ValueError('invalid_detail_response') from error
+    if not isinstance(rows, list):
+        raise ValueError('invalid_detail_response')
+    return rows
+
+
+def _is_error_row(row: Any) -> bool:
+    return not isinstance(row, dict) or bool(row.get('error')) or bool(row.get('error_code')) or row.get('status') == 'error'
+
+
+def _exact_permalink(value: Any, target: SourceReference, post_id: str) -> str | None:
+    """The canonical address of a post of the target handle; the handle must be equal with case."""
+    address = _post_permalink(value, target, post_id)
+    return address if address and urlsplit(value).path.strip('/').split('/')[0] == f'@{target.handle_hint}' else None
+
+
+@dataclass(frozen=True)
+class _DetailReader:
+    """Read the rows of one detail kind for the exact approved account; a handle alone never identifies it."""
+
+    names: tuple[str, ...]
+    target: SourceReference
+    native_id: str
+
+    @property
+    def account(self) -> ExternalKey:
+        return ExternalKey('tiktok', 'tiktok:public', 'account', self.native_id)
+
+    def profile(self, rows: list[Any]) -> NormalizedBatch:
+        """The requested counts of the one returned profile."""
+        if len(rows) != 1 or _is_error_row(rows[0]):
+            raise ValueError('invalid_detail_response')
+        row = rows[0]
+        try:
+            returned = _profile_reference(row.get('url'))
+        except EvidenceError as error:
+            raise ValueError('profile_identity_conflict') from error
+        native_id, _, reason = _profile_identity(row, returned)
+        if reason or native_id != self.native_id or returned.original != self.target.original:
+            raise ValueError('profile_identity_conflict')
+        fields, metrics = self._counts(self.account, row, '$[0]')
+        return NormalizedBatch((self.account,), tuple(fields), tuple(metrics))
+
+    def posts(self, rows: list[Any]) -> NormalizedBatch:
+        """Each post with a proved author; the other rows are unresolved with one reason each."""
+        reasons = [self._reason(row) for row in rows]
+        accepted = [_stable_id(row['post_id']) for row, reason in zip(rows, reasons, strict=True) if reason is None]
+        entities: list[ExternalKey] = []
+        fields: list[FieldCandidate] = []
+        metrics: list[MetricCandidate] = []
+        unresolved: list[UnresolvedCandidate] = []
+        for index, (row, reason) in enumerate(zip(rows, reasons, strict=True)):
+            locator = f'$[{index}]'
+            post_id = '' if reason else str(_stable_id(row['post_id']))
+            if reason is None and accepted.count(post_id) > 1:
+                reason = 'ambiguous_stable_id'
+            if reason:
+                unresolved.append(UnresolvedCandidate('content', locator, reason))
+                continue
+            post = ExternalKey('tiktok', 'tiktok:public', 'content', post_id)
+            entities += [post, self.account]
+            fields += self._post_fields(post, row, locator)
+            found_fields, found_metrics = self._counts(post, row, locator)
+            fields += found_fields
+            metrics += found_metrics
+        if rows and not entities:
+            raise ValueError('no_mapped_detail_record')
+        return NormalizedBatch(tuple(dict.fromkeys(entities)), tuple(fields), tuple(metrics), unresolved=tuple(unresolved))
+
+    def _reason(self, row: Any) -> str | None:
+        """The first reason in the order of ``UNRESOLVED_REASONS`` that applies to one row alone."""
+        if _is_error_row(row):
+            return 'provider_error_row'
+        post_id = _stable_id(row.get('post_id'))
+        if row.get('profile_url') is not None:
+            try:
+                returned = _profile_reference(row['profile_url'])
+            except EvidenceError:
+                return 'missing_or_invalid_profile_url'
+            if returned.original != self.target.original:
+                return 'profile_reference_mismatch'
+        elif not _exact_permalink(row.get('url'), self.target, post_id or ''):
+            return 'profile_not_corroborated'
+        authors = {found for found in (_stable_id(row.get('profile_id')), _stable_id(row.get('author_id'))) if found}
+        if post_id is None or not authors:
+            return 'missing_stable_id'
+        if len(authors) > 1:
+            return 'conflicting_author_ids'
+        return None if authors == {self.native_id} else 'author_identity_mismatch'
+
+    def _post_fields(self, post: ExternalKey, row: dict[str, Any], locator: str) -> list[FieldCandidate]:
+        found = {'author_account': ('profile_id', {'platform': 'tiktok', 'namespace': 'tiktok:public', 'kind': 'account',
+                                                   'native_id': self.native_id}),
+                 'post_url': ('url', _exact_permalink(row.get('url'), self.target, post.native_id)),
+                 'published_at': ('create_time', _published_at(row.get('create_time')))}
+        return [self._field(post, name, value, row, key, locator) for name, (key, value) in found.items() if name in self.names]
+
+    def _counts(self, subject: ExternalKey, row: dict[str, Any], locator: str) -> tuple[list[FieldCandidate], list[MetricCandidate]]:
+        fields: list[FieldCandidate] = []
+        metrics: list[MetricCandidate] = []
+        for name in self.names:
+            if (key := metric_key(name)) is None:
+                continue
+            value = _number(row.get(key))
+            if value is None:
+                fields.append(self._field(subject, f'metric:{key}', None, row, key, locator))
+            else:
+                metrics.append(MetricCandidate(subject, name, key, value, str(value), 'exact', 'count', None, f'{locator}.{key}'))
+        return fields, metrics
+
+    @staticmethod
+    def _field(subject: ExternalKey, name: str, value: Any, row: dict[str, Any], key: str, locator: str) -> FieldCandidate:
+        """An observed value, ``not_returned`` for an absent key, or ``unavailable`` for a null or not valid value."""
+        state = 'observed' if value is not None else 'unavailable' if key in row else 'not_returned'
+        return FieldCandidate(subject, name, state, value, f'{locator}.{key}', 'invalid_source_value' if state == 'unavailable' else None)
+
+
+def _read_detail(kind: str, names: tuple[str, ...], target: SourceReference, native_id: str, records: int, rows: list[Any]) -> NormalizedBatch:
+    """Map the rows of one detail response, or raise ``ValueError`` when the response is refused as a whole."""
+    if len(rows) > records:
+        raise ValueError('detail_record_bound_exceeded')
+    reader = _DetailReader(names, target, native_id)
+    return reader.profile(rows) if kind == 'profile_metrics' else reader.posts(rows)
+
+
+class BrightDataDetailCollector:
+    """Send the one request of an approved detail step; never poll, resume a snapshot or start a second dataset request.
+
+    The saved payload is the response body as received. The capture time stays unknown and the retrieval clock is separate.
+    No attribute and no text of this object holds the credential.
+    """
+
+    adapter_id = 'brightdata-tiktok-detail'
+    format_version = 'brightdata-tiktok-detail-v1'
+
+    def __init__(self, target: dict[str, Any], kind: str, records: int, token: str, *, names: tuple[str, ...] | None = None,
+                 clock: Callable[[], datetime]):
+        self.target, self.kind, self.records, self.clock = target, kind, records, clock
+        self.names = names or _DETAIL_KINDS[kind].names
+        self._send = lambda url, max_bytes: BrightDataTransport().fetch_detail(kind, url, records, token, max_bytes, names=self.names)
+
+    def collect(self, manifest: dict[str, Any], checkpoint: dict[str, Any], limits: RunLimits) -> CollectedBatch:
+        """Return one draft for a saved response, or no draft and the outcome in ``profile_result``."""
+        reference = _profile_reference(self.target['profile_url'])
+        max_bytes = min(limits.max_bytes, _MAX_RESPONSE_BYTES)
+        try:
+            response = self._send(reference.original, max_bytes)
+        except Exception:
+            # The request can be paid already, so each fault of the transport is one unknown result.
+            return CollectedBatch((), {'profile_result': 'provider_operation_ambiguous'}, True, request_attempts=1)
+        if len(response.body) >= max_bytes or response.status != 200:
+            outcome = ('response_byte_bound_reached' if len(response.body) >= max_bytes
+                       else 'provider_pending_unresumed' if response.status == 202 else 'source_http_failure')
+            return self._no_draft(outcome, response)
+        try:
+            rows: list[Any] | None = _detail_rows(response.body)
+        except ValueError:
+            rows = None
+        if rows == [] and self.kind == 'post_history':
+            return self._no_draft('no_rows_returned', response)
+        eligible = False
+        if rows is not None:
+            try:
+                _read_detail(self.kind, self.names, reference, self.target['native_id'], self.records, rows)
+                eligible = True
+            except ValueError:
+                pass
+        draft = ObservationDraft(
+            source_item_key=f'{reference.original}#{self.kind}', adapter_id=self.adapter_id, provider_id='brightdata',
+            format_version=self.format_version, reference=reference, payload=response.body, media_type='application/json',
+            captured_at=None, source_as_of=None, policy=policy_from_json(manifest['policy']), synthetic=False,
+            coverage={'outcome': 'resolved', 'dataset_kind': _DETAIL_KINDS[self.kind].dataset, 'http_status': 200, 'http_attempts': 1,
+                      # The run counts one saved response; the plan step counts its rows.
+                      'returned_records': int(rows is not None), 'returned_records_known': rows is not None, 'eligible_records': int(eligible),
+                      'supplementary_field': self.kind, 'expected_native_id': self.target['native_id'],
+                      'requested_names': list(self.names), 'requested_records': self.records,
+                      'retrieved_at': self.clock().isoformat(), 'capture_time': 'unknown',
+                      'unavailable_fields': ['account_equivalence_unestablished', 'biography', 'comparison_grade_post_history', 'nickname']})
+        return CollectedBatch((draft,), {'profile_result': 'returned'}, True)
+
+    @staticmethod
+    def _no_draft(outcome: str, response: BrightDataHTTPResponse) -> CollectedBatch:
+        return CollectedBatch((), {'profile_result': outcome}, True, request_attempts=1, response_bytes=len(response.body))
+
+
+class BrightDataDetailMapper:
+    """Map only the requested names of an approved account or of its posts in ``tiktok:public``."""
+
+    version = 'detail-v1'
+
+    def normalize(self, observation: RawObservation, payload: bytes) -> NormalizedBatch:
+        """Raise ``ValueError`` for a response that is refused as a whole. The request in the coverage bounds the facts."""
+        coverage = observation.coverage
+        kind = coverage.get('supplementary_field')
+        if (observation.adapter_id != BrightDataDetailCollector.adapter_id or observation.provider_id != 'brightdata' or observation.synthetic
+                or observation.format_version != BrightDataDetailCollector.format_version or kind not in _DETAIL_KINDS):
+            raise ValueError('unsupported_detail_observation')
+        detail = _DETAIL_KINDS[kind]
+        return _read_detail(kind, tuple(coverage.get('requested_names', detail.names)), observation.reference, coverage['expected_native_id'],
+                            coverage.get('requested_records', detail.max_records), _detail_rows(payload))

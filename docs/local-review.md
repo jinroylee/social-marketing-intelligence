@@ -605,7 +605,17 @@ Task details show the retrieval history of discovery, the freshness and policy a
 
 The [live keyword route](source-integrations.md#bounded-live-tiktok-keyword-discovery) needs `--enable-live-discovery` on the trusted server before a proposal save or a new task submission. This flag controls admission only. The separate worker still needs the operation, source-use, credential and cost gates. The existing navigation of tasks, history and publications does not read a manifest at app construction, and it continues to work after source inputs are removed. Live pages separate provider fields and unknown capture and final charges from synthetic fixture data. Browser fields cannot enable execution.
 
-The live proposal form, if configured, can include one exact profile URL or native ID for nickname supplementation. Before human approval, the review shows the pinned policy for the field and the value. Form fields cannot give runtime profile authorization, and they cannot select another field or route. T1 shows the decision, the reason and the present support counts of each step in the section "Acquisition plan". Publication pages keep separate namespaces, nickname support and explicit unknown profile attributes and equivalence. See [the bounded contract](tasks.md#one-missing-profile-nickname).
+The live proposal form, if configured, can include one exact profile URL and native ID for the detail step. Before human approval, the review shows the pinned policy for the field and the value. Form fields cannot give runtime profile authorization, and they cannot select another field or route. T1 shows the decision, the reason and the present support counts of each step in the section "Acquisition plan". Publication pages keep separate namespaces, nickname support and explicit unknown profile attributes and equivalence. See [the bounded contract](tasks.md#one-missing-profile-nickname).
+
+The form shows one sentence for the configured policy (S28):
+
+| Policy | Sentence |
+| --- | --- |
+| `nickname` | Optional nickname supplementation: approve one exact profile URL and stable native ID. The discovered identity must corroborate this target. Profile support retains its own namespace; account equivalence remains unestablished. |
+| `profile_metrics` | Optional profile counts: approve one exact profile URL and stable native ID. The plan requests one profile record with the follower, following, like and video counts. The returned identity must corroborate this target. Account equivalence remains unestablished. |
+| `post_history` | Optional post history: approve one exact profile URL and stable native ID. The plan requests the posts of this profile. The record bound is `<n>`. The posts can be outside the publication window, and the list is not a complete history. The returned identity must corroborate this target. Account equivalence remains unestablished. |
+| A new kind with no record left in the limits | The configured limits leave no record for a detail request. The plan makes no detail request. |
+| A kind and a route that do not agree | The configured detail kind and route are not an installed pair. The plan makes no detail request. |
 
 ## Free-form KB questions and exact supported findings
 
@@ -1218,7 +1228,7 @@ The section "Acquisition plan" (`[data-task-plan]`, S27) comes after the daily a
 
 - `data-plan-state` holds the plan state. The first line of the section gives its text.
 - `[data-plan-step="1"]` and `[data-plan-step="2"]` hold the steps in order.
-- `[data-plan-field="<name>"]` in a step holds one member of TR2. A nested member has the name `<member>.<key>`, for example `estimate.expected`.
+- `[data-plan-field="<name>"]` in a step holds one member of TR2. A nested member has the name `<member>.<key>`, for example `estimate.expected`. The members `field_support` and `earlier_unknown` (S28) come after `source_outcome`. A list of records, for example `field_support.fields`, has one line for each item, and each line has the same attribute value.
 - `[data-plan-statement="<item>"]` holds one of the ten items of the result statement of a finished task.
 
 The texts say that the value is an operator estimate and that the final charge is unknown. The section adds no command, timer or read.
