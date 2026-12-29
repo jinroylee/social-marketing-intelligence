@@ -115,3 +115,62 @@ Parts of the ticket rules with no case: M2 has no client reducer, no retired pag
 **M2-Q14. Order with S28.**
 - S28 changes eight files that M2 also needs (contract, Risk flags). (a) M2 starts after the merge of S28. (b) M2 starts now and does the shared files last. (c) M2 starts now with all files.
 - Recommendation: (b). Steps 1 to 3 of the build plan touch no file of the S28 contract, except `readiness.py`, which moves to step 4. Steps 4 and 5 wait for the S28 merge.
+
+## Gap merge
+
+Written at `c59a7e8d` for ticket M2-gapmerge. The contract now has 11 ACs and 71 rows. This section replaces each earlier statement of these notes that disagrees with it: one valid model, the full address in `LLM_ENDPOINT`, the version keys in the file, and no stored endpoint.
+
+### What changed, by gate decision
+
+| Decision | Change in the contract |
+| --- | --- |
+| M2-C1, M2-Q5, M2-G-Q1, M2-G-Q6 | The definitions "Base form" and "Endpoint text" replace the full address. E19 to E28 use base values |
+| M2-C2, M2-Q3, M2-G-C3, M2-G-C4 | `unsupported_model` is gone. The name form, the mark and the 12 file keys are in "Definitions", AC1, AC2 and AC4 (E29, E30, E35 to E37) |
+| M2-Q11, M2-G-Q2, M2-G-C1 | AC5 is new. The two stored keys are `endpoint` and `model_contract` (E6 to E12, E64) |
+| M2-G-C2 | One code, `secret_in_model_setting` (E16, E31) |
+| M2-G-Q5 | The fourth readiness key is `model_contract` (E38 to E41) |
+| M2-G-Q3 | AC8 has MR8 and its labels (E55 to E57) |
+| M2-G-C5, M2-G-C6 | The table "Documents" has a column with the false sentences, and it has `docs/monitoring.md` (E59, E62) |
+| M2-G-C7 | T1 in "Existing tests that change" |
+| M2-C5 | The table "Build order" |
+
+G1 to G19 each have a row that names the gap.
+
+### Choices that I made, with the reason
+
+- **Stored key names.** `model_contract` is the name that M2-G-Q5 gives to the readiness key. One word for one meaning is easier to read. `endpoint` is also the readiness key.
+- **How an absent value stays absent.** A new field with the value null changes `asdict`, and thus the digest and the two assessment keys. `ResponsesRoute.configuration()` is one function that leaves out the null values. The digest, the two keys and `document()` call it. The accepted file keys exclude the two fields by name.
+- **The claim of criteria, ranking and answers.** M2-G-C1 needs the two values in all five features from the claim on. Today only controversy and shift write a route configuration in the claim. The other three write it in a second update before the call. AC5 puts it in their claim only when one of the values is present, so the rows of file F do not change. The claim holds the full configuration and not only two keys, because `campaigns/reads.py:911-915` makes a ranking configuration without `method_version` unreadable.
+- **The code of G4 and G5.** G4 is visible in the file, thus the load finds it and the prerequisite is the key. G5 needs the values, thus the resolution finds it and the prerequisite is the variable. Only the second can reach readiness.
+- **The secret check comes before the form check.** An operator who puts the key in the wrong variable then gets the reason that tells them so.
+- **The bound of 200 characters** applies after the removal of one slash, so the two forms of one address have the same result.
+- **The map of the mark** is outside `MONITORING_MAPS`, as `METHOD_STATES` is. `tests/test_s20_client_display.py` compares the names of that set with a closed list.
+- **The word rule of AC10.** `tests/test_s24_docs.py` and `tests/test_s29_docs.py` hold closed lists of document sentences with `every`, `never`, `both` or `always`. A new sentence of this type needs a test edit.
+
+### The live defect and the status reason (M2-G-C8, M2-G-C9)
+
+- I ran `tools/coord/transport_local.py` on the installed transport. The two forms with a close by the server fail with `OSError` (Errno 9), and the two other forms pass. The prototype with the correction passes all four.
+- The socket is closed when the last byte is read. A check of the socket state before `settimeout` is sufficient. The check of the time stays.
+- **An incomplete reply.** `http.client` gives the bytes of a short `Content-Length` reply with no error. Today the closed socket hides this case. With only the socket correction, the attempt becomes `meter_failure` in place of `transport_uncertain`. E66 keeps `transport_uncertain`.
+- **The reason stays outside the closed sets.** `tests/test_s26_client_display.py:193-213` pins the digest of `CONTROVERSY_REASONS` and of the keys `monitoring.storedReason.*`. A new code there needs an edit of an existing test. One text with the number as a parameter needs no edit. Thus M2-G-C9 does not need a QUESTION.
+- `execute_request` can return the outcome itself. The five feature stores then need no change for this reason.
+
+### What I ran
+
+A prototype in a scratch copy outside the repository had the route, the transport, the four codes, the MR8 readers, the client texts and one edit in each document. It had no resolution in `compose`, no new readiness values and no change in the claims of criteria, ranking and answers. No provider call was made.
+
+- The base form: 16 accepted and 44 refused values of E19 to E28 had the expected result.
+- The literal digests of E10 come from the unchanged code at `c59a7e8d`. The prototype gives equal digests.
+- Existing tests: the only failure of the change is `tests/test_s22_docs.py::test_ac16_each_document_names_m2_and_the_pinned_files_stay`. Its cause is the pin of `docs/development.md` (T1).
+- One other test failed because the prototype left two unused imports (`tests/test_h5_static_tools.py`, ruff). It is not a result of the design.
+- `docs/development.md` passes the freshness check with no allowlist item when the variable names have the form `model_env = "LLM_MODEL"`. The form `LLM_MODEL` alone needs two more items, and M2-C4 does not permit them.
+- Client tests: 45 of 48 files passed. `graph-state.test.mjs`, `schedule-form.test.mjs` and `monitoring-form.test.mjs` reached my time limit and have no result. They do not import `catalogs.mjs` or `monitoring-display.mjs`.
+- I did not run the full Python suite. I ran the test files that the contract lists, and the other document, registry and static-tool tests.
+
+- With the corrections of AC11 in the prototype, the client tests of the changed displays, the pinned code sets, the discovery map, the criteria tests and `tests/test_s24_docs.py` passed with no edit. The tests of ranking, answers, controversy and shift also passed (150 tests).
+
+### Limits
+
+- An existing test can still fail on a part that the prototype did not have. The table of unchanged tests gives the reason for each one that I expect to reach it.
+- A short secret can be a part of a normal name or address by chance. The start then stops with `secret_in_model_setting`. This follows M2-G-C2.
+- S28 also edits `tests/test_s22_docs.py` (S28-G-Q15, on coord). T1 thus waits for the S28 merge, and the M2 pairs start from the S28 text.
