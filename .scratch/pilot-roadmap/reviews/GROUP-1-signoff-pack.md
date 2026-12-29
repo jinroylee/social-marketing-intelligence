@@ -27,7 +27,18 @@ The four ticket packs give the details: `S28-signoff-pack.md`, `M2-signoff-pack.
 - **Why now**: four known tests failed on Python 3.13 because of this line. The group rule says that a failed stage blocks closure.
 - **Check**: 595 of 595 tests of the seven affected files pass on Python 3.13 and on 3.14. The Validator had no finding.
 
-## 4. The recorded check
+## 4. One corrected test (G1-C2)
 
-- It uses Python 3.13, as the CI does. The earlier records used Python 3.14, where seven other known tests fail. The seven failures existed before this group. They stay in the backlog.
-- Result: pending.
+- **What**: `test_e70` in `tests/test_discovery_rows.py`. The test starts, kills and freezes a real program. It read the state of the program before the first cycle, and later it compared an empty time value.
+- **Change**: one more wait of two lines (one is a comment). No check and no time limit changed. The product did not change.
+- **History**: the test failed at random since ticket S16. It stopped the first recorded check.
+- **Approval**: this is one more existing test file, so there is a second approval entry, `S28-M2-L1-D1-signoff-2`. The Coordinator decided the edit under your standing order.
+
+## 5. The recorded check
+
+| Record | Result |
+| --- | --- |
+| First, 2026-12-30 00:13 to 04:52, Python 3.13 | Not green. Browser code 1,154 of 1,154. Python 12,802 of 12,803, `test_e70` failed. The coverage stage did not run. |
+| Second | Pending |
+
+- Python 3.13 is the version of the CI. The earlier records used Python 3.14, where seven other known tests fail. The seven failures existed before this group. They stay in the backlog.
