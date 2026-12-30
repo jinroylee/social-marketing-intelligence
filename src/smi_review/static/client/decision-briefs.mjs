@@ -1,9 +1,9 @@
-/** Brief screens of the campaign decisions (S12 AC13): the brief form (create and revise,
+/** Brief screens of the campaign decisions: the brief form (create and revise,
  * with the catalog options and the catalog choices of R18), the campaign history (R10, R11, R19) and the
  * interpretation view with the explicit interpretation choice and the recommend action
  * (R3, R4, R5, R9, R12, R17).
  *
- * The brief draft holds the person's text exactly as typed. The client checks the AC8
+ * The brief draft holds the person's text exactly as typed. The client checks the server
  * bounds only as hints; the server decides and never cuts brief input.
  */
 import {ERROR} from './registry.mjs';
@@ -18,7 +18,7 @@ import {SETUP_COMMANDS} from './workspace.mjs';
 export const CRITERION_KINDS = Object.freeze(['brand_mention', 'product_mention', 'topic_mention', 'script_evidence', 'literal_marker',
   'caption_language', 'audience_geography', 'fee', 'availability', 'sales', 'recent_history', 'custom']);
 export const CONTEXT_FIELDS = Object.freeze(['campaign_dates', 'budget', 'currency', 'audience_detail']);
-/** AC8 bounds in code points and list lengths; the client shows them as hints only. */
+/** The server bounds in code points and list lengths; the client shows them as hints only. */
 export const BRIEF_BOUNDS = Object.freeze({
   objective: 2000, target_market: 2000, context: 2000, original_input: 20000, criterion_label: 500, criterion_value: 500,
   criterion_id: 100, catalog_id: 100, brand_id: 100, product_id: 100, account_field: 100, platform: 50,
@@ -95,7 +95,7 @@ export function startingBrief(choices, translator) {
 }
 const startKey = draft => JSON.stringify([draft.brand_id, draft.product_ids, draft.platforms, draft.criteria]);
 
-/** The AC8 bounds that the draft goes above, as `{field, limit}` once per field, in form order. */
+/** The server bounds that the draft goes above, as `{field, limit}` once per field, in form order. */
 export function briefHints(draft) {
   const hints = new Map();
   const over = (field, limit, length) => { if (length > limit && !hints.has(field)) hints.set(field, limit); };
@@ -126,7 +126,7 @@ export function briefHints(draft) {
  * With `catalogs` (the catalog IDs of R18) the catalog is a choice of those IDs and of the
  * draft value, and `onCatalog` gets a changed choice; without them it is typed text. With
  * `choices` (R18 data of one catalog) the form also offers its brands, products and criterion
- * values by name (S12-P4); the typed fields stay and stay the source of the draft.
+ * values by name; the typed fields stay and stay the source of the draft.
  */
 function briefForm(part, draft, {catalogs = null, choices = null, onCatalog = () => {}} = {}) {
   const form = part.part('form', {'data-brief-form': '', novalidate: ''});
@@ -330,7 +330,7 @@ export function openBriefForm(ctx, query) {
     if (response.data.catalog_id === draft.catalog_id) useChoices(response.data);
     start();
   }
-  /** Take the R18 choices of the chosen catalog; an unchanged starting document follows the catalog (S12-P4). */
+  /** Take the R18 choices of the chosen catalog; an unchanged starting document follows the catalog. */
   function useChoices(data) {
     choices = data;
     const begin = startingBrief(data, ctx.translator);
@@ -372,7 +372,7 @@ export function openBriefForm(ctx, query) {
 }
 
 /** Campaign history: brief versions (R10), shortlist revisions (R11) and comparisons (R19), newest first, with
- * paging; the first R19 page also gives the newest ranking assessments with their count (S12-P2, S12-P3). */
+ * paging; the first R19 page also gives the newest ranking assessments with their count. */
 export function openCampaign(ctx, query) {
   const {ui, api} = ctx;
   let closed = false;

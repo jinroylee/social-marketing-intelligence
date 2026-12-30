@@ -1,4 +1,4 @@
-/** Pure layouts and camera arithmetic of the graph screen (S18 AC9, AC10). No DOM, timer or network object.
+/** Pure layouts and camera arithmetic of the graph screen. No DOM, timer or network object.
  *
  * Coordinates are graph units. A camera `{x, y, scale}` maps a graph point g to the screen point `g × scale + (x, y)`, so the graph
  * point under a screen point p is `(p − (x, y)) / scale`. Every function returns new frozen values and gives the same result for the

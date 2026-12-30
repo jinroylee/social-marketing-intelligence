@@ -7,14 +7,14 @@
  * callbacks. Selection lives in the URL query (`campaign`, `candidate`, `lineage`, `scope`, `turn`).
  *
  * The inspector has four selection kinds: a comparison candidate (`candidate`), the
- * lineage of a task (`lineage`, S13 TR4; `synthetic=true` includes synthetic support), the
- * scope review of a proposal (`scope`, S14 AR5, freshness key `scope-review:<proposal_id>`) and the
- * sources of a conversation turn (`turn`, S15 CR3, freshness key `conversation-turn:<turn_id>`).
+ * lineage of a task (`lineage`, TR4; `synthetic=true` includes synthetic support), the
+ * scope review of a proposal (`scope`, AR5, freshness key `scope-review:<proposal_id>`) and the
+ * sources of a conversation turn (`turn`, CR3, freshness key `conversation-turn:<turn_id>`).
  * When the query has more than one, the order is: lineage, scope, turn, candidate.
- * A screen module adds its own kinds with `registerInspectorKind` (S18: `graph_entity`, `graph_relationship`) and shows them through
+ * A screen module adds its own kinds with `registerInspectorKind` (`graph_entity`, `graph_relationship`) and shows them through
  * `inspect(kind, payload)` of the mounted workspace, only while no query key above selects a kind.
  * A page without the campaign index (for example `/tasks`) mounts the inspector only.
- * With `urlSelection: false` (the graph shell, S18 AC2) the query keys above select nothing and start no read: the inspector shows only
+ * With `urlSelection: false` (the graph shell) the query keys above select nothing and start no read: the inspector shows only
  * what `inspect` gives it.
  */
 import {ERROR} from './registry.mjs';
@@ -58,12 +58,12 @@ export const AVAILABILITY_TEXT = Object.freeze({
   [UNAVAILABLE]: tr => tr.t('inspector.availability.unavailable'),
   review_required: tr => tr.t('inspector.availability.review_required'),
 });
-/** Fixed labels of the task lineage view (S13 TR4); STAGE_TEXT has one line per TR4 stage. */
+/** Fixed labels of the task lineage view (TR4); STAGE_TEXT has one line per TR4 stage. */
 const LINEAGE = Object.freeze({
   title: tr => tr.t('task.lineage.title'), attempts: tr => tr.t('task.lineage.attempts'), publications: tr => tr.t('task.lineage.publications'),
   support: tr => tr.t('task.lineage.support'), supportTruncated: tr => tr.t('task.lineage.supportTruncated'), costs: tr => tr.t('task.link.costs'),
 });
-/** Fixed labels of the scope review view (S14 AR5). */
+/** Fixed labels of the scope review view (AR5). */
 const EVIDENCE = Object.freeze({
   title: tr => tr.t('research.evidence.title'), notApplicable: tr => tr.t('research.evidence.notApplicable'),
   findings: tr => tr.t('research.evidence.findings'),
@@ -121,13 +121,13 @@ export function readLineage(search) {
   return {task: value === null ? null : UUID.test(value) ? value : 'invalid', synthetic: params.get('synthetic') === 'true'};
 }
 
-/** Read the scope review selection (S14): the `scope` proposal ID, a canonical UUID, 'invalid' or null. */
+/** Read the scope review selection: the `scope` proposal ID, a canonical UUID, 'invalid' or null. */
 export function readScope(search) {
   const value = new URLSearchParams(search).get('scope');
   return value === null ? null : UUID.test(value) ? value : 'invalid';
 }
 
-/** Read the conversation turn selection (S15): the `turn` ID, a canonical UUID, 'invalid' or null. */
+/** Read the conversation turn selection: the `turn` ID, a canonical UUID, 'invalid' or null. */
 export function readTurn(search) {
   const value = new URLSearchParams(search).get('turn');
   return value === null ? null : UUID.test(value) ? value : 'invalid';
@@ -168,7 +168,7 @@ function region(document, mount, translator) {
   };
 }
 
-// ----- S15: the CR3 sources of a conversation turn. The inspector kind `conversation_turn` shows them, and the conversation screen
+// ----- The CR3 sources of a conversation turn. The inspector kind `conversation_turn` shows them, and the conversation screen
 // (conversations.mjs) imports the same renderers for its inline sources, so both views show one projection. -----
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const SOURCES = CONVERSATION_DISPLAY.sources, MEMBER = SOURCES.fields.context.fields.members.item;
@@ -181,7 +181,7 @@ const SOURCES_LABEL = Object.freeze({
   costs: tr => tr.t('conversation.link.costs'), query: tr => tr.t('conversation.link.query'),
 });
 
-/** One "label: value" line of the field `key` of `data` (an S15 record of the schema kind `kind`). `part` needs `text` only. */
+/** One "label: value" line of the field `key` of `data` (a conversation record of the schema kind `kind`). `part` needs `text` only. */
 export function conversationLine(part, kind, data, key, tag = 'p') {
   const shown = conversationDisplayAt(kind, data, [key]), label = CONVERSATION_FIELD_TEXT[key];
   return part.text(tag, tr => `${label(tr)}: ${shown.text(tr)}`, {'data-field': key, ...conversationDisplayAttributes(shown)});
@@ -217,7 +217,7 @@ export function renderAnswer(part, kind, data) {
       ? data.input_support_ids.length : 0, count: count.text(tr)}), {'data-input-truncated': ''}));
   }
   nodes.push(findings);
-  // The usage of the answer: the cost page of its model operation (the retired answer page had the same link, S15 E54).
+  // The usage of the answer: the cost page of its model operation (the retired answer page had the same link).
   if (typeof data.operation_id === 'string' && UUID.test(data.operation_id)) {
     nodes.push(part.text('a', SOURCES_LABEL.costs, {href: `/costs/${data.operation_id}`, 'data-answer-costs': ''}));
   }
@@ -261,7 +261,7 @@ export function renderSources(part, data) {
   return nodes;
 }
 
-// ----- S18: registered inspector kinds. A screen module registers the renderer of its own selection kinds here, so workspace.mjs imports
+// ----- Registered inspector kinds. A screen module registers the renderer of its own selection kinds here, so workspace.mjs imports
 // no screen module. The screen shows a selection through `inspect(kind, payload)` of the mounted workspace. -----
 const INSPECTOR_KINDS = new Map();
 const KIND_NAME = /^[a-z][a-z_]{0,39}$/;
@@ -508,7 +508,7 @@ export function mountWorkspace({document, api, translator, freshness, location =
     // A stage value renders through the stage map (the completion stage holds an outcome).
     for (const [name, fn] of Object.entries(STAGE_TEXT)) stageList.append(labelled(fn, at('stages', name), {'data-stage': name}));
     inspector.add(stageList);
-    // The TR4 facts of AC11 (S13-G27): original authority and resource limits here, producer, resumed by and phases per attempt.
+    // The TR4 facts: original authority and resource limits here, producer, resumed by and phases per attempt.
     const facts = inspector.make('section', {'data-task-facts': 'lineage'});
     facts.append(labelled((tr, value) => tr.t('task.lineage.authority', {value}), at('authority'), {'data-lineage-authority': '', 'data-fact': 'authority'}),
       labelled((tr, value) => tr.t('task.lineage.limits', {value}), at('limits'), {'data-lineage-limits': '', 'data-fact': 'resource_limits'}));
@@ -596,7 +596,7 @@ export function mountWorkspace({document, api, translator, freshness, location =
     }
   }
 
-  /** Render the AR5 answer evidence of a proposal (S14 AC4). Governed values exist only here, inside the freshness `show` callback;
+  /** Render the AR5 answer evidence of a proposal. Governed values exist only here, inside the freshness `show` callback;
    * each run re-renders the whole view, and a withhold clears it through `withhold`. */
   function renderScopeReview(data) {
     inspector.clear();
@@ -626,7 +626,7 @@ export function mountWorkspace({document, api, translator, freshness, location =
     inspector.add(findings);
   }
 
-  /** Render the CR3 sources of a conversation turn (S15 AC12): the turn, its exact context and its answer. Governed values (the
+  /** Render the CR3 sources of a conversation turn: the turn, its exact context and its answer. Governed values (the
    * findings) exist only here, inside the freshness `show` callback; a withhold clears them through `withhold`. */
   function renderTurn(data) {
     inspector.clear();

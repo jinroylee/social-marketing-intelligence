@@ -1,4 +1,4 @@
-/** Campaign decision screens of `GET /` (S12 AC13): one screen for the `view` query key.
+/** Campaign decision screens of `GET /`: one screen for the `view` query key.
  *
  * `view` selects the brief form (`new-brief`, `edit-brief`), the interpretation view, the
  * comparison view, the shortlist view or the regeneration offer view. With no `view` and
@@ -22,7 +22,7 @@ const SCREENS = Object.freeze({
 });
 
 /** Two queries open the same screen when every key matches; the interpretation view takes a new `interpretation` in place.
- * A query with a malformed key never updates a screen in place (S12-R1-C4). */
+ * A query with a malformed key never updates a screen in place. */
 function sameScreen(a, b) {
   return a !== null && !DECISION_KEYS.some(name => b[name] === 'invalid') && Object.keys(b).every(name => a[name] === b[name] || name === 'interpretation' && b.view === 'interpretation');
 }
@@ -65,7 +65,7 @@ export function mountDecisions({document, api, translator, freshness, location =
   const ctx = Object.freeze({document, api, translator, freshness, ui, go, link});
 
   function open(next) {
-    // Any malformed key, used by the selected screen or not, shows not found and sends no request (S12-R1-C4).
+    // Any malformed key, used by the selected screen or not, shows not found and sends no request.
     if (DECISION_KEYS.some(name => next[name] === 'invalid')) {
       ui.add(ui.text('p', VIEW_STATE_TEXT['not-found'], {'data-view-state': 'not-found'}));
       return null;

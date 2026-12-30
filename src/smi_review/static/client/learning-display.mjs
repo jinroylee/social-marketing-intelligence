@@ -1,10 +1,10 @@
-/** The display schema of the P1 screen (S30 AC15): each leaf of LR1-LR5, of the LC1-LC3 receipts, of the P1 error and of a
+/** The display schema of the P1 screen: each leaf of LR1-LR5, of the LC1-LC3 receipts, of the P1 error and of a
  * campaign row of the workspace campaign list.
  *
  * `learningDisplay(kind, value)` and `learningDisplayAt(kind, value, path)` are the one total render function over the shared engine
  * `createDisplay` of `catalogs.mjs`. Null gives `learning.value.none` (or the null text of the leaf), the unreadable value and a wrong
  * JSON type give `learning.value.unreadable`, and a code outside its map gives `learning.code.unknown` (a reason gives
- * `learning.reason.unknown`, E128). The result is `{text, codes}`;
+ * `learning.reason.unknown`). The result is `{text, codes}`;
  * the screen shows `text(tr)` as a text node and puts the codes in `data-value`.
  *
  * Each code map is `catalogMap('learning.<name>.')`: its codes are the catalog keys of the namespace, and
@@ -39,13 +39,13 @@ const VALUE_TEXT = Object.freeze({
 });
 const text = key => VALUE_TEXT[key];
 const leaf = (kind, name, none) => Object.freeze({...kind, leaf: name, ...(none ? {none: text(none)} : {})});
-/** Stored text or an ID: only a string shows; a number is a wrong type (C6). `DATA` of `catalogs.mjs` also shows a number. */
+/** Stored text or an ID: only a string shows; a number is a wrong type. `DATA` of `catalogs.mjs` also shows a number. */
 const STRING = Object.freeze({kind: 'template', prefix: '', maps: Object.freeze([])});
 const ID = leaf(STRING, 'id'), TEXT = leaf(STRING, 'text'), WHEN = leaf(TIME, 'time'), N = leaf(COUNT, 'count'), YES_NO = leaf(FLAG, 'flag');
-/** A user-supplied plan value: null shows `learning.value.unknown` (P37); `planFact` also shows `""` so. */
+/** A user-supplied plan value: null shows `learning.value.unknown`; `planFact` also shows `""` so. */
 const FACT = leaf(STRING, 'text', 'unknownValue');
 const codes = name => leaf(code(LEARNING_MAPS[name]), 'code');
-/** The reason leaf (E128): a code outside `LEARNING_MAPS.reason` takes the `unknown` entry of its second map. No other map has an
+/** The reason leaf: a code outside `LEARNING_MAPS.reason` takes the `unknown` entry of its second map. No other map has an
  * `unknown` entry, so each other code leaf keeps `learning.code.unknown`. */
 const REASON_UNKNOWN = Object.freeze({unknown: tr => tr.t('learning.reason.unknown')});
 const REASON = leaf(code(LEARNING_MAPS.reason, REASON_UNKNOWN), 'code');
@@ -62,7 +62,7 @@ const TRANSLATOR = rec({kind: required('translatorKind'), actor_id: ID, model_ve
 const SHORTLIST = rec({shortlist_id: ID, version: N, status: required('shortlistStatus'), brief_id: ID, actor_kind: required('actorKind'),
   method_version: none(TEXT, 'notRecorded'), source_mode: required('sourceMode'), selected_count: N, export_offered: YES_NO, packet_count: N});
 
-/** The schema roots (AC15). */
+/** The schema roots. */
 export const LEARNING_DISPLAY = Object.freeze({
   campaign: rec({campaign_id: ID, brief: rec({brief_id: ID, version: N, objective: TEXT, product_ids: many(TEXT)}), shortlists: many(SHORTLIST),
     shortlist_count: N, shortlists_truncated: YES_NO, plan_head: N, note_head: N, allowed_actions: many(codes('action'))}),
@@ -103,10 +103,10 @@ export function learningDisplay(kind, value) { return VIEW.display(kind, value);
 /** The schema kind and the value at `path` below `kind` and `value`; an unreadable parent gives the unreadable value. */
 export function learningDisplayAt(kind, value, path) { return VIEW.displayAt(kind, value, path); }
 
-/** One of the ten plan facts (P37): null and `""` show `learning.value.unknown`, the marker shows `learning.value.unreadable`. */
+/** One of the ten plan facts: null and `""` show `learning.value.unknown`, the marker shows `learning.value.unreadable`. */
 export function planFact(value) { return VIEW.display(FACT, value === '' ? null : value); }
 
-/** The text of a P1 reason: its `LEARNING_MAPS.reason` text, else `learning.reason.unknown` (E128). */
+/** The text of a P1 reason: its `LEARNING_MAPS.reason` text, else `learning.reason.unknown`. */
 export function reasonText(reason) {
   return typeof reason === 'string' && Object.hasOwn(LEARNING_MAPS.reason, reason) ? LEARNING_MAPS.reason[reason] : REASON_UNKNOWN.unknown;
 }

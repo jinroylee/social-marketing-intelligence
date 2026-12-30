@@ -21,7 +21,7 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
   events?.addEventListener('pageshow', restored);
 
   /** Open one view. `leaseSourceFree` gives each source-free answer a lease of the maximum age from the start of its read; without it a
-   * source-free answer stays until a later answer (S29 AC19). */
+   * source-free answer stays until a later answer. */
   function open({key: initialKey, read, show, withhold, leaseSourceFree = false}) {
     const validKey = key => typeof key === 'string' && key.length > 0 && key.length <= 500;
     if (disposed || !validKey(initialKey) || ![read, show, withhold].every(value => typeof value === 'function')) throw new Error('invalid_view');
@@ -119,7 +119,7 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
         if (!metadata) { clear('invalid_metadata'); return; }
         const {checked, deadline} = metadata;
         let budget = Math.min(deadline - now, deadline - checked - elapsed, maxAgeMs - elapsed);
-        // A deadline that `shorten` gave while this read was pending still holds: this read did not cover that page (S18-R2-C1).
+        // A deadline that `shorten` gave while this read was pending still holds: this read did not cover that page.
         if (cap?.token === token) budget = Math.min(budget, cap.wall - now, cap.mono - monoNow);
         cap = null;
         if (budget <= 0) { clear('expired'); return; }
@@ -133,7 +133,7 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
       });
       return job.promise;
     }
-    /** Bound the lease with the envelope of a page that the caller applied outside `read` (S18-R2-C1). Governed metadata can only make
+    /** Bound the lease with the envelope of a page that the caller applied outside `read`. Governed metadata can only make
      * the lease shorter, never longer; a pending read then sets a lease that ends no later than this deadline. A `withheld` envelope
      * clears with `withheld`, missing or inconsistent metadata with `invalid_metadata`, and a deadline that has passed with `expired`.
      * With no lease and no pending read, governed metadata changes nothing. */

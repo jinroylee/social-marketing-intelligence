@@ -1,9 +1,9 @@
-/** The display schema of the graph screen (S18 AC12): every visible leaf of PR, GR1 and GC1 data with one schema kind.
+/** The display schema of the graph screen: every visible leaf of PR, GR1 and GC1 data with one schema kind.
  *
  * `graphDisplay(kind, value)` and `graphDisplayAt(kind, value, path)` are the one total render function over the shared engine
  * `createDisplay` of `catalogs.mjs`: null gives `graph.value.none`, the unreadable value and a value of a wrong JSON type give
  * `graph.code.unreadable`, and a code outside its map gives `graph.code.unknown`. A coded field that the owner always writes is
- * `required`: null or a missing value gives `graph.code.unreadable`, also for a missing key inside a record (S18-GF3, S18-R1-C8). The result is `{text, codes}`; the screen shows
+ * `required`: null or a missing value gives `graph.code.unreadable`, also for a missing key inside a record. The result is `{text, codes}`; the screen shows
  * `text(tr)` and puts the codes in `data-value` (`graphDisplayAttributes`). No branch shows a raw code or JSON text.
  *
  * Each `GRAPH_*_TEXT` map is a finite code-to-text map of one owner code set; an import-time check makes each map equal its catalog
@@ -14,7 +14,7 @@ import {UNAVAILABLE} from './freshness.mjs';
 
 const {DATA, COUNT, FLAG, TIME, code: optionalCode, record, list, exact, entries} = DISPLAY_KINDS;
 // A coded field that the owner writes in every shape of its record: null or a missing value is unreadable, also as a missing key of
-// a record (S18-GF3, S18-R1-C8). The attribute reason (`field_assertions.reason` is nullable), the GC1 error reason (null for a body
+// a record. The attribute reason (`field_assertions.reason` is nullable), the GC1 error reason (null for a body
 // refusal) and `specificity` (only a product has it, smi_knowledge/catalog.py and extraction.py) use `optionalCode`.
 const code = (...maps) => Object.freeze({...optionalCode(...maps), required: true});
 
@@ -363,12 +363,12 @@ const IDS = list(DATA);
 const BOUND = record({limit: COUNT, actual: COUNT, reached: FLAG});
 const SOURCE_IDENTITY = record({platform: DATA, namespace: DATA, kind: KIND, native_id: DATA});
 const CATALOG_IDENTITY = record({kind: KIND, reference_id: DATA});
-/** A source entity identity or a catalog entity identity; any other shape is unreadable (AC12). */
+/** A source entity identity or a catalog entity identity; any other shape is unreadable. */
 const IDENTITY = exact(SOURCE_IDENTITY, CATALOG_IDENTITY);
 const PRODUCER = record({actor_id: DATA, kind: code(GRAPH_PRODUCER_TEXT)});
 const FIELD_NAME = Object.freeze({kind: 'field', fields: GRAPH_SOURCE_FIELD_TEXT, metricPrefix: 'metric:',
   metric: (tr, field) => tr.t('graph.missing.metric', {field}), otherField: tr => tr.t('graph.missing.otherField')});
-/** An unknown: a fixed code, a field that the source declares as not supplied, or `<field>:<state>` (the S15 `missing` kind). */
+/** An unknown: a fixed code, a field that the source declares as not supplied, or `<field>:<state>` (the `missing` kind of the conversation screen). */
 const MISSING = Object.freeze({kind: 'missing', codes: Object.freeze([GRAPH_MISSING_TEXT]), fields: GRAPH_SOURCE_FIELD_TEXT,
   states: GRAPH_ATTRIBUTE_STATE_TEXT, metricPrefix: 'metric:', declared: (tr, field) => tr.t('graph.missing.declared', {field}),
   metric: (tr, field) => tr.t('graph.missing.metric', {field}), otherField: tr => tr.t('graph.missing.otherField'),
@@ -406,8 +406,8 @@ const TRUNCATION = record({count: COUNT, truncated: FLAG});
 const SCOPE = record({text: DATA, platforms: IDS, namespaces: IDS, kinds: list(KIND), captured_from: DATA, captured_to: DATA,
   member_limit: COUNT, entity_limit: COUNT, neighbor_limit: COUNT});
 
-/** The display schema of every S18 value: PR `page` data (and its `entity` and `relationship` items), GR1 `header`, GC1 `command`
- * and the GC1 `error` reason. A screen shows an S18 value only through `graphDisplay` with its entry here. */
+/** The display schema of every graph value: PR `page` data (and its `entity` and `relationship` items), GR1 `header`, GC1 `command`
+ * and the GC1 `error` reason. A screen shows a graph value only through `graphDisplay` with its entry here. */
 export const GRAPH_DISPLAY = Object.freeze({
   page: record({search_id: DATA, workspace_id: DATA, status: code(GRAPH_STATUS_TEXT), root_id: DATA, method_version: DATA,
     selection_digest: DATA, support_digest: DATA, seed_pages: COUNT, seed_query_results: list(list(DATA)), seed_ordinal: COUNT,
@@ -448,7 +448,7 @@ const GRAPH_VIEW = createDisplay({fields: GRAPH_LABEL_TEXT, none: tr => tr.t('gr
   unknown: tr => tr.t('graph.code.unknown'), yes: tr => tr.t('graph.value.yes'), no: tr => tr.t('graph.value.no'), unknownEntry: false,
   name: 'graph'});
 
-/** Show one S18 value of the schema kind `kind` (an entry of GRAPH_DISPLAY or a kind below it). Total: every value gives
+/** Show one graph value of the schema kind `kind` (an entry of GRAPH_DISPLAY or a kind below it). Total: every value gives
  * `{text, codes}`, and `text(tr)` never is a raw code or JSON text. */
 export function graphDisplay(kind, value) { return GRAPH_VIEW.display(kind, value); }
 

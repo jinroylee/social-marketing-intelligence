@@ -1,4 +1,4 @@
-/** Command and form reducer of the S20 monitoring workspace M1 (contract AC14). Pure: no DOM, no timer, no transport, no random value.
+/** Command and form reducer of the monitoring workspace M1. Pure: no DOM, no timer, no transport, no random value.
  *
  * `reduceMonitoring(state, event)` returns `{state, effects}`. It never changes the given state. The screen performs each effect in order:
  *   - `{kind: 'command', topic, command, requestId, key, body}`: send one command. `command` is one of `KINDS`; `key` is the topic key of
@@ -6,7 +6,7 @@
  *   - `{kind: 'read', topic, seq}`: start one MR2 read of the topic with this read number; then dispatch `loaded` or `readFailed`.
  *   - `{kind: 'open', topic}`: open the topic view (one history entry).
  *   - `{kind: 'result', topic, result}`: state one command result one time.
- *   - `{kind: 'confirmationClosed', topic}`: the confirmation closed with no command, so the focus moves by rule K1.
+ *   - `{kind: 'confirmationClosed', topic}`: the confirmation closed with no command, so the screen moves the focus.
  *
  * `topic` is a topic key, or `NEW_TOPIC` for the form of a new topic. Each topic has its own state, kept in screen memory only.
  *
@@ -24,29 +24,29 @@
  * `newerVersion(form, topic)` and `fieldErrors(form, topic)` read one topic state; `NEW_TOPIC`, `KINDS`, `CONTROLS`, `INPUTS`, `SETTINGS`,
  * `INTEGER_SETTINGS`, `CONFLICT_EVENT` and `VERSION_CONFLICT` are constants.
  *
- * S23 adds the control `assessEngagement` (MC7, the action `assess_engagement`). It has the rules R1-R14 and the facts F1-F8 of
+ * The control `assessEngagement` (MC7, the action `assess_engagement`) has the rules and the facts of
  * `assessVolume`, with its own inputs `engagement_detection_window_id` and `engagement_baseline_window_id` and the payload
  * `{detection_window_id, baseline_window_id}`. Its state facts:
- *   - F3 `in_flight` of kind `assessEngagement` starts at `assessEngagement` (or at `resend` of its F4). It ends at the response
- *     (`accepted`, `duplicate`, `refused` or `conflict` of its request ID) and at a lost response (`uncertain`, which starts F4). A page
+ *   - `in_flight` of kind `assessEngagement` starts at `assessEngagement` (or at `resend` of its unknown request). It ends at the response
+ *     (`accepted`, `duplicate`, `refused` or `conflict` of its request ID) and at a lost response (the event `uncertain`, which starts the fact `uncertain`). A page
  *     leave (`leaveTopic`), a policy withdrawal (no reducer event: the server answers the command) and a language change (`localeChanged`)
  *     do not end it.
- *   - F4 `uncertain` of kind `assessEngagement` starts at `uncertain`. It ends at the response of its `resend` and at `discardUncertain`.
+ *   - `uncertain` of kind `assessEngagement` starts at the event `uncertain`. It ends at the response of its `resend` and at `discardUncertain`.
  *     No read proves its effect. A page leave, a policy withdrawal and a language change do not end it.
- *   - F5 `conflict` of kind `assessEngagement` starts at `conflict`. It offers `reload`, and it ends at an applied `loaded` with a version of at
+ *   - `conflict` of kind `assessEngagement` starts at the event `conflict`. It offers `reload`, and it ends at an applied `loaded` with a version of at
  *     least its current version (any version when the answer named none). A page leave, a policy withdrawal and a language change do not end it.
- *   - The inputs (F2 `inputs`) start at `edit` and stay after `refused`, `conflict` and `uncertain` (R12).
+ *   - The inputs (`inputs`) start at `edit` and stay after `refused`, `conflict` and `uncertain`.
  *
- * S24 adds the control `assessSemanticShift` (MC8, the action `assess_semantic_shift`). It is one more assessment kind with the rules
- * R1-R14 and the facts F1-F8 of `assessVolume` (S24 AC14 adds no fact and no end event). Its own inputs are `shift_detection_window_id`
+ * The control `assessSemanticShift` (MC8, the action `assess_semantic_shift`) is one more assessment kind with the rules
+ * and the facts of `assessVolume`: it has no fact and no end event of its own. Its own inputs are `shift_detection_window_id`
  * and `shift_baseline_window_id`, and its payload is `{detection_window_id, baseline_window_id}`: an empty baseline is null, which asks
- * for a snapshot. F3, F4 and F5 of kind `assessSemanticShift` start and end at the same events as those of `assessEngagement` above.
+ * for a snapshot. `in_flight`, `uncertain` and `conflict` of kind `assessSemanticShift` start and end at the same events as those of `assessEngagement` above.
  * `resend` sends the same request ID and body, so the owner answers `duplicate`; the screen starts no other resend.
  *
- * Rules R1-R14 and the facts F1-F8 are those of AC14. Three points need care:
- *   - An edit after the send of a save stays, also when it equals the older stored settings (R7). `untouched` compares the form with
+ * Three points need care:
+ *   - An edit after the send of a save stays, also when it equals the older stored settings. `untouched` compares the form with
  *     the settings of the open save, and with `known`, the settings of an accepted save that no read shows yet.
- *   - A receipt starts one MR2 read. A read that started before that read is older and changes nothing (R1), so `base_version` never
+ *   - A receipt starts one MR2 read. A read that started before that read is older and changes nothing, so `base_version` never
  *     goes below the version of the receipt. An older read of a control ends its check as `failed`, so the control is offered again; the
  *     step of the control (its proof, its settings, its command, its view) does not start.
  *   - `offers(state, topic)` is the one rule for the controls. The screen shows a control only when it is offered, and the reducer
@@ -64,8 +64,8 @@ export const CONTROLS = Object.freeze(['edit', 'save', 'loadCurrent', 'keepMine'
 /** The integer settings and their inclusive bounds (the owner rules). */
 export const INTEGER_SETTINGS = Object.freeze({cadence_minutes: [1, 1440], window_minutes: [1, 10080], max_records: [1, 100], retention_hours: [1, 720]});
 export const SETTINGS = Object.freeze(['query', 'cadence_minutes', 'window_minutes', 'max_records', 'retention_hours', 'source_policy_id']);
-/** The inputs of the collection form and of the four assessment forms; an empty baseline means no baseline. The engagement form (S23)
- * and the semantic shift form (S24) have their own two window choices, so a choice in one assessment form does not change another form. */
+/** The inputs of the collection form and of the four assessment forms; an empty baseline means no baseline. The engagement form
+ * and the semantic shift form have their own two window choices, so a choice in one assessment form does not change another form. */
 export const INPUTS = Object.freeze(['window_end', 'detection_window_id', 'baseline_window_id', 'window_id', 'engagement_detection_window_id',
   'engagement_baseline_window_id', 'shift_detection_window_id', 'shift_baseline_window_id']);
 const ACTION = Object.freeze({save: 'configure_topic', openActivation: 'activate_topic', pause: 'pause_topic', collect: 'collect_offline',
@@ -113,7 +113,7 @@ export function newTopicRead(data, allowed) {
 }
 
 /** A copy of the topic states with no prototype. The key grammar admits `constructor` and `__proto__`, which a plain object inherits; a
- * spread copy is a plain object, so it must not be used here (S20-R2-C1). */
+ * spread copy is a plain object, so it must not be used here. */
 const copyTopics = topics => Object.assign(Object.create(null), topics);
 
 /** The state before the first read. */
@@ -132,14 +132,14 @@ export function isDirty(form, topic) {
   return !sameSettings(form.edited, form.stored.settings) || topic === NEW_TOPIC && form.topic_key !== '';
 }
 
-/** Whether a read may replace the form: the marketer made no edit since the last read, or since the send of the last save (R2, R7). */
+/** Whether a read may replace the form: the marketer made no edit since the last read, or since the send of the last save. */
 function untouched(form, topic) {
   const open = [form.in_flight, form.uncertain].find(command => command !== null && command.kind === 'save');
   if (open !== undefined && !sameSettings(form.edited, open.body.payload)) return false;
   return form.known === null ? !isDirty(form, topic) : sameSettings(form.edited, form.known);
 }
 
-/** Whether the form keeps edits over a stored version that is not its base (R2: `monitoring.form.newerVersion`). */
+/** Whether the form keeps edits over a stored version that is not its base (`monitoring.form.newerVersion`). */
 export function newerVersion(form, topic) {
   return form.stored !== null && isDirty(form, topic) && form.stored.version !== form.base_version;
 }
@@ -150,7 +150,7 @@ export function fieldErrors(form, topic) {
   return topic === NEW_TOPIC && !TOPIC_KEY.test(form.topic_key) ? ['topic_key', ...errors] : errors;
 }
 
-/** The controls that one topic state offers (the AC14 table). */
+/** The controls that one topic state offers. */
 export function offers(state, topic) {
   const form = state.topics[topic];
   const on = new Set(form === undefined ? [] : offered(form, topic));
@@ -191,7 +191,7 @@ function draftOf(state) {
     }};
 }
 
-/** Send one new command: F3 starts, and an open conflict or notice of the topic ends. */
+/** Send one new command: `in_flight` starts, and an open conflict or notice of the topic ends. */
 function send(step, topic, kind, requestId, payload, head, activation = null) {
   const form = step.get(topic);
   const body = {request_id: requestId, ...(head === undefined ? {} : {expected_head: head}), payload};
@@ -209,13 +209,13 @@ function save(step, topic, requestId) {
   return true;
 }
 
-/** R1: no newer read of the topic has applied, and no receipt started a newer one. Ask before the read applies. */
+/** No newer read of the topic has applied, and no receipt started a newer one. Ask before the read applies. */
 function isFresh(step, topic, seq) {
   const form = step.get(topic);
   return seq >= Math.max(form?.last_read ?? 0, form?.receipt_seq ?? 0);
 }
 
-/** Apply one fresh read by R2. */
+/** Apply one fresh read: it replaces the form when `untouched` allows it, else the edits stay. */
 function apply(step, topic, seq, read) {
   const form = step.get(topic) ?? blank(topic);
   const changes = {stored: {version: read.version, settings: read.settings}, allowed: read.allowed, suggested: read.suggested, activation: read.activation,
@@ -235,7 +235,7 @@ function takeStored(step, topic) {
   step.set(topic, {edited: stored.settings, base_version: stored.version, known: null});
 }
 
-/** The version that a `checkSaved` read proves for the unknown command, `null` with no version, or undefined with no proof (S20-G18). */
+/** The version that a `checkSaved` read proves for the unknown command, `null` with no version, or undefined with no proof. */
 function proof(unknown, read) {
   if (unknown.kind === 'save') return read.revisions.find(row => row.id === 'm1:configure:' + unknown.request_id)?.version;
   const found = unknown.kind === 'activate' ? read.activations.some(row => row.request === 'm1:activation:' + unknown.request_id)
@@ -247,7 +247,7 @@ function result(step, topic, kind, status, values = {}) {
   step.effects.push({kind: 'result', topic, result: {kind, status, reason: null, version: null, activation: null, ...values}});
 }
 
-/** A save took effect at `version`: the edits stay, and the base moves (R7). A new topic gives its later edit to its key and starts again.
+/** A save took effect at `version`: the edits stay, and the base moves. A new topic gives its later edit to its key and starts again.
  * `known` holds the saved settings until a read shows them; after a proof, the read of the proof has shown them. */
 function saved(step, topic, command, version, known) {
   const form = step.get(topic);
@@ -277,7 +277,7 @@ function receipt(step, event) {
 }
 
 /** End the check of `topic` that the read `seq` belongs to; `read` is null when the topic does not exist, undefined when it failed. A read
- * that is not `fresh` (R1) starts the step of no purpose. */
+ * that is not `fresh` starts the step of no purpose. */
 function resolveCheck(step, topic, seq, read, fresh) {
   const form = step.get(topic);
   if (form === undefined || form.check.state !== 'pending' || form.check.seq !== seq) return;
