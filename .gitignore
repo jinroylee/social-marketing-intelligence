@@ -10,3 +10,4 @@ tools/node_modules/
 
 harness/state/*
 !harness/state/README.md
+.DS_Store
