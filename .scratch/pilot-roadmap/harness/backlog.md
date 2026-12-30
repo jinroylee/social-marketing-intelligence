@@ -352,3 +352,6 @@ only the lines whose class occurred in 2 or more spec tickets. A preflight item 
 - Harness: `wait_role.sh` exits with 4 when a writer only waits for a long record. Watch the record process and the result file.
 - Harness: a new test worktree needs `npm ci --prefix tools --ignore-scripts`; without it, test_h1_round3 and test_h1_round4 fail (311 tests).
 - Product (S05 model row, 2026-12-30, one example each): the criteria model turned a cost limit the wrong way round in two of two runs, changed "must" to a preference, read makeup "coverage" as search coverage, and did not name a contradiction. Input for S31 (interpretation quality), not a defect ticket yet.
+- Roadmap tool (S05-docs, 2026-12-30): `implementation-roadmap/source/verify_plan.py` fails before each change: missing evidence `src/smi_review/static/review.js` (S04) and `src/smi_review/graph_views.py` (S18), seven broken links to them, and the closed W02 record.
+- Roadmap tool: `build_plan.py` deletes hand-written notes (S18, S22, S23, S24, S26, S30) and one S23 text from `traceability.md` and `traceability.json`. Put the notes into `plan_source.json`, or stop the generator for these files.
+- CI: the GitHub check stops after 30 minutes and has no approval store; the full check takes about 4 h 40 min. A shorter CI check needs a ticket (protected file).
