@@ -18,8 +18,8 @@ One product notification: accepted, reply 250, one attempt, 2.1 s. The mailbox s
 - Quality, one example each and not a measurement: a cost limit was turned the wrong way round (two of two), "must" became a preference, makeup "coverage" was read as search coverage, a contradiction was not named. Input for S31.
 
 ## Bright Data keyword
-- One post for each task. Ten tasks finished: four returned a post that matched the scope, six a post outside the scope (a word of the query was not in the caption). Three of the four matching posts were refused by the old mapper v1; after L1 the repeated task published its post (`usable_update`).
-- 3 to 5 requests and about 2 minutes for one task with the 30 second delay.
+- One post for each task. Ten tasks finished: four returned a post that matched the scope, six a post outside the scope (five: a word of the query was not in the caption; one: the publication date was before the approved window). Three of the four matching posts were refused by the old mapper v1; after L1 the repeated task published its post (`usable_update`).
+- One task used 3 to 10 requests. The two tasks that ran completely with the 30 second delay used 3 and 4 requests and took less than 4 minutes each. (Corrected on 2026-12-30: the first version said 3 to 5 requests, and it named only the caption as the reason.)
 - `account_id` holds the handle and `profile_username` the display name, in 10 of 10 rows.
 - Ten rows, nine different posts, regions JP, KR and US. Present in 10 of 10: `post_id`, `profile_id`, `description`, `create_time`, `url`, `play_count`, `digg_count`, `comment_count`, `collect_count`, `share_count`, `num_share_count`, `profile_followers`, `region`. Present in part: `hashtags` 8, `video_duration` 6. No capture time.
 - S28 candidate detail fields (S05-A03): the four count fields and `share_count` have a value in 10 of 10 rows of this keyword dataset. The two detail datasets of S28 (profile and post) were NOT called; their premises P1 to P4 stay provisional until S33.

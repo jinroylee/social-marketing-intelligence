@@ -1109,3 +1109,5 @@ UPDATE 2026-12-30 10:22 (S05: ALL FOUR ROWS PASSED)
 - 2026-12-30 10:25 Owner order: commit, merge all work into main and push to origin. Checked before the push: no secret, no private address, no file above 5 MB; main is an ancestor of coord. Fast-forward of main and push of main only. S05-docs (writer 1) is still in work and is not in this push.
 
 - 2026-12-30 10:31 S05-docs returned QUESTION (two existing tests hold old text; verify_plan.py has old failures; five more wrong sentences). Decisions: Q1a A; Q1b exact texts put back and a full comparison (not the narrower filter); Q2 A; Q3 A. Ticket S05-docs2 to writer 1. main was pushed to origin at 3b9b0378.
+
+- 2026-12-30 10:37 S05-docs2 DONE (80c7d62e; 1427 passed; approval commit 44947228, manifest 5a3a1b82, base 3b9b0378, 2 test files), merged. The Coordinator found two wrong facts in its own facts page (requests for one task; reason of one unmatched post) and corrected the page. Ticket S05-docs3 corrects the two sentences. Then: focused Validator check, trust entry, pack, closure of S05.
