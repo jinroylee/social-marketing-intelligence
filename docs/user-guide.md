@@ -990,7 +990,7 @@ from datetime import datetime, timedelta, timezone
 demo_now = datetime.now(timezone.utc)
 demo_end = demo_now.replace(minute=0, second=0, microsecond=0)
 demo_capture = demo_end - timedelta(minutes=10)
-demo_path = Path(".scratch/local-demo/recent-x-current.json")
+demo_path = Path.home() / "smi-local-demo" / "recent-x-current.json"
 demo_path.parent.mkdir(parents=True, exist_ok=True)
 demo_path.write_text(json.dumps({
     "coverage": "partial",
@@ -1677,7 +1677,7 @@ The task screen shows this request as step 2 of the [acquisition plan](tasks.md#
 
 The profile `tiktok:public` and keyword `brightdata:tiktok-posts` identities and provenance stay separate. There is no inferred equivalence, and the nickname kind gives no profile metrics. Bind the profile route to the primary declared provider scope. The original task limits stay cumulative. A 202 is pending and not resumed. Ambiguous or lost work never gets a paid reissue. [Source details and remaining gates](source-integrations.md), [task nickname contract](tasks.md#one-missing-profile-nickname).
 
-The same extension can collect one of two **other detail kinds** (S28). Set `field` to `profile_metrics` (the follower, following, like and video counts) or to `post_history` (up to 10 posts with their counts), with `version = "supplementary-detail-v1"` and `route = "brightdata-tiktok-detail"`. Then do these steps:
+The same extension can collect one of two **other detail kinds**. Set `field` to `profile_metrics` (the follower, following, like and video counts) or to `post_history` (up to 10 posts with their counts), with `version = "supplementary-detail-v1"` and `route = "brightdata-tiktok-detail"`. Then do these steps:
 
 1. Bind `brightdata-tiktok-detail` to the primary scope with `max_units="10"`. One request commits one unit for each requested record. The final charge is unknown.
 2. If a live schedule is active, activate each live schedule again. A change of the detail policy stops an active live schedule at its next tick.
