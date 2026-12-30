@@ -1,4 +1,0 @@
-command: ['uv', 'run', '--locked', 'python', 'tools/check_docs.py']
-Documentation links, physical ERD coverage and instruction symlinks passed.
-
-command_exit=0

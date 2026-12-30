@@ -1,4 +1,0 @@
-C1: ANSWERER (PRODUCT DECISION) severity=MINOR votes={'PRODUCT DECISION': 1, 'NOT REAL': 1, 'REAL': 1} claude-1=PRODUCT DECISION/MINOR/repro claude-2=NOT REAL/MINOR/repro validator=REAL/MINOR/repro
-C2: ACCEPT severity=MINOR votes={'REAL': 3} claude-1=REAL/MINOR/repro claude-2=REAL/MINOR/repro validator=REAL/MINOR/repro
-C3: ANSWERER (PRODUCT DECISION) severity=- votes={'NOT REAL': 2, 'PRODUCT DECISION': 1} claude-1=NOT REAL/MINOR/repro claude-2=PRODUCT DECISION/MINOR/repro validator=NOT REAL//repro
-C4: REJECT severity=MINOR votes={'NOT REAL': 2, 'REAL': 1} claude-1=NOT REAL/MINOR/repro claude-2=NOT REAL/MINOR/repro validator=REAL/MINOR/repro

@@ -1,9 +1,0 @@
-F                                                                        [100%]
-=================================== FAILURES ===================================
-________________ test_missing_acorn_reports_install_remediation ________________
-tests/test_h1_corrections.py:135: in test_missing_acorn_reports_install_remediation
-    assert 'npm ci --prefix tools --ignore-scripts' in output
-E   assert 'npm ci --prefix tools --ignore-scripts' in 'comparison base=e45145058dff81038f10dedbc2fde35cc50c2ce8 head=working-tree-and-index\n"tests/case.mjs":1: INPUT_INVALID: Restore the change or request exact product-owner approval; agents cannot grant it.\n'
-=========================== short test summary info ============================
-FAILED tests/test_h1_corrections.py::test_missing_acorn_reports_install_remediation
-1 failed in 0.49s

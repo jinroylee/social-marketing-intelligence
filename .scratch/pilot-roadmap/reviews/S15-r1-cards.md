@@ -1,9 +1,0 @@
-# S15 round 1 card (product decision). Decide. Short rules in ASD-STE100.
-Ticket S15: saved conversations. A follow-up question carries a list of earlier questions as context for the model. The list is chosen when the question is sent ("accepted") under a byte bound that the operator configures (max 16,384 bytes). The model port refuses more than 16,384 bytes of context. When the answer is prepared later, each listed earlier turn gets the ID of its answer, which adds about 34 bytes to each item. Earlier decisions (binding): context selection is automatic and recorded; a cancelled earlier turn is omitted at preparation time with the disposition "cancelled" and is not replaced by an older turn; a failed follow-up because the model request is too large fails before any model call with a clear reason.
-Problem found: today the byte bound is applied again at preparation with the added ID bytes. A listed earlier turn can then change from "included" to "omitted" (reason: byte limit) only because its answer ID was added. The user sees a different context than the one that was accepted. If every member is simply kept, a full window (bound 16,384) can exceed the port limit after preparation has started, and the turn cannot be answered.
-
-## S15-R1-C3 — What happens to a listed context turn when its answer ID is added at preparation
-(a) A listed turn stays "included" when its answer ID is added. At preparation, a member is omitted (reason: byte limit, recorded) only when the whole context would exceed the port limit of 16,384 bytes; then the oldest members go first. The turn is always answered or fails with a clear reason; it is never stuck.
-(b) As (a), but when the context would exceed the port limit the follow-up fails with a clear reason and no member is omitted.
-(c) Keep today's behaviour (the bound is applied again with the added bytes) and document it.
-Proposal: (a).

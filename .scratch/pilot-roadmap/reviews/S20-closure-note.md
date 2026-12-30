@@ -1,6 +1,0 @@
-# S20 closure note (2026-12-25)
-
-- Owner sign-off: pre-approved on 2026-12-24 ("I will always sign off anyway, so do not wait for me for signoff"). Pack: reviews/S20-signoff-pack.md. Trust entry S20-signoff-2026-12-25 installed 2026-12-25 04:22 by the coordinator (approval commit 58ebc1e2a301d5edd868d6ad022bebe57a94d0b6; backup context.json.bak-20261225042332).
-- Green record (label S20-final, code head a233230d53b8, run implementor-20261225042421-57168, 8,630 s): valid, CHECK_FAILED. Node 671 of 671. Python 7,642 passed, 7 failed, 0 errors. The 7 failures are the known Python 3.14.9 set (tests/test_graph_pages.py x2, tests/test_task_status.py x4, tests/test_role_worktrees_round3.py x1; same as S18). No database connection dropped in this run (the 38 errors of the sign-off prep run came from load when two writers used the database server). The changed-line coverage stage did not run, because tools/check.py stops at the failed Python stage (same as S18).
-- Decision (coordinator, owner delegation): S20 is CLOSED WITH KNOWN ISSUES (review minor findings in reviews/S20-known-issues.md; interpreter failures as at S18). Reported plainly to the owner.
-- Counter: 18 completed spec tickets. The next owner checkpoint is at 20.

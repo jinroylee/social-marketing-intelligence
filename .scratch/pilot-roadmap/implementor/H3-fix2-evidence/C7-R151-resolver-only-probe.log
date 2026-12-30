@@ -1,8 +1,0 @@
-# Mutation probe: only the Resolver.command subcommands line changed to facts.subcommands | facts.choices (visitor unchanged).
-PASSED tests/test_h3_docs_freshness.py::test_c7_real_sub_parser_choices_need_their_command_path
-FAILED tests/test_h3_docs_freshness.py::test_c7_sub_parser_choices_need_their_command_path[assignment]
-FAILED tests/test_h3_docs_freshness.py::test_c7_sub_parser_choices_need_their_command_path[annotated-assignment]
-FAILED tests/test_h3_docs_freshness.py::test_c7_sub_parser_choices_need_their_command_path[chained-call]
-FAILED tests/test_h3_docs_freshness.py::test_c7_sub_parser_choices_need_their_command_path[named-expression]
-FAILED tests/test_h3_docs_freshness.py::test_c7_sub_parser_choices_need_their_command_path[loop]
-5 failed, 1 passed, 327 deselected in 0.77s

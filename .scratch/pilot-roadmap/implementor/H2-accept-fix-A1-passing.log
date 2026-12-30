@@ -1,5 +1,0 @@
-.                                                                        [100%]
-1 passed in 2.21s
---- H2 suite after fix: tests/test_role_worktrees*.py ---
-[exited with code 0]
-841 passed in 724.25s (0:12:04)

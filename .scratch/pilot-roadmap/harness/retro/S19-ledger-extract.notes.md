@@ -1,3 +1,0 @@
-- S19-R3-C1: escaped true / escaped_from S19-R2-C1 is my reading (candidate: the round-2 loader only tolerates oversized integers; known-issues calls it a residue of one class); set false if the ledger wants only explicit "incomplete correction" wording.
-- Tags: R1-C5 (duplicated constants without cross-check test) and R1-C6 (over-long sentence) mapped to "other"; R1-C5 could be "test-gap" or "registry-drift".
-- Candidates carry no tag field for round 1; tags were inferred from the candidate titles. Round-3 C1 has no implementor_response (deferred, no fix); R3 C2-C6 severity set to the proposed MINOR since the tally shows '-' or none.

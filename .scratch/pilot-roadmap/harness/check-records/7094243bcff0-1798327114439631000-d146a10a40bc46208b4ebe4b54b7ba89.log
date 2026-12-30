@@ -1,2 +1,0 @@
-comparison base=4daf748fb05e375a93d1c20d00dddacedb2e85ce head=working-tree-and-index
-"tests/client/discovery-display.test.mjs":1: INPUT_INVALID: Verify the selected comparison commit/history and supported source input; install the locked Node parser with npm ci --prefix tools --ignore-scripts.

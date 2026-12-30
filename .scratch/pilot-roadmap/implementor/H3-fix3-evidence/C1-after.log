@@ -1,7 +1,0 @@
-PASSED tests/test_h3_registries.py::test_h3r2_c1_marked_list_entries_are_ac2_code_spans[multiline-unknown]
-PASSED tests/test_h3_registries.py::test_h3r2_c1_marked_list_entries_are_ac2_code_spans[multiline-known]
-PASSED tests/test_h3_registries.py::test_h3r2_c1_marked_list_entries_are_ac2_code_spans[escaped-backticks]
-PASSED tests/test_h3_registries.py::test_h3r2_c1_marked_list_entries_are_ac2_code_spans[unequal-closing]
-PASSED tests/test_h3_registries.py::test_h3r2_c1_marked_list_entries_are_ac2_code_spans[only-unequal]
-PASSED tests/test_h3_registries.py::test_h3r2_c1_marked_list_entries_are_ac2_code_spans[control]
-6 passed, 165 deselected in 2.04s

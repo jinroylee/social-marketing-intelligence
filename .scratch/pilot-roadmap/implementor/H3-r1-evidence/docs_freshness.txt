@@ -1,2 +1,0 @@
-Documentation freshness passed.
-exit=0

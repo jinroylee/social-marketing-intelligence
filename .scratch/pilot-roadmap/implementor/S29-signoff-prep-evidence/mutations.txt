@@ -1,8 +1,0 @@
-MUT M1 the screen shows the items of a page in the other order -> ['test_t10_the_screen_shows_the_items_in_the_order_of_the_read'] 1 failed, 3 passed, 1 warning in 6.77s
-MUT M2 the outcome text of an alert is another text -> ['test_t5_t7_t8_t10_each_alert_item_states_its_method_and_that_the_alert_was_created'] 1 failed, 3 passed, 1 warning in 5.87s
-MUT M3 two methods have the same label -> ['test_t5_t7_t8_t10_each_alert_item_states_its_method_and_that_the_alert_was_created'] 1 failed, 3 passed, 1 warning in 5.68s
-MUT M4 the architecture has no statement about the email channel -> ['test_t13_the_architecture_states_the_email_channel_in_place_of_its_absence'] 1 failed, 3 passed, 1 warning in 5.93s
-MUT M5 an old stored reason is renamed -> ['test_t15_without_the_new_codes_the_three_sets_equal_the_base'] 1 failed, 3 passed, 1 warning in 5.90s
-MUT M6 an old client reason key is renamed -> ['test_t10_the_screen_shows_the_items_in_the_order_of_the_read', 'test_t15_without_the_new_codes_the_three_sets_equal_the_base', 'test_t5_t7_t8_t10_each_alert_item_states_its_method_and_that_the_alert_was_created'] 1 failed, 1 passed, 1 warning, 2 errors in 5.85s
-MUT M7 a stored reason of S29 leaves the client map -> ['test_t15_without_the_new_codes_the_three_sets_equal_the_base', 'test_t5_t7_t8_t10_each_alert_item_states_its_method_and_that_the_alert_was_created'] 2 failed, 2 passed, 1 warning in 5.74s
-RESTORED [] 4 passed, 1 warning in 5.90s

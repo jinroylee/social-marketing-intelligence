@@ -1,6 +1,0 @@
-........................................................................ [ 48%]
-......................
-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! KeyboardInterrupt !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-/Users/makinarocks/workspace/personal/social-marketing-intelligence/.venv/lib/python3.13/site-packages/psycopg/connection.py:304: KeyboardInterrupt
-(to show a full traceback on KeyboardInterrupt use --full-trace)
-94 passed in 550.05s (0:09:10)

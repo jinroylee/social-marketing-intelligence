@@ -1,4 +1,0 @@
-comparison base=b662c7a346cda5e62b6013fac5a0904d6905162c head=working-tree-and-index
-"tools/role_worktrees/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
-"tools/role_worktrees/CLAUDE.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
-check_record: CHECK_FAILED record=/Users/makinarocks/workspace/personal/social-marketing-intelligence/.scratch/pilot-roadmap/harness/check-records/3c300a2ef70e-1794965712545197000-d2a5c33d303844279aac12e0985cbd34.json

@@ -1,5 +1,0 @@
-=========================== short test summary info ============================
-FAILED ../../../../../../../private/tmp/claude-501/-Users-makinarocks-smi-h2-sources-implementor-1a05a042635841a6b68b635b5f453d4c-tree/588fa634-1239-4257-ae23-2d95b364ea0d/scratchpad/prefix/tests/test_runtime_monitoring.py::test_ac8_windows_beyond_5000_saved_windows_are_still_detected
-1 failed, 11 deselected, 1 warning in 1.87s
-E   assert 0 == 1
-/private/tmp/claude-501/-Users-makinarocks-smi-h2-sources-implementor-1a05a042635841a6b68b635b5f453d4c-tree/588fa634-1239-4257-ae23-2d95b364ea0d/scratchpad/prefix/tests/test_runtime_monitoring.py:256: assert 0 == 1

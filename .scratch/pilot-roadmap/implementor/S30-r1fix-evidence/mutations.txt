@@ -1,5 +1,0 @@
-UNCHANGED ([], '8 passed, 1 warning in 26.94s')
-MUT LR3 and LC2 do not ask (['test_a_p1_path_that_waits_for_one_claim_holds_no_claim_with_a_higher_id[LR3]', 'test_a_p1_path_that_waits_for_one_claim_holds_no_claim_with_a_higher_id[LC2]'], '2 failed, 6 passed, 1 warning in 25.75s')
-MUT LR5 does not ask (['test_a_p1_path_that_waits_for_one_claim_holds_no_claim_with_a_higher_id[LR5 recommendation]', 'test_a_p1_path_that_waits_for_one_claim_holds_no_claim_with_a_higher_id[LR5 answer]'], '2 failed, 6 passed, 1 warning in 25.13s')
-MUT LR5 of an answer does not ask (['test_a_p1_path_that_waits_for_one_claim_holds_no_claim_with_a_higher_id[LR5 answer]'], '1 failed, 7 passed, 1 warning in 25.80s')
-MUT every caller asks (['test_a_read_that_does_not_ask_makes_no_support_validity_call[knowledge query]', 'test_e25_frontier_comes_from_both_owner_validity_reads'], '2 failed, 6 passed, 1 warning in 26.17s')

@@ -1,4 +1,0 @@
-command: ['uv', 'run', '--locked', 'ruff', 'check', 'src', 'tests', 'tools']
-All checks passed!
-
-command_exit=0

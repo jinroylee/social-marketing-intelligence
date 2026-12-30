@@ -1,2 +1,0 @@
-comparison base=a61a8d4b08037d7114404f2e5dd70f27fc63649f head=working-tree-and-index
-"tests/test_role_worktrees.py":547: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.

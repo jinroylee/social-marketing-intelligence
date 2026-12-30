@@ -1,6 +1,0 @@
-# S21 closure note (2026-12-25)
-
-- Review: round 1 only (8 candidates, all MINOR after the Answerer decisions on C2 and C3; corrections by writer 1; focused Validator check NO FINDINGS). No known issues. The old S14 test tests/client/research.test.mjs:375 is flaky (random ID contains "4242"); logged in the backlog.
-- Sign-off: joint with S26 (reviews/S21-S26-signoff-pack.md); one sign-off head H' abd984c6 (S21 and S26, no S30), guard base 79873741. Trust entry S21-S26-signoff-2026-12-25 (see the S26 closure note).
-- Green record (label S21-S26-final, H' abd984c6, run implementor-20261225184355-88391, 9,507 s): valid, CHECK_FAILED, guard PASSED with the installed approval. Node 772 of 772. Python 8,198 passed, 8 failed, 6 errors: the 7 known Python 3.14.9 failures (tests/test_graph_pages.py x2, tests/test_task_status.py x4, tests/test_role_worktrees_round3.py x1) plus one file lost its database connection (tests/test_discovery_rows.py: 1 failed, 6 errors, port 6543; the same line failed in both full runs; rerun alone: 28 passed). The changed-line coverage stage did not run (the Python stage failed first, as at S18 and S20). Report: implementor/S21-S26-final-record-report.md.
-- Counter: 20 completed spec tickets (S21 and S26 closed 2026-12-25 21:32): OWNER CHECKPOINT reached.

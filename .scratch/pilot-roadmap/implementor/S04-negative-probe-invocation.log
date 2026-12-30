@@ -1,4 +1,0 @@
-Traceback (most recent call last):
-  File "/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/check.py", line 12, in <module>
-    import psycopg
-ModuleNotFoundError: No module named 'psycopg'
