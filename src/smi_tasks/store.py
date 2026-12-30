@@ -43,12 +43,12 @@ def _progress():
 
 
 def _list_or(value, empty):
-    """A stored JSON list, or ``empty`` for a value of another type (S13-G20)."""
+    """A stored JSON list, or ``empty`` for a value of another type."""
     return value if isinstance(value, list) else empty
 
 
 def _accounting_day(scope: Any) -> str | None:
-    """The stored schedule accounting day as an ISO date string, or None for a value of a wrong type (S13-G20)."""
+    """The stored schedule accounting day as an ISO date string, or None for a value of a wrong type."""
     schedule = scope.get('schedule') if isinstance(scope, dict) else None
     day = schedule.get('accounting_day') if isinstance(schedule, dict) else None
     try:
@@ -222,7 +222,7 @@ class AcquisitionTasks:
                 'recorded_at': row['recorded_at'].isoformat()}
 
     def scheduled_live_authority(self, route_authority: Any) -> str | None:
-        """The state of a recorded live schedule authority now (S16-G7): None when the next tick admits it, else its refusal code.
+        """The state of a recorded live schedule authority now: None when the next tick admits it, else its refusal code.
 
         This is the rule of ``submit_scheduled`` for a live occurrence (the route, the live
         gate, the snapshot and the full compared authority). It reads the route manifest
@@ -248,8 +248,8 @@ class AcquisitionTasks:
                 raise EvidenceError('live_schedule_route_configuration_changed')
             compared = configuration
             if 'capability' not in recorded:
-                # Activated before S11: no policy until a new activation, and the installed
-                # capability must still equal its version-1 baseline (S11-G10).
+                # Activated without a recorded policy: no policy until a new activation, and the installed
+                # capability must still equal its version-1 baseline.
                 configuration.pop('selection_policy', None)
                 if configuration.get('capability', {}).get('entry_digest') != capabilities.BASELINE_DIGESTS.get(manifest['adapter']):
                     raise EvidenceError('live_schedule_route_configuration_changed')
@@ -403,7 +403,7 @@ class AcquisitionTasks:
         return [{'proposal_id': str(r['id']), 'purpose': r['scope']['purpose'], 'created_at': r['created_at'].isoformat()} for r in rows]
 
     def proposal_page(self, actor: ActorContext, *, after: str | None = None, limit: int = 25) -> dict[str, Any]:
-        """One page of saved revisions, newest first by ``(created_at, id)`` (S14 AR1); writes no row.
+        """One page of saved revisions, newest first by ``(created_at, id)`` (AR1); writes no row.
 
         ``after`` is the ``proposal_id`` of the last item of the prior page. Raises
         ``invalid_proposal_cursor`` before any page SQL for a limit outside 1-100 and for a
@@ -414,7 +414,7 @@ class AcquisitionTasks:
         return proposals.page(self.db, self.workspace_id, after=after, limit=limit)
 
     def proposal_view(self, proposal_id: str, actor: ActorContext) -> dict[str, Any]:
-        """The scope review projection of one revision (S14 AR2); writes no row.
+        """The scope review projection of one revision (AR2); writes no row.
 
         Stored scope, limits and approval values are decoded per key; a known key of a wrong
         type reads as the unreadable value of ``a1_value_unreadable`` and ``intact`` is then
@@ -427,7 +427,7 @@ class AcquisitionTasks:
     def approve_proposal(self, proposal_id: str, actor: ActorContext, *, scope_digest: str, request_id: str) -> dict[str, Any]:
         """Record a configured human's explicit action on the reviewed revision digest.
 
-        Order (S14 AC5): the proposal of this workspace (``enrichment_proposal_not_found``); the saved
+        Order: the proposal of this workspace (``enrichment_proposal_not_found``); the saved
         approval of the request ID (exact retry ``duplicate``; another proposal, digest or approver
         ``approval_request_conflict``); then, for new work only, the stored scope, limits and approval
         (``proposal_input_changed``), the digest (``proposal_scope_conflict``) and the approval of the
@@ -469,7 +469,7 @@ class AcquisitionTasks:
         Approval and submission call this after the proposal lookup and the saved rows of the request, and
         before every check of new work against the saved approval or the configuration, so an exact replay
         stays ``duplicate``, a changed body keeps its request conflict and a damaged scope is never hidden
-        behind another refusal (S14 AC5). One predicate with AR2.
+        behind another refusal. One predicate with AR2.
         """
         from . import proposals
         if not proposals.view(self.db, self.workspace_id, proposal_id)['intact']:
@@ -478,7 +478,7 @@ class AcquisitionTasks:
     def submit_approved(self, proposal_id: str, actor: ActorContext, *, approval_id: str, scope_digest: str, request_id: str) -> dict[str, Any]:
         """Submit only saved approved scope; one approval can acknowledge at most one task.
 
-        Order (S14 AC5): the proposal of this workspace (``enrichment_proposal_not_found``); the saved task
+        Order: the proposal of this workspace (``enrichment_proposal_not_found``); the saved task
         of the request ID (exact retry ``duplicate``, a changed body ``task_request_conflict``); then, when no
         task holds the approval, the stored scope, limits and approval (``proposal_input_changed``); the saved
         approval (``proposal_approval_required``, ``proposal_scope_conflict``); the task of the approval by
@@ -634,7 +634,7 @@ class AcquisitionTasks:
                 raise EvidenceError('acquisition_task_not_found')
             scope_readable = isinstance(row['scope'], dict)
             if not scope_readable:
-                # Only an object can lose its policy keys; a scalar or list scope reads as {} (S13-G20).
+                # Only an object can lose its policy keys; a scalar or list scope reads as {}.
                 scope = cursor.execute("SELECT CASE WHEN jsonb_typeof(scope)='object' THEN scope - 'selection_policy' - 'capability' END "
                                        'AS scope FROM acquisition_tasks WHERE id=%s', (row['id'],)).fetchone()['scope']
                 row = {**row, 'scope': scope if isinstance(scope, dict) else {}}

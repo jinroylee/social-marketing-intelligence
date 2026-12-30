@@ -1,9 +1,9 @@
-"""The S13 task list page (TR1) and status read (TR2) of the task owner.
+"""The task list page (TR1) and status read (TR2) of the task owner.
 
 Both reads compute the T1 state with ``progress.state`` over the same SQL inputs.
 They write no row. A stored value of a wrong type reads as null (a scalar or count)
-or as the unreadable value (an object or a list), so the read never raises for it
-(S13-G20). Only closed codes and the human-entered scope text leave this module.
+or as the unreadable value (an object or a list), so the read never raises for it.
+Only closed codes and the human-entered scope text leave this module.
 """
 
 from __future__ import annotations
@@ -83,7 +83,7 @@ def page(db, workspace_id: str, *, status=None, outcome=None, origin=None, campa
     return {'tasks': tasks, 'next_cursor': tasks[-1]['task_id'] if len(rows) > limit else None}
 
 
-# The closed shape of each projected scope key (AC7, S13-R1-C56). A stored value of another shape reads as null, so
+# The closed shape of each projected scope key. A stored value of another shape reads as null, so
 # no key other than the human-entered purpose, search_queries and discovery.query can hold free text, a path or a URL.
 TASK_ROUTES = frozenset({'fixture-json', ROUTE, LIVE_ROUTE})
 INTENTS = frozenset({'refresh', 'fill', 'expansion'})
@@ -215,7 +215,7 @@ def _progress(stored_type: str | None, view: dict[str, Any]) -> dict[str, Any]:
 
 
 def _waiting(row) -> dict[str, Any] | None:
-    """TR2 ``waiting``: the installed waiting-code rule; resumable only when no live session holds the task (S13-G12, G13, G23)."""
+    """TR2 ``waiting``: the installed waiting-code rule; resumable only when no live session holds the task."""
     if row['status'] != 'waiting':
         return None
     code, excluded = runnable.waiting_code(row)
@@ -301,7 +301,7 @@ def _statement(plan: dict[str, Any], steps: list[dict[str, Any]], policy_version
 
 
 def status(tasks, task_id: Any, actor) -> dict[str, Any]:
-    """TR2: the source-free status of one task with its T1 state and the AC12 parity facts."""
+    """TR2: the source-free status of one task with its T1 state and the other facts that the status page shows."""
     from .notifications import CompletionInbox
 
     actor.require_workspace(tasks.workspace_id)
@@ -331,7 +331,7 @@ def status(tasks, task_id: Any, actor) -> dict[str, Any]:
     terminal = row['status'] in {'completed', 'failed'}
     owned = row['running'] and not terminal
     view = tasks.read(task_id, actor)
-    # The owner coverage holds the committed publication after G1 adoption (S13-G1); a stored value that is not
+    # The owner coverage holds the committed publication after an adoption; a stored value that is not
     # an object keeps the unreadable value, because the owner reads it as {}.
     coverage = view['coverage'] if isinstance(row['coverage'], dict) else row['coverage']
     completion = CompletionInbox(tasks.db, tasks.workspace_id).read_task(task_id, actor) if row['outcome'] is not None else None

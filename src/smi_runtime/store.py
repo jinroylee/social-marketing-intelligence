@@ -35,7 +35,7 @@ def _iso(value):
 
 
 def unreadable() -> dict[str, str]:
-    """The value of a stored runtime field that the health read cannot decode (S16 AC14)."""
+    """The value of a stored runtime field that the health read cannot decode."""
     return {'state': 'unreadable', 'code': codes.RUNTIME_VALUE_UNREADABLE}
 
 
@@ -55,7 +55,7 @@ def _shown(value):
     return _iso(value) if isinstance(value, datetime) else value
 
 
-# Health selects read times as text (S16 AC14).
+# Health selects read times as text.
 _INSTANCES_SQL = ('SELECT id,automation_id,configuration_digest,components,interval_seconds,backend_pid,started_at::text AS started_at,'
                   'heartbeat_at::text AS heartbeat_at,last_tick_at::text AS last_tick_at,'
                   'last_successful_tick_at::text AS last_successful_tick_at,stopped_at::text AS stopped_at '
@@ -128,7 +128,7 @@ class RuntimeStore:
         """Return the source-free health projection; writes nothing.
 
         Times are read as text, so a stored time that Python cannot hold (``infinity``,
-        year 10000) reads as ``unreadable()`` and never raises (S16 AC14). An instance whose
+        year 10000) reads as ``unreadable()`` and never raises. An instance whose
         heartbeat cannot be read is not fresh.
         """
         empty = {'instances': [], 'maintenance': None, 'next_due': None}
@@ -170,7 +170,7 @@ class RuntimeStore:
         for name in codes.COMPONENTS:
             item = stored.get(name)
             if item is None and name == codes.NOTIFICATIONS and name not in row['components']:
-                # S29 AC12: an instance that an older version started has no row of this component.
+                # An instance that an older version started has no row of this component.
                 components[name] = {'enabled': False, 'state': codes.DISABLED, 'last_attempt_at': None, 'last_success_at': None, 'reason': None, 'next_due': None}
                 continue
             if item is None:

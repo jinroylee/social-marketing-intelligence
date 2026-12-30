@@ -58,7 +58,7 @@ _COLUMNS = ("t.id,t.status,t.submitted_at,jsonb_typeof(t.progress) AS progress_t
             "(t.progress ? 'reason') AS has_reason,jsonb_typeof(t.progress->'reason') AS reason_type,t.progress->>'reason' AS reason,"
             "(t.progress ? 'retry_not_before') AS has_not_before,jsonb_typeof(t.progress->'retry_not_before') AS not_before_type,"
             "t.progress->>'retry_not_before' AS not_before," + _LOCK_RUNNING + " AS running")
-# The public names of the live-lock SQL and the waiting columns, for the S13 status reads (one rule, S13-G12).
+# The public names of the live-lock SQL and the waiting columns, for the status reads (one rule).
 RUNNING = _LOCK_RUNNING
 COLUMNS = _COLUMNS
 

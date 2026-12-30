@@ -25,12 +25,12 @@ if TYPE_CHECKING:
     from smi_tasks import AcquisitionTasks
 
 
-# The largest number of keywords of one configuration (S16-A01); the D1 adapter and the client read it.
+# The largest number of keywords of one configuration; the D1 adapter and the client read it.
 KEYWORD_LIMIT = 10
-# The D1 document bound (S16-Q4): the largest encoded document that a D1 command accepts and a read shows.
+# The D1 document bound: the largest encoded document that a D1 command accepts and a read shows.
 DOCUMENT_BYTES = 262_144
 DOCUMENT_KEYS = ('timezone', 'daily_at', 'lookback_days', 'daily_allowance', 'keywords')
-# The closed reasons of a tick that creates no occurrence, in the order of the owner rule (S16-G6).
+# The closed reasons of a tick that creates no occurrence, in the order of the owner rule.
 NO_KEYWORDS, BEFORE_DAILY_AT, ALREADY_CREATED_TODAY = 'no_keywords', 'before_daily_at', 'already_created_today'
 NO_OCCURRENCE_REASONS = (NO_KEYWORDS, BEFORE_DAILY_AT, ALREADY_CREATED_TODAY)
 SCHEDULE_STATE_UNREADABLE = 'schedule_state_unreadable'
@@ -59,7 +59,7 @@ class ScheduleConflict(EvidenceError):
 
 
 def configuration_mode(route_authority: Any) -> str:
-    """The one mode predicate of a stored ``route_authority`` (S16 gap 3, S16-G1).
+    """The one mode predicate of a stored ``route_authority``.
 
     None is ``offline``; an intact object of bounded depth (``stored.bounded``) whose ``route`` is a
     non-empty string is ``live``; every other value (``{}``, ``[]``, a scalar, an object without
@@ -123,7 +123,7 @@ def document_bytes(document: Any) -> int:
 
 def document_view(document: Any) -> Any:
     """A stored document for a read: each field that the owner rules refuse is the unreadable value, and a document
-    above ``DOCUMENT_BYTES`` is the unreadable value as a whole (S16 AC14, S16-Q4).
+    above ``DOCUMENT_BYTES`` is the unreadable value as a whole.
 
     The damage check comes before the byte measure: a field that is damaged or deeper than ``stored.MAX_DEPTH``
     (``stored.bounded``) counts as the unreadable value, so the measure never encodes a damaged value.
@@ -141,7 +141,7 @@ def document_view(document: Any) -> Any:
 
 def document_readable(document: Any) -> bool:
     """Whether a stored document is readable state: it passes every owner rule (``_validate``) and is at most
-    ``DOCUMENT_BYTES`` encoded bytes (S16-R1-C2). The measure runs after ``_validate``, so it encodes only an owner-valid
+    ``DOCUMENT_BYTES`` encoded bytes. The measure runs after ``_validate``, so it encodes only an owner-valid
     document, never a damaged value. The commands (``_command``, ``tick``) refuse a current document that is not readable."""
     try:
         ScheduledDiscovery._validate(document)
@@ -152,7 +152,7 @@ def document_readable(document: Any) -> bool:
 
 def authority_view(route_authority: Any) -> Any:
     """A stored ``route_authority`` for a read: null, a live authority (``configuration_mode`` ``live``) unchanged, else the
-    unreadable value (S16-R1-C3: also an empty object, an object without ``route`` and an empty route)."""
+    unreadable value (also an empty object, an object without ``route`` and an empty route)."""
     if route_authority is None:
         return None
     return route_authority if configuration_mode(route_authority) == 'live' else unreadable()
@@ -260,7 +260,7 @@ class ScheduledDiscovery:
         return self.read(actor)
 
     def save_settings(self, document: dict[str, Any], actor: ActorContext, *, expected_version: int, request_id: str) -> dict[str, Any]:
-        """DC1: save the settings and keywords as a new offline version; the mode never changes (S16-Q1).
+        """DC1: save the settings and keywords as a new offline version; the mode never changes.
 
         Refused while the mode is live (``schedule_live_activation_active``). Returns the D1
         receipt ``{status, version, mode}`` with status ``saved`` or ``duplicate``.
@@ -282,7 +282,7 @@ class ScheduledDiscovery:
 
     def _command(self, command: str, body: dict[str, Any], actor: ActorContext, expected_version: int, request_id: str, *,
                  document: dict[str, Any] | None = None, live: bool = False) -> dict[str, Any]:
-        """The D1 command order (S16 AC4): authority, the saved request, the timezone, unreadable state, the head, the rules, the clock."""
+        """The D1 command order: authority, the saved request, the timezone, unreadable state, the head, the rules, the clock."""
         actor.require_workspace(self.workspace_id)
         self.tasks.authority.require_schedule_operator(actor)
         if type(expected_version) is not int or not 0 <= expected_version <= MAX_VERSION:
@@ -368,7 +368,7 @@ class ScheduledDiscovery:
     def read(self, actor: ActorContext) -> dict[str, Any]:
         """Read current settings, immutable versions and the latest 100 occurrence dispositions.
 
-        A damaged stored value reads as the unreadable value (S16 AC14). ``occurrence_count``
+        A damaged stored value reads as the unreadable value. ``occurrence_count``
         counts every occurrence and ``configuration_count`` every version of the workspace.
         """
         actor.require_workspace(self.workspace_id)
@@ -452,7 +452,7 @@ class ScheduledDiscovery:
         ``before_daily_at`` or ``already_created_today`` (in this order); else it is None.
         With ``readable_mode`` (the D1 command DC3), a stored ``route_authority`` whose mode is
         ``unreadable`` is also ``schedule_state_unreadable``; without it, such an authority keeps
-        the rule before S16 (a refused occurrence).
+        the runtime rule (a refused occurrence).
         """
         actor.require_workspace(self.workspace_id)
         self.tasks.authority.require_schedule_tick(actor)
@@ -468,13 +468,13 @@ class ScheduledDiscovery:
                                                'route_authority::text AS route_authority FROM keyword_schedule_configurations '
                                                'WHERE workspace_id=%s AND version=%s',
                                                (self.workspace_id, schedule['current_version'])).fetchone()
-            if configuration is None:  # S16-R1-C4: a head without its version row is unreadable state
+            if configuration is None:  # A head without its version row is unreadable state
                 raise EvidenceError(SCHEDULE_STATE_UNREADABLE)
             document = bounded_loads(configuration['document'])
             authority = bounded_loads(configuration['route_authority']) if configuration['route_authority'] is not None else None
             zone = readable_zone(schedule['accounting_timezone'])
             last_tick, recorded = parse_instant(schedule['last_tick_at']), parse_instant(configuration['recorded_at'])
-            # An intact authority that is not live keeps the rule before S16 for the runtime tick (a refused occurrence).
+            # An intact authority that is not live keeps the runtime rule: the tick saves a refused occurrence.
             if (zone is None or last_tick is UNPARSED or not isinstance(recorded, datetime) or not document_readable(document)
                     or authority is not None and not bounded(authority)
                     or readable_mode and configuration_mode(authority) == 'unreadable'):

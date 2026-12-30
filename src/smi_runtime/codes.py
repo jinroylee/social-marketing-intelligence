@@ -82,7 +82,7 @@ RUNTIME_REASON_UNRECOGNIZED = 'runtime_reason_unrecognized'
 RUNTIME_COMMAND_FAILED = 'runtime_command_failed'
 INVALID_ARGUMENTS = 'invalid_arguments'
 VOLUME_BASELINE_UNAVAILABLE = 'volume_baseline_unavailable'
-# S23 AC8: a new collected window has no previous window one cadence earlier, so the engagement step has no pair.
+# A new collected window has no previous window one cadence earlier, so the engagement step has no pair.
 ENGAGEMENT_BASELINE_UNAVAILABLE = 'engagement_baseline_unavailable'
 RUNTIME_INSTANCE_NOT_STARTED = 'runtime_instance_not_started'
 
@@ -105,12 +105,12 @@ WORKSPACE_ACCESS_DENIED = 'workspace_access_denied'
 KEYWORD_SCHEDULE_UNCONFIGURED = 'keyword_schedule_unconfigured'
 SCHEDULE_TICK_AUTHORITY_REQUIRED = 'schedule_tick_authority_required'
 SCHEDULE_CLOCK_REGRESSED = 'schedule_clock_regressed'
-SCHEDULE_STATE_UNREADABLE = 'schedule_state_unreadable'  # S16: the tick refuses a current state that it cannot read.
+SCHEDULE_STATE_UNREADABLE = 'schedule_state_unreadable'  # The tick refuses a current state that it cannot read.
 OWNER_REFUSAL_CODES = frozenset({
     WORKSPACE_ACCESS_DENIED, KEYWORD_SCHEDULE_UNCONFIGURED, SCHEDULE_TICK_AUTHORITY_REQUIRED, SCHEDULE_CLOCK_REGRESSED,
     SCHEDULE_STATE_UNREADABLE, volume_codes.VOLUME_THRESHOLD_UNCONFIGURED,
 })
-# S16 AC14: the value of a runtime record field that the health read cannot decode (a time Python cannot hold).
+# The value of a runtime record field that the health read cannot decode (a time Python cannot hold).
 RUNTIME_VALUE_UNREADABLE = 'runtime_value_unreadable'
 
 # QuantitativeAlerts.detect refusal codes, from the registry of the alert owner.
@@ -119,9 +119,9 @@ ALERT_DETECT_REFUSAL_CODES = frozenset({
     volume_codes.INVALID_DETECTION_REQUEST, volume_codes.INVALID_MONITORING_WINDOW_ID, volume_codes.MONITORING_ASSESSMENT_NOT_FOUND,
     volume_codes.VOLUME_THRESHOLD_UNCONFIGURED,
 })
-# EngagementAlerts.assess refusal codes, from the registry of the engagement owner (S23 AC8, G24).
+# EngagementAlerts.assess refusal codes, from the registry of the engagement owner.
 ENGAGEMENT_ASSESS_REFUSAL_CODES = engagement_codes.ENGAGEMENT_ASSESS_REFUSAL_CODES
-# Channel states, block reasons and results of the notification owner, from its registry (S29 AC12).
+# Channel states, block reasons and results of the notification owner, from its registry.
 NOTIFICATION_REASONS = frozenset(notification_codes.RUNTIME_REASONS)
 
 # Every string a stored component reason may hold; anything else reads as UNRECOGNIZED.

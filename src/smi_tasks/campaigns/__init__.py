@@ -26,7 +26,7 @@ def _readable_outcome(outcome) -> bool:
 
 
 def campaign_request_records(campaigns: CampaignStore, tasks: AcquisitionTasks, request_id: str) -> frozenset[tuple[str, str | None]]:
-    """Return each S12 record of the workspace that holds ``request_id`` as ``(kind, campaign_id)``; no write.
+    """Return each campaign record of the workspace that holds ``request_id`` as ``(kind, campaign_id)``; no write.
 
     The campaign records come from ``smi_campaigns.reads.request_records``. A regeneration
     request is ``('regeneration', None)``: its request IDs are unique in the workspace.
@@ -132,10 +132,10 @@ class CampaignRecommendations:
                 'actions': [self.read_regeneration(r['request_id'], actor) for r in requests]}
 
     def offer_view(self, event_id: str, actor: ActorContext) -> dict:
-        """The source-free offer for the S12 reads: like ``regeneration_offer``, but the campaign is ``campaign_reads.offer_context``.
+        """The source-free offer for the decision reads: like ``regeneration_offer``, but the campaign is ``campaign_reads.offer_context``.
 
         It reads no brief document, profile or interpretation JSON, so a tampered stored
-        value there cannot fail the read (S12-R1-C6).
+        value there cannot fail the read.
         """
         event = CompletionInbox(self.tasks.db, self.tasks.workspace_id).read(event_id, actor)
         discovery = event['campaign_discovery']

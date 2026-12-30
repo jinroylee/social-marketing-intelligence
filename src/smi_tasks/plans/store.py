@@ -376,7 +376,7 @@ def _legacy_field_support() -> dict[str, Any]:
 
 
 def _field_support_view(row: dict[str, Any], view: dict[str, Any]) -> dict[str, Any] | None:
-    """The field support of one step: null for a step with no counted response, and a marker for a step from before S28."""
+    """The field support of one step: null for a step with no counted response, and a marker for a step that an older build stored."""
     if view['kind'] == codes.BROAD or row['field_state'] is None and row['state'] != 'completed':
         return None
     if row['field_support'] is None:

@@ -65,7 +65,7 @@ class TaskLineage:
         if type(include_synthetic) is not bool:
             raise EvidenceError('invalid_synthetic_visibility')
         task = AcquisitionTasks(self.db, self.workspace_id).read(task_id, actor)
-        # A scope or schedule of a wrong type adds no authority key (S13-G20).
+        # A scope or schedule of a wrong type adds no authority key.
         scope = task['scope'] if isinstance(task['scope'], dict) else {}
         authority = {'origin': task['origin'], 'initiator': task['initiator'], 'scope_version': task['scope_version'],
                      **{key: scope[key] for key in ('route', 'route_version', 'campaign_id', 'brief_id', 'brief_version', 'shortlist_id') if key in scope},
@@ -123,7 +123,7 @@ class TaskLineage:
                 'include_synthetic': include_synthetic, 'snapshot': 'independent_committed_owner_reads', 'market_coverage': 'unknown'}
 
     def current(self, task_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict[str, Any]:
-        """The S13 TR4 lineage with the current state of each support item; see ``current.current``."""
+        """The TR4 lineage with the current state of each support item; see ``current.current``."""
         from .current import current
         return current(self, task_id, actor, include_synthetic=include_synthetic)
 

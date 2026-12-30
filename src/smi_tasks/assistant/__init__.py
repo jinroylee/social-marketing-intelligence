@@ -76,7 +76,7 @@ class AssistantEnrichment:
         """Reopen one asker's answer, current gap, the newest ``limit`` (1-100) saved journeys and their count; do no work.
 
         ``include_synthetic`` applies to the answer read only; each journey reads the answer
-        with its own saved synthetic choice (S14-G4). Stored JSON is decoded as ``_row`` decodes it.
+        with its own saved synthetic choice. Stored JSON is decoded as ``_row`` decodes it.
         """
         if type(limit) is not int or not 1 <= limit <= 100:
             raise EvidenceError('invalid_enrichment_journey_limit')
@@ -106,14 +106,14 @@ class AssistantEnrichment:
         linkage claim and proposal save. After the workspace, actor and requester
         checks, exact retries reopen existing revisions before the synthetic visibility, gap and
         route checks; a changed scope, actor or synthetic choice conflicts. The first
-        save stores ``include_synthetic``; later reads of the journey use it (S14-G4).
+        save stores ``include_synthetic``; later reads of the journey use it.
         The result is the journey with ``status`` ``saved`` (this call saved or linked the
         proposal) or ``duplicate``. A stored body that no longer parses raises
         ``assistant_proposal_not_saved``.
         """
         # The workspace, actor and requester checks come first and need no synthetic visibility. The saved request
         # comes next, so an exact replay or a changed body (also a changed synthetic choice) is never hidden by a
-        # check of current state; the visibility of the read, the gap and the route apply to a new request only (S14 AC5).
+        # check of current state; the visibility of the read, the gap and the route apply to a new request only.
         self._answer(answer_id, actor, include_synthetic, requester_only=True)
         if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 200:
             raise EvidenceError('invalid_enrichment_request_id')
@@ -190,7 +190,7 @@ class AssistantEnrichment:
     def read(self, journey_id: str, actor: ActorContext) -> dict:
         """Reopen exact proposal/task and durable current-policy completion without executing.
 
-        The answer is read with the synthetic choice that the first save stored (S14-G4).
+        The answer is read with the synthetic choice that the first save stored.
         """
         actor.require_workspace(self.tasks.workspace_id)
         try:

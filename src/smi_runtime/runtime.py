@@ -30,38 +30,38 @@ from .store import RuntimeStore, instance_lock_name, maintenance_lock_name
 
 _COUNTS = ('attempted', 'busy', 'waiting', 'failed')
 
-# The one boundary that decides whether a raised owner call counts a failure (AC5, AC7, AC10).
-# COUNTS: the raise counts one failure, then propagates to `_turn` for the AC7 state.
+# The one boundary that decides whether a raised owner call counts a failure.
+# COUNTS: the raise counts one failure, then propagates to `_turn`, which sets the component state.
 # ITEM: the raise counts one failure and the component continues with its other items.
-# NO_COUNT: the raise propagates and counts nothing (the contract has no count rule, or AC5 says 0).
+# NO_COUNT: the raise propagates and counts nothing: no item of work failed.
 COUNTS, ITEM, NO_COUNT = 'counts', 'item', 'no_count'
 CALL_RULES = {
-    'schedule.tick': NO_COUNT,               # AC5: schedule failed stays 0
-    'tasks.runnable': NO_COUNT,              # no contract count rule
-    'tasks.run_one': ITEM,                   # AC5 item
-    'polling.run_due': COUNTS,               # AC5 (S09-R2-C1)
-    'polling.next_due': NO_COUNT,            # no contract count rule
-    'polling.collected_windows': NO_COUNT,   # no contract count rule (volume and engagement candidate read)
-    'recent.read_topic': NO_COUNT,           # no contract count rule (volume and engagement candidate read)
-    'alerts.requested': NO_COUNT,            # no contract count rule (volume candidate read)
-    'alerts.detect': ITEM,                   # AC5 item, AC8
-    'engagement.requested': NO_COUNT,        # S23 AC8: no contract count rule (engagement candidate read)
-    'engagement.assess': ITEM,               # S23 AC8 item (G24)
-    'store.last_maintenance': NO_COUNT,      # no contract count rule (record read)
-    'maintenance.lock': NO_COUNT,            # no contract count rule (lock)
-    'notifications.sync': ITEM,              # S29 AC12
-    'notifications.run_due': COUNTS,         # S29 AC12: the one call that can block the component or set its backoff
-    'notifications.purge': ITEM,             # S29 AC12
-    'evidence.expire': COUNTS,               # AC5 maintenance stage (S09-R1-C4)
-    'evidence.reconcile_orphans': COUNTS,    # AC5 maintenance stage
-    'evidence_sets.list_sets': COUNTS,       # AC5 maintenance stage (inside the knowledge stage)
-    'knowledge.reconcile': COUNTS,           # AC5 maintenance stage
-    'knowledge.reconcile_support_runs': COUNTS,  # AC5 maintenance stage (S27)
-    'store.record_maintenance': NO_COUNT,    # no contract count rule (record write)
+    'schedule.tick': NO_COUNT,               # the failed count of the schedule stays 0
+    'tasks.runnable': NO_COUNT,              # candidate read
+    'tasks.run_one': ITEM,                   # one item for each task
+    'polling.run_due': COUNTS,               # one failure for the whole turn
+    'polling.next_due': NO_COUNT,            # candidate read
+    'polling.collected_windows': NO_COUNT,   # volume and engagement candidate read
+    'recent.read_topic': NO_COUNT,           # volume and engagement candidate read
+    'alerts.requested': NO_COUNT,            # volume candidate read
+    'alerts.detect': ITEM,                   # one item for each window
+    'engagement.requested': NO_COUNT,        # engagement candidate read
+    'engagement.assess': ITEM,               # one item for each window pair
+    'store.last_maintenance': NO_COUNT,      # record read
+    'maintenance.lock': NO_COUNT,            # lock
+    'notifications.sync': ITEM,              # the component continues with its next call
+    'notifications.run_due': COUNTS,         # the one call that can block the component or set its backoff
+    'notifications.purge': ITEM,             # the component continues with its next call
+    'evidence.expire': COUNTS,               # a maintenance stage
+    'evidence.reconcile_orphans': COUNTS,    # a maintenance stage
+    'evidence_sets.list_sets': COUNTS,       # a maintenance stage (inside the knowledge stage)
+    'knowledge.reconcile': COUNTS,           # a maintenance stage
+    'knowledge.reconcile_support_runs': COUNTS,  # a maintenance stage
+    'store.record_maintenance': NO_COUNT,    # record write
 }
 _ITEM_FAILED = object()
 VOLUME_PAGE = 1000
-# S23 AC8: the engagement step pairs windows only for a stored cadence that is an integer 1 to 1,440 minutes.
+# The engagement step pairs windows only for a stored cadence that is an integer 1 to 1,440 minutes.
 CADENCE_LIMITS = (1, 1440)
 _LOCAL_FAILURES = (psycopg.OperationalError, OSError)
 
@@ -126,7 +126,7 @@ class LocalRuntime:
         self.tasks, self.worker_factory, self.schedule, self.polling = tasks, worker_factory, schedule, polling
         self.recent, self.alerts, self.evidence, self.knowledge, self.evidence_sets = recent, alerts, evidence, knowledge, evidence_sets
         self.engagement = engagement
-        # S29 AC12: one owner object with `sync`, `run_due` and `purge`, and the row limit of `sync` and `purge` in one turn.
+        # One owner object with `sync`, `run_due` and `purge`, and the row limit of `sync` and `purge` in one turn.
         self.notifications, self.notification_limit = notifications, notification_limit
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.monotonic = monotonic or time.monotonic
@@ -488,14 +488,14 @@ class LocalRuntime:
                 return
 
     def _engagement(self, turn, bounds, deadline, now):
-        """Follow every page of collected windows; assess each unassessed same-activation pair in order (S23 AC8).
+        """Follow every page of collected windows; assess each unassessed same-activation pair in order.
 
-        The step walks the windows itself, so it does not need the ``volume`` component (G25). A pair is a window and
+        The step walks the windows itself, so it does not need the ``volume`` component. A pair is a window and
         its previous window when the previous end is the window end minus the cadence of the window revision. A
         cadence that is not an integer 1 to 1,440 gives no pair. A new collected window with no pair waits on
         ``engagement_baseline_unavailable``. A raised ``assess`` fails that window only (``ITEM``), and the window is
         not called again in this instance. After the deadline no ``assess`` starts: the step reads the remaining pages
-        and counts each unassessed pair as waiting (S09 AC5), also when the deadline passes at a page boundary.
+        and counts each unassessed pair as waiting, also when the deadline passes at a page boundary.
         """
         method, cadences, topics, after, late = self.engagement.method_version, {}, set(), None, False
         while True:
@@ -505,7 +505,7 @@ class LocalRuntime:
                 try:
                     revisions = self._call(turn, 'recent.read_topic', self.recent.read_topic, topic, self.actor)['revisions']
                 except ValueError:
-                    # A stored revision value that Python cannot decode (E120: an integer of more than 4,300 digits)
+                    # A stored revision value that Python cannot decode (an integer of more than 4,300 digits)
                     # has no readable cadence, so the topic gives no pair. Other raises fail the component as before.
                     revisions = []
                 for revision in revisions:
@@ -538,7 +538,7 @@ class LocalRuntime:
             late = late or self.monotonic() >= deadline
 
     def _notifications(self, turn, bounds, deadline, now):
-        """Register new events, send due emails and delete old attempts, in this order (S29 AC12).
+        """Register new events, send due emails and delete old attempts, in this order.
 
         A raise of ``sync`` or ``purge`` is one failed item. Only ``run_due`` can block the component or set its backoff, and
         ``purge`` runs also then. A channel that is not active gives ``waiting`` with its state or block reason.

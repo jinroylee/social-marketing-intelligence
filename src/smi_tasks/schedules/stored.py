@@ -1,4 +1,4 @@
-"""Tolerant reads of stored schedule values (S16 AC14).
+"""Tolerant reads of stored schedule values.
 
 A stored value that the reader cannot use (a wrong type, a time that Python cannot hold,
 a zone that ``ZoneInfo`` refuses, too deep nesting) reads as the unreadable value
@@ -32,7 +32,7 @@ def unreadable() -> dict[str, str]:
 
 
 def allowance_valid(value: Any) -> bool:
-    """The owner rule of a configured daily allowance: an integer from 1 to 100,000 (S16-R1-C6).
+    """The owner rule of a configured daily allowance: an integer from 1 to 100,000.
 
     The document rule (``field_valid``) and the allowance fallback of a day without a day row share it.
     """
@@ -103,5 +103,5 @@ def readable_zone(name: Any) -> ZoneInfo | None:
 
 
 def bounded_loads(data: Any) -> Any:
-    """Decode one stored schedule jsonb value with ``marked_loads``, after ``cut_deep`` (S16-R2-C1)."""
+    """Decode one stored schedule jsonb value with ``marked_loads``, after ``cut_deep``."""
     return marked_loads(cut_deep(data))

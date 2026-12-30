@@ -102,11 +102,11 @@ class CompletionInbox:
                 'current_coverage': {'available_members': available, 'unavailable_members': unavailable}}
 
     def event_refs(self, actor: ActorContext, *, before: str | None = None, limit: int) -> dict[str, Any]:
-        """Return ``{refs, next_before}``: one page of source-free completion references, newest first (S29)."""
+        """Return ``{refs, next_before}``: one page of source-free completion references, newest first."""
         return event_refs(self.db, self.workspace_id, _EVENTS, actor, before=before, limit=limit)
 
     def event_item(self, event_id: str, actor: ActorContext) -> dict[str, Any] | None:
-        """Return the inbox item of one completion ID, or None for an unknown ID and an ID of another workspace (S29).
+        """Return the inbox item of one completion ID, or None for an unknown ID and an ID of another workspace.
 
         ``history`` holds the stored counts and the failure; ``availability`` holds the current support of each publication.
         A stored value that cannot be read is the unreadable marker in its own key. ``owners`` holds the freshness metadata

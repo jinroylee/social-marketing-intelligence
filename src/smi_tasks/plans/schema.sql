@@ -1,4 +1,4 @@
--- S27: finite acquisition plans. These tables hold decisions, codes and support IDs. They hold no source text,
+-- Finite acquisition plans. These tables hold decisions, codes and support IDs. They hold no source text,
 -- no provider handle, no credential and no amount of money.
 CREATE TABLE IF NOT EXISTS acquisition_plans (
     id uuid PRIMARY KEY,
@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS acquisition_plan_steps (
     updated_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (plan_id,number)
 );
--- S28: the counts of one detail response for each requested name. A step from before S28 keeps null.
+-- The counts of one detail response for each requested name. A step that an older build stored keeps null.
 ALTER TABLE acquisition_plan_steps ADD COLUMN IF NOT EXISTS field_support jsonb;
 -- One row for each state that a step reached. The first writer of a state wins.
 CREATE TABLE IF NOT EXISTS acquisition_plan_decisions (

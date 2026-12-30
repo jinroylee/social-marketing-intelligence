@@ -94,7 +94,7 @@ class ScheduledPostAllowance:
         With no day row, its admission foreign key guarantees zero usage. Read
         the applicable configuration and fixed bounds without creating a row.
         A damaged stored value (a time or zone that cannot be read, a damaged cap of the
-        configuration) reads as the unreadable value of the schedule owner (S16 AC14).
+        configuration) reads as the unreadable value of the schedule owner.
         """
         actor.require_workspace(self.workspace_id)
         own_connection = connection is None
