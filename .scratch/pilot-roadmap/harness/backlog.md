@@ -351,3 +351,4 @@ only the lines whose class occurred in 2 or more spec tickets. A preflight item 
 - Harness: use Python 3.13 for each record from now on. It is the version of the CI, and it gives a green Python stage and a coverage value. On 3.14, seven known tests fail.
 - Harness: `wait_role.sh` exits with 4 when a writer only waits for a long record. Watch the record process and the result file.
 - Harness: a new test worktree needs `npm ci --prefix tools --ignore-scripts`; without it, test_h1_round3 and test_h1_round4 fail (311 tests).
+- Product (S05 model row, 2026-12-30, one example each): the criteria model turned a cost limit the wrong way round in two of two runs, changed "must" to a preference, read makeup "coverage" as search coverage, and did not name a contradiction. Input for S31 (interpretation quality), not a defect ticket yet.
