@@ -1,0 +1,10 @@
+== without the approval
+exit=1 diagnostics=2
+"tests/test_l1_docs.py":13: TEST_CHANGE: Restore the change or request exact product-owner
+"tests/test_s24_docs.py":195: TEST_CHANGE: Restore the change or request exact product-own
+== with the approval
+exit=0 diagnostics=0
+== revoked
+exit=1 diagnostics=2
+"tests/test_l1_docs.py":13: TEST_CHANGE: Restore the change or request exact product-owner
+"tests/test_s24_docs.py":195: TEST_CHANGE: Restore the change or request exact product-own
