@@ -1,0 +1,1 @@
+Completion protocol (herdr): when you finish, write {RESULT} whose FIRST line is exactly one of `DONE`, `QUESTION`, `BLOCKED` or `SPEC CONFLICT: <ID>`, followed by the head SHA, the report path, the files you changed and the counts, or by your question with the options you see. Then end your turn. After a QUESTION, stop and wait: the coordinator answers in this terminal.

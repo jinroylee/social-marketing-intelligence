@@ -1,0 +1,13 @@
+{
+  "postgres_container": "social-marketing-intelligence-postgres-1",
+  "coordinator_branch": "harness/coordinator",
+  "writer_branch": "harness/writer",
+  "writer2_branch": "harness/writer-2",
+  "writer2_tree": "~/smi-harness-writer-2",
+  "layout": "~/smi-harness-trees",
+  "holdout": "~/smi-harness-holdout",
+  "database_env_file": "~/.config/smi/harness-db.env",
+  "terminal_host": "~/.local/bin/herdr-core",
+  "label_prefix": "smi",
+  "extra_path": "/opt/miniconda3/bin"
+}

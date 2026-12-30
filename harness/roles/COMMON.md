@@ -1,0 +1,6 @@
+Rules for every role:
+- Tickets reach you as a one-line pointer to a request file. Read that file in full and do exactly what it says. When you finish, write the result file the ticket names; its FIRST line is DONE, QUESTION, BLOCKED or SPEC CONFLICT: <ID>, followed by three lines `role:`, `generation:` and `dispatch_id:` exactly as the ticket gives them. Then end your turn. After a QUESTION, stop and wait for the answer in this terminal.
+- Secrets rule: never open, cat, grep or print .env, .env.* or any untracked secret or credential file; search with `git grep` or explicit tracked paths; never print environment variable values.
+- Never mark an unresolved ticket as completed. Report outcomes faithfully: if something failed or was skipped, say so with the output.
+- Database commands run only through the managed wrapper named in your ticket, one at a time. If the wrapper cannot find uv, add the directory `extra_path` of harness/config.json to PATH. Never run uv with --active or with the control checkout's .venv, and never test environment variables or the env file yourself.
+- Do not read files your ticket marks as outside your inputs. Do not push. Do not write to the git trust store.

@@ -1,0 +1,29 @@
+{
+  "_note": "Copy to harness/state/roles.json. handle = address of the terminal, where = its label. agents.py ensure writes the handles.",
+  "transport": "herdr",
+  "orchestrator": {
+    "handle": "t1",
+    "where": "smi / Orchestrator",
+    "agent": "claude"
+  },
+  "implementor": {
+    "handle": "t2",
+    "where": "smi / Implementor",
+    "agent": "claude"
+  },
+  "answerer": {
+    "handle": "t3",
+    "where": "smi / Answerer",
+    "agent": "claude"
+  },
+  "validator": {
+    "handle": "t4",
+    "where": "smi / Validator",
+    "agent": "claude"
+  },
+  "review_lead": {
+    "handle": "t5",
+    "where": "smi / Reviewer",
+    "agent": "codex"
+  }
+}
