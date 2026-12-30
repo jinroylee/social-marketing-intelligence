@@ -1,4 +1,4 @@
-"""Saved conversations: threads, turns, bounded context references and drafts (S15)."""
+"""Saved conversations: threads, turns, bounded context references and drafts."""
 
 from .model import BLANK_CODE_POINTS, TURN_STATES, ConversationSettings, turn_state
 from .store import ConversationConflict, Conversations

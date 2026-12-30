@@ -243,7 +243,7 @@ class KnowledgePublications:
                                      'superseded_members': sum(m['support_status'] != 'current' for m in members)}}
 
     def current_members(self, publication_ids, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> dict[str, Any]:
-        """Count the available and the unavailable members of each named publication of the workspace, with no source value (S29).
+        """Count the available and the unavailable members of each named publication of the workspace, with no source value.
 
         A member is available when its source permits display now and its derivation is current, as in ``read``. The result is
         ``{publications, owner}``: ``publications`` maps an ID to ``{available_members, unavailable_members}`` and leaves out

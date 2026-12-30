@@ -1,4 +1,4 @@
-"""One ledger computation for the strict and the tolerant cost reads (S26 AC6).
+"""One ledger computation for the strict and the tolerant cost reads.
 
 Every read of cost figures goes through the readers and the figure functions of this module:
 
@@ -428,7 +428,7 @@ def allowance_figures(classification: Any, control: Mapping[str, Any] | None, en
     uncovered: Any = (UNREADABLE if _any_unreadable(open_uncertainty, open_failures)
                       else bool(open_uncertainty) or bool(open_failures))
     if metered is UNREADABLE or _any_unreadable(open_commitments, resolved):
-        # A damaged reconciliation list leaves open liabilities unknown, so no block state is shown (E33).
+        # A damaged reconciliation list leaves open liabilities unknown, so no block state is shown.
         reason = UNREADABLE
     elif metered and not control:
         reason = cost_codes.COST_CONTROL_MISSING
@@ -437,7 +437,7 @@ def allowance_figures(classification: Any, control: Mapping[str, Any] | None, en
     elif control and paused:
         reason = cost_codes.COST_SCOPE_PAUSED
     elif metered and ceiling is UNREADABLE:
-        # A damaged ceiling leaves admission unknown, so no block state is shown as open (E117).
+        # A damaged ceiling leaves admission unknown, so no block state is shown as open.
         reason = UNREADABLE
     elif metered and uncovered is UNREADABLE:
         reason = UNREADABLE
@@ -480,11 +480,11 @@ def operation_figures(operation_id: str, scope: Mapping[str, Any], admission: Ma
     """The status figures of one operation: unresolved IDs, totals, coverage, bound, billing state, meter health.
 
     ``meter_reasons`` are the stored reasons that mark a meter failure. The store gives the registry subset
-    ``cost_codes.METER_FAILURE_REASONS`` (one classification site, H3 R68).
+    ``cost_codes.METER_FAILURE_REASONS`` (the one classification site).
 
     ``entries`` hold ``measurement_id``, ``kind``, ``amount``, ``units`` and ``reason``; ``reconciliations`` hold
     ``measurement_id``, ``settle_admission``, ``commitment_ids``, ``uncertainty_ids`` and, from the tolerant reads,
-    ``outcome`` (an unreadable settlement or outcome makes ``billing_state`` unreadable, E34); ``recoveries`` hold
+    ``outcome`` (an unreadable settlement or outcome makes ``billing_state`` unreadable); ``recoveries`` hold
     ``failure_ids``; ``admission`` holds ``max_units``, ``reserved_amount`` and ``state`` or is None.
     """
     resolved = resolved_ids(ids for r in reconciliations for ids in (r['commitment_ids'], r['uncertainty_ids']))
@@ -583,7 +583,7 @@ def period_open(scope: Mapping[str, Any], at: datetime) -> Any:
 
 
 def decision(view: Mapping[str, Any], scope: Mapping[str, Any], at: datetime) -> Any:
-    """The result decision of an allowance view (S26 AC12): the first line that matches."""
+    """The result decision of an allowance view: the first line that matches."""
     classification, blocked = scope['classification'], view['blocked_reason']
     if classification is UNREADABLE:
         return UNREADABLE
@@ -615,7 +615,7 @@ def scope_statement(view: Mapping[str, Any], decided: Any, versions: Mapping[str
     """The ten result items of one allowance view; each value is the view field that its key names.
 
     ``versions`` holds ``rate_version``, ``measurement_basis`` and ``enforcement_basis`` of the scope configuration, which
-    are not keys of the view (S26-GF7).
+    are not keys of the view.
     """
     return {'decision': decided,
             'observed_population': {'scope_operation_count': view['operation_count']},
