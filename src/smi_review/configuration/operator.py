@@ -12,7 +12,7 @@ from .entrypoints import PilotArgumentParser, effective_config
 from .settings import ConfigurationError
 from .composition import PilotComposition, compose
 from smi_costs import codes as cost_codes
-# The shared scope selection lives outside this package, so `ReviewApp` reaches it without the parser (contract I10);
+# The shared scope selection lives outside this package, so `ReviewApp` reaches it without the parser;
 # this module names it for the CLI.
 from ..spending_scopes import CostDefinitionRefusal, apply_cost_definition
 from smi_monitoring.polling import codes as polling_codes
@@ -109,7 +109,7 @@ def add_commands(commands) -> None:
     deactivate.add_argument('--topic-key', required=True)
     due = commands.add_parser('run-x-due', help='Run one bounded automation selection pass')
     due.add_argument('--once', action='store_true', required=True)
-    # No abbreviation: `--lim 5` is refused, so a typing error cannot select an unintended bound (S15 E28).
+    # No abbreviation: `--lim 5` is refused, so a typing error cannot select an unintended bound.
     expiry = commands.add_parser('expire-conversations', help='Remove expired conversations, drafts and turn questions', allow_abbrev=False)
     expiry.add_argument('--limit', type=expiry_limit, default=None)
 

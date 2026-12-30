@@ -1,16 +1,16 @@
-"""The governed S12 reads R13 (one comparison candidate page) and R14 (one shortlist revision with one page of its selected items) (AC5, AC6, AC7, AC11).
+"""The governed decision reads R13 (one comparison candidate page) and R14 (one shortlist revision with one page of its selected items).
 
 Each read composes the campaign owner's governed view (``smi_campaigns.reads``) with
 the owner validity metadata of every support row of every candidate of the
 comparison, selected or not, through ``compose_governed``. Invalid owner metadata
 withholds the data. Text is cut at 500 code points and account-key fields at 100,
-each cut marked in ``truncated_fields``. ``data.result_statement`` has the ten AC7 keys
+each cut marked in ``truncated_fields``. ``data.result_statement`` has the ten statement keys
 in every state; a value that depends on a withdrawn or unreadable input is null.
 
 Both reads register through ``reply.read``: a page holds at most ``limit`` items and
 stops before the next item would make the response larger than 1,048,576 bytes; it
-holds at least one item, and ``next_cursor`` then names its last item (S12-R2-C2). The
-cursor is a decimal from 0 to 2,147,483,647 (S12-R3-B2).
+holds at least one item, and ``next_cursor`` then names its last item. The
+cursor is a decimal from 0 to 2,147,483,647.
 """
 
 from __future__ import annotations
@@ -83,7 +83,7 @@ def _cut_account(item: dict) -> None:
 
 
 def _cut_reason(item: dict) -> None:
-    # The S10 excerpt treats ``reason`` as a code outside judgment lists; a selected item's reason is human text.
+    # The shared excerpt treats ``reason`` as a code outside judgment lists; a selected item's reason is human text.
     if isinstance(item.get('reason'), str) and len(item['reason']) > GOVERNED_CUT:
         item['reason'] = item['reason'][:GOVERNED_CUT]
         _mark(item, 'reason')
@@ -91,7 +91,7 @@ def _cut_reason(item: dict) -> None:
 
 def result_statement(facts: dict, *, decision: dict, selected_count: int | None, empty_reason: Any, method_version: Any,
                      ranking_profile: Any, evidence: Any, unranked: bool) -> dict[str, Any]:
-    """The ten AC7 keys of one result from the owner's statement facts; every status path uses this one function."""
+    """The ten statement keys of one result from the owner's statement facts; every status path uses this one function."""
     freshness = facts['freshness'] or dict.fromkeys(('fresh_candidates', 'stale_candidates', 'unknown_capture_candidates'))
     return {'decision': decision,
             'population': {'candidate_count': facts['candidate_count'], 'selected_count': selected_count,

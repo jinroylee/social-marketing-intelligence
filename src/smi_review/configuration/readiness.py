@@ -87,7 +87,7 @@ def readiness(config, *, environ=None, database=None):
                 missing.append(str(errors[reference]))
         if database_reason and setting.enabled:
             missing.append(database_reason)
-        installed = True  # Each route has a transport since S29. The state set keeps `uninstalled` for a route that has none.
+        installed = True  # Each route has a transport. The state set keeps `uninstalled` for a route that has none.
         if name == 'model' and setting.enabled:
             missing.extend([catalog_reason] if catalog_reason else [])
             if config.model_route is None:

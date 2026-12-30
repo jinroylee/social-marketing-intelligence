@@ -1,6 +1,6 @@
-"""The AC3 map from a campaign or task owner code to a fixed API error with a closed ``reason``.
+"""The map from a campaign or task owner code to a fixed API error with a closed ``reason``.
 
-Each S12 error carries ``error.reason``: a code of ``REASONS`` or null. The error code
+Each error carries ``error.reason``: a code of ``REASONS`` or null. The error code
 registry does not change; only the reason names the owner refusal.
 """
 
@@ -19,7 +19,7 @@ CONFLICT_REASONS = ('brief_version_conflict', 'shortlist_version_conflict', 'cam
                     'ranking_request_conflict', 'campaign_regeneration_request_conflict', 'campaign_regeneration_unavailable',
                     'comparison_support_changed')
 RESUME_REASONS = ('ranking_in_progress_or_uncertain',)
-# Brief bounds that the API checks before an owner call (AC8) and the owner's own brief codes.
+# Brief bounds that the API checks before an owner call and the owner's own brief codes.
 BRIEF_REASONS = ('invalid_brief', 'invalid_brief.catalog_id', 'invalid_brief.brand_id', 'invalid_brief.objective',
                  'invalid_brief.target_market', 'invalid_brief.product_ids', 'invalid_brief.platforms', 'invalid_brief.criteria',
                  'invalid_brief.criterion', 'invalid_brief.criterion_id', 'invalid_brief.criterion_label',
@@ -36,7 +36,7 @@ INVALID_REASONS = (*BRIEF_REASONS, 'invalid_campaign_request_id', 'invalid_expec
                    'selection_unknowns_not_acknowledged', 'selection_requirement_not_met', 'selection_support_not_permitted',
                    'criteria_interpretation_not_executable', 'human_review_acknowledgement_required')
 CONFIGURATION_REASONS = ('human_action_required', 'automation_action_required', 'campaign_task_authority_required')
-# The finite reason list of every S12 error; the client reason map has one key for each.
+# The finite reason list of every campaign route error; the client reason map has one key for each.
 REASONS = (*NOT_FOUND_REASONS, *CONFLICT_REASONS, *RESUME_REASONS, *INVALID_REASONS, *CONFIGURATION_REASONS)
 HEAD_CONFLICTS = {'brief_version_conflict': 'brief_version', 'shortlist_version_conflict': 'shortlist_version'}
 
@@ -47,7 +47,7 @@ def invalid(reason: str | None = None) -> ApiFault:
 
 
 def campaign_fault(error: EvidenceError) -> ApiFault:
-    """Map one owner code by the AC3 table; the reason is always a code of ``REASONS`` or null.
+    """Map one owner code by the table; the reason is always a code of ``REASONS`` or null.
 
     A code that ends in ``not_found`` is 404 ``not_found``, with reason null when it is
     not in ``NOT_FOUND_REASONS``. Any other code outside the lists is 503 ``unavailable``
@@ -55,7 +55,7 @@ def campaign_fault(error: EvidenceError) -> ApiFault:
     """
     code = error.code
     if code.endswith('not_found'):
-        # Every not-found code is 404; only a listed code is the reason (S12-R1-C9).
+        # Every not-found code is 404; only a listed code is the reason.
         return ApiFault(api_codes.NOT_FOUND, 404, api_codes.RETRY_SAME_READ, detail={'reason': code if code in NOT_FOUND_REASONS else None})
     if code in CONFLICT_REASONS:
         return ApiFault(api_codes.CONFLICT, 409, api_codes.RETRY_NEW_HUMAN_REQUEST, detail={'reason': code})

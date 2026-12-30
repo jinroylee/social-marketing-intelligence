@@ -1,4 +1,4 @@
-"""The S15 conversation reads CR1-CR4 and commands CC1-CC6 under ``/api/v1`` (S15 AC3-AC12).
+"""The conversation reads CR1-CR4 and commands CC1-CC6 under ``/api/v1``.
 
 Every route registers through ``decisions.reply`` (a read with its ``ReplyShape``, a command
 behind the admission check), so ``Route.reasons`` is set and the reply budget fits every read.
@@ -241,7 +241,7 @@ def draft_command(document: dict, captures: dict) -> dict:
 
 def deletion_command(document: dict, captures: dict) -> dict:
     """CC6: payload exactly ``confirmed`` (a boolean). The owner checks ``confirmed is True`` after the existence and the
-    saved deletion request (contract AC10), so ``false`` reaches the owner."""
+    saved deletion request, so ``false`` reaches the owner."""
     conversation_id = canonical_uuid(captures['conversation_id'])
     request_id, payload, _ = _body(document, frozenset({'confirmed'}))
     if type(payload['confirmed']) is not bool:
@@ -365,7 +365,7 @@ class ConversationReads:
             return ApiRead(withdrawn)
         shown = [_finding(finding) for finding in findings]
         governed = placed({**projected, 'findings': shown, 'finding_count': len(shown), 'findings_truncated': False})
-        # The request time is the owner transaction time (the S10 rule), so a skewed process clock does not withhold the read.
+        # The request time is the owner transaction time, so a skewed process clock does not withhold the read.
         request_time = (min(utc(owner['checked_at']) for owner in owners.values())
                         if all(owner_metadata_valid(owner) for owner in owners.values()) else None)
         result = compose_governed(governed, owners, metadata={'selection': selection, 'reason': 'unavailable'}, request_time=request_time)
@@ -422,7 +422,7 @@ class ConversationReads:
                                     request_id=command['request_id'], confirmed=command['confirmed']))
 
     def begin(self) -> None:
-        """The owner's first step of each K1 command (storage, authority, expiry), before the body is parsed (contract AC10, E109)."""
+        """The owner's first step of each K1 command (storage, authority, expiry), before the body is parsed."""
         command_call(self.conversations.begin, self.reviewer())
 
     def routes(self) -> tuple[Route, ...]:

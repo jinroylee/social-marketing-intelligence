@@ -1,9 +1,9 @@
-"""Parsers and executors of the eight S12 command routes R1-R8 (AC1, AC2, AC4, AC8, AC9, AC10).
+"""Parsers and executors of the eight campaign command routes R1-R8.
 
 Each parser checks the whole command body before any owner call: the four envelope
 keys, the target, the expected head and the payload, and for R1/R2 every brief bound
-and the brief total (S12-R3-C2). Every command registers through ``reply.command``, so
-the whole body is storable text first, and R6 refuses repeated IDs (S12-R3 writer rule).
+and the brief total. Every command registers through ``reply.command``, so
+the whole body is storable text first, and R6 refuses repeated IDs.
 Executors call one owner operation, map each owner refusal with ``faults``, and return
 a receipt of IDs, versions, statuses and codes only. Every command passes
 ``include_synthetic=False``; no body field selects an actor, a method default or a task authority.
@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 ENVELOPE_KEYS = frozenset({'request_id', 'target', 'expected_head', 'payload'})
 HEAD_KEYS = frozenset({'brief_version', 'shortlist_version'})
 METHODS = ('deterministic', 'ranked')
-# AC8 brief bounds in code points (text) or entries (lists).
+# Brief bounds in code points (text) or entries (lists).
 TEXT_BOUNDS = {'objective': 2_000, 'target_market': 2_000, 'original_input': 20_000, 'catalog_id': 100, 'brand_id': 100}
 CRITERION_BOUNDS = {'id': 100, 'label': 500, 'value': 500}
 ACCOUNT_FIELDS = ('platform', 'namespace', 'kind', 'native_id')
@@ -55,7 +55,7 @@ def canonical_uuid(value: Any, reason: str | None = None) -> str:
 
 
 def owner_call(operation: Callable[..., Any], *args, **options) -> Any:
-    """Run one owner operation; an owner code maps by AC3, and every other failure is 503 with reason null."""
+    """Run one owner operation; an owner code maps by `campaign_fault`, and every other failure is 503 with reason null."""
     try:
         return operation(*args, **options)
     except EvidenceError as error:
@@ -74,12 +74,12 @@ def _entries(document: dict, key: str) -> list:
 
 
 def check_brief(document: Any, recorded_by: str) -> Brief:
-    """Check every AC8 bound of a brief document, parse it with the campaign owner, then check the brief total; never cut input.
+    """Check every bound of a brief document, parse it with the campaign owner, then check the brief total; never cut input.
 
     A value or list above its bound is 400 with reason ``invalid_brief.<field>``; an
     unknown top-level key is ``invalid_brief``. Types and catalog membership stay
     with ``Brief.from_document`` and ``CampaignStore``. A brief whose exact read (R9)
-    by ``recorded_by`` would pass 1 MiB is 400 ``invalid_brief`` (S12-R3-C2).
+    by ``recorded_by`` would pass 1 MiB is 400 ``invalid_brief``.
     """
     if not isinstance(document, dict) or not document.keys() <= set(campaign_reads.BRIEF_KEYS):
         raise invalid('invalid_brief')
@@ -109,7 +109,7 @@ def check_brief(document: Any, recorded_by: str) -> Brief:
 
 
 def _head(value: Any, minimum: int) -> int:
-    # A conflict echoes the sent head, so it must stay a safe integer for the client (S12-GC1).
+    # A conflict echoes the sent head, so it must stay a safe integer for the client.
     if type(value) is not int or not minimum <= value <= MAX_READABLE_COUNT:
         raise invalid()
     return value
@@ -168,7 +168,7 @@ class Commands:
         return owner_call(campaign_reads.campaign_heads, self.w.campaigns, campaign_id, self.w.reviewer())
 
     def _conflict(self, error: EvidenceError, campaign_id: str, expected: int | dict) -> ApiFault:
-        """Map a head conflict with the sent and current value of the named head; any other code by AC3."""
+        """Map a head conflict with the sent and current value of the named head; any other code by `campaign_fault`."""
         head = HEAD_CONFLICTS.get(error.code)
         if head is None:
             return campaign_fault(error)
@@ -184,7 +184,7 @@ class Commands:
             raise unavailable() from None
 
     def _own_request(self, request_id: str, reason: str, kinds: frozenset[str], campaign_id: str | None) -> None:
-        """Refuse a request ID that another command, R5 method or campaign holds: 409 with ``reason`` (AC2).
+        """Refuse a request ID that another command, R5 method or campaign holds: 409 with ``reason``.
 
         A record of one of ``kinds`` in ``campaign_id`` (any campaign when it is None) is this
         command's own; the owner operation then decides a replay or a changed body.
@@ -263,7 +263,7 @@ class Commands:
                               command['brief_id'], self.w.automation, request_id=command['request_id'], include_synthetic=False,
                               interpretation_id=command['interpretation_id'])
         # The owner digest holds no head. A saved comparison was fenced on the version of its target brief,
-        # so a replay with another head is a changed body (S12-R1-C1).
+        # so a replay with another head is a changed body.
         if result['status'] == 'duplicate' and self._brief_version(command['brief_id']) != command['expected']:
             raise campaign_fault(EvidenceError('comparison_request_conflict'))
         receipt = {'status': result['status'], 'comparison_id': result['comparison_id']}
@@ -310,7 +310,7 @@ class Commands:
             raise invalid('human_review_acknowledgement_required')
         if set(payload) != {'selections', 'confirmed'} or not isinstance(payload['selections'], list):
             raise invalid()
-        # Without repeats both lists are bounded by the candidate's own evidence IDs and unknown codes (S12-R3-C1).
+        # Without repeats both lists are bounded by the candidate's own evidence IDs and unknown codes.
         if any(isinstance(item, dict) and (reply.repeats(item.get('support_ids')) or reply.repeats(item.get('acknowledged_unknowns')))
                for item in payload['selections']):
             raise invalid('invalid_selection')
@@ -395,7 +395,7 @@ class Commands:
         return disposition_read(receipt, disposition, successor)
 
     def routes(self) -> tuple[Route, ...]:
-        """R1-R8; each S12 route reports ``error.reason`` on every refusal, and text that storage cannot keep is refused first."""
+        """R1-R8; each route reports ``error.reason`` on every refusal, and text that storage cannot keep is refused first."""
         command = reply.command
         return (command('/campaigns', self.parse_start, self.start, 'invalid_brief'),
                 command('/campaigns/(?P<campaign_id>[^/]+)/briefs', self.parse_revise, self.revise, 'invalid_brief'),

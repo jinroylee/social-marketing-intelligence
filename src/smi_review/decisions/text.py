@@ -1,4 +1,4 @@
-"""The S12 text cut: the S10 excerpt rule at the S12 bounds (AC8, S12-Q9)."""
+"""The text cut of the decision reads: the shared excerpt rule at the bounds of these reads."""
 
 from __future__ import annotations
 

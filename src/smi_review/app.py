@@ -65,12 +65,12 @@ from .workspace import ReviewWorkspace
 
 
 # One key or ID segment is not empty; the client shows the not-found text for a key or ID that is not valid. The last five
-# addresses are the M2 views of S22 (AC15), which replace the retired English window, alert, investigation and promotion pages.
+# addresses are the M2 views, which replace the retired English window, alert, investigation and promotion pages.
 MONITORING_ADDRESS = re.compile(r'/monitoring/(?:topics|assessments|semantic-assessments)(?:/[^/]+)?|/monitoring/observations/[^/]+'
                                 r'|/monitoring/(?:windows|alerts|semantic-alerts|alert-investigations|promotions)/[^/]+'
-                                # S23 AC11: the list and the detail of the engagement assessments.
+                                # The list and the detail of the engagement assessments.
                                 r'|/monitoring/engagement-assessments(?:/[^/]+)?'
-                                # S24 AC13 and AC11: the list and the detail of the semantic shift assessments, and the M2 view of a shift alert.
+                                # The list and the detail of the semantic shift assessments, and the M2 view of a shift alert.
                                 r'|/monitoring/semantic-shift-assessments(?:/[^/]+)?|/monitoring/semantic-shift-alerts/[^/]+')
 
 
@@ -86,7 +86,7 @@ class ReviewApp:
                  monitoring_engagement_definition: EngagementDefinition | None = None,
                  monitoring_semantic_shift_definition: SemanticShiftDefinition | None = None,
                  notification_channel: ChannelSettings | None = None, notification_operator: bool = False, notification_sender: bool = False):
-        # S16 AC9: the D1 shell gives the client the configured runtime tick interval (1 to 3,600 s, as `LocalRuntime`) and the
+        # The D1 shell gives the client the configured runtime tick interval (1 to 3,600 s, as `LocalRuntime`) and the
         # revalidation interval, so the screen stale bound of the runtime health panel is 3 x runtime + revalidation.
         if type(runtime_interval_seconds) is not int or not 1 <= runtime_interval_seconds <= 3600:
             raise ValueError('invalid_runtime_interval_seconds')
@@ -109,37 +109,37 @@ class ReviewApp:
         self.alerts = QuantitativeAlerts(self.recent, threshold=monitoring_threshold, clock=monitoring_clock, method_version=alerts.PRODUCT_METHOD_VERSION)
         self.semantic_alerts = SemanticAlerts(self.recent, threshold=monitoring_controversy_threshold, model_route=model_route if semantic_model_enabled else None,
             model_transport=model_transport, model_credential=model_credential, clock=monitoring_clock, method_version=semantic.PRODUCT_METHOD_VERSION)
-        # S23 AC1: the engagement owner; `None` as the definition leaves it unconfigured.
+        # The engagement owner; `None` as the definition leaves it unconfigured.
         self.engagement_alerts = EngagementAlerts(self.recent, definition=monitoring_engagement_definition, clock=monitoring_clock,
                                                   method_version=engagement.PRODUCT_METHOD_VERSION)
-        # S24 AC1: the semantic shift owner gets the model route, transport and credential of the controversy owner;
-        # `None` as the definition leaves it unconfigured. No runtime component or read calls its model (AC2).
+        # The semantic shift owner gets the model route, transport and credential of the controversy owner;
+        # `None` as the definition leaves it unconfigured. No runtime component or read calls its model.
         self.semantic_shift = SemanticShift(self.recent, definition=monitoring_semantic_shift_definition,
                                             model_route=model_route if semantic_model_enabled else None, model_transport=model_transport,
                                             model_credential=model_credential, clock=monitoring_clock, method_version=shift.PRODUCT_METHOD_VERSION)
         self.history = MonitoringHistory(self.recent, self.recent_polling, self.alerts, self.semantic_alerts)
-        # S23 AC10: only a configured engagement owner installs the declared series; else it stays `method_not_installed`.
+        # Only a configured engagement owner installs the declared series; else it stays `method_not_installed`.
         if monitoring_engagement_definition is not None:
             self.history.register('matched_age_likes', engagement.PRODUCT_METHOD_VERSION, self.engagement_alerts.points, unit='likes')
-        # S24 AC12: only a configured shift owner installs the declared series; its points read stored rows, also with no model route.
+        # Only a configured shift owner installs the declared series; its points read stored rows, also with no model route.
         if monitoring_semantic_shift_definition is not None:
             self.history.register('coded_negative_share', shift.PRODUCT_METHOD_VERSION, self.semantic_shift.points, unit='percent')
         self.alert_investigations = AlertInvestigations(self.recent)
         self.promotions = MonitoringPromotion(self.recent, EvidenceStore(db, None))
         self.monitoring_operator = monitoring_operator
         self.planning = CampaignPlanning(db, workspace_id)
-        # S30: the quality owner of the P1 packet export and preview, over the same recent monitoring reader.
+        # The quality owner of the P1 packet export and preview, over the same recent monitoring reader.
         self.reviews = OperationalReviews(db, workspace_id, recent=self.recent)
         self.tasks = AcquisitionTasks(db, workspace_id, route=offline_route, live_discovery_enabled=live_discovery_enabled, authority=TaskAuthority(campaign_humans=frozenset({actor_id}),
             campaign_automations=frozenset({self.worker.actor_id}), proposal_approvers=frozenset({actor_id}), schedule_operators=frozenset({actor_id}) if schedule_operator else frozenset()))
         self.enrichment = AssistantEnrichment(self.assistant, self.tasks)
-        # Storage off (None or enabled false): only CR4 and expiry work (S15 AC2).
+        # Storage off (None or enabled false): only CR4 and expiry work.
         self.conversations = Conversations(db, workspace_id, self.assistant, conversations)
         self.schedules = ScheduledDiscovery(self.tasks, clock=schedule_clock)
         self.schedule_operator = schedule_operator
         self.recommendations = CampaignRecommendations(self.campaigns, self.tasks)
         self.inbox = CompletionInbox(db, workspace_id)
-        # S29 AC2: the composition gives the event owners as ports. The channel holds no credential value (AC15).
+        # The composition gives the event owners as ports. The channel holds no credential value.
         self.notifications = Notifications(db, workspace_id, channel=notification_channel, operator=notification_operator, owners={
             notification_codes.TASK_COMPLETION: self.inbox, notification_codes.VOLUME: self.alerts, notification_codes.CONTROVERSY: self.semantic_alerts,
             notification_codes.ENGAGEMENT: self.engagement_alerts, notification_codes.SEMANTIC_SHIFT: self.semantic_shift})
@@ -242,53 +242,53 @@ class ReviewApp:
         if path == '/readiness' and self.readiness_reader is not None:
             return Response(200, json.dumps(self.readiness_reader(), sort_keys=True).encode(), content_type='application/json')
         if MONITORING_ADDRESS.fullmatch(path):
-            # S20 AC11 and S22 AC15: the monitoring workspace M1 and the views M2. The client validates the key or ID and reads
+            # The monitoring workspace M1 and the views M2. The client validates the key or ID and reads
             # MR1-MR9 and IR1-IR4; the server reads no record and renders no source value for any ID form or query.
             return self.page('Market monitoring', views.monitoring_shell(self.runtime_interval_seconds, self.revalidation_interval_seconds),
                              translated=True)
         if path == "/schedules":
-            # S16 AC13: the discovery operations screen D1; the retired settings page and its form POSTs are removed (404).
+            # The discovery operations screen D1; the retired settings page and its form POSTs are removed (404).
             return self.page("Scheduled discovery", views.discovery_shell(self.runtime_interval_seconds, self.revalidation_interval_seconds),
                              translated=True)
         learning = views.learning_mount(path)
         if learning is not None:
-            # S30 AC1: the measurement and learning screen P1; an unknown, foreign or malformed ID also gets the shell.
+            # The measurement and learning screen P1; an unknown, foreign or malformed ID also gets the shell.
             return self.page("Measurement and learning", views.learning_shell(*learning, self.revalidation_interval_seconds), translated=True)
         spending = views.spending_mount(path)
         if spending is not None:
-            # S26 AC1: the spending screen S1; an unknown, foreign or malformed ID also gets the shell (the screen shows not found).
+            # The spending screen S1; an unknown, foreign or malformed ID also gets the shell (the screen shows not found).
             title, *mount = spending
             return self.page(title, views.spending_shell(*mount), translated=True)
         if re.fullmatch(r"/tasks/[^/]+/lineage", path):
-            # S13 AC12: the legacy lineage page is retired; TR4 and the shared inspector show the task lineage.
+            # The legacy lineage page is retired; TR4 and the shared inspector show the task lineage.
             raise EvidenceError("record_not_found")
         inbox = views.inbox_mount(path)
         if inbox is not None:
-            # S29 AC16: the inbox screen N1; an unknown or malformed ID also gets the shell (the screen shows not found).
+            # The inbox screen N1; an unknown or malformed ID also gets the shell (the screen shows not found).
             title, *mount = inbox
             return self.page(title, views.inbox_shell(*mount), translated=True)
         if path == "/proposals/new":
             return self.page("Supply enrichment proposal", proposal_views.supplied_form(self.csrf, self.tasks.route, live_enabled=self.tasks.live_discovery_enabled))
         shell = views.research_mount(path)
         if shell is not None:
-            # S14 AC14: the scope review client shell; an unknown or malformed ID also gets the shell (the screen shows not found).
+            # The scope review client shell; an unknown or malformed ID also gets the shell (the screen shows not found).
             return self.page("Research proposals", views.research_shell(*shell, synthetic=one(query, "include_synthetic") == "yes"), translated=True)
         shell = views.conversation_mount(path)
         if shell is not None:
-            # S15 AC15: the conversation client shell; an unknown or malformed ID also gets the shell (the screen shows not found).
+            # The conversation client shell; an unknown or malformed ID also gets the shell (the screen shows not found).
             return self.page("Knowledge assistant", views.conversation_shell(*shell, synthetic=one(query, "include_synthetic") == "yes"), translated=True)
         if path == "/tasks" or re.fullmatch(r"/tasks/[^/]+", path):
-            # S13 AC11: the client shell of T1; an unknown or malformed task ID also gets the shell (T1 shows not found).
+            # The client shell of T1; an unknown or malformed task ID also gets the shell (T1 shows not found).
             return self.page("Acquisition tasks", views.tasks_shell(), translated=True)
         match = re.fullmatch(r"/campaigns/([^/]+)/tasks/new", path)
         if match:
             return self._task_page(identifier(match[1]))
         if path == "/knowledge/graph":
-            # S18 AC2: the client shell of the graph screen; the screen reads GC1, GR1 and PR.
+            # The client shell of the graph screen; the screen reads GC1, GR1 and PR.
             return self.page("Knowledge graph", views.graph_shell(), translated=True)
         match = re.fullmatch(r"/knowledge/graph/([^/]+)", path)
         if match:
-            # S18 AC2: an old saved-search URL opens the screen. Each spelling that `uuid.UUID` accepts gives its canonical form; every
+            # An old saved-search URL opens the screen. Each spelling that `uuid.UUID` accepts gives its canonical form; every
             # old query key is dropped and no search lookup runs, so an unknown or foreign ID also gets 303.
             try:
                 search_id = uuid.UUID(match[1])

@@ -109,7 +109,7 @@ def _registry(value):
 
 
 def _offline_document(route):
-    """Digest input of the offline route; an unset selection keeps the pre-S11 document."""
+    """Digest input of the offline route; an unset selection keeps the document that has no selection key."""
     if route is None:
         return None
     document = asdict(route)
@@ -183,7 +183,7 @@ def _model_route(contract, mode: str, model_env: str | None) -> ResponsesRoute:
 
 
 def _engagement(value):
-    """Parse `[monitoring.engagement]` (S23 AC1) into the engagement definition; no key has a default.
+    """Parse `[monitoring.engagement]` into the engagement definition; no key has a default.
 
     The keys are the definition fields except `platform`, which is always `x`. The first field in definition
     order that is missing, has a wrong type or is outside its set names the error; when every field is valid,
@@ -202,7 +202,7 @@ def _engagement(value):
 
 
 def _semantic_shift(value):
-    """Parse `[monitoring.semantic_shift]` (S24 AC1) into the shift definition; no key has a default.
+    """Parse `[monitoring.semantic_shift]` into the shift definition; no key has a default.
 
     The keys are exactly the four definition fields. The first field in field order that is missing,
     is not an integer (a bool included) or is outside its bound of the owner table `DEFINITION_BOUNDS`
@@ -219,7 +219,7 @@ def _semantic_shift(value):
 
 
 def _conversations(document):
-    """Validate the optional `[conversations]` table (S15 AC2); every key is required and has no default."""
+    """Validate the optional `[conversations]` table; every key is required and has no default."""
     section = table(document, ('enabled', 'retention_days', 'draft_retention_days', 'max_context_turns', 'max_context_bytes'), 'conversations')
     enabled = boolean(section.get('enabled'), 'conversations.enabled')
     retention = integer(section.get('retention_days'), 'conversations.retention_days', 1, 3650)
@@ -230,7 +230,7 @@ def _conversations(document):
 
 
 def _notifications(document, mode):
-    """Parse `[notifications]` (S29 AC4) into the channel document; None without the table `[notifications.email]`.
+    """Parse `[notifications]` into the channel document; None without the table `[notifications.email]`.
 
     Each of the 15 keys is required. The rules and the order of the first failure belong to the notification owner. No error
     holds a value or an unknown key.
@@ -458,7 +458,7 @@ class PilotConfig:
         interval = integer(defaults.get('runtime_interval_seconds', 60), 'defaults.runtime_interval_seconds', 1, 3600)
         runtime = _runtime(doc['runtime'], actor) if 'runtime' in doc else None
         if runtime is not None and runtime_codes.ENGAGEMENT in runtime.components and engagement is None:
-            # S23 AC8: the engagement component needs the configured definition.
+            # The engagement component needs the configured definition.
             raise ConfigurationError(engagement_codes.ENGAGEMENT_DEFINITION_UNCONFIGURED, 'runtime.components')
         conversations = _conversations(doc['conversations']) if 'conversations' in doc else None
         channel = _notifications(doc['notifications'], dict(parsed)['email'].mode) if 'notifications' in doc else None
@@ -482,22 +482,22 @@ class PilotConfig:
         if conversations is not None:
             effective['conversations'] = conversations.document()
         if spending:
-            # S26 AC8: the key joins the digest only when true, so a file without it keeps its digest.
+            # The key joins the digest only when true, so a file without it keeps its digest.
             effective['spending_operator'] = True
         if engagement is not None:
-            # S23 AC1 (G36): the key joins the digest only with the table, so a file without it keeps its digest.
+            # The key joins the digest only with the table, so a file without it keeps its digest.
             effective['engagement'] = asdict(engagement)
         if semantic_shift is not None:
-            # S24 AC1: the key joins the digest only with the table, so a file without it keeps its digest.
+            # The key joins the digest only with the table, so a file without it keeps its digest.
             effective['semantic_shift'] = asdict(semantic_shift)
         if channel is not None:
-            # S29 AC4: the key joins the digest only with the table, so a file without it keeps its digest.
+            # The key joins the digest only with the table, so a file without it keeps its digest.
             effective['notifications'] = channel
         if notifying:
-            # S29 AC4: the key joins the digest only when true, as `spending_operator`.
+            # The key joins the digest only when true, as `spending_operator`.
             effective['notification_operator'] = True
         if references is not None:
-            # M2 AC6: the names join the digest only when the file has one, so a file without them keeps its digest.
+            # The names join the digest only when the file has one, so a file without them keeps its digest.
             effective['model_references'] = asdict(references)
         digest = hashlib.sha256(json.dumps(effective, sort_keys=True, default=str, separators=(',', ':')).encode()).hexdigest()
         return cls(digest, actor, workspace, env, schema, (base / evidence).resolve(), port, display_age, revalidation, schedule, monitoring, catalog,

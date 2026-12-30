@@ -22,10 +22,10 @@ from .records import LABELS, assessment, template, timestamp, validate
 
 BOUNDS = {'record_limit': 50, 'workspace_packet_limit': 5000, 'review_byte_limit': 262144}
 STATE_UNREADABLE = 'operational_review_state_unreadable'
-# The P1 owner request ID of a packet export (S30 "Owner request ID"); `request_holder` reads it.
+# The P1 owner request ID of a packet export; `request_holder` reads it.
 PACKET_REQUEST = 'p1:packet:'
 MANIFEST_KEYS = ('membership', 'input_support_ids', 'dependencies', 'versions', 'result_context')
-# Tolerant fetches (S30 QO4): JSON columns as text and times by `readable_time`, so a damaged row never raises in the driver.
+# Tolerant fetches: JSON columns as text and times by `readable_time`, so a damaged row never raises in the driver.
 _PACKET = sql.SQL('SELECT id,request_digest,result_kind,result_id,include_synthetic,manifest::text AS manifest,exported_by,'
                   '{} AS exported_at FROM operational_review_packets ').format(readable_time('exported_at'))
 _RECORDS = sql.SQL('SELECT id,version,attribution::text AS attribution,body::text AS body,purged,'
@@ -50,7 +50,7 @@ def _ids(value):
 def manifest(raw):
     """The five manifest keys of one stored packet; a key that cannot be read is the owner marker (``membership`` must hold strings).
 
-    Each key is read alone (S30-GF1): ``bounded`` applies to the value of each key, so a damaged or too deep value is the
+    Each key is read alone: ``bounded`` applies to the value of each key, so a damaged or too deep value is the
     marker at that key only and the other keys stay readable.
     """
     document = marked_loads(cut_deep(raw))
@@ -145,7 +145,7 @@ class OperationalReviews:
 
     def _view(self, connection, kind, result_id, actor, synthetic):
         # Each packet operation asks for the ordered locks of the saved query, so none of them can deadlock with another
-        # packet operation or a P1 read of the same support (E179, S30-D2).
+        # packet operation or a P1 read of the same support.
         if kind == 'answer':
             result = self.assistant.read(result_id, actor, include_synthetic=synthetic, connection=connection, ordered_locks=True)
             query = result['knowledge_query']
@@ -254,10 +254,10 @@ class OperationalReviews:
             return self._read(connection, row, view)
 
     def export_with_disposition(self, kind, result_id, actor: ActorContext, *, request_id, include_synthetic=False, guard=None, lock=None):
-        """Export one packet and return ``{disposition, packet_id}`` with ``exported``, ``duplicate`` or ``support_unavailable`` (S30 QO1).
+        """Export one packet and return ``{disposition, packet_id}`` with ``exported``, ``duplicate`` or ``support_unavailable``.
 
         Order: the forms, ``lock(connection)`` when given (the caller's lock only, first in the transaction, so it comes
-        before every source lock; S30-GF2), the saved request of ``request_id`` (read before any result read, so an exact
+        before every source lock), the saved request of ``request_id`` (read before any result read, so an exact
         replay is ``duplicate`` after the result changed), the result (``_view``), the workspace lock, ``guard(connection)``
         when given, the saved request again (a concurrent first request), the availability, the membership and the limit.
         ``support_unavailable`` commits the retention cleanup and writes no packet. ``export`` keeps its own order.
@@ -374,7 +374,7 @@ class OperationalReviews:
             return self._read(connection, row, view)
 
     def preview(self, packet_id, actor: ActorContext):
-        """Return ``{packet, owners}``: the ``read`` projection and the validity metadata of its inputs, in one transaction (S30 QO2).
+        """Return ``{packet, owners}``: the ``read`` projection and the validity metadata of its inputs, in one transaction.
 
         ``owners`` holds ``support`` and ``knowledge`` for an answer or a recommendation (a ``knowledge`` or ``support``
         entry with no input is ``{checked_at: transaction time, frontier: "none", expiries: []}``) and ``recent_x`` for a
@@ -408,7 +408,7 @@ class OperationalReviews:
         return owners
 
     def packet_page(self, actor: ActorContext, *, campaign_id=None, before=None, limit=20):
-        """Return the packets of the workspace that were not exported with synthetic evidence, newest first by ``(exported_at, id)`` (S30 QO3).
+        """Return the packets of the workspace that were not exported with synthetic evidence, newest first by ``(exported_at, id)``.
 
         ``campaign_id`` keeps the packets whose stored ``manifest #>> '{result_context,campaign_id}'`` equals it (text).
         ``before`` is the packet ID of the last item of the previous page; ``None`` is returned when the same query does

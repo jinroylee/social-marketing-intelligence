@@ -1,13 +1,12 @@
-"""The source-free S12 reads R9, R10, R11, R12, R15-R19 (AC8, AC10, AC16 and the S12 parity rules).
+"""The source-free decision reads R9, R10, R11, R12, R15-R19.
 
 Each read composes public owner reads, writes nothing, cuts text at 2,000 code
 points (``text.cut``) and keeps ``document.original_input`` of R9 uncut. History pages
 take a decimal version cursor (R10, R11) or the last interpretation or comparison ID
-(R17, R19). Each read registers through ``reply.read``, so its reply fits 1 MiB
-(S12-R3-B1). R15 lists the 20 newest succeeded interpretations and the 20 newest actions
-with their counts (S12-R3-B3); R18 lists at most 50 catalogs and at most 50 brands,
-products, topics and markers of one catalog (S12-P4), and R19 the 20 newest ranking
-assessments, each with its count.
+(R17, R19). Each read registers through ``reply.read``, so its reply fits 1 MiB.
+R15 lists the 20 newest succeeded interpretations and the 20 newest actions with
+their counts; R18 lists at most 50 catalogs and at most 50 brands, products, topics
+and markers of one catalog, and R19 the 20 newest ranking assessments, each with its count.
 """
 
 from __future__ import annotations
@@ -37,7 +36,7 @@ DEFAULT_LIMIT = 20
 OFFER_LIST_LIMIT = 20
 CATALOG_LIST_LIMIT = 50
 _LIMIT = re.compile(r'[1-9][0-9]?')
-# The capped header lists (S12-gate8): each stays a list under the reply budget, with its identity keys.
+# The capped header lists: each stays a list under the reply budget, with its identity keys.
 _INTERPRETATIONS = reply.CappedList(('interpretations',), frozenset({'interpretation_id'}), 'interpretation_count', 'interpretations_truncated')
 _OFFER_LISTS = (reply.CappedList(('campaign', 'interpretations'), frozenset({'interpretation_id'}), 'interpretation_count',
                                  'interpretations_truncated'),
@@ -96,7 +95,7 @@ def _capped(name: str, count: str, items: list) -> dict:
 
 
 class History:
-    """The source-free S12 read executors over one ``DecisionWorkspace``."""
+    """The source-free decision read executors over one ``DecisionWorkspace``."""
 
     def __init__(self, workspace: DecisionWorkspace):
         self.w = workspace
@@ -131,7 +130,7 @@ class History:
         found = owner_call(campaign_reads.read_interpretation_view, self.w.campaigns, interpretation_id, reviewer)
         brief = owner_call(campaign_reads.read_brief, self.w.campaigns, found['brief_id'], reviewer)
         profile = found['executable_profile']
-        # A readable profile has a criteria list; an unreadable one stays one unreadable value (S12-R1-C6).
+        # A readable profile has a criteria list; an unreadable one stays one unreadable value.
         generated = ([c for c in profile['criteria'] if c.get('basis') == 'model_generated'] if isinstance(profile.get('criteria'), list)
                      else profile) if isinstance(profile, dict) else []
         human = brief['document'].get('criteria') if 'objective' in brief['document'] else brief['document']
@@ -208,7 +207,7 @@ class History:
 
     # R19
     def comparisons(self, context, query: tuple) -> ApiRead:
-        """The comparisons of one campaign, newest first, and its 20 newest ranking assessments with their count (S12-P2, S12-P3)."""
+        """The comparisons of one campaign, newest first, and its 20 newest ranking assessments with their count."""
         campaign_id, (cursor, limit) = query
         page = owner_call(campaign_reads.comparison_page, self.w.campaigns, campaign_id, self.w.reviewer(), after=cursor, limit=limit)
         assessments, count = page['ranking_assessments'], page['ranking_assessment_count']

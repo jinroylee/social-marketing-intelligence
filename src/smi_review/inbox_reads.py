@@ -1,4 +1,4 @@
-"""The N1 inbox and email channel reads NR1-NR3 and commands NC1-NC3 under ``/api/v1`` (S29 AC13, AC14).
+"""The N1 inbox and email channel reads NR1-NR3 and commands NC1-NC3 under ``/api/v1``.
 
 Every route registers through ``decisions.reply``. Executors call only the event ports of the five owners (``event_refs``
 and ``event_item``) and the notification owner (``Notifications``); this module holds no SQL. One projection makes the item
@@ -52,7 +52,7 @@ NOT_FOUND_REASONS = (codes.EVENT_NOT_FOUND, codes.DELIVERY_NOT_FOUND)
 # Faults.
 
 def n1_fault(code: str, *, post: bool) -> ApiFault:
-    """The error of one owner code by the refusal table of AC14; a code outside it is 503 ``unavailable`` with a null reason."""
+    """The error of one owner code by the refusal table; a code outside it is 503 ``unavailable`` with a null reason."""
     detail = {'reason': code}
     if code in NOT_FOUND_REASONS:
         return ApiFault(api_codes.NOT_FOUND, 404, api_codes.RETRY_SAME_READ, detail=detail)
@@ -406,7 +406,7 @@ class InboxReads:
         return ApiRead(receipt, receipt=receipt)
 
     def routes(self) -> tuple[Route, ...]:
-        """NR1-NR3 and NC1-NC3, each through the S12 reply path."""
+        """NR1-NR3 and NC1-NC3, each through the shared reply path."""
         event = '/inbox/(?P<event_id>[^/]+)'
         return (reply.read('/inbox', page_query, self.page, SHAPES['page']), reply.read(event, event_query, self.event, SHAPES['event']),
                 reply.read('/notifications/channel', channel_query, self.channel, SHAPES['channel']),

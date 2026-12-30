@@ -1,4 +1,4 @@
-"""The supplied enrichment proposal form (``GET /proposals/new``); the S14 scope review screen reviews and approves the saved proposal."""
+"""The supplied enrichment proposal form (``GET /proposals/new``); the scope review screen reviews and approves the saved proposal."""
 
 import uuid
 
