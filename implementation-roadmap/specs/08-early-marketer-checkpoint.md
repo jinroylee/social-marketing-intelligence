@@ -8,7 +8,7 @@ Assignee: unassigned. Claim the local implementation issue before execution.
 Owner: Actual pilot marketer and a KR/JP reader, supported by the campaign, knowledge and assistant maintainers
 Direct spec blockers: [Probe bounded live model, discovery, X and email-provider feasibility early](05-live-feasibility-probes.md) (Requires passed model and Bright Data keyword rows and the bounded discovery corpus.), [Publish catalog-scoped caption interpretations from automated tasks](06-automated-interpretation.md) (Discovered posts must carry published mention interpretations.), [Select question-, brief- and graph-scoped governed support at pilot scale](07-pilot-scale-retrieval.md) (Shortlists and answers must use pilot-scale, question-scoped retrieval.)
 Direct decision blockers: None.
-Configuration or actual-evidence prerequisites: This spec waits for three items: a named marketer, a KR/JP reader and the bounded discovery corpus. The model row and the Bright Data keyword row of the live probes passed on 2026-12-29 and 2026-12-30, so U1 is no longer a blocker. The corpus is not complete: one real post is published, because one task returns at most one post.
+Configuration or actual-evidence prerequisites: This spec waits for three items: a named marketer, a KR/JP reader and the bounded discovery corpus. The model row and the Bright Data keyword row of the live probes passed on 2026-12-29 and 2026-12-30. The U1 grant of 2026-12-29 covers the caps of the live probes only. On 2026-12-30 the user approved up to 80 more Bright Data keyword requests for this corpus. Each call above these 80 requests needs a new authorization by the user. The corpus is not complete: one task returns at most one post.
 
 ## User outcome
 
