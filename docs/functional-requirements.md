@@ -99,7 +99,7 @@ See [monitoring](monitoring.md) and the [light-path ADR](adr/0004-lightweight-mo
 - One provisional semantic shift method with a comparable baseline is installed (S24). One metered call codes the posts of both windows, and a deterministic comparison gives the coded negative shares and the change.
 - Bounded literal investigations with existing KB context are installed for the volume, controversy and semantic shift alert methods.
 - Explicit promotion of selected captures through normal ingestion and publication is installed. It inherits the behavior of policy, withdrawal and deadlines.
-- Gated periodic software for live recent X data is installed. It has explicit topic activation, coordinated bounded workers and deferred shared accounting. A bounded live probe collected 11 windows on 2026-12-29 and 2026-12-30. Current source authorization, commercial configuration and live readiness stay external prerequisites.
+- Gated periodic software for live recent X data is installed. It has explicit topic activation, coordinated bounded workers and deferred shared accounting. A bounded live probe collected 11 windows. Current source authorization, commercial configuration and live readiness stay external prerequisites.
 
 The installed semantic shift method is provisional: no human evaluation of its codes has run. Broader semantic analysis and richer explanation stay future work. Current snapshot investigations keep their independent meaning as frozen samples.
 
