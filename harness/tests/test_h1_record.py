@@ -14,7 +14,7 @@ import pytest
 
 from h1_support import ROOT, Repo, child_script, launched
 from tools.repository import Invalid
-from tools.stage_evidence import NODE, PYTHON, file_hash, node_counts, python_counts
+from tools.stage_evidence import NODE, PYTHON, file_hash
 from tools.repository import git
 from harness.tools.h1.recording import OVERRIDES, clean, record
 
@@ -38,7 +38,7 @@ def test_R18_R22_R43_record_fields_hash_and_label(tmp_path):
     assert value['counts']['python']==dict(passed=2,failed=0,errors=0,skipped=0,xfailed=0,xpassed=0,deselected=0)
     assert value['counts']['node']=={'pass':4,'fail':0,'cancelled':0}
     assert value['counts']['node']['fail']==0
-    assert value['duration_s']>=0 and path.is_relative_to(repo.path/'.scratch/pilot-roadmap/harness/check-records')
+    assert value['duration_s']>=0 and path.is_relative_to(repo.path/'harness/state/check-records')
     assert file_hash(path.parent/value['log_file'])==value['log_sha256']
     assert (repo.path/value['log']).resolve()==path.parent/value['log_file']
     assert '../../synthetic-secret' not in path.name
@@ -71,28 +71,28 @@ def test_R47_conflicting_or_missing_python_terminal_summary(tmp_path,summary):
 def test_R40_deleted_tracked_input_and_R42_invalid_repo(tmp_path):
     repo=fixture(tmp_path);repo.write('README.md',None)
     assert record(repo.path,base=repo.base,launch=launched())==(2,'DIRTY_TREE',None)
-    assert not (repo.path/'.scratch').exists()
+    assert not (repo.path/'harness/state').exists()
     with pytest.raises(Invalid):record(tmp_path/'absent',base=repo.base,launch=launched())
 
 
 def test_R40_R41_R42_R83_R84_dirty_and_output_boundaries(tmp_path):
     repo=fixture(tmp_path)
-    root=repo.path/'.scratch/pilot-roadmap/harness/check-records'
+    root=repo.path/'harness/state/check-records'
     calls=[]
-    for name in ('src/untracked.py','.scratch/pilot-roadmap/implementor-old/x','.scratch/pilot-roadmap/implementorX/x'):
+    for name in ('src/untracked.py','harness/state/implementor-old/x','harness/state/implementorX/x'):
         p=repo.write(name,'x')
         assert record(repo.path,base=repo.base,launch=launched(calls))==(2,'DIRTY_TREE',None)
         assert not root.exists()
         p.unlink()
-    repo.write('.scratch/pilot-roadmap/implementor/note.log','artifact')
+    repo.write('harness/state/implementor/note.log','artifact')
     repo.write('README.md','dirty')
     assert record(repo.path,base=repo.base,launch=launched(calls))==(2,'DIRTY_TREE',None)
     git(repo.path,'add','README.md')
     assert record(repo.path,base=repo.base,launch=launched(calls))==(2,'DIRTY_TREE',None)
     git(repo.path,'reset','-q','HEAD','--','README.md');repo.write('README.md','base')
     assert calls==[]
-    repo.write('.scratch/pilot-roadmap/implementor/tracked.log','committed');repo.commit()
-    repo.write('.scratch/pilot-roadmap/implementor/tracked.log','modified')
+    repo.write('harness/state/implementor/tracked.log','committed');repo.commit()
+    repo.write('harness/state/implementor/tracked.log','modified')
     assert record(repo.path,base=repo.base,launch=launched(calls))==(2,'DIRTY_TREE',None)
     result=subprocess.run([sys.executable,str(ROOT/'harness/tools/check_record.py'),'--help'],cwd=repo.path,capture_output=True)
     assert result.returncode==0 and not root.exists()
@@ -106,25 +106,6 @@ def test_R43_R82_failed_child_counts_and_exit(tmp_path):
     assert value['exit_code']==2 and value['counts']['python']==dict(passed=2,failed=2,errors=1,skipped=3,xfailed=1,xpassed=0,deselected=0)
 
 
-@pytest.mark.parametrize('row,text,expected', [
-    ('R45','5 skipped in 0.01s',dict(passed=0,failed=0,errors=0,skipped=5,xfailed=0,xpassed=0,deselected=0)),
-    ('R45','4 xfailed in 0.01s',dict(passed=0,failed=0,errors=0,skipped=0,xfailed=4,xpassed=0,deselected=0)),
-    ('R87','\x1b[32m1 passed, 2 xpassed in 0.01s\x1b[0m',None),
-])
-def test_python_summary_cases(row,text,expected):
-    if expected is not None:
-        assert python_counts(text)==expected
-    else:
-        from tools.stage_evidence import ANSI
-        assert python_counts(ANSI.sub('',text))['xpassed']==2
-
-
-@pytest.mark.parametrize('row,prefix', [('R45','#'),('R45','ℹ')])
-def test_node_summary_styles(row,prefix):
-    text=f'fake nested summary\n{prefix} pass 4\n{prefix} fail 0\n{prefix} cancelled 0\n{prefix} duration_ms 1\n'
-    assert node_counts(text)=={'pass':4,'fail':0,'cancelled':0}
-
-
 @pytest.mark.parametrize('row,summary', [('R47',b'not a summary\n'),('R87',b'no tests ran in 0.01s\n'),('R87',b'2 passed, 1 deselected in 0.01s\n')])
 def test_invalid_full_success(tmp_path,row,summary):
     repo=fixture(tmp_path,child_script(python=summary))
@@ -133,12 +114,12 @@ def test_invalid_full_success(tmp_path,row,summary):
     assert contents(path)['exit_code']==0
 
 
-def test_R46_R34_guard_failure_not_run_and_unknown_diagnostic(tmp_path):
+def test_R46_R34_first_stage_failure_not_run_and_unknown_diagnostic(tmp_path):
     script='''import argparse,json,os,sys
 p=argparse.ArgumentParser();p.add_argument('--base');p.add_argument('--events-file');a=p.parse_args()
-data=b'future guard code: denied\\n';os.write(1,data)
+data=b'future lint code: denied\\n';os.write(1,data)
 with open(a.events_file,'w') as f:
- for v in [dict(kind='start',stage='guard',offset=0),dict(kind='end',stage='guard',offset=len(data),exit_code=1),dict(kind='finish',offset=len(data),exit_code=1)]:f.write(json.dumps(v)+'\\n')
+ for v in [dict(kind='start',stage='lint',offset=0),dict(kind='end',stage='lint',offset=len(data),exit_code=1),dict(kind='finish',offset=len(data),exit_code=1)]:f.write(json.dumps(v)+'\\n')
 sys.exit(1)
 '''
     repo=fixture(tmp_path,script);code,status,path=record(repo.path,base=repo.base,launch=launched())
@@ -146,7 +127,7 @@ sys.exit(1)
     value=contents(path)
     assert value['stages']=={'python':'not_run','node':'not_run'}
     assert value['counts']=={'python':dict.fromkeys(PYTHON),'node':dict.fromkeys(NODE)}
-    assert b'future guard code' in (path.parent/value['log_file']).read_bytes()
+    assert b'future lint code' in (path.parent/value['log_file']).read_bytes()
 
 
 def test_R48_R92_changed_source_and_R56_trust(tmp_path):
@@ -219,8 +200,8 @@ def test_R56_R88_execution_identity_and_distinct_reruns(tmp_path):
 def test_R85_linked_worktree_uses_main_artifact_root(tmp_path):
     repo=fixture(tmp_path);linked=tmp_path/'linked';git(repo.path,'worktree','add','--detach',str(linked),'HEAD')
     code,_,path=record(linked,base=repo.base,launch=launched())
-    assert code==0 and path.is_relative_to(repo.path/'.scratch/pilot-roadmap/harness/check-records')
-    assert not (linked/'.scratch').exists()
+    assert code==0 and path.is_relative_to(repo.path/'harness/state/check-records')
+    assert not (linked/'harness/state').exists()
 
 
 @pytest.mark.parametrize('row,kind', [('R91','missing'),('R91','permission'),('R51','write')])
@@ -235,7 +216,7 @@ def test_launch_and_publication_errors(tmp_path,monkeypatch,row,kind):
         def bad_write(*args): raise OSError('SYNTHETIC_CANARY')
         monkeypatch.setattr(module,'_atomic',bad_write)
         with pytest.raises(OSError): record(repo.path,base=repo.base,launch=launched())
-        assert not list((repo.path/'.scratch/pilot-roadmap/harness/check-records').glob('*.json'))
+        assert not list((repo.path/'harness/state/check-records').glob('*.json'))
         return
     else: outcome=record(repo.path,base=repo.base,launch=denied)
     assert outcome[:2]==(2,'RECORD_INVALID')
@@ -268,7 +249,7 @@ def test_R58_interrupted_recorder_releases_lock(tmp_path):
     repo=fixture(tmp_path,child_script(sleep=1))
     program=f"import sys;sys.path[:0]=[{str(ROOT/'harness/tests')!r},{str(ROOT)!r}];from h1_support import launched;from harness.tools.h1.recording import record;record({str(repo.path)!r},base={repo.base!r},launch=launched())"
     process=subprocess.Popen([sys.executable,'-c',program],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    directory=repo.path/'.scratch/pilot-roadmap/harness/check-records'
+    directory=repo.path/'harness/state/check-records'
     deadline=time.monotonic()+5
     while not directory.exists() and time.monotonic()<deadline:time.sleep(.01)
     process.send_signal(signal.SIGTERM);process.wait(timeout=5)
@@ -282,7 +263,7 @@ def test_R35_interim_history_never_reused_as_schema_one_evidence(tmp_path):
         'branch':'synthetic','command':'uv run --locked python tools/check.py','started_at':'2026-11-16T00:00:00+00:00',
         'duration_s':1.0,'exit_code':0,'counts':{'python':{},'node':{}},'maxfail_1':True,
         'check_py_sha256':'0'*64,'head_still_matches':True,'log':'historical.log','log_sha256':'0'*64}
-    directory=repo.path/'.scratch/pilot-roadmap/harness/check-records';directory.mkdir(parents=True)
+    directory=repo.path/'harness/state/check-records';directory.mkdir(parents=True)
     raw=json.dumps(history).encode()+b'\n'
     (directory/'index.jsonl').write_bytes(raw)
     (directory/f'{sha[:12]}.json').write_bytes(raw)

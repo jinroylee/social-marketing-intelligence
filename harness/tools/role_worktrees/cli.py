@@ -13,7 +13,7 @@ from .model import Config, Refused, ROLES, absolute, path_refusal, credential_to
 
 class Parser(argparse.ArgumentParser):
     def error(self,message):
-        self.exit(2,'H2: invalid input\n')
+        self.exit(2,'role worktrees: invalid input\n')
 
 
 def main(argv=None):

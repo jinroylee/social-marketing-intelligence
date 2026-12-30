@@ -10,7 +10,7 @@ from smi_ingestion.evidence import _policy_json
 
 # C3.1: the documented depth limit of strict JSON.
 JSON_DEPTH_LIMIT = 64
-# C3.2: the declared long flags of tools/check_test_integrity.py, including the hidden one.
+# C3.2: the declared long flags of harness/tools/check_test_integrity.py, including the hidden one.
 GUARD_FLAGS = ('--base', '--head', '--repo', '--approval-ref')
 # C3.3: the integer digit bound of strict JSON.
 INTEGER_DIGIT_LIMIT = 4300

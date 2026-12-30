@@ -8,38 +8,18 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for path in (str(ROOT / 'tests'), str(ROOT)):
+    if path not in sys.path:
+        sys.path.insert(0, path)
 
+import git_repo
 from harness.tools.h1.common import RULES
 from harness.tools.h1.git_inputs import tree, read_blob
 from tools.repository import git, root
 
 
-class Repo:
-    def __init__(self, path, files=None):
-        self.path = path
-        path.mkdir()
-        subprocess.run(['git', 'init', '-q', str(path)], check=True)
-        git(path, 'config', 'user.email', 'fixture@example.invalid')
-        git(path, 'config', 'user.name', 'Synthetic fixture')
-        for name, data in (files or {'tests/test_case.py': 'def test_case():\n    assert x == 1\n'}).items():
-            self.write(name, data)
-        self.base = self.commit()
-
-    def write(self, name, data):
-        path = self.path / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if data is None:
-            path.unlink(missing_ok=True)
-        else:
-            path.write_bytes(data.encode() if isinstance(data, str) else data)
-        return path
-
-    def commit(self):
-        git(self.path, 'add', '-A')
-        git(self.path, 'commit', '-qm', 'synthetic fixture')
-        return git(self.path, 'rev-parse', 'HEAD').decode().strip()
+class Repo(git_repo.Repo):
+    """A synthetic repository that can also hold a synthetic approval."""
 
     def approve(self, paths, *, rules=None, malformed=None, revoked=False):
         assert root(self.path) != ROOT  # Never provision the production store.
@@ -92,7 +72,7 @@ assert all(k not in os.environ for k in %r)
 events=open(a.events_file,'xb');offset=0
 def frame(**v):
     events.write((json.dumps(dict(offset=offset,**v))+'\\n').encode());events.flush()
-for stage in ('guard','lint','types','imports','docs','client_catalog','node','database','python','coverage'):
+for stage in ('lint','types','imports','docs','client_catalog','node','database','python','coverage'):
     frame(kind='start',stage=stage)
     data=%r if stage=='node' else %r+%r if stage=='python' else b''
     time.sleep(%r if stage=='python' else 0)

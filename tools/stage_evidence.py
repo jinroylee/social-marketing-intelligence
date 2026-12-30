@@ -8,7 +8,7 @@ from tools.repository import Invalid
 
 PYTHON = ('passed', 'failed', 'errors', 'skipped', 'xfailed', 'xpassed', 'deselected')
 NODE = ('pass', 'fail', 'cancelled')
-STAGES = ('guard', 'lint', 'types', 'imports', 'docs', 'client_catalog', 'node', 'database', 'python', 'coverage')
+STAGES = ('lint', 'types', 'imports', 'docs', 'client_catalog', 'node', 'database', 'python', 'coverage')
 ANSI = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]')
 
 

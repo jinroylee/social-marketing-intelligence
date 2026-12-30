@@ -1,4 +1,4 @@
-"""Run integrity, static checks and every collectable test with framed outcomes."""
+"""Run static checks and every collectable test with framed outcomes."""
 
 from __future__ import annotations
 
@@ -16,9 +16,8 @@ import psycopg
 if __package__ in {None, ''}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tools.check_test_integrity import Parser
-from tools.h1.events import Runner
-from tools.h1.guard import inspect
+from tools.repository import Invalid, Parser, resolve_base
+from tools.stage_runner import Runner
 
 # Changed-line coverage threshold of the coverage stage, in percent.
 COVERAGE_FAIL_UNDER = 90
@@ -110,7 +109,7 @@ def worker_count() -> int:
 def pytest_command(root: Path, coverage_xml: Path, *, parallel: bool = False) -> list[str]:
     """Return the python stage command; every collected test runs and coverage is measured.
 
-    The stage is serial by default (decision H5-N1): through Docker Desktop's port forwarding, the suite's connection
+    The stage is serial by default: through Docker Desktop's port forwarding, the suite's connection
     churn in parallel runs makes the host-to-container forwarder drop new connections. ``parallel`` (the
     ``--parallel`` option) adds ``-n <worker_count()> --dist loadgroup``; it needs a test PostgreSQL that runs
     natively. The worker database plugin is loaded explicitly when the checked tree has ``tests/worker_databases.py``.
@@ -133,7 +132,7 @@ def coverage_command(coverage_xml: Path, base: str) -> list[str]:
 def main(argv=None) -> int:
     """Run the shared stages; only the recorder requests a separate framing file."""
     parser = Parser(description=__doc__, allow_abbrev=False)
-    # --static has no python stage, so --parallel cannot apply: the pair is refused as invalid input (H5-R1-C7).
+    # --static has no python stage, so --parallel cannot apply: the pair is refused as invalid input.
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--static', action='store_true')
     modes.add_argument('--parallel', action='store_true')
@@ -146,20 +145,20 @@ def main(argv=None) -> int:
     except OSError:
         print('Check event output is unavailable.', file=sys.stderr)
         return 2
-    runner.event(kind='start', stage='guard')
-    result = inspect(root, args.base)
-    runner.write(f'comparison base={result.base or "unresolved"} head={result.head}\n'.encode())
-    for violation in result.violations:
-        runner.write((violation.render() + '\n').encode())
-    runner.event(kind='end', stage='guard', exit_code=result.exit_code)
-    if result.exit_code:
-        return runner.finish(result.exit_code)
+    # The types and coverage stages compare with this base, so an unusable base stops the check before its first stage.
+    try:
+        base = resolve_base(root, args.base)
+    except Invalid:
+        runner.write(b'INPUT_INVALID: The comparison base is not available. Name a commit with --base or '
+                     b'SMI_CHECK_BASE; without them the check uses HEAD~1.\n', stderr=True)
+        return runner.finish(2)
+    runner.write(f'comparison base={base}\n'.encode())
     # Descendant repository-check invocations keep the same chosen baseline.
-    os.environ['SMI_CHECK_BASE'] = result.base
+    os.environ['SMI_CHECK_BASE'] = base
     with tempfile.TemporaryDirectory(prefix='smi-check-') as name:
         temporary = Path(name)
         with _environment(MYPY_CACHE_DIR=str(temporary / 'mypy'), COVERAGE_FILE=str(temporary / '.coverage')):
-            return runner.finish(_stages(runner, root, result.base, temporary, args.static, args.parallel))
+            return runner.finish(_stages(runner, root, base, temporary, args.static, args.parallel))
 
 
 @contextlib.contextmanager
@@ -178,7 +177,7 @@ def _environment(**values: str):
 
 
 def _stages(runner: Runner, root: Path, base: str, temporary: Path, static: bool, parallel: bool = False) -> int:
-    """Run every stage after the guard in order; tool caches and coverage files stay in ``temporary``."""
+    """Run every stage in order; tool caches and coverage files stay in ``temporary``."""
     code = runner.run('lint', [sys.executable, '-m', 'ruff', 'check', 'src', 'tests', 'tools'], cwd=root)
     if code:
         return code

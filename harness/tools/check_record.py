@@ -7,8 +7,7 @@ import sys
 if __package__ in {None, ''}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from harness.tools.check_test_integrity import Parser
-from tools.repository import Invalid
+from tools.repository import Invalid, Parser
 from harness.tools.h1.recording import RerunAvailable, record
 
 

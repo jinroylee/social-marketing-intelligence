@@ -8,11 +8,7 @@ if __package__ in {None, ''}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from harness.tools.h1.guard import inspect
-
-
-class Parser(argparse.ArgumentParser):
-    def error(self, message):
-        self.exit(2, '"<arguments>":1: INPUT_INVALID: Use complete documented flags and valid commits.\n')
+from tools.repository import Parser
 
 
 def main(argv=None):

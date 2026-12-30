@@ -19,22 +19,22 @@ from types import SimpleNamespace
 
 import pytest
 
-from h1_support import ROOT, Repo
+from git_repo import ROOT, Repo
 import tools.check as checks
-from tools.h1.common import Invalid
-from tools.h1.evidence import STAGES, outcomes
 import tools.docs_freshness as freshness
+from tools.repository import Invalid
+from tools.stage_evidence import STAGES, outcomes
 
 PYPROJECT = tomllib.loads((ROOT / 'pyproject.toml').read_text())
-FULL = ['guard', 'lint', 'types', 'imports', 'docs', 'client_catalog', 'node', 'database', 'python', 'coverage']
-STATIC = FULL[:7]
+FULL = ['lint', 'types', 'imports', 'docs', 'client_catalog', 'node', 'database', 'python', 'coverage']
+STATIC = FULL[:6]
 TOOLS = {'coverage': '7.17.5', 'diff-cover': '11.0.4', 'import-linter': '2.17', 'mypy': '2.4.1', 'pip-audit': '2.10.1',
          'pytest-cov': '7.1.0', 'pytest-xdist': '3.8.0'}
 SECONDS = 300
 
 
-def recorded_main(monkeypatch, argv, *, base='controlled-base', violations=(), fail=None):
-    """Run ``checks.main`` with the guard result, node and database preflight controlled; record each stage.
+def recorded_main(monkeypatch, argv, *, base='controlled-base', fail=None):
+    """Run ``checks.main`` with the base, node and database preflight controlled; record each stage.
 
     The controls are undone when ``main`` returns; ``SMI_CHECK_BASE`` is restored at the end of the test.
     """
@@ -48,8 +48,7 @@ def recorded_main(monkeypatch, argv, *, base='controlled-base', violations=(), f
         return 2 if stage == fail else 0
 
     with monkeypatch.context() as patch:
-        patch.setattr(checks, 'inspect', lambda *args: SimpleNamespace(
-            base=base, head='working', violations=list(violations), exit_code=1 if violations else 0))
+        patch.setattr(checks, 'resolve_base', lambda *args: base)
         patch.setattr(checks.Runner, 'run', run)
         patch.setattr(checks.shutil, 'which', lambda name: '/controlled/node' if name == 'node' else which(name))
         patch.setattr(checks.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(stdout=b'v25.2.1'))
@@ -109,13 +108,13 @@ def test_ac1_parallel_is_asked_for_with_one_option_and_the_default_is_serial(mon
 
 def test_r24_static_runs_the_static_stages_in_order_without_database_python_or_coverage(monkeypatch):
     code, calls, _, database = recorded_main(monkeypatch, ['--static'])
-    assert code == 0 and ['guard'] + [stage for stage, _ in calls] == STATIC and database == []
+    assert code == 0 and [stage for stage, _ in calls] == STATIC and database == []
 
 
 def test_r20_the_full_check_runs_every_stage_in_the_recorded_order(monkeypatch):
     code, calls, _, database = recorded_main(monkeypatch, [])
     assert list(STAGES) == FULL and database == [True]  # The database stage is the preflight, not a child.
-    assert code == 0 and ['guard'] + [stage for stage, _ in calls] == [stage for stage in FULL if stage != 'database']
+    assert code == 0 and [stage for stage, _ in calls] == [stage for stage in FULL if stage != 'database']
 
 
 def test_r1_r21_one_resolved_base_feeds_types_coverage_and_descendants(monkeypatch):
@@ -147,12 +146,13 @@ def test_r26_caches_and_coverage_files_stay_in_a_removed_run_directory(monkeypat
     assert {key: os.environ.get(key) for key in previous} == previous
 
 
-def test_r27_guard_diagnostics_stop_before_lint_and_create_no_run_directory(monkeypatch):
+def test_r27_an_unusable_base_stops_before_lint_and_creates_no_run_directory(monkeypatch):
     monkeypatch.setattr(checks.tempfile, 'TemporaryDirectory', lambda **kwargs: pytest.fail('run directory created'))
     # Only this module's attribute is patched for the test; pytest's own temporary files are unaffected.
-    diagnostic = SimpleNamespace(render=lambda: 'synthetic guard diagnostic')
-    code, calls, _, database = recorded_main(monkeypatch, [], violations=[diagnostic])
-    assert code == 1 and calls == [] and database == []
+    monkeypatch.setattr(checks.Runner, 'run', lambda *args, **kwargs: pytest.fail('a stage started'))
+    monkeypatch.setattr(checks, 'database_ready', lambda: pytest.fail('the database was read'))
+    monkeypatch.setenv('SMI_CHECK_BASE', 'no-such-revision')
+    assert checks.main([]) == 2
 
 
 def test_r9_an_abbreviated_flag_is_refused_unchanged():
@@ -162,15 +162,15 @@ def test_r9_an_abbreviated_flag_is_refused_unchanged():
 
 
 def test_static_with_parallel_is_refused_as_invalid_input():
-    """R1-C7 (Answerer decision (a)): the two options cannot be combined; refused before the guard."""
+    """The two options cannot be combined; the check refuses them before it reads the base."""
     result = subprocess.run([sys.executable, str(ROOT / 'tools/check.py'), '--static', '--parallel'], cwd=ROOT,
                             capture_output=True, text=True, timeout=SECONDS)
     assert result.returncode == 2 and 'INPUT_INVALID' in result.stdout + result.stderr
-    assert 'comparison base=' not in result.stdout  # The guard did not start.
+    assert 'comparison base=' not in result.stdout
 
 
-def test_static_with_parallel_is_refused_in_process_before_the_guard(monkeypatch, capsys):
-    monkeypatch.setattr(checks, 'inspect', lambda *args: pytest.fail('the guard ran'))
+def test_static_with_parallel_is_refused_in_process_before_the_base_is_read(monkeypatch, capsys):
+    monkeypatch.setattr(checks, 'resolve_base', lambda *args: pytest.fail('the base was read'))
     with pytest.raises(SystemExit) as raised:
         checks.main(['--parallel', '--static'])
     captured = capsys.readouterr()
@@ -194,31 +194,30 @@ def test_r29_every_python_stage_uses_the_project_interpreter_despite_a_foreign_p
 
 
 def test_r22_a_frame_with_an_unknown_stage_is_record_invalid(tmp_path):
-    log, frames = frames_log(tmp_path, ['guard', 'lint', 'mutation'])
+    log, frames = frames_log(tmp_path, ['lint', 'mutation'])
     with pytest.raises(Invalid) as raised:
         outcomes(log, frames, 0)
     assert raised.value.args[0] == 'RECORD_INVALID'
 
 
 def test_r20_frames_out_of_the_stage_order_are_record_invalid(tmp_path):
-    log, frames = frames_log(tmp_path, ['guard', 'types', 'lint'])
+    log, frames = frames_log(tmp_path, ['types', 'lint'])
     with pytest.raises(Invalid):
         outcomes(log, frames, 0)
 
 
-def test_r23_a_complete_ten_stage_run_is_a_valid_success_and_seven_stages_are_not(tmp_path):
+def test_r23_a_complete_run_is_a_valid_success_and_an_incomplete_one_is_not(tmp_path):
     log, frames = frames_log(tmp_path, FULL)
     counts, states, valid = outcomes(log, frames, 0)
     assert valid and states == {'python': 'completed', 'node': 'completed'} and counts['python']['passed'] == 4
-    old = ['guard', 'lint', 'docs', 'client_catalog', 'node', 'database', 'python']
-    log, frames = frames_log(tmp_path, old[:2])
-    assert outcomes(log, frames, 0)[2] is False  # A success needs all ten stages; the recorder stays strict.
+    log, frames = frames_log(tmp_path, FULL[:2])
+    assert outcomes(log, frames, 0)[2] is False  # A success needs every stage.
 
 
 # --- R1-C1: the stage paths that end the check early ----------------------------------------------------
 
 def controlled_main(monkeypatch, capfd, argv, *, node='/controlled/node', ready=True, file=None):
-    """Run ``checks.main`` with the guard, the stage children and the node version controlled.
+    """Run ``checks.main`` with the base, the stage children and the node version controlled.
 
     Unlike ``recorded_main`` it can remove ``node``, make the database unavailable or move ``tools/check.py``.
     Returns the exit code, the stages that started and the captured standard error.
@@ -227,7 +226,7 @@ def controlled_main(monkeypatch, capfd, argv, *, node='/controlled/node', ready=
     monkeypatch.setenv('SMI_CHECK_BASE', 'previous')
     which = shutil.which
     with monkeypatch.context() as patch:
-        patch.setattr(checks, 'inspect', lambda *args: SimpleNamespace(base='b', head='h', violations=[], exit_code=0))
+        patch.setattr(checks, 'resolve_base', lambda *args: 'b')
         patch.setattr(checks.Runner, 'run', lambda self, stage, command, *, cwd: calls.append(stage) or 0)
         patch.setattr(checks.shutil, 'which', lambda name: node if name == 'node' else which(name))
         patch.setattr(checks.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(stdout=b'v25.2.1'))
@@ -559,8 +558,8 @@ def test_r39_ci_audits_the_lock_in_a_separate_step_before_the_shared_check():
     assert 'SMI_CHECK_BASE="$comparison" uv run --locked python tools/check.py' in workflow[shared:]
 
 
-def test_r40_the_shared_check_and_the_recorder_run_no_audit(monkeypatch):
-    sources = [ROOT / 'tools/check.py', ROOT / 'tools/check_record.py', *sorted((ROOT / 'tools/h1').glob('*.py'))]
+def test_r40_the_shared_check_runs_no_audit(monkeypatch):
+    sources = [ROOT / 'tools' / name for name in ('check.py', 'ci_base.py', 'repository.py', 'stage_runner.py', 'stage_evidence.py')]
     assert not any(re.search(r'pip[-_]audit', path.read_text()) for path in sources)
     _, calls, _, _ = recorded_main(monkeypatch, [])
     assert not any('audit' in ' '.join(command) for _, command in calls)
@@ -611,8 +610,7 @@ def test_r19_old_sentences_are_rescoped():
     assert 'this package imports no review code.' not in runtime and 'except that the `smi_runtime.cli` entry point' in runtime
     assert 'It runs all collectable pytest tests with short tracebacks.' not in DEVELOPMENT
     assert 'Thus suite processes that run in parallel can interfere.' not in DEVELOPMENT
-    for path in ('tools/AGENTS.md', 'tools/h1/AGENTS.md'):
-        assert '`types`, `imports`' in (ROOT / path).read_text(), path
+    assert '`types`, `imports`' in (ROOT / 'tools/AGENTS.md').read_text()
 
 
 def test_r19_docs_state_the_current_check_and_options():

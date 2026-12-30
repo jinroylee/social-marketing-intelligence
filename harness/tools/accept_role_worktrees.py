@@ -1,4 +1,4 @@
-"""Run the explicitly provisioned H2 real-database/concurrency acceptance."""
+"""Run the explicitly provisioned real-database/concurrency acceptance."""
 
 from pathlib import Path
 import sys

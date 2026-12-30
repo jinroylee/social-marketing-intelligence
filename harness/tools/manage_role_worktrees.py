@@ -1,4 +1,4 @@
-"""Create, inspect and run the three managed H2 role worktrees."""
+"""Create, inspect and run the three managed role worktrees."""
 
 from pathlib import Path
 import sys

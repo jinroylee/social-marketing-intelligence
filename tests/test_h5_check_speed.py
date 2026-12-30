@@ -28,7 +28,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import tools.check as checks
-from tools.h1.evidence import STAGES, load_frames, outcomes, python_counts
+from tools.stage_evidence import STAGES, load_frames, outcomes, python_counts
 
 CHILD_SECONDS = 300
 # Child runs that create and drop worker databases run one at a time on one worker (--dist loadgroup), so the
@@ -173,7 +173,7 @@ def test_r32_xdist_and_coverage_output_stays_inside_the_python_frame(tmp_path):
     script = textwrap.dedent(f'''\
         import sys
         sys.path.insert(0, {str(ROOT)!r})
-        from tools.h1.events import Runner
+        from tools.stage_runner import Runner
         runner = Runner({str(frames)!r})
         for stage in {STAGES[:STAGES.index('python')]!r}:
             runner.event(kind='start', stage=stage)

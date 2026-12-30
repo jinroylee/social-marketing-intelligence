@@ -84,7 +84,7 @@ def test_index_flags_cannot_hide_working_test_edits(tmp_path,flag):
     assert clean(repo.path) is False
     calls=[]
     assert record(repo.path,base=repo.base,launch=launched(calls))==(2,'DIRTY_TREE',None)
-    assert calls==[] and not (repo.path/'.scratch').exists()
+    assert calls==[] and not (repo.path/'harness/state').exists()
     assert git(repo.path,'ls-files','-v','-z')==unchanged
 
 
@@ -134,10 +134,6 @@ def test_missing_acorn_reports_install_remediation(tmp_path):
     assert child.returncode==2 and 'INPUT_INVALID' in output
     assert 'npm ci --prefix tools --ignore-scripts' in output
     assert 'CANARY_PRIVATE_SOURCE' not in output and 'Traceback' not in output and 'ERR_MODULE_NOT_FOUND' not in output
-    for name in ('README.md','docs/user-guide.md','docs/development.md'):
-        documentation=(ROOT/name).read_text()
-        assert 'npm ci --prefix tools --ignore-scripts' in documentation
-        assert 'SMI_CHECK_BASE' in documentation and 'HEAD~1' in documentation
 
 
 @pytest.mark.parametrize('selection',['middle','empty','deleted','addition','reorder'])
@@ -241,50 +237,6 @@ def test_C10_binding_and_suppression_controls(tmp_path,path,source,rule):
     assert rule in {v.rule for v in inspect(repo.path,repo.base).violations}  # R95
 
 
-@pytest.mark.parametrize('kind',['branch','tag','push','pull_request'])
-def test_ci_baseline_selection_for_new_branch_push(tmp_path,kind):
-    from tools.ci_base import select_base
-    assert 'python -m tools.ci_base' in (ROOT/'.github/workflows/checks.yml').read_text()
-    repo=Repo(tmp_path/'repo')
-    branch=git(repo.path,'symbolic-ref','--short','HEAD').decode().strip()
-    remote=tmp_path/'origin.git'
-    subprocess.run(['git','clone','--bare','--quiet',str(repo.path),str(remote)],check=True)
-    git(repo.path,'remote','add','origin',str(remote))
-    repo.write('tests/test_case.py','def test_case():\n    assert x\n');candidate=repo.commit()
-    event={'before':'0'*40,'repository':{'default_branch':branch},'ref':'refs/tags/new' if kind=='tag' else 'refs/heads/new'}
-    if kind=='push':event['before']=repo.base
-    if kind=='pull_request':event['pull_request']={'base':{'sha':repo.base}}
-    selected=select_base(repo.path,event,'pull_request' if kind=='pull_request' else 'push')
-    assert selected==repo.base and selected!=candidate
-    result=inspect(repo.path,selected,candidate)
-    assert result.base==repo.base and result.exit_code==1
-    assert 'ASSERTION_CHANGE' in {v.rule for v in result.violations}
-
-
-def test_C3_unavailable_event_history_refuses_actionably(tmp_path):
-    from tools.ci_base import select_base, BaselineUnavailable
-    repo=Repo(tmp_path/'repo')
-    for event,name in [({'before':'f'*40},'push'),({'before':'0'*40},'push'),({},'other')]:
-        with pytest.raises(BaselineUnavailable,match='comparison|Comparison'):
-            select_base(repo.path,event,name)
-    issue=inspect(repo.path,'0'*40).violations[0].render()
-    assert 'comparison commit/history' in issue and 'request exact product-owner approval' not in issue
-
-
-@pytest.mark.parametrize('event_name',['push','pull_request'])
-def test_C3_fetches_unavailable_nonzero_event_commit(tmp_path,event_name):
-    from tools.ci_base import select_base
-    repo=Repo(tmp_path/'repo')
-    remote=Repo(tmp_path/'remote',{'tests/test_case.py':'def test_case():\n    assert x==1\n','README.md':'remote-only'})
-    git(repo.path,'remote','add','origin',str(remote.path))
-    probe=subprocess.run(['git','-C',str(repo.path),'cat-file','-e',remote.base+'^{commit}'],capture_output=True)
-    assert probe.returncode!=0
-    repo.write('tests/test_case.py','def test_case():\n    assert x\n');candidate=repo.commit()
-    event={'before':remote.base} if event_name=='push' else {'pull_request':{'base':{'sha':remote.base}}}
-    assert select_base(repo.path,event,event_name)==remote.base
-    assert 'ASSERTION_CHANGE' in {v.rule for v in inspect(repo.path,remote.base,candidate).violations}
-
-
 @pytest.mark.parametrize('kind',['header','standalone','node'])
 @pytest.mark.parametrize('change',['inside','outside','shift','retarget'])
 def test_C11_whole_region_suppression_policy_R96(tmp_path,kind,change):
@@ -309,22 +261,6 @@ def test_C11_whole_region_suppression_policy_R96(tmp_path,kind,change):
         assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
         repo.approve([path]);assert inspect(repo.path,repo.base).violations==[]
     else:assert result.violations==[]
-
-
-def test_C3_checkout_fetched_fork_survives_unavailable_origin(tmp_path,monkeypatch):
-    from tools import ci_base as ci
-    repo=Repo(tmp_path/'repo')
-    git(repo.path,'update-ref','refs/remotes/origin/main',repo.base)
-    repo.write('tests/test_case.py','def test_case():\n    assert x\n');candidate=repo.commit()
-    calls=[]
-    def unavailable(*args):
-        calls.append(args)
-        raise ci.BaselineUnavailable('Comparison origin is unavailable')
-    monkeypatch.setattr(ci,'_fetch',unavailable)
-    event={'before':'0'*40,'repository':{'default_branch':'main'}}
-    assert ci.select_base(repo.path,event,'push')==repo.base
-    assert calls==[]
-    assert 'ASSERTION_CHANGE' in {v.rule for v in inspect(repo.path,repo.base,candidate).violations}
 
 
 @pytest.mark.parametrize('declarations',[

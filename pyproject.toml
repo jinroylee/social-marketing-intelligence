@@ -33,7 +33,7 @@ packages = ["src/smi_assistant", "src/smi_ingestion", "src/smi_knowledge", "src/
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# tests/worker_databases.py gives each pytest-xdist worker its own database (H5); without xdist it changes nothing.
+# tests/worker_databases.py gives each pytest-xdist worker its own database; without xdist it changes nothing.
 pythonpath = ["tests"]
 addopts = ["-p", "worker_databases"]
 markers = [
@@ -49,10 +49,10 @@ target-version = "py312"
 select = ["E9", "F", "B", "S", "UP", "SIM", "PERF"]
 
 [tool.ruff.lint.per-file-ignores]
-# Test files (H5-C5): pytest assertions and subprocess children are the test style; src/ and tools/ stay fully checked.
+# Test files: pytest assertions and subprocess children are the test style; src/ and tools/ stay fully checked.
 "tests/**/*.py" = ["S101", "S603"]
-# Baseline (H5): the existing violations of the added rule sets at the H5 base, one entry per file with
-# the exact codes found there. A new violation of a code that a file's entry does not list fails.
+# Baseline: the violations that existed when the rule sets were added, one entry per file with the exact
+# codes found there. A new violation of a code that a file's entry does not list fails.
 "src/smi_campaigns/comparison.py" = ["PERF401"]
 "src/smi_campaigns/planning/store.py" = ["S608"]
 "src/smi_campaigns/store.py" = ["S608", "UP017"]
@@ -99,10 +99,8 @@ select = ["E9", "F", "B", "S", "UP", "SIM", "PERF"]
 "src/smi_tasks/store.py" = ["UP017"]
 "src/smi_tasks/worker.py" = ["B904", "UP017"]
 "tests/foreign_advisory_support.py" = ["S101", "S608"]
-"tests/h1_support.py" = ["B008", "S101", "S603", "S607", "UP031"]
 "tests/h3_registry_scan.py" = ["B905", "PERF401", "S102", "S603", "SIM114", "UP028"]
 "tests/live_x_support.py" = ["S101", "S105", "S106", "UP017"]
-"tests/role_worktrees_support.py" = ["S106"]
 "tests/runtime_support.py" = ["UP017"]
 "tests/support/clock.py" = ["UP017"]
 "tests/support/retrieval.py" = ["B905", "UP017"]
@@ -125,14 +123,6 @@ select = ["E9", "F", "B", "S", "UP", "SIM", "PERF"]
 "tests/test_discovery_history.py" = ["S101", "UP017"]
 "tests/test_evidence_sets.py" = ["S101"]
 "tests/test_graph.py" = ["S101", "UP017"]
-"tests/test_h1_corrections.py" = ["S101", "S603", "S607"]
-"tests/test_h1_guard.py" = ["S101", "S603"]
-"tests/test_h1_integration.py" = ["S101"]
-"tests/test_h1_record.py" = ["S101", "S603"]
-"tests/test_h1_round2.py" = ["S101", "S603"]
-"tests/test_h1_round3.py" = ["S101", "S603"]
-"tests/test_h1_round4.py" = ["S101"]
-"tests/test_h1_round6.py" = ["B905", "S101", "S603", "SIM105"]
 "tests/test_h3_docs_freshness.py" = ["B018", "B905", "S101", "S311", "S603", "S607"]
 "tests/test_h3_registries.py" = ["B007", "PERF102", "S101", "S603", "S607", "SIM300", "UP017", "UP031"]
 "tests/test_h3_registries_db.py" = ["S101"]
@@ -162,14 +152,6 @@ select = ["E9", "F", "B", "S", "UP", "SIM", "PERF"]
 "tests/test_repository_checks.py" = ["S101", "S105"]
 "tests/test_retrieval_terms.py" = ["S101"]
 "tests/test_review.py" = ["S101"]
-"tests/test_role_worktrees.py" = ["B023", "S101", "S603", "S607", "SIM201"]
-"tests/test_role_worktrees_accept.py" = ["S101", "S103", "S603", "UP031"]
-"tests/test_role_worktrees_entry.py" = ["S101"]
-"tests/test_role_worktrees_evidence.py" = ["S101", "UP031"]
-"tests/test_role_worktrees_round1.py" = ["B023", "S101", "S106", "S603", "S607"]
-"tests/test_role_worktrees_round2.py" = ["S101"]
-"tests/test_role_worktrees_round3.py" = ["S101", "SIM114"]
-"tests/test_role_worktrees_round4.py" = ["S101"]
 "tests/test_runtime_acceptance.py" = ["S101", "UP017"]
 "tests/test_runtime_cli.py" = ["S101", "S603"]
 "tests/test_runtime_config.py" = ["S101"]
@@ -206,19 +188,9 @@ select = ["E9", "F", "B", "S", "UP", "SIM", "PERF"]
 "tools/check_docs.py" = ["PERF401", "SIM105"]
 "tools/docs_freshness.py" = ["S603", "S607", "SIM102", "SIM105"]
 "tools/generate_client_registry.py" = ["S102"]
-"tools/h1/events.py" = ["S603", "SIM115"]
-"tools/h1/git_inputs.py" = ["S603", "S607"]
-"tools/h1/python_names.py" = ["B007"]
-"tools/h1/recording.py" = ["SIM105"]
-"tools/h1/syntax.py" = ["S603", "S607", "SIM102"]
+"tools/repository.py" = ["S603", "S607"]
+"tools/stage_runner.py" = ["S603", "SIM115"]
 "tools/pilot_evaluation.py" = ["S314"]
-"tools/role_worktrees/acceptance.py" = ["S603", "S607", "SIM105"]
-"tools/role_worktrees/database.py" = ["S603", "SIM105"]
-"tools/role_worktrees/execution.py" = ["S607"]
-"tools/role_worktrees/layout.py" = ["B904", "S603", "S607"]
-"tools/role_worktrees/model.py" = ["S603", "S607", "SIM118", "UP022"]
-"tools/role_worktrees/permissions.py" = ["B007", "S324", "S603", "S607"]
-"tools/role_worktrees/runtime.py" = ["S603", "S607", "UP022"]
 
 [tool.mypy]
 # The types stage of tools/check.py runs mypy on the changed Python files under src/ and tools/ only.
@@ -235,7 +207,7 @@ patch = ["subprocess"]
 relative_files = true
 
 [tool.importlinter]
-# Forbidden-import contracts taken from the AGENTS.md and docs dependency rules (H5 contract AC7).
+# Forbidden-import contracts taken from the AGENTS.md and docs dependency rules.
 root_packages = ["smi_assistant", "smi_campaigns", "smi_costs", "smi_ingestion", "smi_knowledge", "smi_monitoring",
                  "smi_notifications", "smi_review", "smi_runtime", "smi_tasks"]
 exclude_type_checking_imports = true

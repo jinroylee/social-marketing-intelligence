@@ -4,6 +4,7 @@ The shared check and the CI base selection read Git revisions and one JSON event
 A refusal raises ``Invalid``. It has a rule and a path, and never the inspected text or a raw Git error.
 """
 
+import argparse
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -17,6 +18,13 @@ class Invalid(Exception):
 
     def __init__(self, rule='INPUT_INVALID', path='<input>'):
         self.rule, self.path = rule, path
+
+
+class Parser(argparse.ArgumentParser):
+    """An argument parser that exits 2 with one fixed message and does not repeat the refused arguments."""
+
+    def error(self, message):
+        self.exit(2, '"<arguments>":1: INPUT_INVALID: Use complete documented flags and valid commits.\n')
 
 
 def encoded(value):
