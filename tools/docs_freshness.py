@@ -209,7 +209,7 @@ def read_allowlist(root: Path) -> list[Entry]:
     state, data = _read_regular(path, MAX_ALLOWLIST)
     if state == 'large':
         raise invalid('larger than 1 MiB')
-    if state != 'ok':
+    if state != 'ok' or data is None:
         raise invalid('not a readable regular file')
     if data.startswith(b'\xef\xbb\xbf'):
         raise invalid('byte order mark')
@@ -291,10 +291,10 @@ class ParserInfo:
 
 
 def _literal_strings(node) -> list[str] | None:
-    if isinstance(node, (ast.Tuple, ast.List)) and all(isinstance(e, ast.Constant) and isinstance(e.value, str)
-                                                       for e in node.elts):
-        return [e.value for e in node.elts]
-    return None
+    if not isinstance(node, (ast.Tuple, ast.List)):
+        return None
+    values = [e.value for e in node.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+    return values if len(values) == len(node.elts) else None
 
 
 def _action(call: ast.Call):
@@ -531,9 +531,9 @@ def _loop_bindings(target, iterable) -> list[tuple[str, list[str]]]:
     bindings = []
     for position, variable in enumerate(target.elts):
         values = [row[position] for row in rows]
-        if isinstance(variable, ast.Name) and all(isinstance(v, ast.Constant) and isinstance(v.value, str)
-                                                  for v in values):
-            bindings.append((variable.id, [v.value for v in values]))
+        texts = [v.value for v in values if isinstance(v, ast.Constant) and isinstance(v.value, str)]
+        if isinstance(variable, ast.Name) and len(texts) == len(values):
+            bindings.append((variable.id, texts))
     return bindings
 
 
@@ -581,7 +581,7 @@ def _module_statements(tree: ast.Module):
         yield statement
         if isinstance(statement, (ast.For, ast.AsyncFor, ast.If)):
             pending.extend(statement.body + statement.orelse)
-        elif isinstance(statement, (ast.Try, getattr(ast, 'TryStar', ast.Try))):
+        elif isinstance(statement, (ast.Try, ast.TryStar)):
             pending.extend(statement.body + statement.orelse + statement.finalbody)
             for handler in statement.handlers:
                 pending.extend(handler.body)
@@ -630,7 +630,7 @@ class Corpus:
         if path not in self._texts:
             state, data = _read_regular(self.root / path, MAX_CORPUS_FILE)
             text = None
-            if state == 'ok':
+            if state == 'ok' and data is not None:
                 try:
                     text = data.decode('utf-8')
                 except UnicodeDecodeError:
@@ -789,7 +789,7 @@ class Corpus:
     @property
     def created_tables(self) -> frozenset[str]:
         if not hasattr(self, '_created'):
-            names = set()
+            names: set[str] = set()
             for path in self.paths(False):
                 if _is_schema_file(path) and (text := self.text(path)) is not None:
                     names.update(match.group(1) for match in CREATE_TABLE.finditer(text))
@@ -919,7 +919,7 @@ class Corpus:
     @property
     def all_options(self) -> frozenset[str]:
         if not hasattr(self, '_all_options'):
-            options = set()
+            options: set[str] = set()
             for info in self.parsers.values():
                 options.update(info.options)
             options.add('--help')
@@ -952,7 +952,9 @@ class Corpus:
 
 
 def _create_columns(text: str, start: int) -> set[str]:
-    depth, item, items = 1, [], []
+    depth = 1
+    item: list[str] = []
+    items: list[str] = []
     index = start
     while index < len(text) and depth:
         char = text[index]
@@ -1048,7 +1050,9 @@ def parse_markdown(text: str) -> tuple[list[Span], list[Fence]]:
 
 
 def _block_spans(block: list[tuple[int, str]]) -> list[Span]:
-    parts, starts, numbers = [], [], []
+    parts: list[str] = []
+    starts: list[int] = []
+    numbers: list[int] = []
     offset = 0
     for index, (number, line) in enumerate(block):
         piece = line if index == 0 else CONTINUATION_PREFIX.sub('', line, count=1)
@@ -1082,8 +1086,8 @@ def _block_spans(block: list[tuple[int, str]]) -> list[Span]:
         content = text[end:runs[closing][0]].replace('\n', ' ')
         if len(content) >= 2 and content[0] == ' ' and content[-1] == ' ' and content.strip(' '):
             content = content[1:-1]
-        line = numbers[bisect.bisect_right(starts, opening) - 1]
-        spans.append(Span(line, content, numbers[bisect.bisect_right(starts, runs[closing][0]) - 1]))
+        first = numbers[bisect.bisect_right(starts, opening) - 1]
+        spans.append(Span(first, content, numbers[bisect.bisect_right(starts, runs[closing][0]) - 1]))
         index = closing + 1
     return spans
 
@@ -1152,7 +1156,9 @@ def shell_tokens(line: str):
 
 def simple_commands(tokens) -> tuple[list[list[Word]], list[tuple[str, bool]]]:
     """Return the simple commands without redirections and NAME=value prefixes, and here-document delimiters."""
-    commands, delimiters, current = [], [], []
+    commands: list[list[Word]] = []
+    delimiters: list[tuple[str, bool]] = []
+    current: list[Word] = []
     skip = None
     for kind, token in tokens:
         if skip is not None:
@@ -1182,7 +1188,7 @@ def simple_commands(tokens) -> tuple[list[list[Word]], list[tuple[str, bool]]]:
 
 def shell_commands(fence: Fence) -> list[tuple[int, list[Word]]]:
     """Return (line, words) for each simple command of a shell fence (AC2 b)."""
-    commands = []
+    commands: list[tuple[int, list[Word]]] = []
     lines = [(number, _strip_quote_markers(line)) for number, line in fence.lines]
     index = 0
     while index < len(lines):
@@ -1613,7 +1619,7 @@ def run(root: Path) -> tuple[list[str], int]:
             refused.append(f'Document too large for freshness check: {display_path(document)}')
             continue
         try:
-            text = data.decode('utf-8') if state == 'ok' else None
+            text = data.decode('utf-8') if state == 'ok' and data is not None else None
         except UnicodeDecodeError:
             text = None
         if text is None:
@@ -1642,10 +1648,12 @@ def main(argv=None) -> int:
     """Check the repository that contains this file; print failure lines or the passed line."""
     parser = argparse.ArgumentParser(description='Check documentation freshness.', allow_abbrev=False)
     parser.parse_args(argv)
-    try:
-        sys.stdout.reconfigure(errors='backslashreplace')
-    except (AttributeError, ValueError):
-        pass
+    reconfigure = getattr(sys.stdout, 'reconfigure', None)  # a replaced stream can have no such method
+    if reconfigure is not None:
+        try:
+            reconfigure(errors='backslashreplace')
+        except ValueError:
+            pass
     lines, code = run(Path(__file__).resolve().parents[1])
     print('\n'.join(lines) if lines else PASSED)
     return code
