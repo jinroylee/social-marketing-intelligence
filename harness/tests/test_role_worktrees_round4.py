@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from test_role_worktrees import fixture as fixture
-from test_role_worktrees import add
+from test_role_worktrees import add, WRITER
 from harness.tools.role_worktrees import Refused
 from harness.tools.role_worktrees.model import git,worktrees
 
@@ -51,7 +51,7 @@ def test_C1_bracket_and_word_controls(fixture,prefix):
 @pytest.mark.parametrize('kind',['blocked','loop','long','missing','public','case-alias'])
 def test_unrelated_writer_link_metadata_errors_preserve_lifecycle(fixture,monkeypatch,operation,kind):
     import errno
-    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f',WRITER,a)
     old=layout.create('implementor',a) if operation!='create' else None
     host=f.root.parent/'host';host.mkdir()
     if kind=='blocked':
@@ -65,7 +65,7 @@ def test_unrelated_writer_link_metadata_errors_preserve_lifecycle(fixture,monkey
     repo=source if operation=='status' else f.repo.path
     (repo/'outside-link').symlink_to(raw);git(repo,'add','.');git(repo,'commit','-qm','synthetic outside link')
     b=git(repo,'rev-parse','HEAD').decode().strip()
-    if operation=='create':git(f.repo.path,'branch','-f','integration/pilot-roadmap',b)
+    if operation=='create':git(f.repo.path,'branch','-f',WRITER,b)
     original=Path.samefile
     def samefile(path,other):
         if path==f.root:raise OSError(errno.EACCES,'synthetic alias metadata')
@@ -81,11 +81,11 @@ def test_unrelated_writer_link_metadata_errors_preserve_lifecycle(fixture,monkey
 
 @pytest.mark.parametrize('operation',['create','refresh'])
 def test_C2_nul_link_blob_has_fixed_refusal(fixture,operation):
-    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f',WRITER,a)
     old=layout.create('implementor',a) if operation=='refresh' else None
     oid=git(f.repo.path,'hash-object','-w','--stdin',data=b'outside\0target').decode().strip()
     git(f.repo.path,'update-index','--add','--cacheinfo','120000',oid,'nul-link');git(f.repo.path,'commit','-qm','synthetic NUL link');b=f.sha()
-    if not old:git(f.repo.path,'branch','-f','integration/pilot-roadmap',b)
+    if not old:git(f.repo.path,'branch','-f',WRITER,b)
     registered=worktrees(f.repo.path);record=layout.record_path('implementor');before=record.read_bytes() if old else None
     with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
     assert (error.value.code,error.value.kind)==(2,'unsafe_link')
@@ -98,7 +98,7 @@ def test_C2_nul_link_blob_has_fixed_refusal(fixture,operation):
 def test_writer_host_alias_dotdot_holdout_refused(fixture,operation,kind,descendant):
     f=fixture;base=f.root.parent;holdout=Path(f.value['holdout'])
     (base/'sub/deep').mkdir(parents=True);(base/'host-alias').symlink_to(base/'sub/deep')
-    layout=f.load();a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    layout=f.load();a=f.sha();git(f.repo.path,'branch','-f',WRITER,a)
     old=layout.create('implementor',a) if operation!='create' else None
     source=Path(old['paths']['source']) if old else f.root/'sources/implementor/placeholder/tree'
     repo=source if operation=='status' else f.repo.path
@@ -109,7 +109,7 @@ def test_writer_host_alias_dotdot_holdout_refused(fixture,operation,kind,descend
         (repo/'middle').symlink_to(base/'host-alias');raw='../middle'+suffix
     else:raw=str(base/'host-alias')+suffix
     (repo/'nested/link').symlink_to(raw);git(repo,'add','.');git(repo,'commit','-qm','synthetic host traversal');b=git(repo,'rev-parse','HEAD').decode().strip()
-    if operation=='create':git(f.repo.path,'branch','-f','integration/pilot-roadmap',b)
+    if operation=='create':git(f.repo.path,'branch','-f',WRITER,b)
     registered=worktrees(f.repo.path);record=layout.record_path('implementor');before=record.read_bytes() if old else None
     with pytest.raises(Refused) as error:
         layout.status('implementor') if operation=='status' else getattr(layout,operation)('implementor',b)

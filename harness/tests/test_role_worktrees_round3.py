@@ -8,7 +8,7 @@ import unicodedata
 import pytest
 
 from test_role_worktrees import fixture as fixture
-from test_role_worktrees import add
+from test_role_worktrees import add, WRITER
 from harness.tools.role_worktrees import Refused
 from harness.tools.role_worktrees.model import git,worktrees
 
@@ -26,7 +26,7 @@ def test_writer_holdout_aliases_refuse_before_publication(fixture,operation,alia
     f=fixture;holdout=Path(f.value['holdout']).with_name('Café-holdout')
     f.value['holdout']=str(holdout);(f.root/'layout.json').write_text(json.dumps(f.value))
     if existing:holdout.mkdir()
-    layout=f.load();a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    layout=f.load();a=f.sha();git(f.repo.path,'branch','-f',WRITER,a)
     old=layout.create('implementor',a) if operation!='create' else None
     source=Path(old['paths']['source']) if old else f.root/'sources/implementor/placeholder/tree'
     case_supported=holdout.parent.with_name(holdout.parent.name.swapcase()).exists()
@@ -51,7 +51,7 @@ def test_writer_holdout_aliases_refuse_before_publication(fixture,operation,alia
         git(source,'add','.');git(source,'commit','-qm','synthetic aliased writer link');b=a
     else:
         f.repo.commit();b=f.sha()
-        if operation=='create':git(f.repo.path,'branch','-f','integration/pilot-roadmap',b)
+        if operation=='create':git(f.repo.path,'branch','-f',WRITER,b)
     record=layout.record_path('implementor');before=record.read_bytes() if old else None
     registered=worktrees(f.repo.path)
     with pytest.raises(Refused) as error:
@@ -228,12 +228,12 @@ def test_unicode_literal_password_ids_match_ascii_controls(fixture,prefix):
 def test_documented_writer_holdout_link_refusal(fixture,name,operation):
     import re
     from h1_support import ROOT
-    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f',WRITER,a)
     old=layout.create('implementor',a) if operation!='create' else None
     repo=Path(old['paths']['source']) if operation=='status' else f.repo.path
     (repo/'external-link').symlink_to(f.value['holdout'])
     git(repo,'add','.');git(repo,'commit','-qm','synthetic writer link');b=git(repo,'rev-parse','HEAD').decode().strip()
-    if operation=='create':git(f.repo.path,'branch','-f','integration/pilot-roadmap',b)
+    if operation=='create':git(f.repo.path,'branch','-f',WRITER,b)
     record=layout.record_path('implementor');before=record.read_bytes() if old else None;registered=worktrees(f.repo.path)
     with pytest.raises(Refused) as error:
         layout.status('implementor') if operation=='status' else getattr(layout,operation)('implementor',b)
@@ -255,13 +255,13 @@ def test_hidden_raw_git_names_follow_approved_policy(fixture,monkeypatch,role,op
     import sys
     from harness.tools.role_worktrees import projection,execution
     from test_role_worktrees_round1 import bindings,pool
-    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f',WRITER,a)
     old=layout.create(role,a)
     if operation=='create':layout.remove(role);old=None
     oid=git(f.repo.path,'hash-object','-w','--stdin',data=b'SYNTHETIC excluded blob').strip()
     git(f.repo.path,'update-index','-z','--index-info',data=b'100644 '+oid+b' 0\t'+directory.encode()+b'caf\xe9.md\0')
     git(f.repo.path,'commit','-qm','synthetic unsupported tree name');b=f.sha()
-    if role=='implementor' and not old:git(f.repo.path,'branch','-f','integration/pilot-roadmap',b)
+    if role=='implementor' and not old:git(f.repo.path,'branch','-f',WRITER,b)
     before=snapshot(f.root);registered=worktrees(f.repo.path);reads=[];original=projection.blob
     def blob(*args):reads.append(args);return original(*args)
     with monkeypatch.context() as patch:

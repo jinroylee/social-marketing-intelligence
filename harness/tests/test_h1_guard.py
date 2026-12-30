@@ -66,7 +66,7 @@ def test_guard_allowed_rows(tmp_path,row,new):
 
 @pytest.mark.parametrize('row,path', [
     *[('R31',p) for p in ('tests/conftest.py','tools/check.py','.github/workflows/checks.yml','AGENTS.md','CLAUDE.md','.claude/settings.json','.codex/config.toml','.cursor/rules/check.mdc','.agents/skills/check/SKILL.md')],
-    *[('R52',p) for p in ('harness/state/holdout/test_x.py','harness/state/replay/a.md','harness/state/lenses/L1.md','harness/state/REVIEW.md','harness/state/harness-v2.md','harness/state/templates/validator-vote.md','harness/tools/h1/guard.py','harness/tools/check_test_integrity.py','harness/tools/check_record.py','harness/README.md','harness/docs/tools.md')],
+    *[('R52',p) for p in ('harness/state/holdout/test_x.py','harness/review/lenses/L1-spec-intent.md','harness/review/REVIEW.md','harness/review/edge-case-catalog.md','harness/RULES.md','harness/templates/validator-vote.md','harness/config.json','harness/tools/h1/guard.py','harness/tools/check_test_integrity.py','harness/tools/check_record.py','harness/README.md','harness/docs/tools.md')],
     *[('R69',p) for p in ('conftest.py','.claude/settings.json','.github/workflows/a.yml','pytest.ini')],
     *[('R71',p) for p in ('tools/check_docs.py','tools/check_client.mjs','tools/stage_runner.py','tools/stage_evidence.py','tools/repository.py','tools/ci_base.py')],
     *[('R72',p) for p in ('Tests/Conftest.py','.CLAUDE/settings.json','agents.md','.GitHub/workflows/checks.yml')],

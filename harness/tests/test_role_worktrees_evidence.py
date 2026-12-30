@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from h1_support import ROOT
-from test_role_worktrees import add, fixture as fixture
+from test_role_worktrees import add, fixture as fixture, WRITER
 from test_role_worktrees_round1 import bindings, pool
 from tools.stage_evidence import load_frames, outcomes
 from harness.tools.role_worktrees import Config, Layout, execution
@@ -169,7 +169,7 @@ def caller(tmp_path):
 def roles(fixture):
     f=fixture
     sha=add(f,{'pyproject.toml':'[project]\nname = "sample"\nversion = "0"\n','src/smi_ingestion/__init__.py':''})
-    git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
+    git(f.repo.path,'branch','-f',WRITER,sha)
     layout=Layout(Config.load(f.root),runtime=EnvironmentPrepared())
     for role in ('implementor','review','validator'):layout.create(role,sha)
     return SimpleNamespace(f=f,layout=layout)

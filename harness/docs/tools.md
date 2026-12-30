@@ -130,8 +130,8 @@ Protected paths are names that match without regard to ASCII case. Approval matc
 - The complete tool.pytest/tool.ruff subtrees of pyproject.toml.
 - In `tools/`: check.py, check_docs.py, check_client.mjs, ci_base.py, repository.py, stage_runner.py, stage_evidence.py, check_approvals.json and the package manifest and lock.
 - `tools/docs_freshness.py`, `tools/docs_freshness_allowlist.toml`, `tools/registry_literal_exceptions.toml` and `tools/generate_client_registry.py`. `src/smi_review/static/client/registry.mjs` is not protected. Its equality test guards it.
-- Each file under `harness/`, except `harness/tests/`, which has the rules for tests, and the runtime state in `harness/state/`.
-- In `harness/state/`: holdout/, replay/, lenses/, REVIEW.md, harness-v2.md and templates/validator-vote.md.
+- Each file under `harness/` (for example `harness/RULES.md`, `harness/review/REVIEW.md`, `harness/review/edge-case-catalog.md` and `harness/templates/validator-vote.md`), except `harness/tests/`, which has the rules for tests, and the runtime state in `harness/state/`.
+- In `harness/state/`: holdout/.
 
 Before you use a future external holdout root, register it in this policy. This rule alone does not protect unrelated pyproject sections.
 
@@ -178,9 +178,9 @@ The operator creates a dedicated external layout directory with an absolute path
   "holdout": "/absolute/reserved/external/holdout",
   "roles_file": "/absolute/control/checkout/harness/state/roles.json",
   "roles": {
-    "implementor": {"credential_env": "IMPLEMENTOR_TEST_DB", "label": "implementor"},
-    "review": {"credential_env": "REVIEW_TEST_DB", "label": "review"},
-    "validator": {"credential_env": "VALIDATOR_TEST_DB", "label": "validator"}
+    "implementor": {"credential_env": "HARNESS_IMPLEMENTOR_DB", "label": "implementor"},
+    "review": {"credential_env": "HARNESS_REVIEW_DB", "label": "review"},
+    "validator": {"credential_env": "HARNESS_VALIDATOR_DB", "label": "validator"}
   },
   "inputs": {
     "review": {"required": ["docs/architecture.md"], "optional": [], "external": ["/absolute/control/checkout/harness/state/contracts/CONTRACT.md"]},
@@ -201,7 +201,7 @@ Failure paths of a generation reseal the source parents, and readiness validates
 
 Managed commands propagate normal child exits 0–255 and map signal N to 128+N. In returned and persisted results, they use the fixed status child for normal exits and signal for signals. The origin field stays child or signal. Tool refusals and launch_failure stay distinct.
 
-To create, inspect, refresh and remove roles, use `create`, `status`, `refresh`, `remove`, `--layout`, `--role` and an explicit full `--sha` for create/refresh. A writer create needs the matching integration/pilot-roadmap tip, which must exist and be free. A refresh is a clean fast-forward only. A writer removal or refresh refuses all tracked, untracked and ignored dirt and in-progress Git state. The tool does not read or delete an incidental file to clean the dirt. Stashes and refs stay intact.
+To create, inspect, refresh and remove roles, use `create`, `status`, `refresh`, `remove`, `--layout`, `--role` and an explicit full `--sha` for create/refresh. A writer create needs the matching tip of the writer branch, which must exist and be free. The value `writer_branch` of `harness/config.json` names this branch. A refresh is a clean fast-forward only. A writer removal or refresh refuses all tracked, untracked and ignored dirt and in-progress Git state. The tool does not read or delete an incidental file to clean the dirt. Stashes and refs stay intact.
 
 Reader status, run and refresh refuse drift of source, index, profile or permissions, and they do not repair it. With valid input, run and refresh for an absent role exit 1 absent. Remove exits 0 absent. These operations create no layout artifacts and change no permissions. Admission and database leases fail fast. There is no queue and no reclamation that uses only age or PID.
 

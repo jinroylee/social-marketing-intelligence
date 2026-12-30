@@ -13,11 +13,12 @@ from h1_support import Repo, ROOT
 from harness.tools.h1.guard import inspect
 from harness.tools.h1.recording import clean
 from harness.tools.role_worktrees import Config, Layout, Refused
-from harness.tools.role_worktrees import cli, database, execution, permissions, projection
+from harness.tools.role_worktrees import cli, database, execution, model, permissions, projection
 from harness.tools.role_worktrees.model import absolute, git, read_json, revision, write_json
 from harness.tools.role_worktrees.runtime import reader_environment
 
 P='harness/state/'
+WRITER=json.loads((ROOT/'harness/config.json').read_text())['writer_branch']
 
 
 class Prepared:
@@ -33,16 +34,16 @@ def fixture(tmp_path):
         P+'dispatch/a.md':'synthetic private',P+'issues/a.md':'synthetic private',
         P+'orchestration-state.md':'synthetic private',P+'ledger.jsonl':'{}\n',
         P+'tickets/H2.md':'spec',P+'contracts/H2.md':'contract',
-        P+'templates/holdout-author.md':'public template',P+'REVIEW.md':'public review',
+        'harness/templates/holdout-author.md':'public template','harness/review/REVIEW.md':'public review',
         P+'playbook/validator.jsonl':'{}\n',P+'playbook/implementor.jsonl':'{}\n',
         P+'reviews/current-handoff.md':'neutral',P+'reviews/old/claude-votes.md':'private vote'})
-    git(repo.path,'branch','integration/pilot-roadmap')
+    git(repo.path,'branch',WRITER)
     roles={'transport':'herdr','_note':'fixture'}
     roles.update({r:{'handle':'t'+str(i),'where':r,'agent':'codex'} for i,r in enumerate(('orchestrator','implementor','answerer','validator','review_lead'))})
     role_file=repo.write(P+'roles.json',json.dumps(roles));repo.commit()
     root=tmp_path/'layout';root.mkdir()
     value={'schema_version':1,'repo':str(repo.path),'holdout':str(tmp_path/'reserved-holdout'),
-        'roles_file':str(role_file),'roles':{r:{'credential_env':'H2_'+r.upper(),'label':r} for r in ('implementor','review','validator')},
+        'roles_file':str(role_file),'roles':{r:{'credential_env':'HARNESS_'+r.upper()+'_DB','label':r} for r in ('implementor','review','validator')},
         'inputs':{r:{'required':[P+'contracts/H2.md',P+'reviews/current-handoff.md'],'optional':[],'external':[]} for r in ('review','validator')}}
     (root/'layout.json').write_text(json.dumps(value))
     context=SimpleNamespace(repo=repo,root=root,value=value,roles=roles,role_file=role_file)
@@ -76,12 +77,12 @@ def test_layout_roundtrip(fixture,row):
         assert reader<writer
     role={'R20':'implementor','R35':'implementor','R22':'validator'}.get(row,'review')
     if role=='implementor':
-        git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+        git(f.repo.path,'branch','-f',WRITER,a)
     ready=layout.create(role,a);source=Path(ready['paths']['source'])
     assert ready['role']==role and ready['sha']==a
     assert git(f.repo.path,'ls-files','-v','-z')==flags and git(f.repo.path,'status','--porcelain')==control_status
     if role=='implementor':
-        assert git(source,'symbolic-ref','--short','HEAD').strip()==b'integration/pilot-roadmap'
+        assert git(source,'symbolic-ref','--short','HEAD').strip()==WRITER.encode()
         (source/'writer-new').write_text('writer');assert (source/'writer-new').read_text()=='writer'
         (source/'writer-new').unlink()
     else:
@@ -126,7 +127,7 @@ def test_projection_inputs(fixture,row):
         'R55':P+'ISSUES/x','R56':P+'orchestration-state.md','R57':P+'ledger.jsonl',
         'R58':P+'holdout/x','R91':'public/.env.d/x'}
     if row in private:extra[private[row]]='SYNTHETIC'
-    if row=='R88':extra.update({P+'replay/public.md':'replay','AGENTS.md':'instructions'})
+    if row=='R88':extra.update({'harness/review/lenses/public.md':'lens','AGENTS.md':'instructions'})
     if row=='R89':extra.update({'docs/links.md':'[readiness](../'+P+'readiness.json)\n',P+'readiness.json':'{}'})
     if row in {'R81','R93'}:extra.update({'docs/issues.txt':'public',P+'implementor-old/public.md':'neutral'})
     if row=='R111':extra[P+'holdout/x']='SYNTHETIC'
@@ -140,9 +141,9 @@ def test_projection_inputs(fixture,row):
     state=layout.create('review',sha);source=Path(state['paths']['source'])
     assert (source/'public [#!] 新作.txt').read_text()=='literal'
     for entry in private.values():assert not (source/entry).exists()
-    assert (source/P/'templates/holdout-author.md').is_file()
+    assert (source/'harness/templates/holdout-author.md').is_file()
     assert not (source/P/'playbook/implementor.jsonl').exists()
-    if row=='R88':assert (source/P/'replay/public.md').read_text()=='replay'
+    if row=='R88':assert (source/'harness/review/lenses/public.md').read_text()=='lens'
     if row=='R89':assert (source/P/'readiness.json').read_text()=='{}'
     if row=='R83':
         f.value['inputs']['review']['required'].append(P+'reviews/old/claude-votes.md')
@@ -229,8 +230,8 @@ def test_cli_and_paths(fixture,row,capsys):
 def test_refusal_preserves_owned_state(fixture,row,monkeypatch):
     f=fixture;layout=f.load();sha=f.sha()
     if row=='R36':
-        git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
-        git(f.repo.path,'switch','integration/pilot-roadmap');refused(1,lambda:layout.create('implementor',sha));return
+        git(f.repo.path,'branch','-f',WRITER,sha)
+        git(f.repo.path,'switch',WRITER);refused(1,lambda:layout.create('implementor',sha));return
     if row=='R72':
         f.repo.write('harness/tools/role_worktrees/AGENTS.md','instructions');f.repo.write('harness/tools/role_worktrees/CLAUDE.md','AGENTS.md')
         result=inspect(f.repo.path,sha);assert result.exit_code==1 and {v.rule for v in result.violations}=={'PROTECTED_CHANGE'};return
@@ -238,7 +239,7 @@ def test_refusal_preserves_owned_state(fixture,row,monkeypatch):
         monkeypatch.setattr('harness.tools.role_worktrees.layout.enforce',lambda p:(_ for _ in ()).throw(Refused(1,'enforcement_unavailable')))
         refused(1,lambda:layout.create('review',sha));assert layout.state('review') is None;return
     if row in {'R64','R82','R113'}:
-        git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
+        git(f.repo.path,'branch','-f',WRITER,sha)
         state=layout.create('implementor',sha);source=Path(state['paths']['source'])
         (source/'incidental').write_text('preserve')
         refused(1,lambda:layout.remove('implementor'));assert (source/'incidental').read_text()=='preserve';return
@@ -323,7 +324,7 @@ def test_legacy_and_handoff_contracts(fixture,row):
 def test_R19_R20_R23_R28_R31_R86_routing_port(fixture,role):
     from harness.tools.role_worktrees.routing import handoff,matches
     f=fixture;layout=f.load();sha=f.sha()
-    if role=='implementor':git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
+    if role=='implementor':git(f.repo.path,'branch','-f',WRITER,sha)
     status=layout.create(role,sha);route=handoff(status,'dispatch-1')
     assert route['source']==status['paths']['source']
     assert route['terminal']==f.roles['review_lead' if role=='review' else role]
@@ -372,7 +373,7 @@ def test_R100_R101_no_launch_or_credential_echo(fixture):
 
 @pytest.mark.parametrize('kind',['tracked','untracked','ignored','merge','ancestor','divergent','stash'])
 def test_R82_R112_R113_writer_preservation(fixture,kind):
-    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f',WRITER,a)
     status=layout.create('implementor',a);source=Path(status['paths']['source'])
     if kind=='tracked':(source/'public.txt').write_text('work')
     elif kind=='untracked':(source/'untracked').write_text('work')
@@ -578,14 +579,40 @@ def test_R70_R116_acceptance_evaluator_uses_full_commands(fixture,failure):
         assert len(evidence['runs'][role]['log_sha256'])==64 and layout.status(role)['sha']==sha
 
 
+def test_writer_branch_comes_from_the_harness_configuration(fixture,monkeypatch,tmp_path):
+    f=fixture;sha=f.sha();settings=tmp_path/'config.json';monkeypatch.setattr(model,'HARNESS_CONFIG',settings)
+    settings.write_text(json.dumps({'writer_branch':'synthetic/writer','layout':'~/unused'}))
+    refused(1,lambda:f.load().create('implementor',sha))
+    git(f.repo.path,'branch','synthetic/writer',sha);layout=f.load()
+    source=Path(layout.create('implementor',sha)['paths']['source'])
+    assert git(source,'symbolic-ref','HEAD').strip()==b'refs/heads/synthetic/writer'
+    assert layout.status('implementor')['sha']==sha
+    git(source,'switch','-qc','synthetic/other');refused(1,lambda:layout.status('implementor'))
+
+
+@pytest.mark.parametrize('value',[None,'',3,['x'],'-x','a..b','a b','a/','a.lock','@{-1}','x\n'])
+def test_writer_branch_refuses_a_value_that_is_not_a_branch_name(fixture,monkeypatch,tmp_path,value):
+    settings=tmp_path/'config.json';monkeypatch.setattr(model,'HARNESS_CONFIG',settings)
+    settings.write_text(json.dumps({} if value is None else {'writer_branch':value}));refused(2,fixture.load)
+    settings.unlink();refused(1,fixture.load)
+
+
+def test_readers_see_the_present_harness_files_and_no_other_state_file(fixture):
+    f=fixture
+    present=['harness/review/REVIEW.md','harness/RULES.md','harness/review/edge-case-catalog.md','harness/templates/validator-vote.md',P+'roles.json']
+    hidden=[P+'REVIEW.md',P+'edge-case-catalog.md',P+'templates/validator-vote.md',P+'replay/a.md',P+'lenses/L1.md']
+    sha=add(f,{name:'text' for name in present[1:4]+hidden});visible=projection.project(f.load().config,'validator',sha)[1]
+    assert set(present)<=visible and not visible&set(hidden)
+
+
 @pytest.mark.parametrize('reason',['missing','mismatched','busy'])
 def test_R112_writer_branch_preconditions(fixture,reason):
     f=fixture;layout=f.load();sha=f.sha();before=git(f.repo.path,'status','--porcelain')
-    if reason=='missing':git(f.repo.path,'branch','-d','integration/pilot-roadmap')
+    if reason=='missing':git(f.repo.path,'branch','-d',WRITER)
     elif reason=='busy':
-        git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
-        git(f.repo.path,'switch','integration/pilot-roadmap')
-    else:assert git(f.repo.path,'rev-parse','integration/pilot-roadmap').strip()!=sha.encode()
+        git(f.repo.path,'branch','-f',WRITER,sha)
+        git(f.repo.path,'switch',WRITER)
+    else:assert git(f.repo.path,'rev-parse',WRITER).strip()!=sha.encode()
     refused(1,lambda:layout.create('implementor',sha))
     assert git(f.repo.path,'status','--porcelain')==before and layout.state('implementor') is None
 
@@ -687,7 +714,7 @@ def test_R98_wrapper_interruption_during_database_start_is_sticky(fixture):
 
 
 def test_R20_R35_writer_run_reports_actual_committed_tip(fixture):
-    f=fixture;layout=f.load();sha=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
+    f=fixture;layout=f.load();sha=f.sha();git(f.repo.path,'branch','-f',WRITER,sha)
     ready=layout.create('implementor',sha);source=Path(ready['paths']['source'])
     (source/'writer-commit').write_text('work');git(source,'add','writer-commit');git(source,'commit','-qm','writer work')
     current=git(source,'rev-parse','HEAD').decode().strip()

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from test_role_worktrees import fixture as fixture
-from test_role_worktrees import add, refused, P
+from test_role_worktrees import add, refused, P, WRITER
 from harness.tools.role_worktrees.model import git
 from harness.tools.role_worktrees import execution
 
@@ -28,7 +28,7 @@ def test_writer_secret_named_tracked_paths(fixture):
     names=['.env.example','nested/.ENV.local','nested/.envrc','nested/.env.d/file',
         'credentials.json','.credentials.json','nested/auth.json','nested/id_rsa','id_ed25519']
     sha=add(f,dict.fromkeys(names,'SYNTHETIC tracked fixture'))
-    git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
+    git(f.repo.path,'branch','-f',WRITER,sha)
     layout=f.load();ready=layout.create('implementor',sha)
     source=Path(ready['paths']['source'])
     assert all((source/name).is_file() for name in names)
@@ -45,7 +45,7 @@ def test_writer_secret_named_tracked_paths(fixture):
 @pytest.mark.parametrize('root',['holdout'])
 def test_C1_historical_holdout_still_refused(fixture,root):
     f=fixture;sha=add(f,{P+root+'/sentinel':'SYNTHETIC'})
-    git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
+    git(f.repo.path,'branch','-f',WRITER,sha)
     refused(1,lambda:f.load().create('implementor',sha))
 
 
@@ -84,7 +84,7 @@ def test_default_h2_tests_without_private_handoff(tmp_path):
     from h1_support import ROOT, Repo
     public=Repo(tmp_path/'public',{'README.md':'public source','.gitignore':'__pycache__/\n.pytest_cache/\n'})
     paths=['harness/tests/test_role_worktrees.py','harness/tests/role_worktrees_support.py','harness/tests/role_worktrees_docs.py','harness/tests/test_role_worktrees_entry.py','harness/tests/h1_support.py','tests/git_repo.py',
-           'harness/docs/tools.md','.github/workflows/checks.yml']
+           'harness/docs/tools.md','harness/config.json','.github/workflows/checks.yml']
     paths+=git(ROOT,'ls-files','tools','harness/tools').decode().splitlines()
     for name in paths:
         if name.startswith(('tools/','harness/tools/')) and not name.endswith(('.py','.mjs','AGENTS.md')):continue
@@ -199,7 +199,7 @@ def test_excluded_doc_target_reports_conflict(fixture,role,kind,monkeypatch):
 @pytest.mark.parametrize('kind',['holdout','collision','gitlink','permitted-secret'])
 def test_writer_refresh_excluded_target_preserves_ready_state(fixture,tmp_path,kind):
     import subprocess
-    f=fixture;a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    f=fixture;a=f.sha();git(f.repo.path,'branch','-f',WRITER,a)
     layout=f.load();ready=layout.create('implementor',a);source=Path(ready['paths']['source'])
     record=layout.record_path('implementor');before=record.read_bytes();entries=git(source,'ls-files','-s','-z')
     env=dict(os.environ,GIT_INDEX_FILE=str(tmp_path/'candidate-index'))
@@ -216,7 +216,7 @@ def test_writer_refresh_excluded_target_preserves_ready_state(fixture,tmp_path,k
     else:
         refused(1 if kind=='holdout' else 2,lambda:layout.refresh('implementor',b))
         assert git(source,'rev-parse','HEAD').strip()==a.encode()
-        assert git(f.repo.path,'rev-parse','integration/pilot-roadmap').strip()==a.encode()
+        assert git(f.repo.path,'rev-parse',WRITER).strip()==a.encode()
         assert record.read_bytes()==before and git(source,'ls-files','-s','-z')==entries
         assert not any((source/path).exists() for path in paths)
         assert layout.status('implementor')['sha']==a
@@ -336,10 +336,10 @@ def test_metadata_fifo_refused_promptly(fixture,location,kind):
 def test_earlier_vote_selection_refused(fixture,role,artifact):
     import json
     f=fixture;vote=P+'reviews/'+artifact;neutral=P+'reviews/neutral/candidate-analysis-neutral.md'
-    sha=add(f,{vote:'SYNTHETIC VOTE',neutral:'neutral',P+'templates/voter.md':'public voter template'})
+    sha=add(f,{vote:'SYNTHETIC VOTE',neutral:'neutral','harness/templates/voter.md':'public voter template'})
     f.value['inputs'][role]['required'].append(neutral);(f.root/'layout.json').write_text(json.dumps(f.value))
     layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
-    assert (source/neutral).read_text()=='neutral' and (source/P/'templates/voter.md').is_file()
+    assert (source/neutral).read_text()=='neutral' and (source/'harness/templates/voter.md').is_file()
     assert not (source/vote).exists()
     f.value['inputs'][role]['required'].append(vote);(f.root/'layout.json').write_text(json.dumps(f.value))
     refused(2,f.load)
@@ -358,7 +358,7 @@ def test_lifecycle_response_schema(fixture,role,operation,capsys):
         result=json.loads(capsys.readouterr().out)
     elif operation.startswith('absent-'):result=getattr(layout,operation.split('-')[1])(role)
     else:
-        if role=='implementor':git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
+        if role=='implementor':git(f.repo.path,'branch','-f',WRITER,sha)
         result=layout.create(role,sha)
         if operation=='status':result=layout.status(role)
         elif operation=='refresh':result=layout.refresh(role,sha)
@@ -389,10 +389,10 @@ def test_explicit_profile_reconfigure(fixture,role,change):
     f=fixture;external=f.root.parent/'neutral-input.txt';external.write_text('public input')
     old=json.loads((f.root/'layout.json').read_text());new=json.loads(json.dumps(old))
     if change=='label':new['roles'][role]['label']='changed-label'
-    elif change=='credential_env':new['roles'][role]['credential_env']='H2_CHANGED_'+role.upper()
+    elif change=='credential_env':new['roles'][role]['credential_env']='HARNESS_CHANGED_'+role.upper()+'_DB'
     elif change=='external':new['inputs'][role][change]=[str(external)]
-    else:new['inputs'][role][change].append(P+'REVIEW.md')
-    if role=='implementor':git(f.repo.path,'branch','-f','integration/pilot-roadmap',f.sha())
+    else:new['inputs'][role][change].append('harness/review/REVIEW.md')
+    if role=='implementor':git(f.repo.path,'branch','-f',WRITER,f.sha())
     layout=f.load();ready=layout.create(role,f.sha());output=Path(ready['paths']['outputs'])/'evidence.md'
     output.parent.mkdir(parents=True);output.write_text('retained')
     (f.root/'layout.json').write_text(json.dumps(new));changed=f.load()
@@ -419,7 +419,7 @@ def test_dispatch_and_managed_run_composition(fixture,role):
     import json
     from harness.tools.role_worktrees.routing import handoff,matches
     f=fixture;layout=f.load();sha=f.sha()
-    if role=='implementor':git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
+    if role=='implementor':git(f.repo.path,'branch','-f',WRITER,sha)
     ready=layout.create(role,sha);route=handoff(ready,'same-id')
     request=Path(route['request']);request.parent.mkdir(parents=True);request.write_text('public request')
     result=execution.run(layout,role,[sys.executable,'-c','print("executed")'],'same-id',inherited=bindings(f),pool=pool)

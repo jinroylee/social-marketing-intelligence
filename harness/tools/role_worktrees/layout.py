@@ -65,7 +65,7 @@ class Layout:
         if state['profile']['config']!=self.config_signature(role) or source not in worktrees(self.config.repo):
             raise Refused(1,'drift')
         if role=='implementor':
-            if git(source,'symbolic-ref','HEAD').strip()!=b'refs/heads/integration/pilot-roadmap':
+            if git(source,'symbolic-ref','HEAD').strip()!=b'refs/heads/'+self.config.writer_branch.encode():
                 raise Refused(1,'drift')
             project(self.config,role,git(source,'rev-parse','HEAD').decode().strip(),source=source)
             return
@@ -172,7 +172,7 @@ class Layout:
         base=parent/generation;source=base/'tree';environment=self.config.root/'environments'/role/generation
         tree,visible=self._preparation_paths(role,sha,generation)
         if role=='implementor':
-            branch='refs/heads/integration/pilot-roadmap'
+            branch='refs/heads/'+self.config.writer_branch
             if git(self.config.repo,'rev-parse','--verify',branch).decode().strip()!=sha:
                 raise Refused(1,'branch_mismatch')
             if any(git(w,'symbolic-ref','-q','HEAD').strip()==branch.encode() for w in worktrees(self.config.repo) if subprocess.run(['git','-C',str(w),'symbolic-ref','-q','HEAD'],capture_output=True).returncode==0):

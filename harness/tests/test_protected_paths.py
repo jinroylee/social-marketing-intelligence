@@ -11,11 +11,13 @@ PROTECTED_BASELINE = ('tests/conftest.py', 'conftest.py', 'tools/check.py', 'too
                       'tools/package.json', 'tools/package-lock.json', 'harness/tools/h1/guard.py', '.github/workflows/checks.yml',
                       'AGENTS.md', 'src/x/CLAUDE.md', '.claude/settings.json', '.codex/config.toml', '.cursor/rules/a.mdc',
                       '.agents/skills/a/SKILL.md', '.gitignore', 'pytest.ini', 'setup.cfg', 'ruff.toml',
-                      'harness/state/holdout/a.py', 'harness/state/REVIEW.md', 'harness/docs/tools.md')
+                      'harness/state/holdout/a.py', 'harness/review/REVIEW.md', 'harness/RULES.md',
+                      'harness/review/edge-case-catalog.md', 'harness/templates/validator-vote.md', 'harness/docs/tools.md')
 NEW_PROTECTED = ('tools/docs_freshness.py', 'tools/docs_freshness_allowlist.toml', 'tools/registry_literal_exceptions.toml',
                  'tools/generate_client_registry.py')
 NOT_PROTECTED = ('src/smi_review/static/client/registry.mjs', 'tools/operational_quality.py', 'tools/docs_freshness.pyc',
-                 'tools/docs/freshness.py', 'docs/development.md', 'src/smi_costs/registry.py', 'tests/test_x.py')
+                 'tools/docs/freshness.py', 'docs/development.md', 'src/smi_costs/registry.py', 'tests/test_x.py',
+                 'harness/state/roles.json')
 
 
 def test_r98_protected_path_list():

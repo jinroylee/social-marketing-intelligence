@@ -125,9 +125,9 @@ def protected(path):
             'tools/check_approvals.json', 'tools/package.json', 'tools/package-lock.json',
             'tools/docs_freshness.py', 'tools/docs_freshness_allowlist.toml', 'tools/registry_literal_exceptions.toml',
             'tools/generate_client_registry.py'}
-        or low.startswith(('harness/state/replay/', 'harness/state/lenses/', 'harness/state/holdout/'))
-        or low in {'harness/state/review.md', 'harness/state/harness-v2.md', 'harness/state/templates/validator-vote.md'}
-        # All other harness files are protected, except the tests, which have the test rules, and the runtime state.
+        or low.startswith('harness/state/holdout/')
+        # All other harness files are protected (RULES.md, review/REVIEW.md, review/edge-case-catalog.md,
+        # templates/validator-vote.md, tools), except the tests, which have the test rules, and the runtime state.
         or (low.startswith('harness/') and not low.startswith(('harness/state/', 'harness/tests/'))))
 
 

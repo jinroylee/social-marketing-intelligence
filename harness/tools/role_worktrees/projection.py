@@ -16,8 +16,9 @@ from .model import Refused, git, path_boundary
 STATE = 'harness/state/'
 PRIVATE = ('implementor', 'answers', 'dispatch', 'issues', 'orchestration-state.md',
     'ledger.jsonl', 'holdout', 'reviews/interrupted')
-PUBLIC = ('README.md', 'contracts', 'tickets', 'templates', 'lenses', 'replay',
-    'REVIEW.md', 'harness-v2.md', 'edge-case-catalog.md', 'roles.json')
+# Readers see each file of harness/ outside the state directory: RULES.md, review/REVIEW.md, review/edge-case-catalog.md,
+# templates/validator-vote.md. In the state directory they see these entries only.
+PUBLIC = ('README.md', 'contracts', 'tickets', 'roles.json')
 LESSONS = {'validator': ('validator.jsonl',), 'review': ('review_lead.jsonl', 'gate-examiner.jsonl',
     'hunter-L1.jsonl', 'hunter-L2.jsonl', 'hunter-L3.jsonl', 'hunter-L4.jsonl', 'voter.jsonl')}
 VOTE_TOKENS = {'vote','votes','voter','voters'}
@@ -243,7 +244,7 @@ def signature(tree, visible):
 
 def materialize(config, path, sha, role, tree, visible):
     if role == 'implementor':
-        git(config.repo, 'worktree', 'add', str(path), 'integration/pilot-roadmap')
+        git(config.repo, 'worktree', 'add', str(path), config.writer_branch)
         return
     git(config.repo, 'worktree', 'add', '--no-checkout', '--detach', str(path), sha)
     git(path, 'read-tree', sha)

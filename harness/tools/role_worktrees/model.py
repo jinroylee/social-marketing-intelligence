@@ -15,6 +15,7 @@ import unicodedata
 ROLES = ('implementor', 'review', 'validator')
 TERMINALS = ('orchestrator', 'implementor', 'answerer', 'validator', 'review_lead')
 LIMIT = 65536
+HARNESS_CONFIG = Path(__file__).resolve().parents[2]/'config.json'
 DEPTH = 16
 
 
@@ -191,6 +192,16 @@ def write_json(path, value):
         temporary.unlink(missing_ok=True)
 
 
+def writer_branch():
+    """Return the branch of the writer from harness/config.json; refuse a value that is not a plain branch name."""
+    settings = read_json(HARNESS_CONFIG)
+    name = settings.get('writer_branch') if isinstance(settings, dict) else None
+    if (not isinstance(name, str) or re.fullmatch('[A-Za-z0-9][A-Za-z0-9._/-]*', name) is None
+            or subprocess.run(['git', 'check-ref-format', 'refs/heads/'+name], capture_output=True).returncode):
+        raise Refused(2, 'invalid_input')
+    return name
+
+
 @dataclass(frozen=True)
 class Config:
     root: Path
@@ -199,6 +210,7 @@ class Config:
     roles: dict
     inputs: dict
     terminals: dict
+    writer_branch: str
 
     @classmethod
     @path_boundary
@@ -265,4 +277,4 @@ class Config:
             shape(entry, ('handle', 'where', 'agent'))
             if any(not isinstance(v, str) or not v for v in entry.values()):
                 raise Refused(2, 'invalid_input')
-        return cls(root, repo, holdout, value['roles'], value['inputs'], terminals)
+        return cls(root, repo, holdout, value['roles'], value['inputs'], terminals, writer_branch())

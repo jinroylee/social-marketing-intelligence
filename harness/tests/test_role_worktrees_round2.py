@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from test_role_worktrees import fixture as fixture
+from test_role_worktrees import fixture as fixture, WRITER
 from test_role_worktrees_round1 import pool
 from harness.tools.role_worktrees import Refused, execution
 from harness.tools.role_worktrees.model import absolute
@@ -83,7 +83,7 @@ def test_writer_holdout_links_refuse_before_checkout(fixture,operation,kind,desc
     import os
     from harness.tools.role_worktrees.model import git,worktrees
     f=fixture;layout=f.load();a=f.sha()
-    git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    git(f.repo.path,'branch','-f',WRITER,a)
     old=layout.create('implementor',a) if operation=='refresh' else None
     source=Path(old['paths']['source']) if old else f.root/'sources/implementor/placeholder/tree'
     holdout=Path(f.value['holdout']);target=holdout/'nested/item' if descendant else holdout
@@ -93,7 +93,7 @@ def test_writer_holdout_links_refuse_before_checkout(fixture,operation,kind,desc
         (f.repo.path/'middle').symlink_to(holdout if kind=='directory-chain' else target)
         raw='../middle'+('/nested/item' if descendant and kind=='directory-chain' else '')
     link.symlink_to(raw);f.repo.commit();b=f.sha()
-    if not old:git(f.repo.path,'branch','-f','integration/pilot-roadmap',b)
+    if not old:git(f.repo.path,'branch','-f',WRITER,b)
     registered=worktrees(f.repo.path);record=layout.record_path('implementor')
     before=record.read_bytes() if old else None
     with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
@@ -112,7 +112,7 @@ def test_C3_writer_public_links_and_status_validation(fixture):
     f=fixture
     (f.repo.path/'public-link').symlink_to('public.txt')
     (f.repo.path/'unrelated-outside-link').symlink_to('/synthetic/public/outside')
-    a=f.repo.commit();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    a=f.repo.commit();git(f.repo.path,'branch','-f',WRITER,a)
     layout=f.load();ready=layout.create('implementor',a);source=Path(ready['paths']['source'])
     assert (source/'public-link').read_text()=='one\n'
     (source/'forbidden').symlink_to(f.value['holdout']);git(source,'add','forbidden');git(source,'commit','-qm','synthetic holdout link')
@@ -273,7 +273,7 @@ def test_C7_neutral_and_public_vote_name_controls(fixture,role):
     from test_role_worktrees import add,P
     f=fixture;names=[P+'reviews/H2/candidate.md',
         P+'reviews/H2/devoted.md',P+'reviews/H2/votersguide.md',
-        P+'reviews/H2/neutralーvote.md',P+'templates/voter.md',P+'replay/votes.json']
+        P+'reviews/H2/neutralーvote.md','harness/templates/voter.md',P+'contracts/votes.json']
     sha=add(f,dict.fromkeys(names,'neutral fixture'))
     f.value['inputs'][role]['required']+=names
     (f.root/'layout.json').write_text(json.dumps(f.value));layout=f.load()
