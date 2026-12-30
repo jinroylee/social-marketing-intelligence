@@ -12,7 +12,7 @@ This document describes the implemented acquisition capabilities. It also descri
 | TikTok public web | Collect explicitly supplied references and interpret the available source fields in `web:public` | Challenges (anti-bot check pages) and partial coverage are explicit. Success for a selected post does not establish complete profiles or a complete history. A profile is the public account data of a creator, that is, a person or organization that publishes content |
 | TikTok oEmbed | Resolve supplied video and profile references as bounded observations of availability and operation | Not a retained feed of creator history or of engagement (the reactions of users to content, for example likes, comments and shares). The system infers no canonical post or account facts from the embed response |
 | Bright Data TikTok | Collect a supplied creator profile and the requested posts in `tiktok:public`, with bounded polling and resume of the provider snapshot | Collection of a supplied profile. Not arbitrary discovery of keywords or creators, and not an application job queue |
-| X | Bounded synthetic local JSON route | Implemented: separate storage for topics, windows and recent observations, a policy-aware timeline, one configured comparable-window volume method, one provisional metered quality-controversy method (for a public dispute about the quality of a product), and retained distinct local alerts and notifications. These have bounded investigations of existing-KB context and explicit normal ingestion and publication of selected captures. Installed: gated official recent-X polling software, with explicit activation. One [bounded live probe](#gated-official-x-recent-search) ran on 2026-12-29 and 2026-12-30, and live readiness stays open. Installed (S24): one provisional metered semantic shift method that compares a detection window with a comparable baseline window. Future work: richer explanation. See [monitoring](monitoring.md#bounded-offline-recent-x-evidence) |
+| X | Bounded synthetic local JSON route | Implemented: separate storage for topics, windows and recent observations, a policy-aware timeline, one configured comparable-window volume method, one provisional metered quality-controversy method (for a public dispute about the quality of a product), and retained distinct local alerts and notifications. These have bounded investigations of existing-KB context and explicit normal ingestion and publication of selected captures. Installed: gated official recent-X polling software, with explicit activation. One [bounded live probe](#gated-official-x-recent-search) ran, and live readiness stays open. Installed (S24): one provisional metered semantic shift method that compares a detection window with a comparable baseline window. Future work: richer explanation. See [monitoring](monitoring.md#bounded-offline-recent-x-evidence) |
 
 See the [local source commands](user-guide.md#243-direct-live-adapters-and-queued-live-keywordprofile-work), the [adapter code](../src/smi_ingestion/adapters/registry.py) and the [evidence contracts](evidence-sets.md). The examples under `examples/live/` are explicit network operations. The default snapshot workflow is offline. Load credentials from the local configuration. Do not print or commit them. Existing credentials do not authorize more source calls by themselves, and they do not prove source-use clearance (permission under the source terms to use the data).
 
@@ -51,7 +51,7 @@ The routes `brightdata-tiktok-profile` and `brightdata-tiktok-detail` share the 
 | Facet | Values |
 | --- | --- |
 | `installed` | `true` for every registry route |
-| `configuration` | The S02 `state` of `x_recent`, `brightdata_keyword` and `brightdata_profile` (the last one for the configured detail route) (`disabled`, `uninstalled`, `blocked`, `local_prerequisites_satisfied`). `configured` or `not_configured` for `offline-keyword-json` and `fixture-json` (an `[offline].manifest` path is set or not set). `not_configurable` for the other routes |
+| `configuration` | The `state` of `x_recent`, `brightdata_keyword` and `brightdata_profile` (the last one for the configured detail route) (`disabled`, `uninstalled`, `blocked`, `local_prerequisites_satisfied`). `configured` or `not_configured` for `offline-keyword-json` and `fixture-json` (an `[offline].manifest` path is set or not set). `not_configurable` for the other routes |
 | `permission` | `recorded` or `denied` for a provider-mode route (operation and source-use authorization). `not_applicable` for simulated and offline routes. `unrecorded` for routes that have no configuration |
 | `access` | `unknown` for each provider-mode route, `not_applicable` for other routes. No build value is `verified` |
 | `activation` | `activated` or `not_activated` from the trusted runtime switch of a provider-mode route. `not_applicable` for other routes |
@@ -68,7 +68,7 @@ The [task worker](tasks.md) uses this contract with simulated fixture I/O and wi
 
 ## Retained Bright Data verification evidence
 
-A redacted API and ingestion receipt of 2026-10-12 recorded a successful bounded check of a profile and its posts. The receipt is not in the repository. Two synchronous HTTP 200 responses produced one account and ten posts. Offline mapper replay resolved their identities and author links. The receipt is a record of operational verification. It is not a current check of service health, and it is not a completed discovery benchmark.
+One bounded check of a profile and its posts succeeded. Two synchronous HTTP 200 responses produced one account and ten posts. Offline mapper replay resolved their identities and author links. This record of operational verification is not a current check of service health and not a completed discovery benchmark.
 
 The mapper supports the current and the legacy identity fields of the provider. It rejects author IDs that conflict. Keep native IDs separate from handles (the user names that a platform shows, which can change). Keep the source namespaces. Do not merge Bright Data accounts or metrics with public-web accounts or metrics unless supported rules for equivalence and comparability exist.
 
@@ -84,7 +84,7 @@ These gaps stay relevant to progressive acquisition and to spending control.
 
 ### Agent tools and the route boundary
 
-An agent can start acquisition work only through the in-process [agent tools](local-review.md#internal-agent-tools) (`smi_review.tools.AgentTools`, S14). No `/api/v1` route serves a tool, and no tool calls a source or a provider. A tool calls the task owner, and the task owner sends the work to the routes above through the normal task, ingestion and publication path:
+An agent can start acquisition work only through the in-process [agent tools](local-review.md#internal-agent-tools) (`smi_review.tools.AgentTools`). No `/api/v1` route serves a tool, and no tool calls a source or a provider. A tool calls the task owner, and the task owner sends the work to the routes above through the normal task, ingestion and publication path:
 
 - `enrichment.propose` saves a proposal only for the scope that the human requester supplied. Each scope value must be equal to the value that the human entered. The save grants no approval and starts no task.
 - An agent cannot approve. The name `proposal.approve` is human-only and gives `human_action_required`. Only a configured human approves, on the A1 screen or with the CLI.
@@ -121,7 +121,7 @@ It uses these fixed values:
 
 A review verified the primary documentation on **2026-10-23**: [individual schema](https://docs.brightdata.com/scrapers/gd_lu702nij2f790tmv9h.json), [sync request/status/bounds](https://docs.brightdata.com/api-reference/scrapers/synchronous-requests.md), [async parameters](https://docs.brightdata.com/api-reference/rest-api/scraper/asynchronous-requests.md), [progress](https://docs.brightdata.com/api-reference/scrapers/management-apis/monitor-progress.md), [download](https://docs.brightdata.com/api-reference/scrapers/delivery-apis/download-snapshot.md), [billing/schema distinctions](https://docs.brightdata.com/products/scrapers/scrapers-library/faqs.md). A live probe of 2026-12-29 returned five rows. It published no post, because the earlier mapper version, `brightdata-tiktok-keyword:v1`, compared the display name of the creator with the handle in the URL. The charges of the probe are not known.
 
-The complete probe of **2026-12-29 and 2026-12-30** used 52 requests. These facts were observed in this sample, and the provider does not guarantee them:
+The complete probe used 52 requests. These facts were observed in this sample, and the provider does not guarantee them:
 
 - Ten tasks finished, with one returned row for each task. The rows have nine different posts and the regions JP, KR and US.
 - Four rows matched the approved scope. Six rows were outside the scope: five because a word of the query was not in the caption, and one because its publication date was before the approved window.
@@ -219,14 +219,14 @@ This operation is the detail step of an [acquisition plan](tasks.md#acquisition-
 
 ## Profile counts and post history
 
-The route `brightdata-tiktok-detail` collects one of two detail kinds for one approved profile (S28). `BrightDataTransport.fetch_detail` sends one request to the fixed host with one URL input, `format=json`, `include_errors=true` and an output filter:
+The route `brightdata-tiktok-detail` collects one of two detail kinds for one approved profile. `BrightDataTransport.fetch_detail` sends one request to the fixed host with one URL input, `format=json`, `include_errors=true` and an output filter:
 
 | Kind | Dataset | Requested names |
 | --- | --- | --- |
 | `profile_metrics` | TikTok Profiles, `gd_l1villgoiiidt09ci`, one record | `id`, `account_id`, `url`, `followers`, `following`, `likes`, `videos_count` |
 | `post_history` | TikTok Posts, `gd_m7n5v2gq296pex2f5m`, up to 10 records in `num_of_posts` and `limit_per_input` | `post_id`, `profile_id`, `profile_url`, `url`, `create_time`, `play_count`, `digg_count`, `comment_count`, `share_count`, `collect_count` |
 
-The names come from the existing direct adapter and from the retained receipts of its two datasets. The behavior of the output filter and of `num_of_posts` together is not verified against the provider. The live probe of 2026-12-29 and 2026-12-30 did not call these two datasets. It saw `play_count`, `digg_count`, `comment_count`, `collect_count` and `share_count` in 10 of 10 rows of the keyword dataset, which does not show the coverage of these two. The byte bound is the smaller of 262,144 and the remaining bytes of the run. The transport follows no redirect.
+The names come from the existing direct adapter and from the retained receipts of its two datasets. The behavior of the output filter and of `num_of_posts` together is not verified against the provider. The live probe did not call these two datasets. It saw `play_count`, `digg_count`, `comment_count`, `collect_count` and `share_count` in 10 of 10 rows of the keyword dataset, which does not show the coverage of these two. The byte bound is the smaller of 262,144 and the remaining bytes of the run. The transport follows no redirect.
 
 `BrightDataDetailCollector` returns at most one observation for the whole response. The response is stored as received under the source policy, also when it has a key that was not requested. The retrieval time is recorded, and the capture time is unknown. An empty list of posts gives no observation. The collector does not poll and does not resume a snapshot.
 
@@ -248,7 +248,7 @@ The installed software supports `x-recent-search`. It uses:
 - `max_results=10`, `sort_order=recency` and `post.fields=created_at,public_metrics`
 - no expansions.
 
-The **2026-10-28** [endpoint/OpenAPI reference](https://docs.x.com/x-api/posts/search-recent-posts) names `post.fields`. Its [quickstart](https://docs.x.com/x-api/posts/search/quickstart/recent-search) still shows `tweet.fields`. The software selects the current reference. The provider accepted this request in the live probe of 2026-12-29 and 2026-12-30. These items are dated observations, not a guarantee of current acceptance by the provider. The index below lists the retained primary captures.
+The **2026-10-28** [endpoint/OpenAPI reference](https://docs.x.com/x-api/posts/search-recent-posts) names `post.fields`. Its [quickstart](https://docs.x.com/x-api/posts/search/quickstart/recent-search) still shows `tweet.fields`. The software selects the current reference. The provider accepted this request in the live probe. These items are dated observations, not a guarantee of current acceptance by the provider. The index below lists the retained primary captures.
 
 The dated [rate-limit reference](https://docs.x.com/x-api/fundamentals/rate-limits) states 450 app requests per 15 minutes, 10–100 results and 512 characters for an ordinary query. The endpoint/OpenAPI schema separately allows 4096. The software selects a smaller local bound. It does not use that difference as more authority.
 
@@ -256,7 +256,7 @@ The installed route uses one page of ten records, a smaller literal query of 200
 
 The current `repost_count`, `like_count` and `reply_count` map directly. The route does not substitute the legacy name `retweet_count`. It does not relabel `impression_count` (the count of times that a post was shown) as the distinct, unsupported `view_count`. An empty `meta.result_count=0` is valid. Missing source fields stay unknown. The response gives no measurement time for the public metrics. The [engagement method](monitoring.md#matched-age-native-engagement) therefore uses the receipt time `metrics_retrieved_at` of the window as an upper bound of the measurement time under `matched-age-engagement-live-page-v1`. The post age is then an upper bound, and the result has the label `young_age` (young-age engagement).
 
-The live probe of **2026-12-29 and 2026-12-30** used 12 requests. One request ended with HTTP 402 before the account had credit, and 11 windows were collected. These facts were observed in this sample of 40 posts, and the provider does not guarantee them:
+The live probe used 12 requests. One request ended with HTTP 402 before the account had credit, and 11 windows were collected. These facts were observed in this sample of 40 posts, and the provider does not guarantee them:
 
 - Like, repost and reply counts were present in 40 of 40 posts.
 - No post had a capture time, a measurement time of its metrics or a view count.
