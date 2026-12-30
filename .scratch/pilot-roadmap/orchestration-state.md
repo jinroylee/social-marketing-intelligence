@@ -1113,3 +1113,5 @@ UPDATE 2026-12-30 10:22 (S05: ALL FOUR ROWS PASSED)
 - 2026-12-30 10:37 S05-docs2 DONE (80c7d62e; 1427 passed; approval commit 44947228, manifest 5a3a1b82, base 3b9b0378, 2 test files), merged. The Coordinator found two wrong facts in its own facts page (requests for one task; reason of one unmatched post) and corrected the page. Ticket S05-docs3 corrects the two sentences. Then: focused Validator check, trust entry, pack, closure of S05.
 
 - 2026-12-30 10:41 Owner approved ("Yes"): (1) push the S05 document update to main on origin when it is finished and checked; (2) 20 new single-brand cushion searches with up to 80 more live Bright Data requests (total cap 132, 52 used), for the S08 corpus.
+
+- 2026-12-30 10:51 Validator S05-check at d7bbe78c: 0 BLOCKER, 0 MAJOR, 3 MINOR (all accepted, reviews/S05-r1/accepted.md); S05-A01 to A05 met. RK-docs-3 corrected by the Coordinator. Ticket S05-docs4 (correction) to writer 1. S08 corpus run: 90 of 132 requests, 5 posts published so far.

@@ -1,6 +1,6 @@
 # S05 live probe results (2026-12-29 and 2026-12-30)
 
-Authorization: U1, granted by the owner on 2026-12-29 (`reviews/U1-grant-2026-12-29.md`); on 2026-12-30 the owner approved up to 15 more Bright Data keyword requests. The Orchestrator started each call. The full records stay outside the repository. This page has no source text, no address and no private value.
+Authorization: U1, granted by the owner on 2026-12-29 (`reviews/U1-grant-2026-12-29.md`); on 2026-12-30 the owner approved up to 15 more Bright Data keyword requests, and later on the same day up to 80 more for the S08 corpus only (not a part of this probe). The Orchestrator started each call. The full records stay outside the repository. This page has no source text, no address and no private value.
 
 | Row | Outcome | Requests used / cap | Billing basis |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ Authorization: U1, granted by the owner on 2026-12-29 (`reviews/U1-grant-2026-12
 One product notification: accepted, reply 250, one attempt, 2.1 s. The mailbox shows the message with an equal Message-ID.
 
 ## Model
-- Before M2, one product request ended as `transport_uncertain` because of a product fault (corrected in M2). One diagnostic request outside the product succeeded.
+- Before M2, one product request ended as `transport_uncertain` because of a product fault (corrected in M2). One diagnostic request outside the product succeeded. It used 223 input and 189 output tokens, about USD 0.001 by calculation; it is not in the cost records of the product.
 - After M2, seven product requests: all succeeded, 1.6 s to 3.6 s, valid structured output, `cache_write_tokens` and `service_tier` present. The last one took the model name and the endpoint from the environment (`model_env`, `endpoint_env`).
 - Quality, one example each and not a measurement: a cost limit was turned the wrong way round (two of two), "must" became a preference, makeup "coverage" was read as search coverage, a contradiction was not named. Input for S31.
 
