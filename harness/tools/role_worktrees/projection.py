@@ -13,11 +13,11 @@ from harness.tools.h1.git_inputs import monitored
 from tools.repository import secret_path
 from .model import Refused, git, path_boundary
 
-PILOT = '.scratch/pilot-roadmap/'
+STATE = 'harness/state/'
 PRIVATE = ('implementor', 'answers', 'dispatch', 'issues', 'orchestration-state.md',
-    'harness/ledger.jsonl', 'holdout', 'harness/holdout', 'reviews/interrupted')
-PUBLIC = ('contracts', 'harness/tickets', 'harness/templates', 'harness/lenses', 'harness/replay',
-    'harness/REVIEW.md', 'harness/harness-v2.md', 'harness/edge-case-catalog.md', 'harness/roles.json')
+    'ledger.jsonl', 'holdout', 'reviews/interrupted')
+PUBLIC = ('README.md', 'contracts', 'tickets', 'templates', 'lenses', 'replay',
+    'REVIEW.md', 'harness-v2.md', 'edge-case-catalog.md', 'roles.json')
 LESSONS = {'validator': ('validator.jsonl',), 'review': ('review_lead.jsonl', 'gate-examiner.jsonl',
     'hunter-L1.jsonl', 'hunter-L2.jsonl', 'hunter-L3.jsonl', 'hunter-L4.jsonl', 'voter.jsonl')}
 VOTE_TOKENS = {'vote','votes','voter','voters'}
@@ -34,15 +34,15 @@ def under(path, prefix):
 def excluded(path, role):
     norm = folded(path)
     if role == 'implementor':
-        return any(under(norm, PILOT + p) for p in ('holdout', 'harness/holdout'))
+        return under(norm, STATE + 'holdout')
     if any(secret_path(part) for part in norm.split('/')):
         return True
-    if any(under(norm, PILOT + p) for p in PRIVATE):
+    if any(under(norm, STATE + p) for p in PRIVATE):
         return True
-    if norm.startswith(PILOT+'reviews/') and any(token in VOTE_TOKENS for part in norm[len(PILOT+'reviews/'):].split('/') for token in re.split('[-_.]',part)):
+    if norm.startswith(STATE+'reviews/') and any(token in VOTE_TOKENS for part in norm[len(STATE+'reviews/'):].split('/') for token in re.split('[-_.]',part)):
         return True
-    if norm.startswith(PILOT + 'harness/playbook/'):
-        return PurePosixPath(path).name not in LESSONS[role] or path != PILOT + 'harness/playbook/' + PurePosixPath(path).name
+    if norm.startswith(STATE + 'playbook/'):
+        return PurePosixPath(path).name not in LESSONS[role] or path != STATE + 'playbook/' + PurePosixPath(path).name
     return False
 
 
@@ -173,11 +173,11 @@ def project(config, role, sha, *, source=None):
             raise Refused(1, 'monitored_exclusion',path=path)
         if forbidden:
             continue
-        public = not folded(path).startswith(PILOT) or any(under(path, PILOT+p) for p in PUBLIC)
-        lesson = path == PILOT+'harness/playbook/'+PurePosixPath(path).name and PurePosixPath(path).name in LESSONS[role]
+        public = not folded(path).startswith(STATE) or any(under(path, STATE+p) for p in PUBLIC)
+        lesson = path == STATE+'playbook/'+PurePosixPath(path).name and PurePosixPath(path).name in LESSONS[role]
         if public or lesson or path in selected or monitored(path):
             visible.add(path)
-    # Durable docs require their exact pinned local targets, including scratch artifacts.
+    # Durable docs require their exact pinned local targets, including state artifacts.
     for path in sorted(visible):
         if not (path.startswith('docs/') and path.endswith('.md') or path in {'README.md', 'GLOSSARY.md', 'AGENTS.md'}):
             continue

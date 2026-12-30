@@ -42,7 +42,7 @@ def test_writer_secret_named_tracked_paths(fixture):
     assert not layout.remove('implementor')['present']
 
 
-@pytest.mark.parametrize('root',['holdout','harness/holdout'])
+@pytest.mark.parametrize('root',['holdout'])
 def test_C1_historical_holdout_still_refused(fixture,root):
     f=fixture;sha=add(f,{P+root+'/sentinel':'SYNTHETIC'})
     git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
@@ -83,8 +83,8 @@ def test_default_h2_tests_without_private_handoff(tmp_path):
     import subprocess
     from h1_support import ROOT, Repo
     public=Repo(tmp_path/'public',{'README.md':'public source','.gitignore':'__pycache__/\n.pytest_cache/\n'})
-    paths=['harness/tests/test_role_worktrees.py','harness/tests/role_worktrees_support.py','harness/tests/role_worktrees_docs.py','harness/tests/test_role_worktrees_entry.py','harness/tests/h1_support.py',
-           'docs/development.md','.github/workflows/checks.yml']
+    paths=['harness/tests/test_role_worktrees.py','harness/tests/role_worktrees_support.py','harness/tests/role_worktrees_docs.py','harness/tests/test_role_worktrees_entry.py','harness/tests/h1_support.py','tests/git_repo.py',
+           'harness/docs/tools.md','.github/workflows/checks.yml']
     paths+=git(ROOT,'ls-files','tools','harness/tools').decode().splitlines()
     for name in paths:
         if name.startswith(('tools/','harness/tools/')) and not name.endswith(('.py','.mjs','AGENTS.md')):continue
@@ -154,7 +154,7 @@ def test_layout_rejects_filesystem_alias_overlap(fixture,kind,site):
     if kind=='normalization':
         repo=f.repo.path.with_name('Café-repo');f.repo.path.rename(repo);f.repo.path=repo
         root=f.root.with_name('Café-layout');f.root.rename(root);f.root=root
-        f.role_file=repo/P/'harness/roles.json'
+        f.role_file=repo/P/'roles.json'
         f.value['repo']=str(repo);f.value['roles_file']=str(f.role_file)
     (f.root/'layout.json').write_text(json.dumps(f.value))
     assert Config.load(f.root).holdout==Path(f.value['holdout'])
@@ -196,17 +196,7 @@ def test_excluded_doc_target_reports_conflict(fixture,role,kind,monkeypatch):
     assert layout.status(role)['sha']==ready['sha']
 
 
-def test_C5_ADR_retains_benchmark_provenance_without_private_link():
-    import re
-    from h1_support import ROOT
-    text=(ROOT/'docs/adr/0024-governed-literal-retrieval.md').read_text()
-    assert not any('implementor/' in link for link in re.findall(r'\]\(([^)]+)\)',text))
-    for value in ('0.362s','0.347s','0.017s','423,348','1,499,136','not a production SLA','S07-r2-benchmark.json'):
-        assert value in text
-    assert 'private implementation evidence' in text and 'reader projections' in text
-
-
-@pytest.mark.parametrize('kind',['holdout','harness/holdout','collision','gitlink','permitted-secret'])
+@pytest.mark.parametrize('kind',['holdout','collision','gitlink','permitted-secret'])
 def test_writer_refresh_excluded_target_preserves_ready_state(fixture,tmp_path,kind):
     import subprocess
     f=fixture;a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
@@ -215,7 +205,7 @@ def test_writer_refresh_excluded_target_preserves_ready_state(fixture,tmp_path,k
     env=dict(os.environ,GIT_INDEX_FILE=str(tmp_path/'candidate-index'))
     def command(*args,data=None):return subprocess.run(['git','-C',str(f.repo.path),*args],input=data,env=env,capture_output=True,check=True).stdout
     command('read-tree',a);oid=git(f.repo.path,'hash-object','-w','--stdin',data=b'SYNTHETIC').decode().strip()
-    if kind in {'holdout','harness/holdout'}:paths=[P+kind+'/sentinel']
+    if kind=='holdout':paths=[P+kind+'/sentinel']
     elif kind=='collision':paths=['Café.txt','Café.txt']
     else:paths=['module' if kind=='gitlink' else '.env.example']
     mode='160000' if kind=='gitlink' else '100644';object_=a if kind=='gitlink' else oid
@@ -224,7 +214,7 @@ def test_writer_refresh_excluded_target_preserves_ready_state(fixture,tmp_path,k
     if kind=='permitted-secret':
         assert layout.refresh('implementor',b)['sha']==b and (source/'.env.example').is_file()
     else:
-        refused(1 if kind in {'holdout','harness/holdout'} else 2,lambda:layout.refresh('implementor',b))
+        refused(1 if kind=='holdout' else 2,lambda:layout.refresh('implementor',b))
         assert git(source,'rev-parse','HEAD').strip()==a.encode()
         assert git(f.repo.path,'rev-parse','integration/pilot-roadmap').strip()==a.encode()
         assert record.read_bytes()==before and git(source,'ls-files','-s','-z')==entries
@@ -346,10 +336,10 @@ def test_metadata_fifo_refused_promptly(fixture,location,kind):
 def test_earlier_vote_selection_refused(fixture,role,artifact):
     import json
     f=fixture;vote=P+'reviews/'+artifact;neutral=P+'reviews/neutral/candidate-analysis-neutral.md'
-    sha=add(f,{vote:'SYNTHETIC VOTE',neutral:'neutral',P+'harness/templates/voter.md':'public voter template'})
+    sha=add(f,{vote:'SYNTHETIC VOTE',neutral:'neutral',P+'templates/voter.md':'public voter template'})
     f.value['inputs'][role]['required'].append(neutral);(f.root/'layout.json').write_text(json.dumps(f.value))
     layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
-    assert (source/neutral).read_text()=='neutral' and (source/P/'harness/templates/voter.md').is_file()
+    assert (source/neutral).read_text()=='neutral' and (source/P/'templates/voter.md').is_file()
     assert not (source/vote).exists()
     f.value['inputs'][role]['required'].append(vote);(f.root/'layout.json').write_text(json.dumps(f.value))
     refused(2,f.load)
@@ -401,7 +391,7 @@ def test_explicit_profile_reconfigure(fixture,role,change):
     if change=='label':new['roles'][role]['label']='changed-label'
     elif change=='credential_env':new['roles'][role]['credential_env']='H2_CHANGED_'+role.upper()
     elif change=='external':new['inputs'][role][change]=[str(external)]
-    else:new['inputs'][role][change].append(P+'harness/REVIEW.md')
+    else:new['inputs'][role][change].append(P+'REVIEW.md')
     if role=='implementor':git(f.repo.path,'branch','-f','integration/pilot-roadmap',f.sha())
     layout=f.load();ready=layout.create(role,f.sha());output=Path(ready['paths']['outputs'])/'evidence.md'
     output.parent.mkdir(parents=True);output.write_text('retained')
@@ -417,7 +407,7 @@ def test_explicit_profile_reconfigure(fixture,role,change):
     assert restored.remove(role)['present'] is False
     (f.root/'layout.json').write_text(json.dumps(new));recreated=f.load().create(role,f.sha())
     assert recreated['generation']!=ready['generation'] and output.read_text()=='retained'
-    text=(ROOT/'docs/development.md').read_text()
+    text=(ROOT/'harness/docs/tools.md').read_text()
     assert '### Reconfiguring a managed role' in text
     section=text.split('### Reconfiguring a managed role',1)[1].lower()
     assert section.index('old configuration')<section.index('remove')<section.index('edit')<section.index('create')
@@ -524,7 +514,7 @@ def test_C12_helper_emits_actual_probe_receipt(fixture,monkeypatch,capsys,select
 def test_C10_documentation_contract(owner):
     from h1_support import ROOT
     from role_worktrees_docs import documentation_errors
-    path='harness/tools/role_worktrees/AGENTS.md' if owner else 'docs/development.md'
+    path='harness/tools/role_worktrees/AGENTS.md' if owner else 'harness/docs/tools.md'
     assert documentation_errors((ROOT/path).read_text(),owner=owner)==set()
 
 
@@ -548,7 +538,7 @@ def test_C11_documentation_rows_reject_missing_contract(fixture,tmp_path,monkeyp
     import test_role_worktrees as legacy
     from role_worktrees_docs import VALID_ROLE_DOC
     root=tmp_path/'documented'
-    files={'docs/development.md':VALID_ROLE_DOC,'harness/tools/role_worktrees/AGENTS.md':VALID_ROLE_DOC,
+    files={'harness/docs/tools.md':VALID_ROLE_DOC,'harness/tools/role_worktrees/AGENTS.md':VALID_ROLE_DOC,
         'harness/tests/fixtures/role_worktrees/handoff.md':'coordinator rollback validator-vote.md unchanged layout.json',
         'tests/conftest.py':'SMI_TEST_DATABASE_URL','.github/workflows/checks.yml':'timeout-minutes: 30'}
     for name,text in files.items():
@@ -559,5 +549,5 @@ def test_C11_documentation_rows_reject_missing_contract(fixture,tmp_path,monkeyp
     if mutation=='mapping':invalid=invalid.replace('review maps to review_lead.','review uses unassigned.')
     elif mutation=='shared-pool':invalid=invalid.replace('The review pool shares one database lease.','No pool policy is specified.')
     else:invalid=re.sub(r'\b(?:create|refresh|remove|status|run)\b','omitted',invalid)
-    (root/'docs/development.md').write_text(invalid)
+    (root/'harness/docs/tools.md').write_text(invalid)
     with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)

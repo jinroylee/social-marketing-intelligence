@@ -59,7 +59,7 @@ sys.stderr.flush()
 sys.path.insert(0, sys.argv[1])
 from tools.stage_runner import Runner
 runner = Runner(sys.argv[sys.argv.index('--events-file') + 1])
-runner.run('guard', [sys.executable, '-c', 'print("comparison base=%s head=working-tree-and-index")' % sys.argv[sys.argv.index('--base') + 1]], cwd='.')
+runner.run('lint', [sys.executable, '-c', 'print("comparison base=%s head=working-tree-and-index")' % sys.argv[sys.argv.index('--base') + 1]], cwd='.')
 sys.exit(runner.finish(0))
 '''
 
@@ -215,8 +215,8 @@ def test_A8_explicit_role_interpreter_still_uses_role_environment(roles,caller):
 
 # Stands in for `uv run --locked python tools/check.py ...` whose check stage starts a bare `python`.
 UV_BARE_STAGE=UV_STAND_IN.replace(
-    "runner.run('guard', [sys.executable, '-c', 'print(\"comparison base=%s head=working-tree-and-index\")' % sys.argv[sys.argv.index('--base') + 1]], cwd='.')",
-    "runner.run('guard', ['python', '-c', %r], cwd='.')" % REPORT)
+    "runner.run('lint', [sys.executable, '-c', 'print(\"comparison base=%s head=working-tree-and-index\")' % sys.argv[sys.argv.index('--base') + 1]], cwd='.')",
+    "runner.run('lint', ['python', '-c', %r], cwd='.')" % REPORT)
 
 
 def test_A8_uv_shaped_child_keeps_framed_evidence_and_selects_role_environment(roles,caller,tmp_path):

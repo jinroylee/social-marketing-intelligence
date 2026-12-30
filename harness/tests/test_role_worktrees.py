@@ -17,7 +17,7 @@ from harness.tools.role_worktrees import cli, database, execution, permissions, 
 from harness.tools.role_worktrees.model import absolute, git, read_json, revision, write_json
 from harness.tools.role_worktrees.runtime import reader_environment
 
-P='.scratch/pilot-roadmap/'
+P='harness/state/'
 
 
 class Prepared:
@@ -31,15 +31,15 @@ def fixture(tmp_path):
         'src/sample.py':'VALUE=1\n', 'tools/check.py':'# public gate\n',
         P+'implementor/private.md':'synthetic private',P+'answers/a.md':'synthetic private',
         P+'dispatch/a.md':'synthetic private',P+'issues/a.md':'synthetic private',
-        P+'orchestration-state.md':'synthetic private',P+'harness/ledger.jsonl':'{}\n',
-        P+'harness/tickets/H2.md':'spec',P+'contracts/H2.md':'contract',
-        P+'harness/templates/holdout-author.md':'public template',P+'harness/REVIEW.md':'public review',
-        P+'harness/playbook/validator.jsonl':'{}\n',P+'harness/playbook/implementor.jsonl':'{}\n',
+        P+'orchestration-state.md':'synthetic private',P+'ledger.jsonl':'{}\n',
+        P+'tickets/H2.md':'spec',P+'contracts/H2.md':'contract',
+        P+'templates/holdout-author.md':'public template',P+'REVIEW.md':'public review',
+        P+'playbook/validator.jsonl':'{}\n',P+'playbook/implementor.jsonl':'{}\n',
         P+'reviews/current-handoff.md':'neutral',P+'reviews/old/claude-votes.md':'private vote'})
     git(repo.path,'branch','integration/pilot-roadmap')
     roles={'transport':'herdr','_note':'fixture'}
     roles.update({r:{'handle':'t'+str(i),'where':r,'agent':'codex'} for i,r in enumerate(('orchestrator','implementor','answerer','validator','review_lead'))})
-    role_file=repo.write(P+'harness/roles.json',json.dumps(roles));repo.commit()
+    role_file=repo.write(P+'roles.json',json.dumps(roles));repo.commit()
     root=tmp_path/'layout';root.mkdir()
     value={'schema_version':1,'repo':str(repo.path),'holdout':str(tmp_path/'reserved-holdout'),
         'roles_file':str(role_file),'roles':{r:{'credential_env':'H2_'+r.upper(),'label':r} for r in ('implementor','review','validator')},
@@ -123,13 +123,13 @@ def test_projection_inputs(fixture,row):
     extra={'public [#!] 新作.txt':'literal'}
     private={
         'R51':'private/.Env.local','R52':P+'implementor/x','R53':P+'Answers/x','R54':P+'dispatch/x',
-        'R55':P+'ISSUES/x','R56':P+'orchestration-state.md','R57':P+'harness/ledger.jsonl',
+        'R55':P+'ISSUES/x','R56':P+'orchestration-state.md','R57':P+'ledger.jsonl',
         'R58':P+'holdout/x','R91':'public/.env.d/x'}
     if row in private:extra[private[row]]='SYNTHETIC'
-    if row=='R88':extra.update({P+'harness/replay/public.md':'replay','AGENTS.md':'instructions'})
+    if row=='R88':extra.update({P+'replay/public.md':'replay','AGENTS.md':'instructions'})
     if row=='R89':extra.update({'docs/links.md':'[readiness](../'+P+'readiness.json)\n',P+'readiness.json':'{}'})
     if row in {'R81','R93'}:extra.update({'docs/issues.txt':'public',P+'implementor-old/public.md':'neutral'})
-    if row=='R111':extra[P+'harness/holdout/x']='SYNTHETIC'
+    if row=='R111':extra[P+'holdout/x']='SYNTHETIC'
     sha=add(f,extra);layout=f.load()
     if row in {'R58','R111'}:
         refused(1,lambda:layout.create('review',sha))
@@ -140,9 +140,9 @@ def test_projection_inputs(fixture,row):
     state=layout.create('review',sha);source=Path(state['paths']['source'])
     assert (source/'public [#!] 新作.txt').read_text()=='literal'
     for entry in private.values():assert not (source/entry).exists()
-    assert (source/P/'harness/templates/holdout-author.md').is_file()
-    assert not (source/P/'harness/playbook/implementor.jsonl').exists()
-    if row=='R88':assert (source/P/'harness/replay/public.md').read_text()=='replay'
+    assert (source/P/'templates/holdout-author.md').is_file()
+    assert not (source/P/'playbook/implementor.jsonl').exists()
+    if row=='R88':assert (source/P/'replay/public.md').read_text()=='replay'
     if row=='R89':assert (source/P/'readiness.json').read_text()=='{}'
     if row=='R83':
         f.value['inputs']['review']['required'].append(P+'reviews/old/claude-votes.md')
@@ -309,7 +309,7 @@ def test_managed_command_ports(fixture,row):
 def test_legacy_and_handoff_contracts(fixture,row):
     # Coordinator activation and real full-reader evidence remain acceptance prerequisites.
     from role_worktrees_docs import documentation_errors
-    assert documentation_errors((ROOT/'docs/development.md').read_text())==set()
+    assert documentation_errors((ROOT/'harness/docs/tools.md').read_text())==set()
     assert documentation_errors((ROOT/'harness/tools/role_worktrees/AGENTS.md').read_text(),owner=True)==set()
     if row=='R27':
         f=fixture;f.repo.write('tools/check.py','changed\n')
@@ -399,7 +399,7 @@ def test_R51_R58_R90_R93_initial_refresh_exclusion_matrix(fixture,role,monkeypat
     f=fixture;private=['.ENV','nested/.Env.local','env/.envrc','env/.env_prod','env/.env.d/inside',
         'private/credentials.json','private/.credentials.json','private/auth.json','private/id_rsa','private/id_ed25519',
         P+'Answers/inside',P+'ISSUES/inside',P+'dispatch/inside',P+'implementor/inside',
-        P+'harness/playbook/answerer.jsonl',P+'reviews/interrupted/r1/neutral.md']
+        P+'playbook/answerer.jsonl',P+'reviews/interrupted/r1/neutral.md']
     sha=add(f,dict.fromkeys(private,'SYNTHETIC PRIVATE'))
     read=[];original=projection.blob
     def observed(repo,item):read.append(item[1]);return original(repo,item)

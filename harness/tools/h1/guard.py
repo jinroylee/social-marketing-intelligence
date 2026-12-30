@@ -6,7 +6,7 @@ import os
 from tools.repository import Invalid, commit, resolve_base, root
 
 from .common import TOTAL_LIMIT, Violation
-from .git_inputs import ascii_lower, covered, gate_config, monitored, protected, read_blob, tree, trust, views
+from .git_inputs import ascii_lower, covered, gate_config, monitored, protected, read_blob, test_path, tree, trust, views
 from .syntax import EMPTY, differences, syntax
 
 
@@ -59,7 +59,7 @@ def inspect(repo, base=None, head=None):
                 found = []
                 if protected(path) or (ascii_lower(path) == 'pyproject.toml' and gate_config(old, path) != gate_config(new, path)):
                     found.append((1, 'PROTECTED_CHANGE'))
-                if path.startswith('tests/'):
+                if test_path(path):
                     if path.endswith(('.py', '.js', '.mjs', '.cjs')):
                         if (before and old_mode == '120000') or (after and new_mode == '120000'):
                             raise Invalid(path=path)

@@ -223,7 +223,7 @@ def test_unicode_literal_password_ids_match_ascii_controls(fixture,prefix):
     assert not (f.root/'sources').exists()
 
 
-@pytest.mark.parametrize('name',['docs/development.md','harness/tools/role_worktrees/AGENTS.md'])
+@pytest.mark.parametrize('name',['harness/docs/tools.md','harness/tools/role_worktrees/AGENTS.md'])
 @pytest.mark.parametrize('operation',['create','refresh','status'])
 def test_documented_writer_holdout_link_refusal(fixture,name,operation):
     import re
@@ -249,8 +249,8 @@ def test_documented_writer_holdout_link_refusal(fixture,name,operation):
 
 @pytest.mark.parametrize('role',['implementor','review','validator'])
 @pytest.mark.parametrize('operation',['create','refresh'])
-@pytest.mark.parametrize('directory',['src/','.scratch/pilot-roadmap/reviews/unselected/',
-    '.scratch/pilot-roadmap/answers/','.scratch/pilot-roadmap/implementor/'])
+@pytest.mark.parametrize('directory',['src/','harness/state/reviews/unselected/',
+    'harness/state/answers/','harness/state/implementor/'])
 def test_hidden_raw_git_names_follow_approved_policy(fixture,monkeypatch,role,operation,directory):
     import sys
     from harness.tools.role_worktrees import projection,execution
@@ -275,7 +275,7 @@ def test_hidden_raw_git_names_follow_approved_policy(fixture,monkeypatch,role,op
         assert execution.run(layout,role,[sys.executable,'-c','pass'],'supported-A',inherited=bindings(f),pool=pool)['code']==0
 
 
-@pytest.mark.parametrize('name',['docs/development.md','harness/tools/role_worktrees/AGENTS.md'])
+@pytest.mark.parametrize('name',['harness/docs/tools.md','harness/tools/role_worktrees/AGENTS.md'])
 def test_C6_whole_tree_path_encoding_documentation(name):
     import re
     from h1_support import ROOT

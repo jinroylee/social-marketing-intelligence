@@ -254,7 +254,7 @@ class Config:
             if any(excluded(p,role) for p in entry['required']+entry['optional']):
                 raise Refused(2,'excluded_selection')
         role_file=absolute(value['roles_file'])
-        if role_file != repo/'.scratch/pilot-roadmap/harness/roles.json':
+        if role_file != repo/'harness/state/roles.json':
             raise Refused(2,'invalid_input')
         terminals = read_json(role_file)
         shape(terminals, ('transport', '_note', *TERMINALS))

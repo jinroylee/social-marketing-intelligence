@@ -1,9 +1,9 @@
-"""Independent H2 documentation facts and mutation controls, separate from runtime code."""
+"""Independent documentation facts and mutation controls, separate from runtime code."""
 
 import re
 
 ROLES={'implementor':'implementor','review':'review_lead','validator':'validator'}
-VALID_ROLE_DOC='''## H2 managed role worktrees
+VALID_ROLE_DOC='''## Managed role worktrees
 PostgreSQL 16, Node.js 22 or newer, CI thirty minutes.
 Use harness/tools/manage_role_worktrees.py --layout L --role ROLE with layout.json for create, status, refresh, remove and run.
 run --run-id ID -- COMMAND
@@ -30,8 +30,8 @@ validator-vote.md remains unchanged. Rollback retains outputs and restores legac
 
 
 def documentation_errors(text,*,owner=False):
-    if not owner and '## H2 managed role worktrees' not in text:return {'section'}
-    section=text if owner else text.split('## H2 managed role worktrees',1)[1]
+    if not owner and '## Managed role worktrees' not in text:return {'section'}
+    section=text if owner else text.split('## Managed role worktrees',1)[1]
     lower=section.lower();errors=set()
     for operation in ('create','refresh','remove','status','run'):
         if not re.search(r'\b'+operation+r'\b',lower):errors.add('command.'+operation)

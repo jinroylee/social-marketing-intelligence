@@ -120,19 +120,24 @@ def protected(path):
     return (any(p in {'agents.md', 'claude.md', 'conftest.py'} for p in parts)
         or parts[0] in {'.github', '.claude', '.codex', '.cursor', '.agents'}
         or low in {'.gitignore', 'pytest.ini', '.pytest.ini', 'pytest.toml', '.pytest.toml', 'tox.ini', 'setup.cfg', 'ruff.toml', '.ruff.toml',
-            'tools/check.py', 'tools/check_docs.py', 'tools/check_client.mjs', 'tools/check_test_integrity.py',
-            'tools/check_record.py', 'tools/check_approvals.json', 'tools/package.json', 'tools/package-lock.json',
+            'tools/check.py', 'tools/check_docs.py', 'tools/check_client.mjs', 'tools/ci_base.py',
+            'tools/repository.py', 'tools/stage_runner.py', 'tools/stage_evidence.py',
+            'tools/check_approvals.json', 'tools/package.json', 'tools/package-lock.json',
             'tools/docs_freshness.py', 'tools/docs_freshness_allowlist.toml', 'tools/registry_literal_exceptions.toml',
             'tools/generate_client_registry.py'}
-        or low.startswith('tools/h1/')
-        or low.startswith(('.scratch/pilot-roadmap/harness/replay/', '.scratch/pilot-roadmap/harness/lenses/',
-            '.scratch/pilot-roadmap/holdout/', '.scratch/pilot-roadmap/harness/holdout/'))
-        or low in {'.scratch/pilot-roadmap/harness/review.md', '.scratch/pilot-roadmap/harness/harness-v2.md',
-            '.scratch/pilot-roadmap/harness/templates/validator-vote.md'})
+        or low.startswith(('harness/state/replay/', 'harness/state/lenses/', 'harness/state/holdout/'))
+        or low in {'harness/state/review.md', 'harness/state/harness-v2.md', 'harness/state/templates/validator-vote.md'}
+        # All other harness files are protected, except the tests, which have the test rules, and the runtime state.
+        or (low.startswith('harness/') and not low.startswith(('harness/state/', 'harness/tests/'))))
+
+
+def test_path(path):
+    """Tell if the syntax rules for tests apply to the path."""
+    return path.startswith(('tests/', 'harness/tests/'))
 
 
 def monitored(path):
-    return protected(path) or path.startswith('tests/') or ascii_lower(path) == 'pyproject.toml'
+    return protected(path) or test_path(path) or ascii_lower(path) == 'pyproject.toml'
 
 
 def gate_config(data, path):

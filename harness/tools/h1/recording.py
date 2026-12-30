@@ -20,7 +20,7 @@ from .git_inputs import flagged_paths, main_root, trust
 COMMAND = ['uv', 'run', '--locked', 'python', 'tools/check.py']
 SANITATION = 'h1-runner-overrides-v1'
 OVERRIDES = ('PYTEST_ADDOPTS', 'PYTEST_PLUGINS', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD', 'PYTHONPATH', 'PYTHONHOME', 'NODE_OPTIONS', 'NODE_PATH')
-OUTPUTS = (('.scratch', 'pilot-roadmap', 'implementor'), ('.scratch', 'pilot-roadmap', 'harness', 'check-records'))
+OUTPUTS = (('harness', 'state', 'implementor'), ('harness', 'state', 'check-records'))
 INTERIM_FIELDS = frozenset({'recorder', 'sha', 'label', 'repo', 'branch', 'command', 'started_at', 'duration_s',
     'exit_code', 'counts', 'maxfail_1', 'check_py_sha256', 'head_still_matches', 'log', 'log_sha256'})
 
@@ -144,7 +144,7 @@ def _validate(directory, entry, *, require_valid=True):
     frames = _artifact(directory, value['frames_file'])
     if file_hash(log) != value.get('log_sha256') or file_hash(frames) != value.get('frames_sha256'):
         raise Invalid('RECORD_INVALID')
-    if value.get('log') != str(log.relative_to(directory.parents[3])):
+    if value.get('log') != str(log.relative_to(directory.parents[2])):
         raise Invalid('RECORD_INVALID')
     counts, stages, valid = outcomes(log, load_frames(frames), value['exit_code'])
     expected_valid = bool(valid and value.get('source_unchanged') is True and value.get('launch_error') is None)
@@ -189,7 +189,7 @@ def record(repo, *, base=None, label='', rerun=False, launch=subprocess.Popen):
         'mode': 'full', 'guard_schema': 1, 'record_schema': 1, 'sanitation_policy': SANITATION}
     identity = digest(encoded(execution))
     main = main_root(repo)
-    directory = main / '.scratch/pilot-roadmap/harness/check-records'
+    directory = main / 'harness/state/check-records'
     if directory.resolve() != directory:
         raise Invalid('RECORD_INVALID')
     directory.mkdir(parents=True, exist_ok=True)

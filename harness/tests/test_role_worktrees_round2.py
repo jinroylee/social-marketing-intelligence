@@ -273,7 +273,7 @@ def test_C7_neutral_and_public_vote_name_controls(fixture,role):
     from test_role_worktrees import add,P
     f=fixture;names=[P+'reviews/H2/candidate.md',
         P+'reviews/H2/devoted.md',P+'reviews/H2/votersguide.md',
-        P+'reviews/H2/neutralーvote.md',P+'harness/templates/voter.md',P+'harness/replay/votes.json']
+        P+'reviews/H2/neutralーvote.md',P+'templates/voter.md',P+'replay/votes.json']
     sha=add(f,dict.fromkeys(names,'neutral fixture'))
     f.value['inputs'][role]['required']+=names
     (f.root/'layout.json').write_text(json.dumps(f.value));layout=f.load()
@@ -377,7 +377,7 @@ def test_C8_persisted_receipt_controls(fixture,kind):
     assert not (f.root/'leases/review.active.json').exists()
 
 
-@pytest.mark.parametrize('name',['docs/development.md','harness/tools/role_worktrees/AGENTS.md'])
+@pytest.mark.parametrize('name',['harness/docs/tools.md','harness/tools/role_worktrees/AGENTS.md'])
 def test_C8_documented_direct_run_receipt_boundary(name):
     from h1_support import ROOT
     text=(ROOT/name).read_text()

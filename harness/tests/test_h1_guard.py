@@ -66,9 +66,9 @@ def test_guard_allowed_rows(tmp_path,row,new):
 
 @pytest.mark.parametrize('row,path', [
     *[('R31',p) for p in ('tests/conftest.py','tools/check.py','.github/workflows/checks.yml','AGENTS.md','CLAUDE.md','.claude/settings.json','.codex/config.toml','.cursor/rules/check.mdc','.agents/skills/check/SKILL.md')],
-    *[('R52',p) for p in ('.scratch/pilot-roadmap/holdout/test_x.py','.scratch/pilot-roadmap/harness/holdout/test_x.py','.scratch/pilot-roadmap/harness/replay/a.md','.scratch/pilot-roadmap/harness/lenses/L1.md','.scratch/pilot-roadmap/harness/REVIEW.md','.scratch/pilot-roadmap/harness/harness-v2.md','.scratch/pilot-roadmap/harness/templates/validator-vote.md')],
+    *[('R52',p) for p in ('harness/state/holdout/test_x.py','harness/state/replay/a.md','harness/state/lenses/L1.md','harness/state/REVIEW.md','harness/state/harness-v2.md','harness/state/templates/validator-vote.md','harness/tools/h1/guard.py','harness/tools/check_test_integrity.py','harness/tools/check_record.py','harness/README.md','harness/docs/tools.md')],
     *[('R69',p) for p in ('conftest.py','.claude/settings.json','.github/workflows/a.yml','pytest.ini')],
-    *[('R71',p) for p in ('tools/check_docs.py','tools/check_client.mjs')],
+    *[('R71',p) for p in ('tools/check_docs.py','tools/check_client.mjs','tools/stage_runner.py','tools/stage_evidence.py','tools/repository.py','tools/ci_base.py')],
     *[('R72',p) for p in ('Tests/Conftest.py','.CLAUDE/settings.json','agents.md','.GitHub/workflows/checks.yml')],
 ])
 def test_protected_rows(tmp_path,row,path):
@@ -203,7 +203,7 @@ def test_node_rows(tmp_path,row,statement,rule):
 def test_R16_complete_flags_and_R79_authority_flags(tmp_path):
     repo=Repo(tmp_path/'repo')
     for script,flag in [('check_test_integrity.py','--ba'),('check_record.py','--rep')]:
-        result=subprocess.run([sys.executable,str(ROOT/'tools'/script),flag,'x'],capture_output=True)
+        result=subprocess.run([sys.executable,str(ROOT/'harness/tools'/script),flag,'x'],capture_output=True)
         assert result.returncode==2 and b'INPUT_INVALID' in result.stderr
     result=subprocess.run([sys.executable,str(ROOT/'harness/tools/check_test_integrity.py'),'--repo',str(repo.path),'--base',repo.base,'--approval-ref','fake'],capture_output=True)
     assert result.returncode==1 and b'APPROVAL_INVALID' in result.stdout

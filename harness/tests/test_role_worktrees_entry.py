@@ -9,7 +9,7 @@ from harness.tools.h1.recording import record
 def test_R26_R71_R116_shared_and_recorded_h2_collection(tmp_path, monkeypatch):
     repo=Repo(tmp_path/'entry',{'README.md':'synthetic shared entry\n',
         '.gitignore':'__pycache__/\n.pytest_cache/\n'})
-    for name in ('harness/tests/test_role_worktrees.py','harness/tests/role_worktrees_support.py','harness/tests/role_worktrees_docs.py','harness/tests/h1_support.py','docs/development.md','harness/tools/role_worktrees/AGENTS.md',
+    for name in ('harness/tests/test_role_worktrees.py','harness/tests/role_worktrees_support.py','harness/tests/role_worktrees_docs.py','harness/tests/h1_support.py','tests/git_repo.py','harness/docs/tools.md','harness/tools/role_worktrees/AGENTS.md',
                  'tests/conftest.py','.github/workflows/checks.yml',
                  'harness/tests/fixtures/role_worktrees/handoff.md'):
         if name!='tests/conftest.py':repo.write(name,(ROOT/name).read_bytes())
@@ -20,10 +20,9 @@ def test_R26_R71_R116_shared_and_recorded_h2_collection(tmp_path, monkeypatch):
     repo.write('tests/client/controlled.test.mjs','')
     wrapper=f'''import sys
 sys.path.insert(0,{str(ROOT)!r})
-from types import SimpleNamespace
 import tools.check as checker
 checker.__file__=__file__
-checker.inspect=lambda *a:SimpleNamespace(base={repo.base!r},head='controlled',violations=[],exit_code=0)
+checker.resolve_base=lambda *a:{repo.base!r}
 checker.database_ready=lambda:True
 original=checker.Runner.run
 def run(self,stage,command,**kwargs):
