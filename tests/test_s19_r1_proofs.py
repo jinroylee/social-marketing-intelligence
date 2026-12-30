@@ -19,14 +19,6 @@ from test_s19_live_windows import live_store
 
 no_external_io = recent_no_external_io
 ROOT = Path(__file__).parents[1]
-NEW_SENTENCE = ('The live-page versions exist in the owners and are selectable only by a trusted constructor argument; '
-                'no product composition, configuration, CLI or HTTP path selects them, and product enablement waits for an '
-                'accepted W02. Installed v1 behavior is unchanged.')
-OLD_SENTENCE = 'The live-page versions are registered only when W02 is accepted; installed v1 behavior is unchanged.'
-ROADMAP = ('implementation-roadmap/source/plan_source.json', 'implementation-roadmap/plan.json',
-           'implementation-roadmap/specs/19-monitoring-depth-and-timing.md')
-
-
 def semantic_rows(recent):
     with recent.db.connect() as connection:
         return (connection.execute('SELECT count(*) AS n FROM monitoring_semantic_assessments').fetchone()['n'],
@@ -113,19 +105,7 @@ def test_r33_live_volume_unsaturated_investigation_lists_no_saturation(stack, tm
     assert projection['limitations'] == [] and projection['comparison']['detection_count_bound'] == 'exact'
 
 
-# --- R92: roadmap interface sentence -------------------------------------------------------------------
-
-def test_r92_roadmap_states_the_trusted_constructor_selection():
-    for path in ROADMAP:
-        text = (ROOT / path).read_text()
-        assert OLD_SENTENCE not in text and 'registered only when W02' not in text, path
-        assert text.count(NEW_SENTENCE) == 1, path
-    for path in ROADMAP[1:]:
-        assert 'Live-page method versions are enabled only under an accepted W02.' in (ROOT / path).read_text(), path
-    source = json.loads((ROOT / ROADMAP[0]).read_text())
-    rendered = json.loads((ROOT / ROADMAP[1]).read_text())
-    assert NEW_SENTENCE in json.dumps(source, ensure_ascii=False) and NEW_SENTENCE in json.dumps(rendered, ensure_ascii=False)
-
+# --- R92: a live window for later owners -------------------------------------------------------------------
 
 def test_r92_builder_still_saves_a_live_window_for_later_specs(stack, tmp_path):
     from smi_monitoring.recent import live_page_sample

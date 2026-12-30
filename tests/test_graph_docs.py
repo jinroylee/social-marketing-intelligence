@@ -1,6 +1,4 @@
 """S18 AC16 and AC18 (rows E40-E45): the documents state the graph screen, its routes and its client bounds.
-
-Row IDs refer to `.scratch/pilot-roadmap/contracts/S18-contract.md`.
 """
 
 from __future__ import annotations
@@ -33,7 +31,6 @@ PHRASES = {
                                   'Graph navigation composes `KnowledgeGraph.read` with explicit transient `GraphTraversal`.']),
     'src/smi_review/api/AGENTS.md': (['S18 adds the graph search command GC1'], ['Graph searches have no `/api/v1` command route.']),
     'src/smi_review/static/client/AGENTS.md': (['S18 adds the graph screen', '`registerInspectorKind(kind, renderer)`'], []),
-    'implementation-roadmap/traceability.md': (['S18 note (planning snapshot, not a row update)', 'FR-G01, FR-G02, OFR-G01 and UD-06'], []),
 }
 
 # E41: the files of the stale-phrase search whose hits stay, each with its reason.
@@ -41,25 +38,6 @@ KEPT = {
     'docs/development.md': 'a registry rule of the freshness check, not the graph',
     'docs/functional-requirements.md': 'the target-behavior disclaimer and broader operations exploration, which stay target',
     'docs/local-review.md': 'the lineage view sentence keeps "broader exploration" as target; the graph page read sentence is the E43 text',
-    'implementation-roadmap/gap-analysis.md': 'a planning snapshot of the S04 client gap',
-    'implementation-roadmap/implementation-sequence.md': 'S01 is the only dependency-free spec',
-    'implementation-roadmap/plan.json': 'generated planning text of each spec',
-    'implementation-roadmap/source/build_plan.py': 'the plan generator text',
-    'implementation-roadmap/source/gap-analysis.md.tmpl': 'the template of the gap analysis snapshot',
-    'implementation-roadmap/source/write_sequence.py': 'the sequence generator text',
-    'implementation-roadmap/specs/10-workspace-and-evidence.md': 'the spec text of S10',
-    'implementation-roadmap/specs/12-campaign-decisions.md': 'the spec text of S12',
-    'implementation-roadmap/specs/13-task-events-lineage.md': 'the spec text of S13',
-    'implementation-roadmap/specs/14-exact-approval-tools.md': 'the spec text of S14',
-    'implementation-roadmap/specs/15-conversations.md': 'the spec text of S15',
-    'implementation-roadmap/specs/16-discovery-operations-screen.md': 'the spec text of S16',
-    'implementation-roadmap/specs/18-interactive-graph.md': 'the accepted spec text of S18 (planning input)',
-    'implementation-roadmap/specs/20-monitoring-workspace.md': 'the spec text of S20',
-    'implementation-roadmap/specs/21-monitoring-history.md': 'the spec text of S21',
-    'implementation-roadmap/specs/22-alert-investigation-promotion.md': 'the spec text of S22',
-    'implementation-roadmap/specs/26-spending-operations.md': 'the spec text of S26',
-    'implementation-roadmap/specs/29-inbox-email.md': 'the spec text of S29',
-    'implementation-roadmap/specs/30-plans-and-quality.md': 'the spec text of S30',
 }
 STALE = ('only by the form', 'no `/api/v1` command route', 'is the only `/api/v1` graph route', 'legacy graph')
 
@@ -85,14 +63,14 @@ def test_e40_each_file_has_its_required_phrases_and_none_of_its_removed_phrases(
 
 def test_e41_each_stale_phrase_hit_is_kept_with_a_reason_and_no_graph_hit_is_stale():
     pattern = r'only by the form\|is the only\|English-only\|legacy graph\|target behavior\|no `/api/v1` command route'
-    paths = ['docs', 'implementation-roadmap', 'src/smi_review/AGENTS.md', 'src/smi_review/api/AGENTS.md', 'src/smi_knowledge/graph/AGENTS.md']
+    paths = ['docs', 'src/smi_review/AGENTS.md', 'src/smi_review/api/AGENTS.md', 'src/smi_knowledge/graph/AGENTS.md']
     found = subprocess.run([shutil.which('git') or 'git', 'grep', '-n', pattern, '--', *paths], cwd=ROOT, capture_output=True, text=True,
                            timeout=60, stdin=subprocess.DEVNULL, check=False).stdout.splitlines()
     assert found
     hits = {line.split(':', 1)[0] for line in found}
     assert hits <= KEPT.keys(), sorted(hits - KEPT.keys())
     for line in found:
-        if 'graph' in line.lower() and not line.startswith('implementation-roadmap/'):
+        if 'graph' in line.lower():
             assert not any(phrase in line for phrase in STALE), line
 
 

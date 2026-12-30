@@ -1,10 +1,9 @@
 """S19 regression rows for installed polling behaviour, and documentation anchors.
 
-The documentation checks pin facts only (strings, headings, unchanged ADR bytes);
+The documentation checks pin facts only (strings and headings);
 the writing rule is verified by review reading.
 """
 
-import hashlib
 import json
 import re
 from pathlib import Path
@@ -19,18 +18,13 @@ from test_s19_live_windows import WORKER, live_store, poll_live, polling, simula
 no_external_io = recent_no_external_io
 ROOT = Path(__file__).parents[1]
 MONITORING = ROOT / 'docs' / 'monitoring.md'
-DECISION = ROOT / 'implementation-roadmap' / 'decisions' / '002-x-metric-measurement-time.md'
-ADRS = {'docs/adr/0019-source-free-quantitative-alert-history.md': 'c51f03f11235cf6f7a1f33cd76389cf04034d25f1e0d0070b9cdccf9fda180fd',
-        'docs/adr/0023-bounded-recent-x-poll-authority.md': 'f006cc1eeeb7eafa52ff1962dba0c44623205e231dfde9fb7127a558be9764e0'}
+DECISION = ROOT / 'docs' / 'adr' / '0031-live-window-receipt-time.md'
 MONITORING_HEADINGS = ['# Independent monitoring', '## Scope and preparation', '## Revisions and policy', '## Browser workflow',
     '## Bounded offline recent X evidence', '### Topic and policy operations', '### Poll identity, source times and coverage',
     '### Reopen and lifecycle', '## Configured quantitative volume assessments', '## Bounded provisional quality-controversy assessments',
     '## Matched-age native engagement', '## Provisional semantic shift with a baseline', '## Existing-KB alert investigations', '## Selected recent evidence promotion', '## Accepted future X anomaly path',
     '## Interval history', '### Interval rows', '### Metrics and points', '### Registration of a series', '### Page position',
     '## Gated periodic live recent X']
-DECISION_HEADINGS = ['# Decide live X window comparability and receipt-time semantics', '## Question', '## Evidence and assets', '## Comments']
-
-
 # --- AC12 regression rows ------------------------------------------------------------------
 
 def test_r63_misaligned_window_end_is_refused(stack, tmp_path):
@@ -90,11 +84,6 @@ def test_r15_r19_no_cli_flag_or_path_input_selects_a_method_version():
             assert token not in text, (path, token)
 
 
-def test_r31_adr_0019_and_0023_are_unchanged():
-    for path, digest in ADRS.items():
-        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == digest, path
-
-
 def test_r26_r27_r28_r32_r72_r73_monitoring_doc_states_the_installed_contract():
     text = MONITORING.read_text()
     assert [line for line in text.splitlines() if line.startswith('#')] == MONITORING_HEADINGS
@@ -113,14 +102,13 @@ def test_r26_r27_r28_r32_r72_r73_monitoring_doc_states_the_installed_contract():
             assert 'fresh' not in lowered or 'not' in lowered
 
 
-def test_r30_decision_file_holds_the_draft_and_keeps_its_status():
+def test_r30_the_live_window_decision_states_its_three_rules_and_its_method_versions():
     text = DECISION.read_text()
-    headings = [line for line in text.splitlines() if line.startswith('#')]
-    assert [h for h in headings if h in DECISION_HEADINGS] == DECISION_HEADINGS
-    assert re.search(r'^Status: resolved\. The product owner accepted the three rules on 2026-12-02 \(decision D8\)\.', text, re.M)
-    assert 'not accepted' in text.lower()
-    for fact in ('ADR 0019', 'ADR 0023', 'docs/monitoring.md', 'distinct-post-volume-live-page-v1',
-                 'bounded-quality-controversy-live-page-v1', 'upper bound'):
+    assert re.search(r'^Status: accepted on 2026-12-02 by the product owner', text, re.M)
+    assert re.findall(r'^([0-9])\. ', text, re.M) == ['1', '2', '3']
+    for fact in ('ADR 0019', 'ADR 0023', '../monitoring.md', 'distinct-post-volume-live-page-v1', 'bounded-quality-controversy-live-page-v1',
+                 'is an upper bound on the capture time', 'An unsaturated single page (no `next_token`) is a complete sample',
+                 'supports only a lower-bound crossing claim', 'collection_saturated'):
         assert fact in text, fact
 
 

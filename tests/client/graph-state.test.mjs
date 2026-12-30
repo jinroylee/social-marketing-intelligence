@@ -1,4 +1,4 @@
-/** S18 AC5, AC6, AC15: the graph state model. Row IDs refer to `.scratch/pilot-roadmap/contracts/S18-contract.md`.
+/** S18 AC5, AC6, AC15: the graph state model.
  *
  * The world pages come from `graph-state-check.mjs` (`serve`); the larger cases build pages with the same keys as a real PR page
  * (`page`). Each expected value is a literal, and each rule test has a near-miss control (C8.4).

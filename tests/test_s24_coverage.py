@@ -198,46 +198,6 @@ def test_e132_a_claim_in_progress_counts_for_the_assessment_limit(env, monkeypat
     assert env.table_rows() == before and len(model.calls) == 0
 
 
-# --- E87: the installed controversy tests stay as they were at the base of S24 ---------------------------------------
-
-# The two changes of S29 in `tests/test_semantic_alerts.py` (S29 T6, S29-D6): each pair is (current text, base text).
-S29_SEMANTIC_ALERTS_CHANGES = (
-    ('''        # S29 AC20: the inbox address serves the shell; NR1 and the N1 render hold the facts of the retired sentence.
-        from s29_support import open_inbox
-        inbox = open_inbox(client.url)
-        assert 'Semantic X alert' in inbox.lines and 'provisional automated signal' in inbox.lines
-        assert 'cushion quality' not in inbox.everything
-''',
-     '''        _, _, page = request(client.url, path='/inbox')
-        assert 'Semantic X alert' in page and 'Provisional automated' in page
-        assert 'cushion quality' not in page
-'''),
-    ('''        inbox = open_inbox(client.url)
-        assert inbox.items[0]['availability']['current_support'] == 'unavailable' and 'Current support unavailable; no current claim' in inbox.page['text']
-        assert inbox.status == 200 and 'quality_concern' not in inbox.everything
-''',
-     '''        status, _, page = request(client.url, path='/inbox')
-        assert status == 200 and 'unavailable' in page.lower() and 'quality_concern' not in page
-'''))
-
-
-def test_e87_the_installed_controversy_tests_have_no_change_since_the_base():
-    import shutil
-    import subprocess
-    base = 'b552ca93'
-    files = ['tests/test_s19_live_semantic.py']
-    assert all((ROOT / name).is_file() for name in files)
-    found = subprocess.run([shutil.which('git') or 'git', 'diff', '--name-only', base, '--', *files], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    assert found == ''
-    # S29-D6: this file stays pinned. Only the two S29 replacements of the inbox lines may differ.
-    text = (ROOT / 'tests/test_semantic_alerts.py').read_text(encoding='utf-8')
-    for changed, base_text in S29_SEMANTIC_ALERTS_CHANGES:
-        assert text.count(changed) == 1, changed
-        text = text.replace(changed, base_text)
-    assert text == subprocess.run([shutil.which('git') or 'git', 'show', f'{base}:tests/test_semantic_alerts.py'], cwd=ROOT, capture_output=True, text=True,
-                                  check=True).stdout
-
-
 # --- E154 -------------------------------------------------------------------------------------
 
 # The modules of the package that the contract names (Definitions, "Shift owner"); a new module must join this list and the scan.

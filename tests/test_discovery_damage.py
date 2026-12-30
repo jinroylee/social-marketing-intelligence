@@ -13,8 +13,6 @@ from __future__ import annotations
 import ast
 import json
 import re
-import shutil
-import subprocess
 import time
 import uuid
 from pathlib import Path
@@ -258,24 +256,36 @@ def test_every_stored_jsonb_load_of_the_schedule_owner_is_damage_aware():
         assert re.search(rf'def {function}\(', (ROOT / PACKAGE / file).read_text())
 
 
-def test_the_structural_scan_finds_the_plain_tick_load_of_the_code_before_this_fix():
-    """The mutation that the scan catches: the tick at 3069f603 read `route_authority` with the plain decoder."""
-    before = subprocess.run([shutil.which('git') or 'git', 'show', f'3069f603:{PACKAGE}/__init__.py'], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    assert [(function, columns) for function, _, columns in plain_loads(before, '__init__.py', 'marked_loads')] == [('tick', {'route_authority'})]
+# The three cursor forms of the scan: the plain decoder, `marked_loads` and `bounded_loads`.
+CURSORS = """
+def plain(connection):
+    connection.execute('SELECT version,document::text AS document,route_authority FROM keyword_schedule_configurations')
+
+def marked(connection):
+    cursor = connection.cursor()
+    set_json_loads(marked_loads, cursor)
+    cursor.execute('SELECT route_authority FROM keyword_schedule_configurations')
+
+def bounded(connection):
+    cursor = connection.cursor()
+    set_json_loads(bounded_loads, cursor)
+    cursor.execute('SELECT * FROM keyword_schedule_occurrences')
+"""
+
+
+def test_the_structural_scan_finds_a_plain_load():
+    """The control of the scan: a tick that reads `route_authority` with the plain decoder is a finding."""
+    assert [(function, columns) for function, _, columns in plain_loads(CURSORS, '__init__.py', 'marked_loads')] == [
+        ('plain', {'route_authority'}), ('bounded', {'*'})]
     assert raw_columns('SELECT version,document::text AS document,route_authority FROM keyword_schedule_configurations') == {'route_authority'}
     assert raw_columns('SELECT version,document::text AS document FROM keyword_schedule_configurations') == set()
     assert raw_columns('SELECT * FROM keyword_schedules') == set()        # near miss: a table without stored jsonb
 
 
-def test_s16_r2_c1_the_scan_finds_every_cursor_of_the_decoder_that_depends_on_the_recursion_limit():
-    """The mutation that the scan catches: at 59bab723 each cursor used `marked_loads`, whose result depends on the decoder limit."""
-    found = {}
-    for file in ('__init__.py', 'allowance.py'):
-        before = subprocess.run([shutil.which('git') or 'git', 'show', f'59bab723:{PACKAGE}/{file}'], cwd=ROOT, capture_output=True, text=True,
-                                check=True).stdout
-        found[file] = sorted(function for function, _, _ in plain_loads(before, file))
-    # One entry for each execute of a raw jsonb SELECT.
-    assert found == {'__init__.py': ['_command', '_command', 'read', 'read', 'read_configuration', 'read_occurrence'], 'allowance.py': ['read']}
+def test_s16_r2_c1_the_scan_finds_a_cursor_of_the_decoder_that_depends_on_the_recursion_limit():
+    """The control of the scan: a cursor with `marked_loads` is a finding, because its result depends on the decoder limit."""
+    assert [(function, columns) for function, _, columns in plain_loads(CURSORS, '__init__.py')] == [
+        ('plain', {'route_authority'}), ('marked', {'route_authority'})]
 
 
 def test_s16_r2_c1_only_the_bounded_loader_of_the_schedule_owner_calls_marked_loads():

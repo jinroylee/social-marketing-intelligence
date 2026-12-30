@@ -1,6 +1,6 @@
 """M2 AC3 to AC5 and AC7 to AC9: the five features with a selected model and endpoint.
 
-Rows: E2, E5 to E12, E37 (the Python route), E47 to E51, E53, E56, E57 and E64. `tests/fixtures/m2/make_base.py` records the state before M2.
+Rows: E2, E5 to E12, E37 (the Python route), E47 to E51, E53, E56, E57 and E64. `tests/fixtures/m2/base-features.json` is the committed record of the state before M2.
 """
 
 from __future__ import annotations

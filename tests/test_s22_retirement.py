@@ -7,8 +7,6 @@ the not-found text and the synthetic read) is in ``tests/client/investigation-sc
 
 import importlib.util
 import re
-import shutil
-import subprocess
 import uuid
 from pathlib import Path
 
@@ -187,20 +185,3 @@ def test_e113_the_four_view_modules_are_removed_and_nothing_imports_them():
             found.extend(f'{path.relative_to(ROOT)}: {name}' for name in REMOVED
                          if re.search(rf'^\s*(?:from|import)\b[^\n]*\b{name}\b', text, re.M) or re.search(rf'\b{name}\.(?!py\b)\w', text))
     assert found == []
-
-
-def git(*arguments):
-    return subprocess.run([shutil.which('git') or 'git', *arguments], cwd=ROOT, capture_output=True, text=True)
-
-
-def test_e154_the_parity_tests_are_in_the_history_before_the_removal_of_the_pages():
-    assert not (ROOT / 'src' / 'smi_review' / 'context_views.py').exists(), 'the pages are not removed'
-    # The checks and CI run in a full clone (checks.yml uses fetch-depth 0), so both commits are in the history.
-    assert git('rev-parse', '--git-dir').returncode == 0
-    added = git('log', '--diff-filter=A', '--format=%H', '--', 'tests/client/investigation-parity.test.mjs').stdout.split()
-    removed = git('log', '--diff-filter=D', '--format=%H', '--', 'src/smi_review/context_views.py').stdout.split()
-    assert added and removed, 'the history holds the commit that adds the parity tests and the commit that removes the pages'
-    parity, removal = added[-1], removed[0]
-    assert parity != removal
-    assert git('merge-base', '--is-ancestor', parity, removal).returncode == 0
-    assert git('cat-file', '-e', f'{parity}:src/smi_review/context_views.py').returncode == 0

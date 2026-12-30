@@ -3,7 +3,6 @@
 The expected names and numbers are literals of the contract, not values that the code under test computes.
 """
 
-import json
 import re
 import shutil
 import subprocess
@@ -87,8 +86,7 @@ def test_e110_each_engagement_exception_sentence_names_its_method():
 
 
 def test_e111_each_old_sentence_names_the_installed_method_or_the_coded_negative_share():
-    hits = git('grep', '-n', '-i', 'does not use engagement\\|no method is installed\\|engagement method future', '--',
-               'docs', 'implementation-roadmap/traceability.md').splitlines()
+    hits = git('grep', '-n', '-i', 'does not use engagement\\|no method is installed\\|engagement method future', '--', 'docs').splitlines()
     assert hits
     for hit in hits:
         assert 'volume method' in hit or '`coded_negative_share`' in hit, hit
@@ -99,23 +97,11 @@ def test_e111_each_old_sentence_names_the_installed_method_or_the_coded_negative
     assert '`matched-age-engagement-live-page-v1`' in row and 'Declared' not in row
 
 
-def test_ac14_the_state_cell_of_each_s23_traceability_row_names_s23_installed():
-    """S23-D10 (3): FR-C02, PROP-33 and R2-STREAM name S23 as installed in the "Installed foundation" cell; the JSON mirrors agree."""
-    rows = {line.split(' | ')[0].removeprefix('| '): line.split(' | ') for line in read('implementation-roadmap/traceability.md').splitlines()
-            if line.startswith('| ')}
-    assert rows['ID'][2] == 'Installed foundation'
-    trace = {row['id']: row for row in json.loads(read('implementation-roadmap/traceability.json')) if isinstance(row, dict) and 'id' in row}
-    built = json.loads(read('implementation-roadmap/source/plan_source.json'))['built_foundations']
-    for key in ('FR-C02', 'PROP-33', 'R2-STREAM'):
-        state = rows[key][2]
-        assert re.search(r'S23 installs the matched-age (native )?engagement method', state), (key, state)
-        assert trace[key]['foundation'] == state == built[key], key
-
 # --- E112 ------------------------------------------------------------------------------------
 
 def test_e112_each_count_in_the_documents_names_the_s23_set():
-    documents = [path for path in git('ls-files', '--', 'docs', 'src', '*.md').split()
-                 if path.endswith('.md') and not path.startswith(('.scratch/', 'implementation-roadmap/specs/')) and (ROOT / path).is_file()]
+    documents = [path for path in git('ls-files', '--', 'docs', 'src', ':(glob)*.md').split()
+                 if path.endswith('.md') and (ROOT / path).is_file()]
     assert len(documents) > 50
     for path in documents:
         text = read(path)
@@ -192,13 +178,12 @@ def test_ac14_each_document_states_the_sentence_of_its_row():
             'docs/local-review.md': ['| `POST /api/v1/monitoring/assessments/engagement` (MC7) |', '| `GET /monitoring/engagement-assessments` |',
                                      '| `GET /monitoring/engagement-assessments/{id}` |', '`M1_REASONS` (55 codes)', '`methods.engagement`',
                                      '`assess_engagement`', 'serves the 17 routes below', '"X engagement alert"'],
-            'docs/adr/0019-source-free-quantitative-alert-history.md': ['Amendment (S23, engagement versions):', '`matched-age-engagement-v1`',
+            'docs/adr/0019-source-free-quantitative-alert-history.md': ['Amendment (engagement versions):', '`matched-age-engagement-v1`',
                                                                         '`matched-age-engagement-live-page-v1`'],
-            'docs/roadmap.md': ['The matched-age native engagement method (S23) is installed'],
+            'docs/roadmap.md': ['The matched-age native engagement method is installed'],
             'docs/source-integrations.md': ['`young_age` (young-age engagement)', 'as an upper bound of the measurement time'],
             'docs/evaluation.md': ['It is not population growth'],
             'docs/data-model.md': ['S23 note: the [engagement schema]'],
-            'implementation-roadmap/traceability.md': ['S23 note (planning snapshot, not a row update): S23 installs the matched-age native engagement method for FR-C02, PROP-33 and R2-STREAM.'],
             'src/smi_monitoring/engagement/AGENTS.md': ['`0000123` and `123` are two posts'],
             'src/smi_monitoring/AGENTS.md': ['The distinct `engagement/` owner'],
             'src/smi_monitoring/history/AGENTS.md': ['The installed registered series is `matched_age_likes` (S23)'],
@@ -208,8 +193,6 @@ def test_ac14_each_document_states_the_sentence_of_its_row():
     }.items():
         for phrase in phrases:
             assert phrase in read(path), (path, phrase)
-    assert 'Engagement method future.' not in read('implementation-roadmap/traceability.md')
-    assert read('src/smi_monitoring/recent/AGENTS.md') == git('show', '03400ef7e483d04f492b765ee41441cfb0e66faf:src/smi_monitoring/recent/AGENTS.md')
     for directory in ('smi_monitoring', 'smi_monitoring/engagement', 'smi_monitoring/history', 'smi_review', 'smi_review/static/client', 'smi_runtime'):
         link = ROOT / 'src' / directory / 'CLAUDE.md'
         assert link.is_symlink() and str(link.readlink()) == 'AGENTS.md', directory

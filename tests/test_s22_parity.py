@@ -1,7 +1,7 @@
 """S22 AC15: the parity rows of the page frame on the monitoring shell (P82, P83, P114 and P125).
 
-``tests/fixtures/s22/legacy-<state>.html`` are the five retired monitoring pages, rendered by the server at the S22 base
-commit (``tests/fixtures/s22/make_legacy.py``). ``tests/client/investigation-parity.test.mjs`` maps each item of each page
+``tests/fixtures/s22/legacy-<state>.html`` are the five retired monitoring pages, rendered by the server before
+their removal. The committed files are the record. ``tests/client/investigation-parity.test.mjs`` maps each item of each page
 to its P row and checks the M2 place of each row. The rows of this file belong to the server: the shell that the five
 addresses serve has the frame of each old page (P125), has no English workflow notice (P82) and no server form (P83), and
 keeps the navigation link to ``/`` (P114). The test reads no database.

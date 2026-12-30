@@ -107,12 +107,12 @@ def test_e106_each_number_equals_its_constant():
 
 
 def test_e107_no_document_calls_the_history_absent_or_a_target():
-    listed = subprocess.run([shutil.which('git') or 'git', 'ls-files', '--', 'docs', 'src', '*.md'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
-    files = [path for path in listed if path.endswith(('.md', '.py', '.mjs')) and not path.startswith(('.scratch/', 'implementation-roadmap/'))]
+    listed = subprocess.run([shutil.which('git') or 'git', 'ls-files', '--', 'docs', 'src', ':(glob)*.md'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    files = [path for path in listed if path.endswith(('.md', '.py', '.mjs'))]
     assert len(files) > 50
     old = re.compile(r'no metric history|metric history projection|(?:monitoring|interval) history (?:is|stays|remains) (?:a target|future|planned)', re.I)
     assert [path for path in files if (ROOT / path).is_file() and old.search((ROOT / path).read_text(encoding='utf-8'))] == []
-    assert 'The interval history (S21) shows the retained windows of a topic as a chart and a table.' in read('docs/roadmap.md')
+    assert 'The interval history shows the retained windows of a topic as a chart and a table.' in read('docs/roadmap.md')
 
 
 def test_e108_the_documented_read_runs_as_written(stack, tmp_path):

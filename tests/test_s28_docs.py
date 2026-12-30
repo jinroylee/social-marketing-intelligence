@@ -24,7 +24,7 @@ STATED = {
     'docs/user-guide.md': ['profile_metrics', 'post_history', 'activate each live schedule again', 'after the approval', 'No rollback to a build before S28'],
     'docs/local-review.md': ['field_support', 'earlier_unknown', 'Optional nickname supplementation: ', 'Optional profile counts: ', 'Optional post history: ',
                              'The configured limits leave no record for a detail request.', 'not an installed pair'],
-    'docs/architecture.md': [ROUTE], 'docs/roadmap.md': ['S28', 'no live readiness'], 'docs/functional-requirements.md': ['supplementary detail'],
+    'docs/architecture.md': [ROUTE], 'docs/roadmap.md': ['The detail step can also collect the profile counts or up to 10 posts of one approved profile', 'no live readiness'], 'docs/functional-requirements.md': ['supplementary detail'],
     'docs/adr/0016-explicit-bounded-profile-supplementation.md': ['supplementary-detail-v1'],
     'docs/adr/0028-finite-acquisition-plans.md': ['can each pay for one detail request of up to 10 units', 'field_support'],
     'GLOSSARY.md': ['**Detail kind**:', '**Field support**:', '**Post history**:', '**Record bound**:']}

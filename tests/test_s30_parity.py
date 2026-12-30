@@ -1,6 +1,6 @@
 """S30 AC20, rows E126 and E197: the server half of the parity items P47, P63, P71 and P73 of the retired planning page.
 
-The base side is the committed record of ``tests/fixtures/s30`` (``make_legacy.py`` wrote it through the base branches of
+The base side is the committed record of ``tests/fixtures/s30`` (written through the earlier branches of
 ``ReviewApp``). The P1 side is the real application over real rows. ``tests/client/learning-parity.test.mjs`` proves the client
 half of each item; its ``SERVER_ITEMS`` must name exactly the items of this file.
 """

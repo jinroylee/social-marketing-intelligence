@@ -1,6 +1,6 @@
 """S17 governed graph pages: seed and branch continuation, policy frontiers and the page route (real PostgreSQL).
 
-Row IDs (E01-E59) refer to `.scratch/pilot-roadmap/contracts/S17-contract.md`. Expected sets are literals of the
+Expected sets are literals of the
 fixture tables F1 and F2; entity IDs come from the documented identity rule (`sha256` of the sorted identity key).
 """
 

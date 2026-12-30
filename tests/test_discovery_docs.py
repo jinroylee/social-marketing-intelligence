@@ -36,7 +36,6 @@ PHRASES = {
         ['save_settings', 'change_activation', 'request_digest', 'ACCOUNTING_TIMEZONES', 'no_occurrence_reason', 'schedule_automations'],
         ['Explicit `configure(..., live=True)` requires']),
     'src/smi_runtime/AGENTS.md': (['instance_count'], []),
-    'implementation-roadmap/implementation-sequence.md': ([], ['keyword schedules use the legacy /schedules form until S16']),
 }
 
 

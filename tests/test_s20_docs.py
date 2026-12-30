@@ -97,7 +97,7 @@ def test_e47_an_activation_in_m1_is_a_record_of_the_operator_and_opens_no_gate()
 def test_ac17_each_changed_document_names_its_part_of_m1():
     for path, phrases in {
             'docs/architecture.md': ['smi_review.monitoring_reads', 'MR1 to MR9', 'MC1 to MC6'],
-            'docs/roadmap.md': ['The M1 screen (S20) configures, activates, pauses and shows topics.'],
+            'docs/roadmap.md': ['The M1 screen configures, activates, pauses and shows topics.'],
             'docs/development.md': ['`src/smi_monitoring/alerts/codes.py`', '`src/smi_monitoring/semantic/codes.py`'],
             GUIDE: ['**Save topic revision**', '**Assess volume**', '**Activate periodic collection**', '**Pause periodic collection**'],
             'src/smi_review/static/client/AGENTS.md': ['monitoring-form.mjs', 'monitoring-display.mjs', '`monitoring_window`', '`monitoring_alert`'],

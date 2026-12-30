@@ -1,4 +1,4 @@
-"""S20 AC9 and AC17: the product method versions and the recorded W02 acceptance (rows E48, E49, E50, E105, E115)."""
+"""S20 AC9 and AC17: the product method versions and the accepted decision about live windows (rows E48, E49, E50, E105)."""
 
 import re
 from pathlib import Path
@@ -17,8 +17,9 @@ no_external_io = recent_no_external_io
 ROOT = Path(__file__).parents[1]
 VOLUME, CONTROVERSY = 'distinct-post-volume-live-page-v1', 'bounded-quality-controversy-live-page-v1'
 VOLUME_1, CONTROVERSY_1 = 'distinct-post-volume-v1', 'bounded-quality-controversy-v1'
-RECORD = '.scratch/pilot-roadmap/answers/OWNER-2026-12-02-W02-acceptance.md'
-DECISION = 'implementation-roadmap/decisions/002-x-metric-measurement-time.md'
+DECISION = 'docs/adr/0031-live-window-receipt-time.md'
+ACCEPTED = ('Decision W02 is accepted. The review application and the local runtime construct the volume and controversy owners with '
+            f'`{VOLUME}` and `{CONTROVERSY}`.')
 
 
 def read(path):
@@ -62,39 +63,23 @@ def test_ac9_an_assessment_of_version_1_keeps_its_record_and_the_product_adds_it
         assert kept[name] == before[name], name
 
 
-def test_e115_the_owner_record_names_the_owner_the_date_the_decision_the_scope_and_the_three_rules():
-    text = read(RECORD)
-    for fact in ('Decided by: the product owner.', 'Date: 2026-12-02.', 'Decision: D8', VOLUME, CONTROVERSY, 'S23 and S24',
-                 '1. The receipt time of a live page is only an upper bound', '2. A page with no next token is a complete sample',
-                 '3. A saturated window supports only a lower-bound crossing claim.'):
-        assert text.count(fact) >= 1, fact
+def test_ac17_each_amended_adr_links_the_decision_about_live_windows():
     decision = read(DECISION)
-    assert re.search(r'^Status: resolved\. The product owner accepted the three rules on 2026-12-02 \(decision D8\)\.', decision, re.M)
-    assert decision.count('OWNER-2026-12-02-W02-acceptance.md') == 2 and VOLUME in decision and CONTROVERSY in decision
-
-
-def test_ac17_each_adr_ends_with_the_paragraph_of_the_decision_file():
-    decision = read(DECISION)
-    paragraphs = [line[2:] for line in decision.splitlines() if line.startswith('> Amendment (W02): ')]
-    assert len(paragraphs) == 2
-    for path, paragraph in zip(('docs/adr/0019-source-free-quantitative-alert-history.md', 'docs/adr/0023-bounded-recent-x-poll-authority.md'), paragraphs, strict=True):
-        assert read(path).endswith('\n\n' + paragraph + '\n'), path
+    for path, version in (('docs/adr/0019-source-free-quantitative-alert-history.md', VOLUME), ('docs/adr/0023-bounded-recent-x-poll-authority.md', None)):
+        amendment = read(path).rstrip('\n').split('\n\n')[-1]
+        assert amendment.startswith('Amendment ([live windows](0031-live-window-receipt-time.md)): '), path
+        assert version is None or f'`{version}`' in amendment, path
+        assert f'({Path(path).name})' in decision, path
 
 
 def test_e48_e49_e50_no_document_states_that_the_live_page_versions_wait():
     monitoring = read('docs/monitoring.md')
-    [accepted] = [line[2:] for line in read(DECISION).splitlines() if line.startswith('> Decision W02 is accepted.')]
-    assert monitoring.count(accepted) == 3
+    assert monitoring.count(ACCEPTED) == 3
     assert 'The method is `distinct-post-volume-live-page-v1`.' in monitoring
     assert '`bounded-quality-controversy-live-page-v1` in the product; `bounded-quality-controversy-v1` when the argument is omitted' in read('docs/costs.md')
     for module, version in (('alerts', VOLUME), ('semantic', CONTROVERSY)):
         assert f'pass `PRODUCT_METHOD_VERSION` (`{version}`)' in read(f'src/smi_monitoring/{module}/AGENTS.md').replace('passes', 'pass')
-    trace = ('implementation-roadmap/source/plan_source.json', 'implementation-roadmap/traceability.json', 'implementation-roadmap/traceability.md')
-    for path in trace:
-        assert read(path).count('The product uses it from S20, under the W02 acceptance of 2026-12-02.') == 2, path
     stale = re.compile(r'W02 is open|not enabled while|not enabled in the product|until W02|open decisions W01')
-    # Spec 19 is a generated plan text that the build does not change (row E50).
-    kept = {'implementation-roadmap/specs/19-monitoring-depth-and-timing.md', 'implementation-roadmap/plan.json', 'implementation-roadmap/source/plan_source.json'}
-    paths = [path for root in ('docs', 'src', 'implementation-roadmap') for path in (ROOT / root).rglob('*') if path.suffix in {'.md', '.py', '.json'}]
-    found = {str(path.relative_to(ROOT)) for path in paths if stale.search(path.read_text(encoding='utf-8'))}
-    assert len(paths) > 100 and found <= kept
+    paths = [path for root in ('docs', 'src') for path in (ROOT / root).rglob('*') if path.suffix in {'.md', '.py', '.json'}]
+    assert len(paths) > 100
+    assert [str(path.relative_to(ROOT)) for path in paths if stale.search(path.read_text(encoding='utf-8'))] == []
