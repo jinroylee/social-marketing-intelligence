@@ -1,14 +1,14 @@
 # S05. Probe bounded live model, discovery, X and email-provider feasibility early
 
-Status: planned, no implementation or validation claimed.
+Status: complete. All four capability rows passed on 2026-12-29 and 2026-12-30: model, Bright Data keyword, X recent and email. This file is the plan that the probe started from. The record is [the S05 probe results](../../.scratch/pilot-roadmap/reviews/S05-probe-results.md). A passed row shows that the route works for the requests of the probe. It shows no production readiness, no final charge and no permission for more calls.
 Lane: live-validation
 Size: M (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: single-pass. Operator-run procedure with a fixed record format; needs U1 authorization, not design decisions.
-Assignee: unassigned. Claim the local implementation issue before execution.
+Assignee: none. The spec is built.
 Owner: Named local operator plus the model, ingestion, monitoring and notification maintainers
 Direct spec blockers: [Give the operator recorded commands for cost controls and bounded X polling](03-operator-commands.md) (Every live route refuses until a cost scope and route binding exist, and X also needs a recorded activation; these commands are the only shipped path.)
 Direct decision blockers: None.
-Configuration or actual-evidence prerequisites: Blocked until the user grants bounded live authorization, credentials, per-capability call counts, the bounded discovery corpus and one spending ceiling (U1). If not granted, the build continues on fixtures and premise-dependent specs stay provisional. U1 is not granted, so this spec stays queued.
+Configuration or actual-evidence prerequisites: The user granted bounded live authorization (U1) on 2026-12-29, for the caps of this spec only. On 2026-12-30 the user approved up to 15 more Bright Data keyword requests. The grant covers no later call.
 
 ## User outcome
 
