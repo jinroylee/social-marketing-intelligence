@@ -1099,3 +1099,9 @@ UPDATE 2026-12-30 10:07 (S28, M2, L1 AND D1 CLOSED; counter 30 = OWNER CHECKPOIN
 - Next: S05 model row (8 OpenAI requests left), then S08, S31 to S34 after S05. The Bright Data row needs a new owner limit. S25 needs the owner's browser pass. S35 human. S36 to S39 later. Do not start H6/H7.
 
 - 2026-12-30 10:10 S05 model row PASSED on the M2 code: 7 requests through the product, all succeeded (9 of 10 used, USD 0.0053 known for the first six; USD 0.222 of the old request 1 stays held). The last request used model_env and endpoint_env with the owner's env file. Record: ~/smi-pilot/records/ROW-2-model.md. Gate off, ceiling paused, server stopped. S05 rows: email passed, X passed, model passed, Bright Data open: it needs a new owner limit (39 of 40 used) for a run on the L1 code.
+- 2026-12-30 10:14 Owner approved ("Yes"): up to 15 more live Bright Data keyword-search requests with the prepared cushion-foundation keywords. Cap 54 in total (39 used).
+
+UPDATE 2026-12-30 10:22 (S05: ALL FOUR ROWS PASSED)
+- Bright Data row passed: 13 more requests (52 of 54). Task 54516394 published the first real TikTok post (usable_update) with the L1 mapper. Facts: reviews/S05-probe-results.md; full rows in ~/smi-pilot/records. All gates off, all ceilings paused. Ticket S05-docs (documents only) to writer 1. After it: S05 closes (counter 31).
+- S08 corpus problem: one task returns at most one post; one real post is published. Owner decision needed (more keywords and requests, or another way).
+- X posts of the probe expire 2026-12-30 13:41 KST (24 hours): check the retention purge of smi_pilot after that time.
