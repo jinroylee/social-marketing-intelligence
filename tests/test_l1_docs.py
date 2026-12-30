@@ -98,19 +98,6 @@ def test_s05_a_model_sentence_states_the_probe_and_no_readiness(path, new):
     assert text(path).count(new) == 1
 
 
-def test_s05_the_marketer_check_names_the_authorization_of_its_corpus():
-    lines = text('implementation-roadmap/specs/08-early-marketer-checkpoint.md').splitlines()
-    [prerequisites] = [line for line in lines if line.startswith('Configuration or actual-evidence prerequisites: ')]
-    assert 'no longer a blocker' not in prerequisites
-    assert 'The U1 grant of 2026-12-29 covers the caps of the live probes only.' in prerequisites
-    assert 'On 2026-12-30 the user approved up to 80 more Bright Data keyword requests for this corpus.' in prerequisites
-    assert 'Each call above these 80 requests needs a new authorization by the user.' in prerequisites
-    assert 'post is published' not in prerequisites
-    [row] = [line for line in text('implementation-roadmap/implementation-sequence.md').splitlines() if line.startswith('| U1 |')]
-    assert 'up to 80 more' in row
-    assert row.endswith('| S05, S08, S31, S32, S33, S34 |')
-
-
 @pytest.mark.parametrize(('path', 'new'), ADDED, ids=[path for path, _ in ADDED])
 def test_e35_an_added_or_kept_text_is_present(path, new):
     assert [part for part in new if part not in text(path)] == []

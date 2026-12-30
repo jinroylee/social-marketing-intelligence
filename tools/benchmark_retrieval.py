@@ -1,4 +1,4 @@
-"""Controlled S07 reference run in a disposable schema; no external provider I/O."""
+"""Controlled reference run of the literal retrieval in a disposable schema; no external provider I/O."""
 
 from __future__ import annotations
 

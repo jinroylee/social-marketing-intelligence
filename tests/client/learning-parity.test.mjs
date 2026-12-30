@@ -1,6 +1,6 @@
 /** S30 AC20, rows E126 and E197: one parity test for each item P01–P74 of the parity map of the retired planning page.
  *
- * The base side is the committed record of `tests/fixtures/s30` (`make_legacy.py` wrote it from real owner rows through the base
+ * The base side is the committed record of `tests/fixtures/s30` (written from real owner rows through the earlier
  * branches of `ReviewApp`): each `item` first finds the base text in a recorded page or in the recorded base error texts. The P1
  * side is the real client module over the one recording of real P1 bodies (`learning-values.mjs`, AC22). The server half of
  * P47, P63, P71 and P73 is in `tests/test_s30_parity.py` (`SERVER_ITEMS`). The last test requires each item one time or more.

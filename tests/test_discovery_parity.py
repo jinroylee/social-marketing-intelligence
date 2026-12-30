@@ -1,7 +1,7 @@
 """S16 AC13 parity (rows E61-E63): each item of the retired `/schedules` page has its D1 place with real D1 answers.
 
-The oracle is the five fixtures `tests/fixtures/s16/legacy-schedules-<state>.html` that
-`tests/fixtures/s16/generate_legacy_schedules.py` makes with `schedule_views.settings` at `5967f3cb`. For each fixture the test
+The oracle is the five fixtures `tests/fixtures/s16/legacy-schedules-<state>.html` of
+the retired `schedule_views.settings`. The committed files are the record. For each fixture the test
 finds the parity map items that the page holds, builds the same state through the real D1 routes on PostgreSQL, runs the real
 client module on those answers (`tests/client/discovery-parity.mjs`) and asserts the D1 place of each item in EN and KO.
 P01 (the page title), P28 (the HTTP status) and P31 (the redirect of the tick) come from the retired handlers, not from the

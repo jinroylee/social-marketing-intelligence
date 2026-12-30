@@ -39,7 +39,7 @@ def test_e144_the_documents_state_the_changed_interfaces():
         'docs/source-integrations.md': ['tasks.md#acquisition-plans'], 'docs/knowledge.md': ['KnowledgeStore.reconcile_support_runs(actor'],
         'docs/development.md': ['four maintenance stages', '4 × `max_items`'], 'docs/user-guide.md': ['--task-runs', '4 × `max_items`', 'operator estimate'],
         'docs/local-review.md': ['[data-task-plan]', 'data-plan-state', 'data-plan-step', 'data-plan-field', 'data-plan-statement'],
-        'docs/roadmap.md': ['S27', 'no live readiness'], 'docs/functional-requirements.md': ['finite acquisition plan'],
+        'docs/roadmap.md': ['A finite plan with one broad step and one nickname step', 'no live readiness'], 'docs/functional-requirements.md': ['finite acquisition plan'],
         'docs/README.md': ['adr/0028-finite-acquisition-plans.md'], 'docs/adr/0016-explicit-bounded-profile-supplementation.md': ['0028-finite-acquisition-plans.md'],
         'docs/adr/0028-finite-acquisition-plans.md': ['append-only', 'operator', '0016-explicit-bounded-profile-supplementation.md']}
     for name, texts in stated.items():

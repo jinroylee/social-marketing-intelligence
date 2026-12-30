@@ -1,6 +1,6 @@
 """S18 graph owner additions (AC4, AC13, AC17): `KnowledgeGraph.save`, `KnowledgeGraph.header` and `search` rebuilt on `save`.
 
-Row IDs refer to `.scratch/pilot-roadmap/contracts/S18-contract.md`. The fixture F1 of `tests/test_graph_pages.py` is made by
+The fixture F1 of `tests/test_graph_pages.py` is made by
 the real owners (E89). Tampered rows change one stored column with SQL after a real save (catalog C3.7).
 """
 

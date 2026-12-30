@@ -1,5 +1,5 @@
-# Literals that have the same spelling as a registered code but another meaning (H3 AC12).
-# Each entry exempts one literal in one file from the one-spelling rule and from AC13 clause (a).
+# Literals that have the same spelling as a registered code but another meaning.
+# Each entry exempts one literal in one file from the one-spelling rule and from the rule that a built code is a registered code.
 # Keys: file, literal, reason. The agreement test fails for an entry that matches no literal.
 
 [[exception]]
@@ -15,32 +15,32 @@ reason = "Client freshness withhold reason, not an API error code."
 [[exception]]
 file = "src/smi_review/static/client/schedule-form.mjs"
 literal = "conflict"
-reason = "S16 AC11 settings form event and state field named by the contract, not an API error code."
+reason = "Event and state field of the schedule settings form, not an API error code."
 
 [[exception]]
 file = "src/smi_review/static/client/monitoring-form.mjs"
 literal = "conflict"
-reason = "S20 AC14 monitoring form event and state field named by the contract, not an API error code."
+reason = "Event and state field of the monitoring forms, not an API error code."
 
 [[exception]]
 file = "src/smi_review/static/client/monitoring.mjs"
 literal = "unavailable"
-reason = "S20 AC11 form state and M1 baseline and capture state, not an API error code."
+reason = "Form state, and M1 baseline and capture state, not an API error code."
 
 [[exception]]
 file = "src/smi_review/static/client/spending-form.mjs"
 literal = "conflict"
-reason = "S26 AC16 scope form event and fact F5 named by the contract, not an API error code."
+reason = "Event of the cost scope form, not an API error code."
 
 [[exception]]
 file = "src/smi_review/static/client/learning-form.mjs"
 literal = "conflict"
-reason = "S30 AC16 form event `conflict` named by the contract, not an API error code."
+reason = "Form event `conflict` of the measurement and learning screen, not an API error code."
 
 [[exception]]
 file = "src/smi_review/static/client/learning-display.mjs"
 literal = "unavailable"
-reason = "S30 LR5 packet denominator key of the quality owner, not an API error code."
+reason = "LR5 packet denominator key of the quality owner, not an API error code."
 
 [[exception]]
 file = "src/smi_review/static/client/inbox-form.mjs"

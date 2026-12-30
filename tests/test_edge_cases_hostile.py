@@ -1,23 +1,15 @@
-"""H4 catalog class C3 (hostile-input): JSON bytes, guard argv, paths, documents, sizes and stored policy text."""
+"""Edge-case catalog class C3 (hostile-input): JSON bytes, documents, sizes and stored policy text."""
 
-import argparse
 import json
-import subprocess
-import sys
-from pathlib import PurePosixPath
 
 import pytest
 
 from edge_cases import hostile, run_property
-from h1_support import ROOT, Repo
 from smi_ingestion.contracts import SourcePolicy
 from smi_ingestion.evidence import _policy_json, readable_policy
 from smi_review.configuration.settings import ConfigurationError, PilotConfig
-from tools.h1.common import FILE_LIMIT, Invalid, strict_json
-from tools.h1.git_inputs import _path
+from tools.repository import FILE_LIMIT, Invalid, strict_json
 
-GUARD = ROOT / 'tools' / 'check_test_integrity.py'
-ABBREVIATION_LINE = '"<arguments>":1: INPUT_INVALID: Use complete documented flags and valid commits.'
 POLICY = json.dumps(_policy_json(SourcePolicy('c', True, True, True)))
 
 
@@ -62,60 +54,6 @@ def test_e18_fixed_depths():
         assert readable_policy(POLICY.replace('true', '[' * depth + ']' * depth, 1)) is None
 
 
-# E19 and E35 (C3.2, C7.3, C7.5)
-
-def guard_launch(cwd):
-    def launch(argv):
-        child = subprocess.run([sys.executable, str(GUARD), *argv], cwd=cwd, capture_output=True, text=True, timeout=120)
-        return child.returncode, child.stdout + child.stderr
-    return launch
-
-
-class _AbbreviatingParser(argparse.ArgumentParser):
-    def error(self, message):
-        raise ValueError(message)
-
-
-def abbreviating_guard(argv):
-    """Wrong: the guard parser with argparse prefix matching left on."""
-    parser = _AbbreviatingParser(allow_abbrev=True)
-    for flag in hostile.GUARD_FLAGS:
-        parser.add_argument(flag)
-    try:
-        parser.parse_args(argv)
-    except ValueError:
-        return 2, ABBREVIATION_LINE
-    return 0, ''
-
-
-def abbreviation_refused(launch, argv):
-    code, output = launch(argv)
-    assert code == 2, argv
-    assert ABBREVIATION_LINE in output.splitlines(), argv
-
-
-def test_e19_abbreviated_flags_are_refused(tmp_path):
-    repo = Repo(tmp_path / 'repo')
-    run_property(hostile.abbreviations(), abbreviation_refused, guard_launch(repo.path))
-
-
-def test_e19_near_miss_abbreviating_parser():
-    with pytest.raises(AssertionError):
-        run_property(hostile.abbreviations(), abbreviation_refused, abbreviating_guard)
-
-
-@pytest.mark.parametrize('argv', [['--rep', '.'], ['--approval', 'x'], ['--approval-r', 'x']])
-def test_e19_fixed_prefixes(tmp_path, argv):
-    repo = Repo(tmp_path / 'repo')
-    abbreviation_refused(guard_launch(repo.path), ['--base', 'HEAD', '--head', 'HEAD', *argv])
-
-
-def test_e19_fixed_control_complete_flags(tmp_path):
-    repo = Repo(tmp_path / 'repo')
-    code, _ = guard_launch(repo.path)(['--base', 'HEAD', '--head', 'HEAD'])
-    assert code == 0
-
-
 # E20 (C3.3)
 
 def decode_ints_as_float(data):
@@ -149,47 +87,6 @@ def test_e20_fixed_strict_json_numbers():
 @pytest.mark.parametrize('value', ['1' + '0' * 4999, '-1' + '0' * 4999, '1' + '0' * 400, '-1' + '0' * 400, '1e400'])
 def test_e20_fixed_policy_numbers(value):
     assert readable_policy(POLICY.replace('true', value, 1)) is None
-
-
-# E21 (C3.4)
-
-def no_dot_dot_check(path):
-    """Wrong: the path check without the '.', '..' and empty part rule."""
-    return bool(path) and not path.startswith('/') and not any(c in path for c in '*?[]\x00') and path[1:2] != ':'
-
-
-def lexical_path(check, case):
-    path, valid = case
-    assert bool(check(path)) is valid, path
-
-
-def test_e21_hostile_paths():
-    run_property(hostile.hostile_paths(), lexical_path, _path)
-
-
-def test_e21_near_miss_without_dot_dot():
-    with pytest.raises(AssertionError):
-        run_property(hostile.hostile_paths(), lexical_path, no_dot_dot_check)
-
-
-@pytest.mark.parametrize('path', ['../a', 'a/../b', '/a', 'C:a', 'a*', 'a?', '[a]', 'a\x00', './a', 'a/./b', ''])
-def test_e21_fixed_refused(path):
-    assert not _path(path)
-
-
-@pytest.mark.parametrize('path', ['a/b', 'é/x', 'a' * 300 + '/' + 'b' * 300])
-def test_e21_fixed_accepted(path):
-    assert _path(path) is True
-
-
-@pytest.mark.parametrize('path', ['café/x', '한국/x', 'a.b/x', '.git/x', 'a b/x', '~/x'])
-def test_e21_fixed_names_outside_generated_alphabet(path):
-    assert _path(path) is True
-
-
-@pytest.mark.parametrize('path', ['A/B', 'é/x', '..\\a'])
-def test_e21_fixed_aliases_kl11(path):
-    assert _path(path) is True
 
 
 # E22 (C3.5)
@@ -315,30 +212,3 @@ def test_e24_fixed_every_field_and_value():
         document = POLICY.replace(f'"{field}": ' + json.dumps(json.loads(POLICY)[field]), f'"{field}": ' + hostile.TAMPER_VALUES[name])
         tamper_read(readable_policy, (field, name, document))
 
-
-# E25 (C3.9)
-
-def normalizing_path(path):
-    """Wrong: the path is normalized before it is checked."""
-    return _path(PurePosixPath(path).as_posix())
-
-
-def near_miss_refused(check, case):
-    valid, near = case
-    assert check(valid) is True, valid
-    assert not check(near), near
-
-
-def test_e25_near_miss_paths_refused():
-    run_property(hostile.near_miss_paths(), near_miss_refused, _path)
-
-
-def test_e25_near_miss_normalized():
-    with pytest.raises(AssertionError):
-        run_property(hostile.near_miss_paths(), near_miss_refused, normalizing_path)
-
-
-@pytest.mark.parametrize('path', ['a/b/', 'a//b', './a/b', 'a/b/.', 'a/b*'])
-def test_e25_fixed_near_misses(path):
-    assert _path('a/b') is True
-    assert not _path(path)

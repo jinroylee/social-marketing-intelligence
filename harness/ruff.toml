@@ -1,0 +1,25 @@
+# Lint rules of the harness: the rule sets of the project with a separate baseline.
+# Run "uv run --locked ruff check harness" from the repository root.
+extend = "../pyproject.toml"
+
+[lint.extend-per-file-ignores]
+"tests/**/*.py" = ["S101", "S603"]
+"tests/h1_support.py" = ["B008", "S607", "UP031"]
+"tests/role_worktrees_support.py" = ["S106"]
+"tests/test_h1_corrections.py" = ["S607"]
+"tests/test_h1_round6.py" = ["B905"]
+"tests/test_role_worktrees.py" = ["B023", "S607", "SIM201"]
+"tests/test_role_worktrees_accept.py" = ["S103", "UP031"]
+"tests/test_role_worktrees_evidence.py" = ["UP031"]
+"tests/test_role_worktrees_round1.py" = ["B023", "S106", "S607"]
+"tests/test_role_worktrees_round3.py" = ["SIM114"]
+"tools/h1/python_names.py" = ["B007"]
+"tools/h1/recording.py" = ["SIM105"]
+"tools/h1/syntax.py" = ["S603", "S607", "SIM102"]
+"tools/role_worktrees/acceptance.py" = ["S603", "S607", "SIM105"]
+"tools/role_worktrees/database.py" = ["S603", "SIM105"]
+"tools/role_worktrees/execution.py" = ["S607"]
+"tools/role_worktrees/layout.py" = ["B904", "S603", "S607"]
+"tools/role_worktrees/model.py" = ["S603", "S607", "SIM118", "UP022"]
+"tools/role_worktrees/permissions.py" = ["B007", "S324", "S603", "S607"]
+"tools/role_worktrees/runtime.py" = ["S603", "S607", "UP022"]

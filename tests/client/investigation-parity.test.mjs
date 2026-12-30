@@ -1,7 +1,7 @@
 /** S22 AC15, rows E91 and E93: the parity of the five retired monitoring pages (the parity map P01–P125 of the S22 contract).
  *
- * `tests/fixtures/s22/legacy-<state>.html` are the old pages, rendered by the server at the S22 base commit
- * (`tests/fixtures/s22/make_legacy.py`). The test has two parts:
+ * `tests/fixtures/s22/legacy-<state>.html` are the old pages, rendered by the server before their removal.
+ * The committed files are the record. The test has two parts:
  *
  * 1. The map (E91). `extract` reads each text node, link, field, control and form of each old page, and the empty states of the window
  *    and promotion pages. `RULES` gives each item exactly one P row; an item with no row, or with two rows, fails. A text node that holds

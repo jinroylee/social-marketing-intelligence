@@ -11,7 +11,7 @@ from hypothesis.configuration import storage_directory
 import edge_cases
 from edge_cases import CATALOG_ROWS, NotApplicable, profile
 from edge_cases.metamorphic import assert_cap_after_filter, assert_never_adds
-from h1_support import ROOT, Repo
+from git_repo import ROOT, Repo
 
 PROFILE_VALUES = {'max_examples': 100, 'deadline': None, 'derandomize': True, 'database': None, 'print_blob': True,
                   'report_multiple_bugs': False}

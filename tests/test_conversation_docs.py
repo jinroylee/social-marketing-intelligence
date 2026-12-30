@@ -89,3 +89,9 @@ def test_e31_each_immutable_scope_statement_names_the_question_word_removal():
     assert paragraphs
     for paragraph in paragraphs:
         assert _names_the_removal(paragraph), paragraph[:120]
+
+
+def test_adr_0024_keeps_the_benchmark_numbers_and_their_limit():
+    adr = text('docs/adr/0024-governed-literal-retrieval.md')
+    for value in ('0.362s', '0.347s', '0.017s', '423,348', '1,499,136', 'not a production SLA'):
+        assert value in adr, value

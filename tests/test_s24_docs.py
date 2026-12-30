@@ -4,7 +4,6 @@ Rows E101-E106, E110, the document part of E115, E118, the document part of E126
 The expected names, sentences and numbers are literals of the contract, not values that the code under test computes.
 """
 
-import json
 import re
 import shutil
 import subprocess
@@ -13,38 +12,13 @@ from pathlib import Path
 from smi_review.configuration import PilotConfig
 
 ROOT = Path(__file__).parents[1]
-BASE = 'b552ca93'
 MONITORING = 'docs/monitoring.md'
 SHIFT_SECTION = '## Provisional semantic shift with a baseline'
 DEFINITION = {'minimum_resolved_posts': 5, 'maximum_unresolved_percent': 25, 'minimum_change_points': 20,
               'maximum_language_difference_points': 10}
 W02_SENTENCE = 'The receipt-time rules of W02 do not apply to this method because it uses no metric.'
-DECISION = 'implementation-roadmap/decisions/002-x-metric-measurement-time.md'
-DECISION_SENTENCE = 'S24 defines no version that uses the three rules, because its method uses no metric.'
-# AC16: the requirement and planning snapshots that S24 does not edit.
-SNAPSHOTS = ('FR.md', 'implementation-roadmap/specs/32-monitoring-readiness.md', 'implementation-roadmap/implementation-sequence.md',
-             'implementation-roadmap/specs/24-semantic-shift.md', 'implementation-roadmap/plan.json')
-# The texts that S05-docs changes in two of these snapshots, each with its text at the base: the generator renders the U1 answer and the S05 and S08 states.
-S05_SNAPSHOT_CHANGES = {
-    'implementation-roadmap/implementation-sequence.md': (
-        ('Answered: the user granted U1 on 2026-12-29 for the caps of the live probes only. On 2026-12-30 the user approved up to 15 more Bright Data keyword requests for the probes, and up to 80 more for the discovery corpus of the early marketer check only. All four probe rows passed. Each other call, also for the readiness rows, needs a new authorization.',
-         'Request at plan start with the smallest useful caps. If not granted, the probes and the early marketer check stay blocked, the build continues on fixtures and premise-dependent specs stay provisional.'),
-    ),
-    'implementation-roadmap/plan.json': (
-        ('"config": "The user granted bounded live authorization (U1) on 2026-12-29, for the caps of this spec only. On 2026-12-30 the user approved up to 15 more Bright Data keyword requests for this spec. The approval of up to 80 more requests on the same day is for the corpus of S08 only. Each other call needs a new authorization by the user."',
-         '"config": "Blocked until the user grants bounded live authorization, credentials, per-capability call counts, the bounded discovery corpus and one spending ceiling (U1). If not granted, the build continues on fixtures and premise-dependent specs stay provisional. U1 is not granted, so this spec stays queued."'),
-        ('      "status": "complete. All four capability rows passed on 2026-12-29 and 2026-12-30: model, Bright Data keyword, X recent and email. This file is the plan that the probe started from. The record is [the S05 probe results](../../.scratch/pilot-roadmap/reviews/S05-probe-results.md). A passed row shows that the route works for the requests of the probe. It shows no production readiness, no final charge and no permission for more calls.",\n',
-         ''),
-        ('"Requires passed model and Bright Data keyword rows and the bounded discovery corpus."',
-         '"Requires passed model and Bright Data keyword rows and the bounded discovery corpus under U1."'),
-        ('"config": "This spec waits for three items: a named marketer, a KR/JP reader and the bounded discovery corpus. The model row and the Bright Data keyword row of the live probes passed on 2026-12-29 and 2026-12-30. The U1 grant of 2026-12-29 covers the caps of the live probes only. On 2026-12-30 the user approved up to 80 more Bright Data keyword requests for this corpus. Each call above these 80 requests needs a new authorization by the user. The corpus is not complete: one task returns at most one post."',
-         '"config": "Requires an actual marketer, a KR/JP reader, the model and Bright Data keyword rows of the live probes passed, and the bounded discovery corpus authorized under U1. U1 is not granted, so this spec stays queued."'),
-        ('"scope": "The operator runs the bounded live keyword-discovery corpus',
-         '"scope": "Under U1 caps, the operator runs the bounded live keyword-discovery corpus'),
-        ('"default": "Answered: the user granted U1 on 2026-12-29 for the caps of the live probes only. On 2026-12-30 the user approved up to 15 more Bright Data keyword requests for the probes, and up to 80 more for the discovery corpus of the early marketer check only. All four probe rows passed. Each other call, also for the readiness rows, needs a new authorization."',
-         '"default": "Request at plan start with the smallest useful caps. If not granted, the probes and the early marketer check stay blocked, the build continues on fixtures and premise-dependent specs stay provisional."'),
-    ),
-}
+DECISION = 'docs/adr/0031-live-window-receipt-time.md'
+DECISION_SENTENCE = 'The semantic shift versions read no metric, receipt time or measurement time. Thus they do not use the rules.'
 NEW_TABLES = {
     'monitoring_semantic_shift_assessments': ['uuid id PK', 'text workspace_id', 'uuid detection_window_id FK', 'uuid baseline_window_id FK',
                                               'text assessment_digest', 'jsonb method', 'jsonb configuration', 'uuid_array detection_input_ids',
@@ -147,12 +121,10 @@ def test_e101_each_document_states_the_sentence_of_its_row():
                               '`coded-negative-share-shift-live-page-v1`', '`coded-negative-share-shift-v1`', '`max_output_tokens` 4,000',
                               '`max_response_bytes` 200,000', 'ends `meter_failure`', 'ends `incomplete`'],
             'docs/functional-requirements.md': ['One provisional semantic shift method with a comparable baseline is installed (S24).'],
-            'docs/roadmap.md': ['The provisional semantic shift method (S24) is installed'],
+            'docs/roadmap.md': ['The provisional semantic shift method is installed'],
             'docs/source-integrations.md': ['Installed (S24): one provisional metered semantic shift method'],
             'docs/architecture.md': ['S24 adds the semantic shift owner `smi_monitoring.semantic.shift`'],
             'docs/user-guide.md': ['### 17.4 Provisional semantic shift with a baseline'],
-            'implementation-roadmap/traceability.md': ['S24 note (planning snapshot, not a row update): S24 installs the provisional semantic shift '
-                                                       'method for FR-C03, with effects on PROP-09, PROP-17, PROP-33 and R2-STREAM.'],
     }.items():
         text = read(path)
         for phrase in phrases:
@@ -160,32 +132,10 @@ def test_e101_each_document_states_the_sentence_of_its_row():
 
 
 def test_e101_the_development_guide_keeps_the_fixture_route_sentence():
-    # AC16: `docs/development.md` keeps the sentence that semantic detection is not available for the fixture route. S24-D6 adds only the
-    # `semantic_shift` insertion of the `monitoring` row; tests/test_s22_docs.py compares the rest with the S22 base.
+    # AC16: `docs/development.md` keeps the sentence that semantic detection is not available for the fixture route. The
+    # `monitoring` row names the optional `semantic_shift` table.
     assert read('docs/development.md').count('Semantic detection is not available for this fixture route.') == 1
     assert '`invalid_semantic_shift_definition`. Without `semantic_shift`, the configuration digest does not change.' in read('docs/development.md')
-
-
-def test_e148_the_trace_notes_stay_and_the_s24_note_names_the_snapshots():
-    text = read('implementation-roadmap/traceability.md')
-    notes = re.findall(r'^(S\d+) note \(planning snapshot, not a row update\):', text, re.M)
-    assert notes == ['S24', 'S23', 'S22', 'S30', 'S26', 'S18']
-    [note] = [line for line in text.splitlines() if line.startswith('S24 note')]
-    for name in ('FR-C03', 'PROP-09', 'PROP-17', 'PROP-33', 'R2-STREAM', '`FR.md` line 32',
-                 '`implementation-roadmap/specs/32-monitoring-readiness.md` line 59', '`implementation-roadmap/implementation-sequence.md`'):
-        assert name in note, name
-
-
-def test_e148_the_rendered_files_hold_the_fr_c03_source():
-    source = json.loads(read('implementation-roadmap/source/plan_source.json'))['built_foundations']['FR-C03']
-    assert 'S24 installs the provisional semantic shift method with a comparable baseline' in source
-    rows = [row for row in json.loads(read('implementation-roadmap/traceability.json')) if row['id'] == 'FR-C03']
-    assert len(rows) == 1 and rows[0]['foundation'] == source
-    markdown = [line for line in read('implementation-roadmap/traceability.md').splitlines() if line.startswith('| FR-C03 |')]
-    assert len(markdown) == 1 and f'| {source} |' in markdown[0]
-    gap = read('implementation-roadmap/gap-analysis.md')
-    assert '[SemanticShift](../src/smi_monitoring/semantic/shift/store.py)' in gap
-    assert 'S24 registers the installed series `coded_negative_share`' in gap
 
 
 def test_e148_the_glossary_has_the_four_terms_and_names_both_semantic_methods():
@@ -213,26 +163,13 @@ def test_e148_the_checklist_section_maps_each_outcome_to_its_test():
 
 # --- E102 ------------------------------------------------------------------------------------
 
-def test_e102_each_hit_states_the_installed_method_or_is_a_snapshot():
-    hits = git('grep', '-n', '-i', '-e', 'semantic shift', '-e', 'sentiment shift', '--', '*.md', '*.json', '*.tmpl', ':!.scratch').splitlines()
+def test_e102_each_hit_states_the_installed_method():
+    hits = git('grep', '-n', '-i', '-e', 'semantic shift', '-e', 'sentiment shift', '--', 'docs', 'src', ':(glob)*.md', ':!FR.md').splitlines()
     assert len(hits) > 40
     stale = re.compile(r'(semantic|sentiment)[ -]shift[^.|]*\b(absent|future|not installed|not implemented|planned|not available|not yet|deferred|'
                        r'will be)\b', re.I)
     for hit in hits:
-        path = hit.split(':', 1)[0]
-        if path in SNAPSHOTS:
-            continue
         assert not stale.search(hit), hit
-    assert set(S05_SNAPSHOT_CHANGES) < set(SNAPSHOTS)
-    for path in SNAPSHOTS:
-        if path not in S05_SNAPSHOT_CHANGES:
-            assert git('diff', BASE, '--', path) == '', path
-            continue
-        snapshot, base = read(path), git('show', f'{BASE}:{path}')
-        for changed, base_text in S05_SNAPSHOT_CHANGES[path]:
-            assert snapshot.count(changed) == 1, changed
-            snapshot = snapshot.replace(changed, base_text)
-        assert base and snapshot == base, path
 
 
 # --- E103 ------------------------------------------------------------------------------------
@@ -240,14 +177,11 @@ def test_e102_each_hit_states_the_installed_method_or_is_a_snapshot():
 def test_e103_each_no_baseline_sentence_names_the_controversy_method():
     whole = (MONITORING, 'docs/architecture.md', 'docs/user-guide.md', 'docs/local-review.md', 'docs/data-model.md', 'GLOSSARY.md',
              'docs/functional-requirements.md')
-    # Of the other touched documents only the lines that S24 adds are the touched sections; an older ADR sentence names its own method.
     added = ('docs/costs.md', 'docs/roadmap.md', 'docs/source-integrations.md', 'docs/evaluation.md',
-             *(str(path.relative_to(ROOT)) for name in ('0004-', '0020-', '0029-') for path in sorted((ROOT / 'docs/adr').glob(name + '*.md'))))
-    assert len(whole) + len(added) == 14
-    texts = {path: read(path) for path in whole}
-    texts.update({path: '\n'.join(line[1:] for line in git('diff', '-U0', BASE, '--', path).splitlines()
-                                   if line.startswith('+') and not line.startswith('+++')) for path in added})
-    assert all(texts[path] for path in added)
+             *(str(path.relative_to(ROOT)) for name in ('0004-', '0029-') for path in sorted((ROOT / 'docs/adr').glob(name + '*.md'))))
+    assert len(whole) + len(added) == 13
+    # ADR 0020 is not in the list: it is about the controversy method only, so its sentence "The method has no baseline." is exact.
+    texts = {path: read(path) for path in (*whole, *added)}
     for path, text in texts.items():
         found = [sentence for sentence in sentences(text)
                  if re.search(r'(has|keeps) (\*\*)?no baseline|never semantic shift', sentence, re.I)]
@@ -294,8 +228,8 @@ def test_e106_each_every_never_or_both_sentence_holds_with_four_methods():
 # --- E104 ------------------------------------------------------------------------------------
 
 def test_e104_each_count_in_the_documents_names_the_s24_set():
-    documents = [path for path in git('ls-files', '--', 'docs', 'src', '*.md').split()
-                 if path.endswith('.md') and not path.startswith(('.scratch/', 'implementation-roadmap/specs/')) and (ROOT / path).is_file()]
+    documents = [path for path in git('ls-files', '--', 'docs', 'src', ':(glob)*.md').split()
+                 if path.endswith('.md') and (ROOT / path).is_file()]
     assert len(documents) > 50
     for path in documents:
         text = read(path)
@@ -355,17 +289,9 @@ def test_e115_the_limit_names_ambiguous_and_unresolved_posts():
     assert 'the largest percent of ambiguous and unresolved posts together' in section(MONITORING, SHIFT_SECTION)
 
 
-def test_e118_the_receipt_time_rules_do_not_apply_and_the_adr_paragraphs_stay():
-    lines = read(DECISION).splitlines()
-    assert DECISION_SENTENCE in lines[8] and DECISION_SENTENCE[:-1] in lines[38]
+def test_e118_the_receipt_time_rules_do_not_apply():
+    assert read(DECISION).count(DECISION_SENTENCE) == 1
     assert read(MONITORING).count(W02_SENTENCE) == 1
-    # The status line of decision 002 stays.
-    base = git('show', f'{BASE}:{DECISION}').splitlines()
-    assert [line for line in lines if line.startswith('Status:')] == [line for line in base if line.startswith('Status:')]
-    for path in ('docs/adr/0019-source-free-quantitative-alert-history.md', 'docs/adr/0023-bounded-recent-x-poll-authority.md'):
-        now = [part for part in read(path).split('\n\n') if part.strip()]
-        before = [part for part in git('show', f'{BASE}:{path}').split('\n\n') if part.strip()]
-        assert now[-1] == before[-1], path
 
 
 def test_e126_the_costs_document_states_the_route_bound():
@@ -397,11 +323,7 @@ def test_e133_each_changed_guidance_names_s24():
 # --- E106, S24-r1 C4 and C5 (S24-D8) ------------------------------------------------------------
 
 ADR_0021 = 'docs/adr/0021-pinned-local-alert-context.md'
-# The S24 amendment of ADR 0021 (S24-D8, entry T23 of tests/test_s22_docs.py); the same constant is there.
-S24_ADR_0021_AMENDMENT = (
-    '\nAmendment (S24, semantic shift): S24 adds the third retained alert method. An alert investigation now composes one of three '
-    'retained alert methods: volume, controversy and semantic shift. A semantic shift alert uses the same bounded literal query, the same '
-    'pinned dependencies and the same lifecycle rules. See [ADR 0029](0029-jointly-coded-semantic-shift.md).\n')
+ADR_0021_AMENDMENT = 'Amendment (semantic shift): the semantic shift is the third retained alert method. '
 # A current text that counts two M2 methods or says that the installed shift series has no method. A dated note
 # ("at S23") is a snapshot and stays.
 STALE_METHOD_COUNT = re.compile(r'`coded_negative_share` has no method|M2 (?:keeps|has) two methods(?! at S23)|two retained alert methods', re.I)
@@ -412,15 +334,13 @@ def test_e106_no_current_text_counts_two_m2_methods_or_denies_the_shift_series()
                if path.endswith(('.md', '.py', '.mjs', '.js', '.html')) and not (ROOT / path).is_symlink()]
     assert len(tracked) > 100
     found = [(path, match[0]) for path in tracked for match in STALE_METHOD_COUNT.finditer(read(path))]
-    # ADR 0021 is append-only (S24-D8): its accepted S22 sentence stays, and the S24 amendment at its end corrects the count.
+    # ADR 0021 is append-only: its first sentence stays, and the amendment at its end corrects the count.
     assert found == [(ADR_0021, 'two retained alert methods')]
-    assert not STALE_METHOD_COUNT.search(S24_ADR_0021_AMENDMENT)
-    assert 'one of three retained alert methods: volume, controversy and semantic shift' in S24_ADR_0021_AMENDMENT
     for path in ('src/smi_review/AGENTS.md', 'src/smi_review/static/client/AGENTS.md', 'src/smi_review/static/client/monitoring.mjs'):
         assert 'M2 has no engagement method' in read(path), path
     history = read('src/smi_monitoring/history/AGENTS.md')
     assert 'The installed registered series is `matched_age_likes` (S23)' in history
     assert 'S24 adds the registered series `coded_negative_share`' in history
     adr = read(ADR_0021)
-    assert adr.count(S24_ADR_0021_AMENDMENT) == 1 and adr.endswith(S24_ADR_0021_AMENDMENT)
-    assert adr.replace(S24_ADR_0021_AMENDMENT, '') == git('show', f'{BASE}:{ADR_0021}')
+    last = adr.rstrip('\n').split('\n\n')[-1]
+    assert last.startswith(ADR_0021_AMENDMENT) and 'one of three retained alert methods: volume, controversy and semantic shift' in last

@@ -303,7 +303,7 @@ The route issues no hidden live request to count tokens. The contract for model,
 
 ## Reviewed primary-contract sources
 
-The reviews of the primary contracts used the captures of provider documents below. The raw captures, with their manifests, receipts and logs, were in `.scratch/operational-implementation/`. That directory was deliberately removed on 2026-11-05. Only the recorded sizes and SHA-256 fingerprints remain. When you enable a route, fetch the current provider documentation and verify it again. None of these captures is a receipt of live operation or of human review.
+The reviews of the primary contracts used the captures of provider documents below. The raw captures, with their manifests, receipts and logs, were deliberately removed on 2026-11-05. Only the recorded sizes and SHA-256 fingerprints remain. When you enable a route, fetch the current provider documentation and verify it again. None of these captures is a receipt of live operation or of human review.
 
 | Captured primary source | Captured bytes / SHA-256 |
 | --- | --- |

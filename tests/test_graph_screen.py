@@ -1,6 +1,6 @@
 """S18 graph screen server side: GC1 and GR1 over loopback HTTP (AC3, AC4, AC13).
 
-Row IDs refer to `.scratch/pilot-roadmap/contracts/S18-contract.md`. The fixture F1 of `tests/test_graph_pages.py` is made by the
+The fixture F1 of `tests/test_graph_pages.py` is made by the
 real owners (E89); requests go through the loopback server, so Host, Origin, length and CSRF checks run (catalog C6.10).
 """
 
@@ -494,7 +494,7 @@ def test_ac1_adr_0025_has_each_labelled_item_and_the_rule():
     text = (ROOT / 'docs/adr/0025-graph-layout-and-client-state.md').read_text(encoding='utf-8')
     assert re.search(r'^Decision: the graph screen uses a hand-built SVG layout and camera in repository modules\. Each node is one DOM element '
                      r'with one accessible name\.', text, re.M)
-    assert re.search(r'^Spike input: S17 fixture pages: one seed page .* and two branches .* that share one entity', text, re.M)
+    assert re.search(r'^Spike input: fixture pages of the graph reads: one seed page .* and two branches .* that share one entity', text, re.M)
     assert re.search(r'^Spike result: \S', text, re.M)
     used = re.search(r'^Time used: (\d+(?:\.\d+)?) working days?\.$', text, re.M)
     assert used and 0 <= float(used[1]) <= 3

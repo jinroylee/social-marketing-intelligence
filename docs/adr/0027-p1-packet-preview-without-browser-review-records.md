@@ -1,12 +1,12 @@
 # P1 packet preview without browser review records
 
-Status: accepted for the local pilot (S30).
+Status: accepted for the local pilot.
 
 ## Context
 
 An operational quality review packet is an exact saved result that a reviewer reviews for language and relevance (see the [glossary](../../GLOSSARY.md)). A review record of a packet attests a named reviewer. It holds the review time, the translations with the translator attribution, the labels, the material errors and the corrections, and an optional usefulness judgment. `OperationalReviews.record` accepts a record only from a human actor that is equal to the reviewer of the submission, with `attested` true. The submission is a JSON file of at most 256 KiB that the operator keeps in the review environment that the source permits.
 
-The P1 screen of S30 shows proposed measurement plans, human decision notes and review packets in the browser. The local server has one configured human actor, and the browser has no stronger identity than that actor. The P1 screen must let the marketer start a review from a shortlist and see what the reviewer will review.
+The P1 screen shows proposed measurement plans, human decision notes and review packets in the browser. The local server has one configured human actor, and the browser has no stronger identity than that actor. The P1 screen must let the marketer start a review from a shortlist and see what the reviewer will review.
 
 ## Decision
 
@@ -44,4 +44,4 @@ The P1 screen exports and previews packets. It makes no browser review record.
 - `tools/operational_quality.py` keeps its commands. Its `record` can now raise `operational_review_state_unreadable`, and its `read` shows marker leaves for damaged stored values.
 - LR4 and the packet counts of LR1 ignore packets exported with `--include-synthetic`.
 - The same screen replaces the old server page of `/campaigns/{id}/planning`: `POST /campaigns/{id}/plans` and `POST /campaigns/{id}/notes` answer 404 and write no row, and LR1 to LR3 with LC1 and LC2 replace them. A default gap sentence of a new plan is stored in the UI locale that the form shows. Stored text is original human input and is not translated later.
-- The human browser check of the P1 screen stays with S25/S35 ([checklist](../client-review-checklist.md#s30-measurement-and-learning-p1)).
+- The human browser check of the P1 screen stays with the human acceptance of the screens ([checklist](../client-review-checklist.md#s30-measurement-and-learning-p1)).

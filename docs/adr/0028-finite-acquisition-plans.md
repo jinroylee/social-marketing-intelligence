@@ -1,10 +1,10 @@
 # Record a finite acquisition plan for each keyword task
 
-Status: accepted for the local pilot (S27).
+Status: accepted for the local pilot.
 
 ## Context
 
-A keyword task collects a broad sample of posts. An optional second request can fill one missing nickname. (A nickname is the display name on the public account page.) Before S27, the task row held one JSON document for this second request only. The document did not record the broad request, a history of decisions or a closed class for a stop. A second route needs the same decisions: which support exists, what the next request adds, and which limit stops it.
+A keyword task collects a broad sample of posts. An optional second request can fill one missing nickname. (A nickname is the display name on the public account page.) Before this decision, the task row held one JSON document for this second request only. The document did not record the broad request, a history of decisions or a closed class for a stop. A second route needs the same decisions: which support exists, what the next request adds, and which limit stops it.
 
 ## Decision
 
@@ -17,14 +17,14 @@ A keyword task collects a broad sample of posts. An optional second request can 
 - The value estimate comes from the points of the operator. It is not a measurement. Selection by trend stays deferred.
 - The worker compares retained support of the field by the exact native identity. A URL, a handle or an equal number in another namespace is not a match.
 
-The old document stays in the task row as history. The code reads it and never writes it. A task from before S27 that is not finished gets a plan at its next run. The exception is a task whose attempt already has prepared publication support. It finishes with no plan row, and then its plan reads `legacy` or `not_recorded`.
+The old document stays in the task row as history. The code reads it and never writes it. A task from before this decision that is not finished gets a plan at its next run. The exception is a task whose attempt already has prepared publication support. It finishes with no plan row, and then its plan reads `legacy` or `not_recorded`.
 
 ## Consequences
 
 - An operator can see why each step ran or stopped, in the owner read, in TR2 and on the task screen.
 - Useful broad evidence publishes when the detail step stops.
-- Two tasks with one target that run at the same time can each pay for one profile request of the nickname kind. For the kinds of S28, they can each pay for one detail request of up to 10 units. No lock joins them. The ceiling of the shared cost scope bounds the spend.
-- The step stores `field_support` (S28): the counts of the response for each requested name. An old step reads as `legacy_unrecorded`, because no old row has these counts.
+- Two tasks with one target that run at the same time can each pay for one profile request of the nickname kind. For the profile counts and the bounded list of posts, they can each pay for one detail request of up to 10 units. No lock joins them. The ceiling of the shared cost scope bounds the spend.
+- The step stores `field_support`: the counts of the response for each requested name. An old step reads as `legacy_unrecorded`, because no old row has these counts.
 - A dispatched request with a lost response is never sent again.
 - The plan establishes no live readiness, no market coverage and no equality of accounts.
 

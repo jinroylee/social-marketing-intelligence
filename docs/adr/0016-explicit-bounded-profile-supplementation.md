@@ -16,4 +16,4 @@ A durable decision to stop keeps the useful primary publication when more retrie
 
 [ADR 0028](0028-finite-acquisition-plans.md) replaces the storage and the public path of this fill. Its request is now the detail step of an acquisition plan. The authority rules of this record stay.
 
-S28 adds two detail kinds under the same authority rules, with the version `supplementary-detail-v1`: the profile counts and a bounded list of posts. The operator pins the kind, and the human approval covers it. A task still makes one detail request. The request for posts is a separate approved kind. It is not an automatic transition from the profile to its posts.
+Two more detail kinds are installed under the same authority rules, with the version `supplementary-detail-v1`: the profile counts and a bounded list of posts. The operator pins the kind, and the human approval covers it. A task still makes one detail request. The request for posts is a separate approved kind. It is not an automatic transition from the profile to its posts.

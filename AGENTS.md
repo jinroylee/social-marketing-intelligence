@@ -20,7 +20,7 @@ These rules apply throughout the repository. Follow any more specific `AGENTS.md
 ## Local instructions
 
 - Keep `docs/` aligned with the intended product and the current implementation. When changing architecture, persistence, module interfaces or operational behavior, update the corresponding architecture description, ERD or durable ADR in the same change. Read `docs/README.md` for the documentation structure.
-- Use Markdown and Mermaid where they express the design clearly. Distinguish implemented behavior from accepted future design. Keep prototype chronology, session logs and implementation tracking in `.scratch/`; product ADRs explain durable trade-offs rather than recounting experiments.
+- Use Markdown and Mermaid where they express the design clearly. Distinguish implemented behavior from accepted future design. Keep prototype chronology, session logs and implementation tracking in `harness/state/`, which Git ignores; product ADRs explain durable trade-offs rather than recounting experiments.
 
 - When implementing a module or submodule with a substantial, distinct role, add an `AGENTS.md` in its directory. Explain its responsibility, interface, dependencies, invariants, local rules, and likely antipatterns without repeating this file.
 - Every `AGENTS.md` must have a sibling `CLAUDE.md` that is a relative symlink to `AGENTS.md`. Keep one source of truth; update or remove the pair together.

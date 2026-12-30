@@ -1,7 +1,7 @@
 """S26 AC20 and AC1: each item P01–P60 of the parity map of the retired cost pages has its S1 place (E81, E146, E147, E158).
 
-The legacy side is the committed fixtures of ``tests/fixtures/s26`` (``make_legacy.py`` wrote them from real owner rows at the
-base): each item names a text that the legacy page held. The S1 side is a real S1 body of a real ledger (``s26_ledger.build``)
+The legacy side is the committed fixtures of ``tests/fixtures/s26`` (recorded from real owner rows before the
+removal of the pages): each item names a text that the legacy page held. The S1 side is a real S1 body of a real ledger (``s26_ledger.build``)
 rendered by the real client module (``tests/client/spending-render.mjs``), or the real shell of ``ReviewApp``.
 """
 

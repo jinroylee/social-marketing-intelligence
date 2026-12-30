@@ -34,7 +34,7 @@ def check_docs(root: Path) -> list[str]:
     else:
         errors.append("Missing docs/data-model.md")
     instructions = [root / "AGENTS.md"]
-    for directory in ("src", "tools", "docs", "tests"):
+    for directory in ("src", "tools", "docs", "tests", "harness"):
         instructions.extend(root.joinpath(directory).rglob("AGENTS.md"))
     for instruction in instructions:
         sibling = instruction.with_name("CLAUDE.md")
@@ -62,10 +62,12 @@ def main() -> int:
     Both checks always run. The installed lines come first; each passed line prints only when its own
     check passes. The exit code is 1 when either check fails.
     """
-    try:
-        sys.stdout.reconfigure(errors="backslashreplace")
-    except (AttributeError, ValueError):
-        pass
+    reconfigure = getattr(sys.stdout, "reconfigure", None)  # a replaced stream can have no such method
+    if reconfigure is not None:
+        try:
+            reconfigure(errors="backslashreplace")
+        except ValueError:
+            pass
     root = Path(__file__).resolve().parents[1]
     errors = check_docs(root)
     freshness = _freshness()

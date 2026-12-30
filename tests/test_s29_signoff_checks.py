@@ -5,8 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -15,7 +13,6 @@ from s29_support import OWNER_KINDS, build_case, inbox_app, open_inbox
 from test_review import running
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = 'c9907d36323108068d39dfd58f07e2c929d9ffd3'
 ARCHITECTURE = 'docs/architecture.md'
 LABELS = {'volume': 'X volume alert', 'controversy': 'Semantic X alert', 'engagement': 'X engagement alert', 'semantic_shift': 'Semantic shift X alert'}
 
@@ -46,10 +43,9 @@ def test_t5_t7_t8_t10_each_alert_item_states_its_method_and_that_the_alert_was_c
 def test_t13_the_architecture_states_the_email_channel_in_place_of_its_absence():
     """The old check read a positive statement about email; the edited check reads only that this statement is gone."""
     text = (ROOT / ARCHITECTURE).read_text(encoding='utf-8')
-    base = subprocess.run([shutil.which('git') or 'git', 'show', f'{BASE}:{ARCHITECTURE}'], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     new = 'The optional runtime component `notifications` sends source-free emails after a person activates the email channel.'
-    assert (text.count(new), base.count(new)) == (1, 0)
-    assert (text.count('Email transport stays uninstalled.'), base.count('Email transport stays uninstalled.')) == (0, 1)
+    assert text.count(new) == 1
+    assert 'Email transport stays uninstalled.' not in text
 
 
 # The 15 stored reasons of S29.

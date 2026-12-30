@@ -1,7 +1,7 @@
 /** S20 AC18, row E83: one parity test for each of the nine retired monitoring pages (items P01-P114 of the S20 contract).
  *
  * `tests/fixtures/s20/legacy-<page>-<state>.html` are the retired pages, and `m1.json` holds the real M1 answers over the same rows, so a
- * fact of the old page must be in the new screen with the same value (`.scratch/pilot-roadmap/implementor/s20_legacy_record.py` made both).
+ * fact of the old page must be in the new screen with the same value.
  * Each `item` first finds the old text in the fixture and then the M1 place in the real client. An item that the old page could not show
  * in its text (a redirect, a database failure) has only its M1 place. The last test requires each item of the map one time or more.
  */

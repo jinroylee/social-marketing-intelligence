@@ -42,7 +42,7 @@ The immutable query scope pins these items:
 - controls
 - the selection mode.
 
-One later exception (S15) applies to the logical runs. When a person deletes a conversation or the conversation expires, `KnowledgeQueries.remove_question_words` sets `query_scope.text` to `""` and `query_scope.logical_terms` to `[]` in the saved query of each turn answer. The other pins, the members and `scope_digest` stay. See [question removal](../knowledge.md#question-removal).
+One later exception applies to the logical runs. When a person deletes a conversation or the conversation expires, `KnowledgeQueries.remove_question_words` sets `query_scope.text` to `""` and `query_scope.logical_terms` to `[]` in the saved query of each turn answer. The other pins, the members and `scope_digest` stay. See [question removal](../knowledge.md#question-removal).
 
 Answers and comparisons refer to that query, and they record its digest, method and context. The system compares the raw request for retry and acquires the locks before it reads the current catalog. New query claims and answer claims commit before model I/O. Legacy scopes and absent contexts stay unchanged and unrecorded. Their retry compatibility is limited to their original controls.
 
@@ -112,7 +112,7 @@ PostgreSQL full-text search does not have the required configured analysis for K
 
 The local reference budget is p95 ≤2 seconds for the complete public selection, materialization and manifest commit. This budget does not include the fixture build or the provider and model I/O. The implementation verification records the measured evidence. This decision does not claim a universal SLA or semantic or language quality.
 
-S12 consumes the exact account and evidence manifest. S15 consumes the immutable query reference and the compiler context. S17 uses the same governed seed selection before graph projection. Embeddings, broader research and human acceptance of usefulness and language stay separate obligations.
+The campaign decisions consume the exact account and evidence manifest. The conversations consume the immutable query reference and the compiler context. The graph reads use the same governed seed selection before graph projection. Embeddings, broader research and human acceptance of usefulness and language stay separate obligations.
 
 
 ## Correction contracts
@@ -158,7 +158,7 @@ The maximum GIN p95 was 0.362s. This is below the two-second controlled budget. 
 
 PostgreSQL chose a sequential array scan and a bitmap B-tree lookup of the postings. This record makes no claim of a GIN speed advantage and no before/after causal claim about performance. The artifact keeps the desktop background load and the configuration. The backends alternate so that they share the noise.
 
-The separate profile of the common query identifies SQL execute and wait round trips as the measured limiter. These round trips occur in candidate inspection and materialization. The index mechanism, terms and version stay unchanged. The run kept the raw samples, plans, settings, output and work checks, and the profile in `.scratch/pilot-roadmap/implementor/S07-r2-benchmark.json` as private implementation evidence. This evidence is unavailable in reader projections. This result establishes the controlled local budget. It is not a production SLA or a semantic-quality result.
+The separate profile of the common query identifies SQL execute and wait round trips as the measured limiter. These round trips occur in candidate inspection and materialization. The index mechanism, terms and version stay unchanged. The raw samples and the profile of the run are not in the repository. This result establishes the controlled local budget. It is not a production SLA or a semantic-quality result.
 
 ## Automatic verification and exclusion amendment
 

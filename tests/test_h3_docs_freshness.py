@@ -288,7 +288,7 @@ def test_r33_r34_r36_r37_r38_failing_command_and_option_forms(span, kind, item):
 @pytest.mark.parametrize('span', [
     'uv run --locked python tools/check.py --static', 'smi-ingest --config PATH migrate',
     'smi-ingest publish-knowledge', '--maxfail=0', 'docker compose up -d --wait postgres',
-    'smi-review --offline-manifest', 'python -m tools.h1.ci',
+    'smi-review --offline-manifest', 'python -m tools.ci_base',
 ])
 def test_r35_r36_r37_r38_resolving_command_and_option_forms(span):
     assert real_lines(f'`{span}`\n') == []
@@ -375,8 +375,7 @@ def test_r94_real_names():
 def test_r100_examples_readme_is_checked_and_the_proposal_is_not(tmp_path):
     readme = 'examples/curated/jp-kbeauty-tiktok-2026-10-05/README.md'
     tree = Tree(tmp_path / 'repo', {readme: '`tools/gone.py`\n', 'POPOSAL.md': '`tools/gone.py`\n',
-                                    'FR.md': '`tools/gone.py`\n', 'implementation-roadmap/a.md': '`tools/gone.py`\n',
-                                    '.scratch/AGENTS.md': '`tools/gone.py`\n', 'assets/a.md': '`tools/gone.py`\n',
+                                    'FR.md': '`tools/gone.py`\n', 'assets/a.md': '`tools/gone.py`\n',
                                     'README.md': '`tools/gone.py`\n'})
     assert tree.run()[0] == [missing('path', 'tools/gone.py', document='README.md'),
                              missing('path', 'tools/gone.py', document=readme)]
@@ -496,7 +495,7 @@ def test_path_trailing_line_number_and_fragment(tmp_path):
 
 def test_r107_assignment_lines_and_name_prefixes(tmp_path):
     text = ("```bash\nSAMPLE_INGESTION_RUN_ID='REPLACE_WITH_IMPORT_run_id'\n"
-            'PYTEST_ADDOPTS="--junitxml=x" uv run --locked python tools/gone.py\nmkdir -p .scratch/evaluation\n```\n')
+            'PYTEST_ADDOPTS="--junitxml=x" uv run --locked python tools/gone.py\nmkdir -p outputs/evaluation\n```\n')
     assert doc_lines(tmp_path, text) == [missing('command', 'uv run --locked python tools/gone.py', 3)]
 
 
@@ -594,18 +593,18 @@ def test_r113_static_parser_forms_of_the_real_tree(span, expected):
 
 
 @pytest.mark.parametrize('span,expected', [
-    ('uv run --locked python tools/manage_role_worktrees.py create --layout L --role review --sha X', []),
-    ('uv run --locked python tools/manage_role_worktrees.py creat --layout L --role review --sha X',
-     [('command', 'uv run --locked python tools/manage_role_worktrees.py creat --layout L --role review --sha X')]),
-    ('uv run --locked python tools/accept_role_worktrees.py --layout L --base B --sha X', []),
-    ('uv run --locked python tools/accept_role_worktrees.py --layout L --base B --shaa X', [('option', '--shaa')]),
+    ('uv run --locked python harness/tools/manage_role_worktrees.py create --layout L --role review --sha X', []),
+    ('uv run --locked python harness/tools/manage_role_worktrees.py creat --layout L --role review --sha X',
+     [('command', 'uv run --locked python harness/tools/manage_role_worktrees.py creat --layout L --role review --sha X')]),
+    ('uv run --locked python harness/tools/accept_role_worktrees.py --layout L --base B --sha X', []),
+    ('uv run --locked python harness/tools/accept_role_worktrees.py --layout L --base B --shaa X', [('option', '--shaa')]),
 ])
 def test_r114_imported_parsers_and_positional_choices(span, expected):
     assert real_lines(f'`{span}`\n') == [missing(k, i) for k, i in expected]
 
 
 @pytest.mark.parametrize('span', [
-    'uv run --locked python tools/manage_role_worktrees.py run --layout L --role review --run-id R -- uv run --locked pytest --no-such',
+    'uv run --locked python harness/tools/manage_role_worktrees.py run --layout L --role review --run-id R -- uv run --locked pytest --no-such',
     'smi-ingest --actor a migrate', 'smi-ingest migrate --dsn x',
 ])
 def test_r115_words_after_double_dash_and_option_placement(span):
@@ -1122,14 +1121,14 @@ def test_r88_success_writes_nothing_to_stderr(tmp_path):
 
 
 def test_r91_sparse_projection_equals_full_checkout(tmp_path):
-    tree = Tree(tmp_path / 'full', {'docs/x.md': '`.scratch/pilot-roadmap/orchestration-state.md` `absent_name`\n',
-                                    '.scratch/pilot-roadmap/orchestration-state.md': '# State\n'})
+    tree = Tree(tmp_path / 'full', {'docs/x.md': '`examples/demo/state.md` `absent_name`\n',
+                                    'examples/demo/state.md': '# State\n'})
     head = tree.commit()
     sparse = tmp_path / 'sparse'
     git(tmp_path, 'clone', '-q', '--no-checkout', str(tree.path), str(sparse))
     git(sparse, 'sparse-checkout', 'set', '--no-cone', '/docs/', '/src/', '/tools/', '/pyproject.toml')
     git(sparse, 'checkout', '-q', '--detach', head)
-    assert not (sparse / '.scratch/pilot-roadmap/orchestration-state.md').exists()
+    assert not (sparse / 'examples/demo/state.md').exists()
     assert F.run(sparse) == tree.run() == ([missing('name', 'absent_name')], 1)
 
 
@@ -1158,17 +1157,16 @@ def test_r99_ci_style_detached_checkouts(tmp_path):
 # --- AC1 stages (C6.1) -----------------------------------------------------------------------------------
 
 def test_r84_shared_check_stages_are_unchanged_and_docs_failure_stops(monkeypatch):
-    from types import SimpleNamespace
     import tools.check as checks
-    from tools.h1.evidence import STAGES
-    assert STAGES == ('guard', 'lint', 'types', 'imports', 'docs', 'client_catalog', 'node', 'database', 'python', 'coverage')
+    from tools.stage_evidence import STAGES
+    assert STAGES == ('lint', 'types', 'imports', 'docs', 'client_catalog', 'node', 'database', 'python', 'coverage')
     seen = []
 
     def run(self, stage, command, cwd=None):
         seen.append((stage, command[-1]))
         return 1 if stage == 'docs' else 0
 
-    monkeypatch.setattr(checks, 'inspect', lambda *args: SimpleNamespace(base='b', head='h', violations=[], exit_code=0))
+    monkeypatch.setattr(checks, 'resolve_base', lambda *args: 'b')
     monkeypatch.setattr(checks.Runner, 'run', run)
     assert checks.main(['--static']) == 1
     assert seen == [('lint', 'tools'), ('types', 'b'), ('imports', checks.imports_command()[-1]), ('docs', str(ROOT / 'tools/check_docs.py'))]
@@ -1184,7 +1182,7 @@ def test_r80_installed_check_docs_result_is_unchanged(tmp_path):
                                             'Expected relative CLAUDE.md -> AGENTS.md beside AGENTS.md']
 
 
-# --- AC8 real tree, AC16 docs, AC17 protected paths ------------------------------------------------------
+# --- AC8 real tree, AC16 docs ------------------------------------------------------
 
 def test_r90_real_tree_passes_with_a_bounded_categorized_allowlist():
     result = subprocess.run([sys.executable, str(CHECK_DOCS)], cwd=ROOT, env=git_environment(), capture_output=True,
@@ -1197,44 +1195,13 @@ def test_r90_real_tree_passes_with_a_bounded_categorized_allowlist():
 
 def test_r56_development_guide_describes_the_freshness_check():
     text = (ROOT / 'docs/development.md').read_text()
-    step = next(line for line in text.splitlines() if line.startswith('3. '))
+    step = next(line for line in text.splitlines() if line.startswith('2. '))
     assert all(word in step for word in ('links', 'ERD', 'symlinks', 'freshness'))
     assert '`uv run --locked python tools/docs_freshness.py`' in text
     assert all(category in text for category in F.CATEGORIES)
     for path in ('tools/docs_freshness.py', 'tools/docs_freshness_allowlist.toml',
                  'tools/registry_literal_exceptions.toml', 'tools/generate_client_registry.py'):
-        assert f'`{path}`' in text
-
-
-PROTECTED_BASELINE = ('tests/conftest.py', 'conftest.py', 'tools/check.py', 'tools/check_docs.py', 'tools/check_client.mjs',
-                      'tools/check_test_integrity.py', 'tools/check_record.py', 'tools/check_approvals.json',
-                      'tools/package.json', 'tools/package-lock.json', 'tools/h1/guard.py', '.github/workflows/checks.yml',
-                      'AGENTS.md', 'src/x/CLAUDE.md', '.claude/settings.json', '.codex/config.toml', '.cursor/rules/a.mdc',
-                      '.agents/skills/a/SKILL.md', '.gitignore', 'pytest.ini', 'setup.cfg', 'ruff.toml',
-                      '.scratch/pilot-roadmap/holdout/a.py', '.scratch/pilot-roadmap/harness/review.md')
-NEW_PROTECTED = ('tools/docs_freshness.py', 'tools/docs_freshness_allowlist.toml', 'tools/registry_literal_exceptions.toml',
-                 'tools/generate_client_registry.py')
-NOT_PROTECTED = ('src/smi_review/static/client/registry.mjs', 'tools/operational_quality.py', 'tools/docs_freshness.pyc',
-                 'tools/docs/freshness.py', 'docs/development.md', 'src/smi_costs/registry.py', 'tests/test_x.py')
-
-
-def test_r98_protected_path_list():
-    from tools.h1.git_inputs import protected
-    assert all(protected(path) for path in PROTECTED_BASELINE + NEW_PROTECTED)
-    assert all(protected(path.upper()) for path in NEW_PROTECTED)
-    assert not any(protected(path) for path in NOT_PROTECTED)
-
-
-@pytest.mark.parametrize('path', NEW_PROTECTED + ('src/smi_review/static/client/registry.mjs',))
-def test_r98_guard_reports_protected_change(tmp_path, path):
-    if str(ROOT / 'tests') not in sys.path:
-        sys.path.insert(0, str(ROOT / 'tests'))
-    from h1_support import Repo
-    from tools.h1.guard import inspect
-    repo = Repo(tmp_path / 'repo', {'README.md': 'base\n', path: 'before\n'})
-    repo.write(path, 'after\n')
-    rules = [(violation.path, violation.rule) for violation in inspect(repo.path, repo.base).violations]
-    assert rules == ([] if path.endswith('registry.mjs') else [(path, 'PROTECTED_CHANGE')])
+        assert path in text
 
 
 R149_DOCUMENT = '`gone_helper_xyz` `--no-such-flag`\n'

@@ -7,3 +7,6 @@ __pycache__/
 *.pyc
 
 tools/node_modules/
+
+harness/state/*
+!harness/state/README.md
