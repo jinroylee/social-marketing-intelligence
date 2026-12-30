@@ -1,0 +1,5 @@
+REVIEW LEAD TASK — {T} plan gate: contract gap examination.
+Start ONE fresh subagent (no prior context) with the brief below; do not examine it yourself first. Save its output verbatim.
+Brief for the subagent: "You examine a contract for edge cases it does not list. Inputs: spec {SPEC}; contract harness/state/contracts/{T}-contract.md; constraints in harness/state/reviews/{T}-constraints.md; harness/review/edge-case-catalog.md; the code the contract names (read-only). Do not open implementor/, answers/, orchestration-state.md, dispatch/, issues/, harness/state/ledger.jsonl or harness/state/holdout/. Output: a table | Gap | Catalog class or 'new' | Concrete input | Expected output per spec (cite section) | Why reachable (≤15 words) |, then a list of ACs that are not testable as written. Report only gaps a reachable input can hit; no style. If none: 'NO GAPS'."
+Write harness/state/reviews/{T}-contract-gaps.md (the table + 'Questions of intent' for gaps whose expected output the spec does not settle).
+Result: DONE with gap and question counts.

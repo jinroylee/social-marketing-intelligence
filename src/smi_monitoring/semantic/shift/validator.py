@@ -1,4 +1,4 @@
-"""The independent validator of the coding output (S24 AC6), version `shift-output-validator-v1`.
+"""The independent validator of the coding output, version `shift-output-validator-v1`.
 
 Pure functions over a decoded output document and the pinned inputs. This module imports no
 request builder, store or transport, and no other module stores a judgment: the owner calls

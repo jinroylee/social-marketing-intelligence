@@ -12,4 +12,4 @@ Live context pins provider/schema/manifest/limits and actual mapper without asse
 
 `SelectionPolicy` is trusted operator configuration with seven required keys and no defaults; it calls the ingestion owner's single validation rule. History retrieval context includes the selection policy and the capability pin; a pre-existing entry without them counts as no policy and the version-1 baseline pin, and any difference gives a new retrieval.
 
-S27: the plan owner calls the history decision in the same transaction that writes the plan (`discovery_decision`). A skip stops the broad step with the history reason, and the detail step then stops with `broad_step_not_executed`. The decision, its identity (route and exact query) and its reasons stay with this owner. This package does not import `smi_tasks.plans`.
+The plan owner calls the history decision in the same transaction that writes the plan (`discovery_decision`). A skip stops the broad step with the history reason, and the detail step then stops with `broad_step_not_executed`. The decision, its identity (route and exact query) and its reasons stay with this owner. This package does not import `smi_tasks.plans`.

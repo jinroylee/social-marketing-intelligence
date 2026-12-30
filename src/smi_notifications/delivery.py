@@ -1,4 +1,4 @@
-"""One finite run over the due email deliveries of a workspace (S29 AC9).
+"""One finite run over the due email deliveries of a workspace.
 
 The run holds the send lock on its own session, so one process sends at a time and a stopped process releases the lock.
 An attempt has three commits: ``prepared``, ``dispatched`` (from ``on_dispatch``, in the session of the lock) and the result.

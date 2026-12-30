@@ -64,9 +64,9 @@ class KnowledgeAssistant:
             include_synthetic: bool = False, context: QuestionContext | None = None) -> dict:
         """Save/reopen one human question, with visible no-support/config/failure outcomes.
 
-        ``context`` (S15 AC5) holds prior human questions of one conversation as context references.
+        ``context`` holds prior human questions of one conversation as context references.
         They enter the model input and the request digest, never the scope, the support or the
-        allowed output IDs. Without context the request document and digest are as before S15.
+        allowed output IDs. Without context the request document and digest are those of a question with no conversation.
 
         At most 20 published members and 100 exact facts enter one model call; JSON
         input is bounded to 128 KiB plus the route's whole-request bound. Interrupted
@@ -172,7 +172,7 @@ class KnowledgeAssistant:
         return self.read(answer_id, actor, include_synthetic=include_synthetic)
 
     def remove_question(self, answer_id: str, actor: ActorContext, *, connection) -> bool:
-        """Remove the question words of one conversation-turn answer (S15 AC10, S15-G2), in the caller transaction.
+        """Remove the question words of one conversation-turn answer, in the caller transaction.
 
         Accept only an answer whose request ID starts with ``k1:turn:`` (else ``knowledge_answer_not_found``).
         Set ``question`` to the empty text and ``question_removed_at``, and remove the question words of the

@@ -246,7 +246,7 @@ class ReviewWorkspace:
         return ApiRead({'locale': receipt['locale'], 'version': receipt['version']}, receipt=receipt, request_time=checked_at)
 
     def routes(self) -> tuple[Route, ...]:
-        """The finite S10 registrations; parsers validate every query, path and body field first."""
+        """The finite workspace registrations; parsers validate every query, path and body field first."""
         def index(document, captures):
             if set(document) - {'cursor', 'limit'}:
                 raise ApiFault()

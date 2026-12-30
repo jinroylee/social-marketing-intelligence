@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS knowledge_graph_pages (
     CHECK ((kind = 'branch') = (branch_id IS NOT NULL))
 );
 
--- Seed ordinal n + 1 of a search: one immutable S07 continuation result, pinned once.
+-- Seed ordinal n + 1 of a search: one immutable continuation result, pinned once.
 CREATE TABLE IF NOT EXISTS knowledge_graph_seed_pages (
     search_id uuid NOT NULL REFERENCES knowledge_graph_searches(id),
     ordinal integer NOT NULL CHECK (ordinal >= 1),

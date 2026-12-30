@@ -1,4 +1,4 @@
-/** The display schema of the S1 screen (S26 AC15): each leaf of SR1-SR4, of the SC1 receipt and of the SC1 error.
+/** The display schema of the S1 screen: each leaf of SR1-SR4, of the SC1 receipt and of the SC1 error.
  *
  * `spendingDisplay(kind, value)` and `spendingDisplayAt(kind, value, path)` are the one total render function over the shared engine
  * `createDisplay` of `catalogs.mjs`. Null gives `spending.value.none` (or the null text of the leaf, for example "No ceiling"), the
@@ -6,7 +6,7 @@
  * The result is `{text, codes}`; the screen shows `text(tr)` as a text node and puts the codes in `data-value`.
  *
  * Each leaf has one of the kinds of `LEAF_KINDS` in its `leaf` key. A `codeOrText` leaf shows the text of a registered code and else
- * the stored text (S26-G16). Each code map is `catalogMap('spending.<name>.')`: its codes are the catalog keys of the namespace, and
+ * the stored text. Each code map is `catalogMap('spending.<name>.')`: its codes are the catalog keys of the namespace, and
  * `tests/test_s26_client_display.py` compares each map with its owner set.
  */
 import {DISPLAY_KINDS, catalogMap, createDisplay} from './catalogs.mjs';
@@ -20,7 +20,7 @@ const NAMES = ['reason', 'classification', 'measurementBasis', 'entryKind', 'adm
 // `spending.reason.unknown` is the text of a reason that the screen does not know, not a code of S1_REASONS.
 const withoutUnknown = (name, map) => (name === 'reason' ? Object.fromEntries(Object.entries(map).filter(([code]) => code !== 'unknown')) : map);
 export const SPENDING_MAPS = Object.freeze(Object.fromEntries(NAMES.map(name => [name, Object.freeze(withoutUnknown(name, catalogMap(`spending.${name}.`)))])));
-/** The guard reasons of AC15 (G17): the map `SPENDING_MAPS.guardReason`, the one list of the guard codes. */
+/** The guard reasons: the map `SPENDING_MAPS.guardReason`, the one list of the guard codes. */
 export const GUARD_REASONS = SPENDING_MAPS.guardReason;
 /** The field labels: one `spending.field.<key>` text for each record key of the schema. */
 export const SPENDING_FIELDS = catalogMap('spending.field.');
@@ -56,7 +56,7 @@ const MONEY = Object.freeze({...AMOUNT, money: true});
 const TOKENS = leaf(DATA, 'count');
 const codes = (...names) => leaf(code(...names.map(name => SPENDING_MAPS[name])), 'code');
 const required = (...names) => Object.freeze({...codes(...names), required: true});
-/** A registered code shows its text; any other string shows as stored text (S26-G16). */
+/** A registered code shows its text; any other string shows as stored text. */
 const codeOrText = (...names) => Object.freeze({kind: 'template', prefix: '', maps: Object.freeze(names.map(name => SPENDING_MAPS[name])),
   label: (tr, shown) => shown, leaf: 'codeOrText'});
 const rec = fields => Object.freeze({...record(fields), leaf: 'record'});

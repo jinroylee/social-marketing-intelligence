@@ -1,4 +1,4 @@
-"""Prior human questions as context references of one answer (S15 AC5).
+"""Prior human questions as context references of one answer.
 
 A context item is a prior human question of the same conversation and the answer ID of
 that question, if one exists. Items are human statements, not evidence: they never add a

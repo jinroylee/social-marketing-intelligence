@@ -43,7 +43,7 @@ export function parseEnvelope(value, {requestId = null} = {}) {
         || !RETRY_KINDS.includes(error.retry_kind) || !['request', 'read', 'command', 'configuration'].includes(error.phase)
         || !NEXT_ACTIONS.includes(error.next_action)) fail();
     if ('record_id' in error && !uuid(error.record_id)) fail();
-    // A campaign reason is a code (S12 AC3), or null when the fault has none.
+    // A campaign reason is a code, or null when the fault has none.
     if ('reason' in error && error.reason !== null && (typeof error.reason !== 'string' || !/^[a-z][a-z0-9_.]{0,99}$/.test(error.reason))) fail();
     for (const key of ['expected_head', 'current_head']) if (key in error && !Number.isSafeInteger(error[key])) fail();
   } else if ('error' in value) fail();
@@ -122,7 +122,7 @@ export function createApi({origin = globalThis.location?.origin, fetch: send = g
     if (url.origin !== base.origin || url.username || url.password || url.hash || !url.pathname.startsWith('/api/v1/')) fail();
     return url;
   };
-  /** Prepare one immutable command. `requestId` is the UUID of a caller that proves the effect of its command in a later read (S20). */
+  /** Prepare one immutable command. `requestId` is the UUID of a caller that proves the effect of its command in a later read. */
   function command(path, values) {
     const url = destination(path);
     if (url.search || !plain(values) || Object.keys(values).some(key => !['target', 'expectedHead', 'payload', 'requestId'].includes(key))) fail();

@@ -1,4 +1,4 @@
-"""The event port that each alert owner gives to the inbox (S29): source-free references and one item with its current facts.
+"""The event port that each alert owner gives to the inbox: source-free references and one item with its current facts.
 
 The caller is an alert owner with its ``EventSource``. This module holds no method rule: the owner gives the assessment
 document of its own read and the facts that its fixed message states.

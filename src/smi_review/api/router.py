@@ -29,10 +29,10 @@ class Route:
 
     Parsers validate all payload and path fields. Handlers receive server context;
     registration cannot be supplied by HTTP. The production command routes are the
-    locale preference and the S12 campaign decision commands. With ``reasons``, every
+    locale preference and the campaign decision commands. With ``reasons``, every
     error envelope of a request to this method and pattern has ``error.reason``, also
     for a refusal before the route parser runs (CSRF, body size, depth). With ``post_only``,
-    a GET of the path of a command answers 405 in place of 404 (S29).
+    a GET of the path of a command answers 405 in place of 404.
     """
 
     method: str

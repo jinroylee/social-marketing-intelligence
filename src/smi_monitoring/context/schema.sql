@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS monitoring_alert_investigations (
     UNIQUE (workspace_id, request_id)
 );
 
--- S24 AC11: an installed table keeps its rows and gets the third alert kind. The block replaces
+-- An installed table keeps its rows and gets the third alert kind. The block replaces
 -- the CHECK of `alert_kind` only when it does not hold `semantic_shift`, so a second run changes nothing.
 DO $$
 DECLARE

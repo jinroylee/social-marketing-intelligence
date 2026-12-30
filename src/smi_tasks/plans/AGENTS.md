@@ -14,7 +14,7 @@ Rules:
 - Compare identities as exact strings. A URL, a handle or an equal number in another namespace is not a match.
 - Store IDs, codes, counts and times. Do not store source wording, nickname values, provider handles or amounts of money.
 - The value estimate comes from the operator. Do not call it a measurement.
-- Do not write `acquisition_tasks.supplementation`. Read it only for tasks from before S27.
+- Do not write `acquisition_tasks.supplementation`. Read it only for tasks that have no acquisition plan.
 - A read never raises for a damaged stored value. Mark the smallest member.
 - The detail step collects the one kind of the pinned policy (S28). `_field_support` in `__init__.py` counts what the response gave; `store.py` writes `field_support` with `field_state` and reads it with the names of the version in `estimate.policy_version`, the saved `bounds.records` and the unsupported names of its route. An old step without it reads `legacy_unrecorded`. Do not backfill it.
 - Send, admit and commit the saved `bounds.records`. Do not calculate the record bound again after `selected`.

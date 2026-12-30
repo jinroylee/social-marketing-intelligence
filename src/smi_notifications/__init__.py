@@ -1,4 +1,4 @@
-"""The notification owner: read state and email delivery of the committed events of a workspace (S29).
+"""The notification owner: read state and email delivery of the committed events of a workspace.
 
 ``Notifications`` registers events and holds the channel, attention and send-again commands with their reads. ``Delivery``
 sends the due emails. ``AGENTS.md`` of this directory gives the rules.

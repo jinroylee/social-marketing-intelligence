@@ -1,7 +1,7 @@
-/** The interval history of one topic (S21): the pure state model, the chart rows and the chart geometry. No DOM, clock or request.
+/** The interval history of one topic: the pure state model, the chart rows and the chart geometry. No DOM, clock or request.
  *
  * `reduceHistory(state, event)` gives `{state, effects}`; `offers(state)` is the one rule for the controls, and an event that is not
- * offered gives the same state object. The facts are HF1 to HF8 and the failures FR1 to FR4 of AC13:
+ * offered gives the same state object. The facts are:
  * `metric`, `size`, `cursor`, `page` (the page entry), `selection`, `focus` (a row key), `notice` and `table`; `failure` is the
  * reason of the failure state or null.
  *
@@ -10,8 +10,8 @@
  *
  * Events of a read key:
  * - `answer {key, page}`: the page shows, and a failure ends.
- * - `refused {key}`: a 400 answer (FR1 to FR3).
- * - `failed {key}`: another failed read (FR4). With no page it sets the failure state `unavailable`. With a page shown it changes nothing,
+ * - `refused {key}`: a 400 answer.
+ * - `failed {key}`: another failed read. With no page it sets the failure state `unavailable`. With a page shown it changes nothing,
  *   because a page shows only while it has a lease.
  * - `ended {key, reason}`: the lease ended, and the page entry ends. The reasons `withheld`, `expired`, `invalid_metadata` and
  *   `unavailable` each set the failure state, and `offers` then gives `retry`. `unavailable` with no page keeps an earlier failure reason.
@@ -60,7 +60,7 @@ function turn(state, patch) {
   const loading = changed(next, {page: null, failure: null, focus: null});
   return step(loading, {kind: 'read', key: readKey(loading)});
 }
-/** The focus row of a page: the row before when the page has a point for it, else the latest row with a point, else the newest one (HF6). */
+/** The focus row of a page: the row before when the page has a point for it, else the latest row with a point, else the newest one. */
 function focusRow(page, before) {
   const rows = selectable(page).filter(item => item.drawn);
   if (rows.some(item => item.row === before)) return before;
@@ -128,7 +128,7 @@ const known = (name, value) => typeof value === 'string' && Object.hasOwn(HISTOR
 const amount = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const joined = (first, second, text) => ({codes: [...first.codes, ...second.codes], text: tr => text(tr, first.text(tr), second.text(tr))});
 
-/** The value text and the drawn number of one row (AC11). A value that cannot be read, and a row with an unknown status, give no number. */
+/** The value text and the drawn number of one row. A value that cannot be read, and a row with an unknown status, give no number. */
 function valueOf(row, metric) {
   const point = row.point;
   if (point === null || point === undefined) {
@@ -164,7 +164,7 @@ export function chartRows(data, selection = null) {
     const window = UUID.test(row.window_id) ? row.window_id : null, {number, shown} = valueOf(row, data.metric);
     const status = historyDisplay(ROW.status, row.status), hasPoint = row.point !== null && row.point !== undefined;
     const optional = (kind, value) => (hasPoint ? historyDisplay(kind, value) : NONE);
-    // E66: the numbers of the point have no meaning when the status is not known.
+    // The numbers of the point have no meaning when the status is not known.
     const counted = known('status', row.status), quantity = (kind, value) => (counted || value === null || value === undefined ? optional(kind, value) : BROKEN);
     const state = optional(POINT.comparison.fields.state, comparison.state);
     const received = historyDisplay(ROW.metrics_retrieved_at, row.metrics_retrieved_at);

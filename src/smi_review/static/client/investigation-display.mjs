@@ -1,4 +1,4 @@
-/** The display schema of the views M2 (S22 AC13): each field of IR1 to IR4 and of the two receipts IC1 and IC2, and the error reason.
+/** The display schema of the views M2: each field of IR1 to IR4 and of the two receipts IC1 and IC2, and the error reason.
  *
  * `investigationDisplay(kind, value)` and `investigationDisplayAt(kind, value, path)` are the one total render function over the shared
  * engine `createDisplay` of `catalogs.mjs`. Null gives `monitoring.value.none` (or the text of its kind, for example `unknownTime` for a
@@ -20,7 +20,7 @@ import {MONITORING_FIELD_TEXT, MONITORING_MAPS} from './monitoring-display.mjs';
 
 const {DATA, COUNT, FLAG, TIME, code, record, list} = DISPLAY_KINDS;
 
-/** The closed reason list of the M2 adapter, in the order of the contract (AC8). */
+/** The closed reason list of the M2 adapter, in the order of the contract. */
 export const M2_REASONS = Object.freeze(['monitoring_alert_not_found', 'monitoring_semantic_alert_not_found', 'alert_investigation_not_found',
   'monitoring_window_not_found', 'monitoring_promotion_not_found', 'alert_investigation_request_conflict', 'alert_context_support_unavailable',
   'alert_investigation_limit', 'retrieval_support_changed', 'synthetic_evidence_excluded', 'promotion_request_conflict', 'monitoring_promotion_limit',
@@ -48,7 +48,7 @@ const optional = name => code(INVESTIGATION_MAPS[name]);
 const required = name => Object.freeze({...optional(name), required: true});
 const monitoring = name => Object.freeze({...code(MONITORING_MAPS[name]), required: true});
 const withNone = (kind, none) => Object.freeze({...kind, none});
-/** A source time: null is unknown, not "none" (P63). */
+/** A source time: null is unknown, not "none". */
 const SOURCE_TIME = withNone(TIME, tr => tr.t('monitoring.value.unknownTime'));
 const IDS = list(DATA);
 /** A stored assertion or claim value: text, a boolean, a number or a native account reference (`investigation_reads._value`). */
@@ -63,7 +63,7 @@ const MEMBER_UNKNOWN = Object.freeze({kind: 'missing', declaredOther: true, code
   declared: (tr, field) => tr.t('investigation.missing.declared', {field}), metric: (tr, field) => tr.t('investigation.missing.metric', {field}),
   qualified: (tr, field, state) => tr.t('investigation.missing.field', {field, state})});
 
-/** The alert summary (contract "Alert summary"). */
+/** The alert summary. */
 const ALERT = record({method: required('method'), alert_id: DATA, notification_id: DATA, assessment_id: DATA, outcome: monitoring('outcome'),
   current_support: monitoring('currentSupport'), usable: FLAG, recorded_at: TIME, topic_key: DATA, query: DATA, detection_window_id: DATA,
   baseline_window_id: DATA});

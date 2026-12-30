@@ -1,8 +1,8 @@
-"""The S16 D1 reads DR1-DR3 and commands DC1-DC3 under ``/api/v1`` (S16 AC1, AC2, AC4-AC6, AC14, AC15).
+"""The D1 reads DR1-DR3 and commands DC1-DC3 under ``/api/v1``.
 
 Every route registers through ``decisions.reply`` (a read with its ``ReplyShape``, a command
 behind the admission check), so ``Route.reasons`` is set and the reply budget fits every read.
-Parsers check the body in the order of the contract (S16-G2) and return only the first failure.
+Parsers check the body in the order of the contract and return only the first failure.
 Executors call only the public owners: ``ScheduledDiscovery``, ``AcquisitionTasks`` (the
 composed route and ``scheduled_live_authority``) and ``RuntimeStore``. Owner codes map through
 ``d1_fault`` to a fixed error with a reason of ``D1_REASONS`` or null. Every read and receipt is
@@ -129,7 +129,7 @@ def configuration_query(document: dict, captures: dict) -> int:
 
 
 def _envelope(document: dict, *, head: bool) -> tuple[str, dict, int | None]:
-    """Steps 2a and 2b: the body shape, then ``expected_head`` (S16-G2). The router has checked the keys and ``request_id``."""
+    """The body shape, then ``expected_head``. The router has checked the keys and ``request_id``."""
     if 'target' in document or not isinstance(document.get('payload'), dict) or not head and 'expected_head' in document:
         raise invalid('invalid_schedule_request')
     expected = None
@@ -147,7 +147,7 @@ _TYPES: dict[str, Callable[[Any], bool]] = {
 
 
 def configuration_command(document: dict, captures: dict) -> dict:
-    """DC1: the request error steps 2-8 of the contract, in order; only the first failure is returned."""
+    """DC1: the checks of the request in a fixed order; only the first failure is returned."""
     request_id, payload, head = _envelope(document, head=True)
     if set(payload) != set(DOCUMENT_KEYS) or not all(_TYPES[name](payload[name]) for name in DOCUMENT_KEYS):
         raise invalid('invalid_schedule_request')
@@ -253,7 +253,7 @@ class ScheduleReads:
         return tuple(actions)
 
     def _live_authority(self, current: dict | None) -> dict[str, Any]:
-        """S16-G7: ``current``, ``out_of_date`` (with the refusal code of the next tick), ``not_live`` or ``unreadable``."""
+        """``current``, ``out_of_date`` (with the refusal code of the next tick), ``not_live`` or ``unreadable``."""
         if current is None or current['mode'] == 'offline':
             return {'state': 'not_live', 'reason': None}
         if current['mode'] != 'live':

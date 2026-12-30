@@ -1,4 +1,4 @@
-"""Pure rules of the notification owner: canonical JSON, identities, the channel document and the channel state (S29 AC4 to AC6)."""
+"""Pure rules of the notification owner: canonical JSON, identities, the channel document and the channel state."""
 
 from __future__ import annotations
 

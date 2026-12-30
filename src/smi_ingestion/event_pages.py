@@ -1,4 +1,4 @@
-"""Source-free pages of committed owner events, newest first (S29).
+"""Source-free pages of committed owner events, newest first.
 
 An event owner names its tables with an ``EventSource``. ``event_refs`` then reads identity, time, outcome and workspace
 only: no support, no source value, no message and no JSON column. An event reference is ``{event_id, created_at, outcome,

@@ -1,4 +1,4 @@
-"""The provisional coded negative share shift with a comparable baseline (S24).
+"""The provisional coded negative share shift with a comparable baseline.
 
 The owner `SemanticShift` (`store`) holds the claims, the one metered call and the governed reads.
 The pure parts are the registry (`codes`), the rules (`method`) and the independent validator

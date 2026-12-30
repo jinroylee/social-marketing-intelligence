@@ -1,4 +1,4 @@
-"""The closed list of accounting time zones that a D1 save accepts (S16-G5).
+"""The closed list of accounting time zones that a D1 save accepts.
 
 ``ACCOUNTING_TIMEZONES`` holds each name of ``zoneinfo.available_timezones()`` of the IANA
 data 2026f that ``Intl.DateTimeFormat`` of Node 25 accepts with the same spelling, except

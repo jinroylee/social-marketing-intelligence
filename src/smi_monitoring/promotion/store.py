@@ -49,7 +49,7 @@ class MonitoringPromotion:
         return self.read(receipt['promotion_id'], actor)
 
     def promote_with_disposition(self, window_id, observation_ids, actor, *, request_id):
-        """Promote the selection and return `{status, promotion_id, window_id, outcome}` (S22 AC6).
+        """Promote the selection and return `{status, promotion_id, window_id, outcome}`.
 
         `status` is `recorded` for a new row and `duplicate` for an exact replay; `outcome` is the
         stored status of the promotion. The order is: operator role, arguments, knowledge frontier

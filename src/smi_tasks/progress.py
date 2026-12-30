@@ -1,4 +1,4 @@
-"""Source-free task progress events (S13): the closed code lists, the event write and the event read.
+"""Source-free task progress events: the closed code lists, the event write and the event read.
 
 An event is one row of ``task_progress_events``. The admission transaction writes
 ``accepted``; the worker writes every other event on its ``TaskExecution.transaction``
@@ -27,7 +27,7 @@ INVALID_TASK_LIST_QUERY = 'invalid_task_list_query'
 UNCLASSIFIED_FAILURE = 'unclassified_failure'
 UNCLASSIFIED_WAIT = 'unclassified_wait'
 
-# The unreadable value codes of the S13 reads (owner codes of this package).
+# The unreadable value codes of the task reads (owner codes of this package).
 TASK_LIST_UNREADABLE = 'task_list_unreadable'
 TASK_STATUS_UNREADABLE = 'task_status_unreadable'
 TASK_EVENTS_UNREADABLE = 'task_events_unreadable'
@@ -60,7 +60,7 @@ def canonical_task_id(value: Any) -> str | None:
 
 
 def event_code(phase: str, code: Any) -> str | None:
-    """The read value of a stored event code: only ``waiting`` and ``completed`` carry one (S13-G4)."""
+    """The read value of a stored event code: only ``waiting`` and ``completed`` carry one."""
     if phase not in {'waiting', 'completed'} or code is None:
         return None
     if isinstance(code, str) and code in EVENT_CODES:
@@ -74,7 +74,7 @@ def failure_code(code: Any) -> str:
 
 
 def known_actor(value: Any) -> dict[str, str] | None:
-    """An actor object with exactly ``actor_id`` (1-200 code points) and ``kind`` (human or automation), else None (S13-G22)."""
+    """An actor object with exactly ``actor_id`` (1-200 code points) and ``kind`` (human or automation), else None."""
     if (isinstance(value, dict) and set(value) == {'actor_id', 'kind'} and isinstance(value['actor_id'], str)
             and 1 <= len(value['actor_id']) <= 200 and isinstance(value['kind'], str) and value['kind'] in {'human', 'automation'}):
         return {'actor_id': value['actor_id'], 'kind': value['kind']}
@@ -82,7 +82,7 @@ def known_actor(value: Any) -> dict[str, str] | None:
 
 
 def state(status: str, outcome: str | None, running: bool, published: bool, evidence: bool) -> str:
-    """The one T1 state predicate of TR1 and TR2: the first rule that applies (S13 Definitions, S13-G1, S13-G26)."""
+    """The one T1 state predicate of TR1 and TR2: the first rule that applies."""
     if status == 'failed':
         return 'failed'
     if status == 'completed':
@@ -151,7 +151,7 @@ def accept(connection, task_id: str) -> None:
 
 
 def read_events(db, workspace_id: str, task_id: Any, after_sequence: Any, limit: Any) -> dict[str, Any]:
-    """The owner event read: head, oldest retained event and the page come from one SQL statement (one snapshot, S13-G7)."""
+    """The owner event read: head, oldest retained event and the page come from one SQL statement (one snapshot)."""
     if type(after_sequence) is not int or not 0 <= after_sequence <= MAX_SEQUENCE:
         raise EvidenceError(INVALID_TASK_EVENT_CURSOR)
     if type(limit) is not int or not 1 <= limit <= MAX_EVENT_PAGE:

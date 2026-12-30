@@ -1,0 +1,8 @@
+#!/bin/zsh -l
+# Answerer. TREE = the control checkout.
+# Copy this file to harness/state/launchers/answerer and set TREE. agents.py starts the copy.
+# An agent must not inherit the identity of the session that starts it: that disables transcript saving.
+unset CLAUDECODE CLAUDE_PID CLAUDE_EFFORT CLAUDE_CODE_CHILD_SESSION CLAUDE_CODE_CHILD_NOTES_DIR CLAUDE_CODE_SESSION_ID CLAUDE_CODE_SESSION_ATTENDED CLAUDE_CODE_MESSAGING_SOCKET CLAUDE_CODE_MESSAGING_TOKEN CLAUDE_CODE_ENTRYPOINT
+export CLAUDE_CODE_FORCE_SESSION_PERSISTENCE=1
+export PATH="$PATH:/opt/miniconda3/bin"  # the directory of uv
+cd /path/to/control-checkout && exec claude --model opus --effort xhigh --permission-mode auto

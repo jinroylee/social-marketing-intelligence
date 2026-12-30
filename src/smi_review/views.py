@@ -137,7 +137,7 @@ def workspace_index() -> str:
 
 
 def tasks_shell() -> str:
-    """Static mount points of the task screen T1 (S13 AC11); data comes from the /api/v1/tasks reads.
+    """Static mount points of the task screen T1; data comes from the /api/v1/tasks reads.
 
     The page has no campaign index, so the workspace module mounts only the shared inspector.
     """
@@ -147,7 +147,7 @@ def tasks_shell() -> str:
 
 
 def discovery_shell(runtime_interval_seconds: int, revalidation_interval_seconds: int) -> str:
-    """Static mount points of the S16 discovery operations screen D1 (AC13); data comes from the DR1-DR3 reads.
+    """Static mount points of the discovery operations screen D1; data comes from the DR1-DR3 reads.
 
     ``discovery.mjs`` mounts on ``[data-discovery]`` and reads the two interval attributes (seconds) for the stale bound of the
     runtime health panel: 3 x the runtime interval plus the revalidation interval. The workspace module mounts the inspector.
@@ -160,7 +160,7 @@ def discovery_shell(runtime_interval_seconds: int, revalidation_interval_seconds
 
 
 def graph_shell() -> str:
-    """Static mount points of the S18 graph screen (AC2); data comes from the GC1, GR1 and PR reads.
+    """Static mount points of the graph screen; data comes from the GC1, GR1 and PR reads.
 
     ``graph.mjs`` mounts on ``[data-graph-screen]`` and builds the search form, the canvas, the list and the live region. The
     workspace module mounts the shared inspector, which shows the graph selections.
@@ -172,7 +172,7 @@ def graph_shell() -> str:
 
 
 def monitoring_shell(runtime_interval_seconds: int, revalidation_interval_seconds: int) -> str:
-    """Static mount points of the S20 monitoring workspace M1 (AC11); data comes from the MR1-MR9 reads.
+    """Static mount points of the monitoring workspace M1; data comes from the MR1-MR9 reads.
 
     ``monitoring.mjs`` mounts on ``[data-monitoring]``, selects its view from the page address and reads the two interval
     attributes (seconds) for the stale bound of the runtime health panel. The workspace module mounts the shared inspector.
@@ -190,11 +190,11 @@ SPENDING_ADDRESSES = ((re.compile(r'/costs'), 'overview', None, 'Usage and costs
 
 
 def spending_mount(path: str) -> tuple[str, str, str | None, str | None] | None:
-    """The S1 view of a spending shell address (S26 AC1) as ``(page title, view, attribute, ID)``, or None for another path.
+    """The S1 view of a spending shell address as ``(page title, view, attribute, ID)``, or None for another path.
 
     A path segment that ``uuid.UUID`` reads (lowercase, uppercase, braced, 32 hex digits, ``urn:uuid:``) gives the canonical
     lowercase UUID, as the retired ``identifier()`` did; another segment stays as it is, and the client shows the not-found
-    text without a read (S26-G37). The shell does not look up the operation or the task.
+    text without a read. The shell does not look up the operation or the task.
     """
     for pattern, view, attribute, title in SPENDING_ADDRESSES:
         match = pattern.fullmatch(path)
@@ -211,7 +211,7 @@ def spending_mount(path: str) -> tuple[str, str, str | None, str | None] | None:
 
 
 def spending_shell(view: str, attribute: str | None, identifier: str | None) -> str:
-    """Static mount points of the S26 spending screen S1 (AC1); data comes from the SR1-SR4 reads and SC1.
+    """Static mount points of the spending screen S1; data comes from the SR1-SR4 reads and SC1.
 
     ``spending.mjs`` mounts on ``[data-spending]`` and reads ``data-spending-view`` and, for ``operation`` and ``task``, the ID
     attribute. The shell holds no cost value. The workspace module mounts the shared inspector (the ``task_lineage`` link).
@@ -226,7 +226,7 @@ INBOX_EVENT = re.compile(r'/inbox/([^/]+)')
 
 
 def inbox_mount(path: str) -> tuple[str, str, str | None] | None:
-    """The page title, the view and the event ID of an inbox address (S29 AC16), or None for another path.
+    """The page title, the view and the event ID of an inbox address, or None for another path.
 
     A segment that ``uuid.UUID`` reads gives the canonical lowercase UUID. Another segment stays as it arrives (no
     percent-decoding), and the client shows the not-found text without a read. The shell does not look up the event.
@@ -243,7 +243,7 @@ def inbox_mount(path: str) -> tuple[str, str, str | None] | None:
 
 
 def inbox_shell(view: str, identifier: str | None) -> str:
-    """Static mount points of the inbox screen N1 (S29 AC16); data comes from the NR1, NR2 and NR3 reads.
+    """Static mount points of the inbox screen N1; data comes from the NR1, NR2 and NR3 reads.
 
     ``inbox.mjs`` mounts on ``[data-inbox]`` and reads ``data-inbox-view`` and, for ``event``, ``data-event-id``. The shell holds no
     event value. The workspace module mounts the shared inspector (the kind ``outcome_link``).
@@ -260,7 +260,7 @@ LEARNING_ADDRESSES = ((re.compile(r'/learning'), 'index', None),
 
 
 def learning_mount(path: str) -> tuple[str, str | None, str | None] | None:
-    """The P1 view of a learning shell address (S30 AC1) as ``(view, attribute, ID)``, or None for another path.
+    """The P1 view of a learning shell address as ``(view, attribute, ID)``, or None for another path.
 
     A segment that ``uuid.UUID`` reads gives the canonical lowercase UUID. Another segment stays as it arrives (no
     percent-decoding), and the client shows the not-found text without a read. The shell does not look up the record.
@@ -280,7 +280,7 @@ def learning_mount(path: str) -> tuple[str, str | None, str | None] | None:
 
 
 def learning_shell(view: str, attribute: str | None, identifier: str | None, revalidation_interval_seconds: int) -> str:
-    """Static mount points of the S30 measurement and learning screen P1 (AC1); data comes from the LR1-LR5 reads.
+    """Static mount points of the measurement and learning screen P1; data comes from the LR1-LR5 reads.
 
     ``learning.mjs`` mounts on ``[data-learning]`` and reads ``data-learning-view``, the ID attribute of the view and the
     revalidation interval (seconds). The shell holds no plan, note or packet value.
@@ -299,9 +299,9 @@ RESEARCH_ADDRESSES = ((re.compile(r'/proposals'), 'proposals', None),
 
 
 def research_mount(path: str) -> tuple[str, str | None, str | None] | None:
-    """The scope review view of a shell address (S14-Q3) as ``(view, attribute, path ID)``, or None for another path.
+    """The scope review view of a shell address as ``(view, attribute, path ID)``, or None for another path.
 
-    The path ID is not validated here: the client sends it to the S14 read, which answers not found.
+    The path ID is not validated here: the client sends it to the read, which answers not found.
     """
     for pattern, view, attribute in RESEARCH_ADDRESSES:
         match = pattern.fullmatch(path)
@@ -311,7 +311,7 @@ def research_mount(path: str) -> tuple[str, str | None, str | None] | None:
 
 
 def research_shell(view: str, attribute: str | None, identifier: str | None, *, synthetic: bool = False) -> str:
-    """Static mount points of the S14 scope review screen (AC14); data comes from the /api/v1 S14 reads.
+    """Static mount points of the scope review screen; data comes from the /api/v1 reads AR1-AR5.
 
     ``research.mjs`` mounts on ``[data-research]`` and reads ``data-research-view`` and the one ID
     attribute of the view; the workspace module mounts only the shared inspector. ``synthetic`` (the page
@@ -331,7 +331,7 @@ CONVERSATION_ADDRESSES = ((re.compile(r'/knowledge/questions'), 'questions', Non
 
 
 def conversation_mount(path: str) -> tuple[str, str | None, str | None] | None:
-    """The conversation view of a shell address (S15 AC15) as ``(view, attribute, path ID)``, or None for another path.
+    """The conversation view of a shell address as ``(view, attribute, path ID)``, or None for another path.
 
     The path ID is not validated here: the client shows not found for an ID that is not a canonical UUID and the K1 read
     answers not found for an unknown one.
@@ -344,7 +344,7 @@ def conversation_mount(path: str) -> tuple[str, str | None, str | None] | None:
 
 
 def conversation_shell(view: str, attribute: str | None, identifier: str | None, *, synthetic: bool = False) -> str:
-    """Static mount points of the S15 conversation screen (AC13, AC15); data comes from the /api/v1 K1 reads.
+    """Static mount points of the conversation screen; data comes from the /api/v1 K1 reads.
 
     ``conversations.mjs`` mounts on ``[data-conversations]`` and reads ``data-conversations-view`` and the one ID attribute of
     the view. ``synthetic`` (the page query ``include_synthetic=yes`` of an answer link) sets ``data-include-synthetic="true"``:

@@ -34,7 +34,7 @@ _MATERIAL = ('route_id', 'operations', 'platform', 'native_namespace', 'fields',
 
 
 def canonical_json(value: Any) -> bytes:
-    """Serialize with sorted keys, no spaces and ASCII escapes; the basis of every S11 digest."""
+    """Serialize with sorted keys, no spaces and ASCII escapes; the basis of every capability digest."""
     return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True).encode('utf-8')
 
 

@@ -1,18 +1,18 @@
-/** The views M2 of the monitoring workspace (S22 AC10, AC14): window, alert, investigation and promotion, inside the M1 shell.
+/** The views M2 of the monitoring workspace: window, alert, investigation and promotion, inside the M1 shell.
  *
  * `monitoring.mjs` owns the address, the heading, the live region, the inspector and the freshness views of MR5 and MR8, because the
  * window view and the inspector use the same MR5 key, and the alert view and the inspector use the same MR8 key. This module owns the
- * reducer `investigation-form.mjs` (contract AC11), the freshness views of IR1 to IR4, the panels of the four views and the commands
+ * reducer `investigation-form.mjs`, the freshness views of IR1 to IR4, the panels of the four views and the commands
  * IC1 and IC2. It imports nothing from `monitoring.mjs`: the screen gives its helpers to `mountInvestigation`.
  *
  * Interface with `monitoring.mjs`:
  *   - `readInvestigationAddress(parts)` gives `{view, id, method?}` for the five M2 addresses, else null. A malformed ID gives `id` null.
  *   - The mounted object has `layout` (the panel nodes of each view), `route(address, search)` (gives the shared keys that must read
  *     again, so that the reducer sees the read), `sharedReads()` (the MR5 and MR8 keys and paths of the open view), `started(key)`,
- *     `answered(key, ticket, response)` and `ended(key, reason)` (the shared MR5 read of the open window, for R1), `render(missing)`,
+ *     `answered(key, ticket, response)` and `ended(key, reason)` (the shared MR5 read of the open window, for the read order), `render(missing)`,
  *     `relabel()`, `close()` and `state`.
  *   - `state` holds each value that the screen keeps between two events: the reducer state, the applied answers and the label
- *     functions (AC10). A withheld read leaves no value in it.
+ *     functions. A withheld read leaves no value in it.
  *
  * Rules: a control is enabled only when `offers` gives it; a focused control that loses its offer keeps the focus and gets
  * `aria-disabled="true"` (the `enable` helper of the screen). Each command result goes to the polite live region of the screen one
@@ -27,7 +27,7 @@ import {MONITORING_DISPLAY as M, monitoringDisplayAt} from './monitoring-display
 import {ERROR} from './registry.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-// S24: the alert view of a semantic shift alert has its own address segment.
+// The alert view of a semantic shift alert has its own address segment.
 const ALERT_KINDS = Object.freeze({alerts: 'volume', 'semantic-alerts': 'controversy', 'semantic-shift-alerts': 'semantic_shift'});
 const ALERT_PATHS = Object.freeze({volume: 'alerts', controversy: 'semantic-alerts', semantic_shift: 'semantic-shift-alerts'});
 export const INVESTIGATION_VIEWS = Object.freeze(['window', 'alert', 'investigation', 'promotion']);
@@ -49,7 +49,7 @@ export function readInvestigationAddress(parts) {
   return null;
 }
 
-/** True only for exactly one `include_synthetic` parameter with the exact value `yes` (AC10, E144). */
+/** True only for exactly one `include_synthetic` parameter with the exact value `yes`. */
 export function syntheticRequested(search) {
   const values = new URLSearchParams(search).getAll('include_synthetic');
   return values.length === 1 && values[0] === 'yes';
@@ -63,7 +63,7 @@ function endState(reason, error) {
   if (error === undefined) return 'loading';
   return error === ERROR.NOT_FOUND ? 'missing' : error === ERROR.CONFIGURATION_REQUIRED ? 'configuration' : UNAVAILABLE;
 }
-/** The source-free part of IR1 and IR3 that stays when the lease ends (AC9, S22-G13): the saved rows, the count and the IDs. */
+/** The source-free part of IR1 and IR3 that stays when the lease ends: the saved rows, the count and the IDs. */
 const ALERT_SOURCE_FREE = ['method', 'alert_id', 'notification_id', 'assessment_id', 'outcome', 'recorded_at', 'topic_key', 'detection_window_id', 'baseline_window_id'];
 function keepRows(data) {
   if (!plain(data)) return undefined;
@@ -81,7 +81,7 @@ const SUMMARY_FIELDS = ['method', 'alert_id', 'notification_id', 'assessment_id'
 export function mountInvestigation({document, api, translator, freshness, newId, nav, go, kit, say, enable, requestRender, syncShared,
   windowRead, cursorOf, turnPage, resource, retry: retryShared, views: {windowNodes, captureNodes, assessmentNodes, stateNodes}}) {
   let form = initialInvestigation(), address = {view: null}, synthetic = false, closed = false, focusNext = null, membersKey = null;
-  // `listFocus` names the MR5 list whose heading gets the focus when its next page shows (AC14: a page button).
+  // `listFocus` names the MR5 list whose heading gets the focus when its next page shows (a page button).
   let listFocus = null;
   const entries = new Map(), cursors = new Map(), handles = new Map(), assessments = new Map(), resent = new Set(), parts = new Set();
 
@@ -101,7 +101,7 @@ export function mountInvestigation({document, api, translator, freshness, newId,
   }
   const inside = (node, root) => { for (let at = node; at; at = at.parentNode) if (at === root) return true; return false; };
   /** A panel that is built again when an item of `deps` changed. After a rebuild the focus goes to the control with the same
-   * `data-key`, else to the heading of the panel (AC14). `controls` keeps the synchronization of each control: its offer and state. */
+   * `data-key`, else to the heading of the panel. `controls` keeps the synchronization of each control: its offer and state. */
   function dynamic(name, tag = 'section') {
     const part = createPart(), node = part.make(tag, {'data-monitoring-panel': name}), base = kit(part);
     const panel = {node, controls: [], last: null};
@@ -176,7 +176,7 @@ export function mountInvestigation({document, api, translator, freshness, newId,
       go(view === 'promotion' ? `/monitoring/promotions/${record}` : investigationHref(record, included), {focus: true});
     },
   };
-  /** Start one control. `focus` names the element that gets the focus after the render of the event (AC14). */
+  /** Start one control. `focus` names the element that gets the focus after the render of the event. */
   function act(event, focus = null) {
     focusNext = focus;
     listFocus = null;
@@ -306,7 +306,7 @@ export function mountInvestigation({document, api, translator, freshness, newId,
 
   // Shared pieces ----------------------------------------------------------------------------------------------------------
   /** The state text with the record ID, the reason text of a refused read and, for `synthetic_evidence_excluded`, the link with the
-   * parameter (AC10, P112, P115). */
+   * parameter. */
   function readState(k, entry, name, record, onRetry) {
     const nodes = [...stateNodes(k.base, entry.state, onRetry), k.row(name, investigationDisplay(D.investigation.fields.investigation_id, record))];
     if (typeof entry.reason === 'string') nodes.push(k.shown('p', investigationDisplayAt(D.error, {reason: entry.reason}, ['reason']), {'data-monitoring-reason': ''}));
@@ -317,7 +317,7 @@ export function mountInvestigation({document, api, translator, freshness, newId,
   }
   const list = (k, mark, nodes) => { const node = k.make('ul', {[mark]: ''}); node.append(...nodes); return node; };
   const entryItem = (k, ...nodes) => { const node = k.make('li'); node.append(...nodes); return node; };
-  /** The refusal (F6), the open command (F4) and the unknown command (F5) with its pending body beside `resend` (S22-G15). */
+  /** The refusal, the open command and the unknown command with its pending body beside `resend`. */
   function commandNodes(k, target, t, panel) {
     const nodes = [];
     if (t.refusal !== null) {
@@ -737,7 +737,7 @@ export function mountInvestigation({document, api, translator, freshness, newId,
       for (const entry of entries.values()) entry.view.close();
       entries.clear();
     },
-    /** Each value that the screen keeps between two events (AC10): the reducer state, the applied answers and the label functions. */
+    /** Each value that the screen keeps between two events: the reducer state, the applied answers and the label functions. */
     get state() {
       return {form, answers: Object.fromEntries([...entries].map(([key, entry]) => [key, {state: entry.state, data: entry.data, reason: entry.reason}])),
         assessments: Object.fromEntries(assessments), labels: [...parts].flatMap(part => part.labels())};

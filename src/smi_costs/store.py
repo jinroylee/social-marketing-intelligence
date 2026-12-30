@@ -150,7 +150,7 @@ class UsageAccounting:
                 'available_amount': ledger.shown(figures['available']), 'over_ceiling_amount': ledger.shown(figures['over']),
                 'enforced_monetary_control': figures['enforced'], 'blocked_reason': figures['blocked_reason']}
 
-    # Tolerant S1 reads (S26 AC6). Each runs in one REPEATABLE READ, READ ONLY snapshot and takes no row lock. The SQL
+    # Tolerant S1 reads. Each runs in one REPEATABLE READ, READ ONLY snapshot and takes no row lock. The SQL
     # selects each known JSON field as its type and text, so no stored document is decoded in Python; a value that its
     # producer does not write is ``ledger.UNREADABLE`` in its own field.
 
@@ -194,7 +194,7 @@ class UsageAccounting:
         return {'definitions': states, 'others': others, 'other_count': total, 'checked_at': checked.isoformat()}
 
     def allowance_view(self, scope_id: str, actor: ActorContext) -> dict:
-        """The tolerant allowance view of one stored scope (S26 AC12); an unknown scope raises ``cost_scope_not_found``."""
+        """The tolerant allowance view of one stored scope; an unknown scope raises ``cost_scope_not_found``."""
         actor.require_workspace(self.workspace_id)
         with self._snapshot() as (connection, checked):
             return self._scope_view(connection, scope_id, checked, {})
@@ -268,7 +268,7 @@ class UsageAccounting:
 
     def configure_scope_request(self, scope: CostScope, actor: ActorContext, *, request_id: str, request_digest: str,
                                 definition: str, definition_digest: str) -> dict:
-        """Claim one operator form request ID and persist the scope in one transaction (S26 AC7).
+        """Claim one operator form request ID and persist the scope in one transaction.
 
         A held request ID returns ``{outcome: 'held', claim}`` with the saved claim (or UNREADABLE) and writes nothing.
         Otherwise the scope is inserted like ``configure_scope``: ``configured`` for a new scope, ``unchanged`` when the
@@ -381,7 +381,7 @@ class UsageAccounting:
                 'unresolved_uncertainty_count': size(figures['open_uncertainty']),
                 'unrecovered_meter_failure_count': size(figures['open_failures']), 'unknown_cost': unknown,
                 'checked_at': checked.isoformat()}
-        # S26-GF7: `versions` names the scope configuration, not keys of the view.
+        # `versions` names the scope configuration, not keys of the view.
         versions = {'rate_version': scope['rate_version'], 'measurement_basis': scope['measurement_basis'],
                     'enforcement_basis': ledger.enforcement_basis(scope, figures['enforced'])}
         view['result_statement'] = ledger.scope_statement(view, ledger.decision(view, scope, checked), versions)
@@ -776,7 +776,7 @@ def _strict_admission(admission):
             'state': ledger.STRICT.read(ledger.closed(ledger.ADMISSION_STATES), ledger.from_python(admission['state']))}
 
 
-# Tolerant fetch (S26 AC6): SQL that selects each known field of a JSON column as its ``jsonb_typeof`` and its ``#>>``
+# Tolerant fetch: SQL that selects each known field of a JSON column as its ``jsonb_typeof`` and its ``#>>``
 # text, each ID list as its type, its length and the type and text of its first 202 elements, and each actor record as
 # its type, its two fields and its key count. Field paths are fixed names of this module, never request input.
 
@@ -792,7 +792,7 @@ def _path(path):
 
 
 def _json_select(column, alias, scalars=(), lists=(), actors=()):
-    """The select list of the tolerant fetch rule (AC6) for one JSON column; ``column`` is a fixed expression of this module.
+    """The select list of the tolerant fetch rule for one JSON column; ``column`` is a fixed expression of this module.
 
     Each output name starts with ``alias``; ``_json_fields`` reads them back. No item selects the whole column.
     """

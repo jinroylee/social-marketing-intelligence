@@ -1,10 +1,10 @@
-/** The display schema of the interval history MR10 (S21 AC11): one kind for each leaf, the code maps and the number, time and age texts.
+/** The display schema of the interval history MR10: one kind for each leaf, the code maps and the number, time and age texts.
  *
  * `historyDisplay(kind, value)` is total: null gives `monitoring.value.none`, the unreadable value and a wrong JSON type give
  * `monitoring.value.unreadable`, and a code outside its map gives the unknown-code text. The result is `{text, codes}`.
  *
  * Each code map is one catalog namespace; `tests/test_s21_client_display.py` compares it with its owner set. A number, a time and an
- * age have one form in each language and each browser zone (S21-G22, S21-G23).
+ * age have one form in each language and each browser zone.
  */
 import {DISPLAY_KINDS, catalogMap, createDisplay} from './catalogs.mjs';
 import {MONITORING_MAPS} from './monitoring-display.mjs';
@@ -26,7 +26,7 @@ const optional = (...maps) => code(...maps.map(name => HISTORY_MAPS[name]));
 const required = (...maps) => Object.freeze({...optional(...maps), required: true});
 const kind = name => Object.freeze({kind: name});
 const NUMBER = kind('number'), AGE = kind('age');
-/** A time that the owner always writes: null is a stored value that cannot be read (S21-G5). */
+/** A time that the owner always writes: null is a stored value that cannot be read. */
 const KNOWN_TIME = Object.freeze({...TIME, required: true});
 /** A code that can be new to the client: the unknown text holds the code. */
 const open = value => Object.freeze({...value, named: true});

@@ -1,4 +1,4 @@
-"""The S30 P1 measurement and learning reads LR1-LR5 and commands LC1-LC3 under ``/api/v1`` (S30 AC3-AC13).
+"""The P1 measurement and learning reads LR1-LR5 and commands LC1-LC3 under ``/api/v1``.
 
 Every route registers through ``decisions.reply`` (a read with its ``ReplyShape``, a command behind the admission
 check with the reason ``invalid_learning_payload``). Executors call only the public owners: the planning owner
@@ -63,7 +63,7 @@ INVALID_REASONS = ('measurement_product_scope_invalid', 'measurement_plan_requir
 OWNER_REASONS = {'planning_state_unreadable': LEARNING_STATE_UNREADABLE, REVIEW_STATE_UNREADABLE: LEARNING_STATE_UNREADABLE}
 RESULT_KINDS = ('recommendation', 'answer', 'semantic_alert')
 ACTIONS = ('save_plan', 'add_note', 'export_packet')
-# The owner request ID prefixes (S30 "Owner request ID").
+# The owner request ID prefixes.
 PLAN_REQUEST, NOTE_REQUEST, PACKET_REQUEST = 'p1:plan:', 'p1:note:', 'p1:packet:'
 SUBMISSION = 'operator_tool'
 ORIGINAL_LANGUAGE = 'not_recorded'
@@ -72,14 +72,14 @@ PLAN_TEXT_FIELDS = ('objective', 'outcome_definition', 'intended_source', 'sourc
 REQUIRED_PLAN_FIELDS = ('objective', 'outcome_definition')
 PLAN_FIELDS = ('objective', 'outcome_definition', 'product_ids', 'gaps', 'intended_source', 'source_owner', 'listing', 'currency',
                'period', 'baseline', 'matching_approach', 'attribution_assumptions')
-# P1 field bounds (S30-Q3), in code points of the value as it arrives.
+# P1 field bounds, in code points of the value as it arrives.
 MAX_PLAN_TEXT = 2_000
 MAX_PRODUCTS, MAX_PRODUCT = 50, 200
 MAX_GAPS, MAX_GAP = 20, 500
 MAX_NOTE = 4_000
 MAX_SUPPORT_IDS = 100
 MAX_HEAD = 2_147_483_647
-# Capped lists and the LR5 cut (S30 AC3, AC9).
+# Capped lists and the LR5 cut.
 MAX_SHORTLISTS = 50
 MAX_MEMBERSHIP = 200
 MAX_RECORDS = 50
@@ -88,7 +88,7 @@ MAX_SOURCES = 100
 TEXT_CUT = 2_000
 HISTORY_LIMIT, HISTORY_DEFAULT = 20, 10
 PACKET_LIMIT, PACKET_DEFAULT = 50, 20
-# The 29 code points of Python `str.isspace` (S30 "Blank text"); `learning-form.mjs` has the same list.
+# The 29 code points of Python `str.isspace`, the blank text of this screen; `learning-form.mjs` has the same list.
 BLANK_CODE_POINTS = frozenset([*range(0x09, 0x0E), *range(0x1C, 0x21), 0x85, 0xA0, 0x1680, *range(0x2000, 0x200B), 0x2028, 0x2029, 0x202F,
                                0x205F, 0x3000])
 
@@ -292,7 +292,7 @@ def note_command(document: dict, captures: dict) -> dict:
 def _document_fits(item: dict, budget: int) -> dict:
     """One LR2 item whose plan fields fit ``budget`` bytes: when the item alone cannot fit, its largest plan fields become the marker.
 
-    ``reply.bounded`` fits an item only at its top level, which would mark the whole ``document``; AC4 needs only the
+    ``reply.bounded`` fits an item only at its top level, which would mark the whole ``document``; this read needs only the
     value that cannot fit marked and the other fields shown. This changes no page membership (the page cut stays in
     ``reply.bounded``).
     """
@@ -351,7 +351,7 @@ SHAPES = {
 
 
 def export_offered(shortlist: dict) -> bool:
-    """S30-G16: a generated current-knowledge shortlist with a readable selection of at least one candidate."""
+    """A generated current-knowledge shortlist with a readable selection of at least one candidate."""
     count = shortlist['selected_count']
     return (shortlist['status'] == 'generated' and shortlist['source_mode'] == 'current_knowledge' and type(count) is int and count > 0)
 
@@ -370,7 +370,7 @@ def _record(record: dict) -> dict:
 
 
 def packet_data(packet: dict) -> dict:
-    """The LR5 envelope of one ``preview`` packet (S30 AC9): capped lists, the 2,000-code-point cut and the fixed values."""
+    """The LR5 envelope of one ``preview`` packet: capped lists, the 2,000-code-point cut and the fixed values."""
     cuts: list[str] = []
     membership = packet['membership']
     readable = isinstance(membership, list)
@@ -416,7 +416,7 @@ class LearningReads:
         self.planning, self.reviews, self.actor = planning, reviews, actor
 
     def _guard(self, request_id: str, kind: str, campaign_id: str | None) -> Callable[[Any], None]:
-        """The request rule (S30-G6): one P1 request ID names one command on one target; it runs on the owner transaction."""
+        """The request rule: one P1 request ID names one command on one target; it runs on the owner transaction."""
         def check(connection) -> None:
             holders = (self.planning.request_holder(request_id, connection=connection)
                        | self.reviews.request_holder(request_id, connection=connection))
@@ -425,7 +425,7 @@ class LearningReads:
         return check
 
     def _lock(self, request_id: str) -> Callable[[Any], None]:
-        """The lock half of the request rule (S30-GF2): the request lock only, no decision; LC3 takes it first in its transaction."""
+        """The lock half of the request rule: the request lock only, no decision; LC3 takes it first in its transaction."""
         def lock(connection) -> None:
             self.planning.request_lock(request_id, connection=connection)
         return lock
@@ -512,7 +512,7 @@ class LearningReads:
         return ApiRead(receipt, receipt=receipt)
 
     def export_command(self, document: dict, captures: dict) -> dict:
-        """LC3 body: exactly ``request_id`` and ``payload`` (``result_kind``, ``result_id``); then the server actor must be human (S30-Q4)."""
+        """LC3 body: exactly ``request_id`` and ``payload`` (``result_kind``, ``result_id``); then the server actor must be human."""
         payload = document.get('payload')
         if set(document) != {'request_id', 'payload'} or not isinstance(payload, dict) or set(payload) != {'result_kind', 'result_id'} \
                 or payload['result_kind'] not in RESULT_KINDS or not canonical(payload['result_id']):
@@ -523,7 +523,7 @@ class LearningReads:
 
     def export(self, context, command: dict) -> ApiRead:
         """LC3: export one review packet through ``OperationalReviews.export_with_disposition``; no review record is written."""
-        # S30-GF2: the request lock comes first in the owner transaction; the conflict decision stays at the guard.
+        # The request lock comes first in the owner transaction; the conflict decision stays at the guard.
         result = owner_call(self.reviews.export_with_disposition, command['result_kind'], command['result_id'], self.actor(),
                             request_id=PACKET_REQUEST + command['request_id'], include_synthetic=False,
                             guard=self._guard(command['request_id'], 'packet', None),
@@ -534,7 +534,7 @@ class LearningReads:
         return ApiRead(receipt, receipt=receipt)
 
     def routes(self) -> tuple[Route, ...]:
-        """LR1-LR5 and LC1-LC3, each through the S12 reply path."""
+        """LR1-LR5 and LC1-LC3, each through the shared reply path."""
         campaign = '/learning/campaigns/(?P<campaign_id>[^/]+)'
         return (reply.read(campaign, context_query, self.campaign, SHAPES['campaign']),
                 reply.read(campaign + '/plans', history_query, self.plans, SHAPES['plans']),

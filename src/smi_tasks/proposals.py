@@ -1,11 +1,11 @@
-"""The S14 proposal reads of the task owner: the proposal page (S14 AR1) and the scope review projection (S14 AR2).
+"""The proposal reads of the task owner: the proposal page (AR1) and the scope review projection (AR2).
 
 Both reads write no row and hold no source value: a proposal holds human-entered scope, route
 configuration, limits and IDs. Each stored JSON value is decoded one top-level key at a time
 with a loader that keeps an oversized number, a non-finite number or nesting that the decoder
-refuses as a damaged marker. A known key of a wrong type therefore reads as the S14 unreadable
+refuses as a damaged marker. A known key of a wrong type therefore reads as the unreadable
 value ``{state: "unreadable", code: "a1_value_unreadable"}`` (a scalar limit as null when it
-is missing) and the read never raises for a stored value (S14 AC2, E15, E28, E30, E72).
+is missing) and the read never raises for a stored value.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ SELECTION_KEYS = {'version': str, 'method': str, 'recency_rule': str, 'recency_b
 DISCOVERY_POLICY_KEYS = {'max_capture_age_seconds': int, 'processing_revision': str}
 CAPABILITY_KEYS = {'registry_version': str, 'route': str, 'entry_digest': str}
 PROFILE_KEYS = {'profile_url': str, 'native_id': str}
-# The hard limits that ``OfflineRoute.validate`` accepts (S14 AC5: a stored limit outside them is unreadable).
+# The hard limits that ``OfflineRoute.validate`` accepts (a stored limit outside them is unreadable).
 LIMIT_BOUNDS = {'max_requests': 100, 'max_pages': 100, 'max_records': 100, 'max_bytes': 10_485_760}
 # Python can hold a time from year 1 to 9999; the reads take a stored time only between 0002-01-01 and 9999-12-30
 # (``readable_time`` in each query), so a time outside these bounds reads as null.
@@ -51,7 +51,7 @@ def readable_time(table: str, column: str) -> sql.Composed:
 
 
 def unreadable() -> dict[str, str]:
-    """The S14 unreadable value."""
+    """The unreadable value."""
     return {'state': 'unreadable', 'code': A1_VALUE_UNREADABLE}
 
 
@@ -173,7 +173,7 @@ def _scope(kind: str | None, stored: dict[str, Any]) -> dict[str, Any]:
 
 
 def _intact(view: dict[str, Any]) -> bool:
-    """Whether every executable scope, limit and approval value of the view is readable (AC5: else ``proposal_input_changed``).
+    """Whether every executable scope, limit and approval value of the view is readable (else ``proposal_input_changed``).
 
     A value is readable exactly when the admission validation of the owner accepts it (``_route_version``, ``_limit``);
     ``view`` adds the discovery scope of a keyword route (``_discovery``).

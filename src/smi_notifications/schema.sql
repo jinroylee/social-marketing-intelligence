@@ -1,4 +1,4 @@
--- S29: channel versions, event registration, attention and email deliveries. No table holds a credential, a source text,
+-- Channel versions, event registration, attention and email deliveries. No table holds a credential, a source text,
 -- a query, a task purpose, a server reply or a rendered message; only notification_preferences holds the two addresses.
 CREATE TABLE IF NOT EXISTS notification_preferences (
     workspace_id text NOT NULL,

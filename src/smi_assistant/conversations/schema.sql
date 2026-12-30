@@ -1,4 +1,4 @@
--- S15 conversations. No table holds a source value, a finding, a model output or a copy of an answer field.
+-- Conversations. No table holds a source value, a finding, a model output or a copy of an answer field.
 -- Integer ranges are checked by the readers, not by constraints: a value outside its range reads as unreadable.
 CREATE TABLE IF NOT EXISTS assistant_conversations (
     id UUID PRIMARY KEY,

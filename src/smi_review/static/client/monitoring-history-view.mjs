@@ -1,4 +1,4 @@
-/** The panel `stream` of the M1 topic view (S21): the selectors, the SVG chart, the summary and the table of one MR10 page.
+/** The panel `stream` of the M1 topic view: the selectors, the SVG chart, the summary and the table of one MR10 page.
  *
  * The state is the pure reducer of `monitoring-history.mjs`: this module gives it each event and performs its effects. One freshness view
  * holds the one read; the panel has no timer and no other read. Every text of a value comes from `chartRows`.
@@ -17,7 +17,7 @@ const DATA = HISTORY_DISPLAY.fields, METRIC = DATA.metric.fields;
 const MOVES = Object.freeze({ArrowLeft: 'older', ArrowRight: 'newer', Home: 'oldest', End: 'newest'});
 /** The assessment method that a saved assessment of a metric belongs to; another metric has no assessment control. */
 const ASSESSED = Object.freeze({posts: 'volume', controversy_inputs: 'controversy', matched_age_likes: 'engagement', coded_negative_share: 'semantic_shift'});
-/** S23 AC11: a `matched_age_likes` point of a live page sample has a measurement age that is an upper bound from the receipt time, so
+/** A `matched_age_likes` point of a live page sample has a measurement age that is an upper bound from the receipt time, so
  * the owner labels it `young_age`. The point has no label of its own: the sample kind of its row gives it. */
 const youngAge = (key, row) => key === 'matched_age_likes' && row.number !== null && row.texts.sample.codes.includes('live_page_sample');
 const STATE_TEXT = Object.freeze({

@@ -1129,3 +1129,7 @@ Answers: (1) keep all product documents, without ticket names and history; delet
 The Korean word list waits (question open). S05 closes with the recheck; one full record at the end covers S05 and the cleanup.
 
 - 2026-12-30 11:17 Tickets WRAP-1 (writer 1: harness split, checks, roadmap, history tests) and WRAP-2 (writer 2: ticket names in src comments) dispatched. Next: WRAP-3 (docs and test names), harness/ documents by the Coordinator, deletion of .scratch, one full check, merge, push, local folders.
+
+UPDATE 2026-12-30 11:30 — wrap-up. `harness/` is complete on coord (2550814c): README, RULES, RUNBOOK, review, templates, roles, lessons, coordinator scripts with tests, launchers, config. WRAP-1 (t8k) and WRAP-2 (t8m) in work. Next tickets are written: WRAP-3 (documents, tools, harness/tools names; writer 1) and WRAP-4 (test names; writer 2); dispatch both after the merge of WRAP-1 and WRAP-2. Then: tag, delete .scratch + ORCHESTRATION.md + assets/.DS_Store, one full check on 3.13, merge to main, push. Saved outside git: ~/smi-pilot/procedures. ~/smi-dashboard reads .scratch and stops to work after the deletion (tell the owner). At 13:41 run `smi-ingest expire` for the X posts of the probe.
+
+UPDATE owner 2026-12-30 11:50 — scope cut. No test renames. Documents only (WRAP-3 part A, writer 1; WRAP-4 part B, writer 2). The owner said "Yes": push main to origin after the SHORT checks; the full check runs AFTER the push; a fault gets a correction and a second push.

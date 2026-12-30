@@ -1,4 +1,4 @@
-"""Source-free engagement assessment history (S23); current windows supply every displayed source value."""
+"""Source-free engagement assessment history; current windows supply every displayed source value."""
 
 from __future__ import annotations
 
@@ -33,13 +33,13 @@ MAX_REQUESTS = 20000
 MAX_NOTIFICATIONS = 100
 TABLES = ('monitoring_engagement_assessments', 'monitoring_engagement_requests', 'monitoring_engagement_alerts')
 _OMITTED = object()
-# The four fixed notification sentences of AC7 (G32); `{b}` and `{d}` are the medians in the number form.
+# The four fixed notification sentences; `{b}` and `{d}` are the medians in the number form.
 SUPPORT_LOST = 'Retained X engagement alert. Current support unavailable; no current engagement claim.'
 V1_SENTENCE = 'Synthetic sample matched-age engagement threshold crossed: median likes {b} → {d}. Market coverage is unknown.'
 SYNTHETIC_SENTENCE = 'Synthetic sample engagement threshold crossed: median likes {b} → {d}. Market coverage is unknown.'
 LIVE_SENTENCE = ('X recent-search sample young-age engagement threshold crossed: median likes {b} → {d} '
                  '(age is an upper bound from the receipt time). Market coverage is unknown.')
-# The history point states of a comparison (S21 `COMPARISON_STATES`).
+# The history point states of a comparison (`COMPARISON_STATES`).
 _AVAILABLE, _NOT_ASSESSABLE, _WITHHELD, _NOT_ASSESSED = 'available', 'not_assessable', 'withheld', 'not_assessed'
 _WINDOW_UNREADABLE, _NOT_USABLE = 'window_unreadable', 'assessment_not_usable'
 
@@ -56,7 +56,7 @@ def _limitations(stored: Any, computed: list[str]) -> Any:
     return sorted({*stored, *computed}) if readable else DAMAGED
 
 
-# The fixed fields of the pinned method document (AC4). Another stored value withholds the comparison, as an unreadable definition does (AC6).
+# The fixed fields of the pinned method document. Another stored value withholds the comparison, as an unreadable definition does.
 _FIXED_METHOD_FIELDS = {'name': METHOD_NAME, 'significance': SIGNIFICANCE, 'uncertainty': UNCERTAINTY}
 
 
@@ -65,12 +65,12 @@ def _fixed_fields_readable(method: Any) -> bool:
 
 
 def _supported(window: dict) -> bool:
-    """Return whether the window has display, process and retain permission and each member has a body (AC6, G19)."""
+    """Return whether the window has display, process and retain permission and each member has a body."""
     return all(window['current_permissions'].values()) and all(capture['body'] is not None for capture in window['observations'])
 
 
 def message(assessment: dict) -> str:
-    """Return the fixed English notification sentence of one assessment document (AC7, G32)."""
+    """Return the fixed English notification sentence of one assessment document."""
     comparison = assessment['comparison']
     if not comparison:
         return SUPPORT_LOST
@@ -94,7 +94,7 @@ def history_comparison(assessment: dict | None) -> dict[str, Any]:
 
 
 def _event_facts(assessment: dict) -> dict[str, Any] | None:
-    """The values that `message` states, as keys (S29); None when it states no value."""
+    """The values that `message` states, as keys; None when it states no value."""
     comparison = assessment['comparison']
     if not comparison:
         return None
@@ -119,7 +119,7 @@ class EngagementAlerts:
         """`definition` None leaves the owner unconfigured. `method_version` is `V1` (when omitted) or `LIVE_PAGE`; any
         other value, `None` included, raises `unsupported_engagement_method_version` before any database use.
         `clock` gives `recorded_at` (default the UTC wall clock). `automations` names the automation actor IDs that may
-        call `assess` beside the monitoring operator (G23); only trusted composition passes them.
+        call `assess` beside the monitoring operator; only trusted composition passes them.
         """
         if method_version is _OMITTED:
             method_version = V1
@@ -137,7 +137,7 @@ class EngagementAlerts:
         with self.db.connect() as connection:
             connection.execute(Path(__file__).with_name('schema.sql').read_text())
 
-    # Table guards (G26): a database migrated before S23 has no engagement table, and a read runs no DDL.
+    # Table guards: an older database that is not migrated has no engagement table, and a read runs no DDL.
 
     @staticmethod
     def _installed(connection) -> bool:
@@ -166,7 +166,7 @@ class EngagementAlerts:
         return self.assess_with_disposition(detection_window_id, baseline_window_id, actor, request_id=request_id)['assessment']
 
     def assess_with_disposition(self, detection_window_id, baseline_window_id, actor, *, request_id) -> dict[str, Any]:
-        """Return `{'status': 'assessed' | 'duplicate', 'assessment': <the assessment document>}` (AC2).
+        """Return `{'status': 'assessed' | 'duplicate', 'assessment': <the assessment document>}`.
 
         The checks run in this order: the actor (`monitoring_operator_required`), the definition
         (`engagement_definition_unconfigured`), the request ID (`invalid_detection_request`) and the
@@ -191,7 +191,7 @@ class EngagementAlerts:
         pair = fingerprint({'detection': detection, 'baseline': baseline, 'method': method})
         request_digest = fingerprint({'pair': pair, 'actor': actor.actor_id, 'kind': actor.kind})
         with self.db.connect() as connection:
-            # The snapshot takes the workspace lock of the recent owner until this commit (G29).
+            # The snapshot takes the workspace lock of the recent owner until this commit.
             moment = self.recent.snapshot(connection)
             windows = {'detection': moment.window(detection, 'process'), 'baseline': baseline and moment.window(baseline, 'process')}
             previous = connection.execute('SELECT request_digest,assessment_id FROM monitoring_engagement_requests WHERE workspace_id=%s AND request_id=%s',
@@ -240,7 +240,7 @@ class EngagementAlerts:
         return {name: moment.window(str(row[name + '_window_id']), purpose) if row[name + '_window_id'] else None for name in ('baseline', 'detection')}
 
     def _read(self, moment, assessment_id) -> dict[str, Any]:
-        """Return the assessment document of AC4 and AC6 with the current support; a damaged stored value is `DAMAGED`."""
+        """Return the assessment document with the current support; a damaged stored value is `DAMAGED`."""
         identity = _uuid(str(assessment_id))
         require(identity is not None and self._installed(moment.connection), volume_codes.MONITORING_ASSESSMENT_NOT_FOUND)
         row = marked_cursor(moment.connection).execute(
@@ -257,7 +257,7 @@ class EngagementAlerts:
             # An unregistered stored version is reported, never evaluated again or rewritten.
             computed, unavailable = [codes.METHOD_VERSION_UNSUPPORTED], True
         elif unavailable:
-            # Lost support shows only this code; the input digest is not compared (G20).
+            # Lost support shows only this code; the input digest is not compared.
             computed = [codes.SOURCE_SUPPORT_UNAVAILABLE]
         elif (definition is not None and _fixed_fields_readable(row['method']) and processing['detection'] is not None
               and not any(engagement_damaged(window, moment.policy) for window in both)):
@@ -298,12 +298,12 @@ class EngagementAlerts:
     def assessment(self, moment, assessment_id) -> dict[str, Any]:
         """Return one assessment document inside a caller-owned recent snapshot; raise `monitoring_assessment_not_found`.
 
-        With no engagement table the read is the same refusal (G26).
+        With no engagement table the read is the same refusal.
         """
         return self._read(moment, assessment_id)
 
     def _newest(self, moment, window_ids) -> dict[str, str]:
-        """Return `{window_id: assessment ID}` of the newest assessment of each detection window under the configured definition (G21)."""
+        """Return `{window_id: assessment ID}` of the newest assessment of each detection window under the configured definition."""
         ids = [identity for identity in (_uuid(value) for value in window_ids) if identity is not None]
         if self.definition is None or not ids or not self._installed(moment.connection):
             return {}
@@ -319,7 +319,7 @@ class EngagementAlerts:
         return newest
 
     def newest_for_windows(self, moment, window_ids) -> dict[str, dict]:
-        """Return `{window_id: assessment document}` of the newest assessment of each detection window (AC10, G21).
+        """Return `{window_id: assessment document}` of the newest assessment of each detection window.
 
         Newest is the latest `recorded_at`, then the greatest ID, among the assessments whose pinned
         `method.definition` equals the configured definition. A window with no such assessment has no
@@ -328,10 +328,10 @@ class EngagementAlerts:
         return {window_id: self._read(moment, identity) for window_id, identity in self._newest(moment, window_ids).items()}
 
     def points(self, moment, topic: dict, window_ids) -> dict[str, dict]:
-        """Return the `matched_age_likes` history point of each window (AC10); the history owner calls it as `read_points`.
+        """Return the `matched_age_likes` history point of each window; the history owner calls it as `read_points`.
 
         A window with engagement damage gives value null with `window_unreadable`. A window with a
-        window-level limitation of AC3 gives value null with `assessment_not_usable`. Each other window
+        window-level limitation gives value null with `assessment_not_usable`. Each other window
         gives the median of its sample, `bound` `exact` and the median measurement age. Each point names
         the newest assessment of `newest_for_windows`, else `assessment_id` null and `not_assessed`.
         An unconfigured owner gives `{}`.
@@ -397,12 +397,12 @@ class EngagementAlerts:
             return self._read(self.recent.snapshot(connection), assessment_id)
 
     def notifications(self, actor) -> list[dict[str, Any]]:
-        """Return the newest 100 local engagement notifications; an empty list with no engagement table (AC7)."""
+        """Return the newest 100 local engagement notifications; an empty list with no engagement table."""
         actor.require_workspace(self.workspace_id)
         with self.db.connect() as connection:
             if not self._installed(connection):
                 return []
-            # A stored time that Python cannot hold is unreadable text in its own entry (C3.7).
+            # A stored time that Python cannot hold is unreadable text in its own entry.
             rows = marked_cursor(connection).execute('SELECT a.id,l.created_at FROM monitoring_engagement_assessments a '
                                                      'JOIN monitoring_engagement_alerts l ON l.assessment_id=a.id '
                                                      'WHERE a.workspace_id=%s ORDER BY l.created_at DESC,l.id DESC LIMIT %s',
@@ -416,9 +416,9 @@ class EngagementAlerts:
             return result
 
     def event_refs(self, actor, *, before=None, limit):
-        """Return `{refs, next_before}`: one page of source-free alert references, newest first; no table gives no reference (S29)."""
+        """Return `{refs, next_before}`: one page of source-free alert references, newest first; no table gives no reference."""
         return alert_refs(self, _EVENTS, actor, before=before, limit=limit)
 
     def event_item(self, event_id, actor):
-        """Return the inbox item of one notification ID with the facts of its message, or None for an unknown ID (S29)."""
+        """Return the inbox item of one notification ID with the facts of its message, or None for an unknown ID."""
         return alert_item(self, _EVENTS, actor, event_id, kind='engagement', href='/monitoring/engagement-assessments/', subject='assessment_id', read=self._read, facts=_event_facts)

@@ -1,4 +1,4 @@
-"""The closed sets of the notification owner (S29). Each value is written here one time; ``schema.sql`` checks the stored sets."""
+"""The closed sets of the notification owner. Each value is written here one time; ``schema.sql`` checks the stored sets."""
 
 from smi_ingestion.event_pages import ALERT_CREATED as ALERT_CREATED
 from smi_ingestion.event_pages import VALUE_UNREADABLE as VALUE_UNREADABLE

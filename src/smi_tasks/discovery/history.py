@@ -184,7 +184,7 @@ def _baseline_pin(route: str) -> dict[str, Any] | None:
 
 
 def _with_selection_defaults(context: Any, route: str) -> Any:
-    """Read a history context recorded before S11 as no selection policy and the version-1 pin (S11-G13)."""
+    """Read a history context recorded without a selection policy as null and the version-1 pin."""
     if not isinstance(context, dict):
         return context
     return {'selection_policy': None, 'capability': _baseline_pin(route), **context}

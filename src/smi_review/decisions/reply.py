@@ -1,25 +1,24 @@
-"""The S12 reply budget: one byte measure, the reader rule on every S12 read and the writer rule in every S12 command (S12-R3-B1).
+"""The reply budget: one byte measure, the reader rule on every read and the writer rule in every command.
 
-Every S12 route registers through ``read`` or ``command``; no other registration path exists.
+Every route registers through ``read`` or ``command``; no other registration path exists.
 
 - One measure: ``contracts.encoded`` (the response serialization) against
   ``contracts.read_data_budget`` (the bytes that ``data`` can use in the envelope).
-- Reader rule (``Bounded``): the ``data`` of each S12 read fits the budget. A paged read
+- Reader rule (``Bounded``): the ``data`` of each read fits the budget. A paged read
   holds at most ``limit`` items and stops before the next item would not fit; it holds
-  at least one item, and ``next_cursor`` then names its last item (S12-R2-C2). An item
+  at least one item, and ``next_cursor`` then names its last item. An item
   or a value of the read that cannot fit becomes ``{"state": "unreadable", "code": ...}``,
-  the largest values first, so no S12 read answers HTTP 500 for size. Only a stored value
+  the largest values first, so no read answers HTTP 500 for size. Only a stored value
   that no command admits (old or hand-edited data) can need this.
-- Capped header lists (``CappedList``, S12-gate8): a list with a count and a truncated
+- Capped header lists (``CappedList``): a list with a count and a truncated
   flag (R9, R15, R18, R19) stays a list. The values of its items become unreadable first,
   except the identity keys; an oldest item leaves only when that is not sufficient; the
   truncated flag is set after the budget (fewer items than the count).
 - Writer rule (``Admitted`` and the command checks): every string of a command body is
   text that storage keeps (strict UTF-8 and no U+0000); R6 refuses a repeated support ID
   or unknown code; R1 and R2 refuse a brief whose exact read (R9) would not fit, with room
-  for the 20 interpretation outcomes that R9 lists (S12-R3-C2).
-- Cursor domain: R10, R11, R13 and R14 take a decimal cursor up to 2,147,483,647
-  (S12-R3-B2).
+  for the 20 interpretation outcomes that R9 lists.
+- Cursor domain: R10, R11, R13 and R14 take a decimal cursor up to 2,147,483,647.
 """
 
 from __future__ import annotations
@@ -51,18 +50,18 @@ _WORST_ROUTE = {'status': 'unavailable', 'execution_mode': 'simulated', 'reason'
 
 
 def unreadable(code: str) -> dict[str, str]:
-    """The shape of every unreadable S12 stored value (AC5, E24)."""
+    """The shape of every unreadable stored value."""
     return {'state': 'unreadable', 'code': code}
 
 
 @dataclass(frozen=True)
 class CappedList:
-    """One capped list in the header of an S12 read (S12-gate8).
+    """One capped list in the header of a read.
 
     ``path`` names the list from the top of ``data``, for example ``('campaign',
     'interpretations')``. ``count`` and ``truncated`` are keys of the object that holds the
     list, or paths from the top of ``data`` when another object holds them (the SR3
-    ``unresolved`` lists of S26 keep their counts in ``unresolved_counts``). The ``identity``
+    ``unresolved`` lists of the spending reads keep their counts in ``unresolved_counts``). The ``identity``
     keys of an item never become unreadable.
     """
 
@@ -84,7 +83,7 @@ class CappedList:
 
 @dataclass(frozen=True)
 class ReplyShape:
-    """How one S12 read fits the budget.
+    """How one read fits the budget.
 
     ``code`` marks a value of the read that cannot fit. A paged read names its list
     (``page``), the code of an item that cannot fit (``item_code``), ``cursor(query,
@@ -204,7 +203,7 @@ def _fit(value: Any, limit: int, code: str, lists: tuple[CappedList, ...] = (), 
 
 
 def bounded(result: ApiRead, shape: ReplyShape, query: Any = None) -> ApiRead:
-    """Fit the ``data`` of one S12 read to its byte budget by the reader rule; a withheld read stays unchanged."""
+    """Fit the ``data`` of one read to its byte budget by the reader rule; a withheld read stays unchanged."""
     if result.content_state == 'withheld':
         return result
     budget, data = read_data_budget(result.frontier, result.allowed_actions), result.data
@@ -258,7 +257,7 @@ def storable(value: Any, reason: str | None) -> None:
 class Admitted:
     """A command parser behind the writer rule: the whole body is storable text before the parser and any owner call.
 
-    ``first``, when given, runs before the writer rule and the parser (S15: the owner's storage, authority and expiry step).
+    ``first``, when given, runs before the writer rule and the parser (the owner's storage, authority and expiry step).
     """
 
     def __init__(self, parse: Callable[[dict, dict], Any], reason: str | None, first: Callable[[], None] | None = None):
@@ -272,13 +271,13 @@ class Admitted:
 
 
 def read(pattern: str, parse: Callable[[dict, dict], Any], execute: Callable[[Any, Any], ApiRead], shape: ReplyShape) -> Route:
-    """The one registration of an S12 read."""
+    """The one registration of a read."""
     return Route('GET', pattern, parse, Bounded(execute, shape), reasons=True)
 
 
 def command(pattern: str, parse: Callable[[dict, dict], Any], execute: Callable[[Any, Any], ApiRead], reason: str | None = None, *,
             first: Callable[[], None] | None = None) -> Route:
-    """The one registration of an S12 command; ``reason`` is the refusal reason of text that storage cannot keep.
+    """The one registration of a command; ``reason`` is the refusal reason of text that storage cannot keep.
 
     ``first`` runs before the writer rule and the parser, so its effect stays when the body is refused.
     """

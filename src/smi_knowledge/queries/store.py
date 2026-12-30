@@ -38,7 +38,7 @@ def _freshness(member, max_age_seconds, now):
 
 
 def _max_age(scope):
-    """The saved freshness threshold; a saved scope that is not an object has none, so a read can show the other values (S22 E26)."""
+    """The saved freshness threshold; a saved scope that is not an object has none, so a read can show the other values."""
     return scope.get('max_age_seconds') if isinstance(scope, dict) else None
 
 
@@ -140,7 +140,7 @@ class KnowledgeQueries:
         """Reopen exact actual support under current purpose policy, never rerunning search.
 
         With ``ordered_locks`` a result of several publications first takes every source and interpretation lock in ID
-        order (``_lock_support``). The P1 paths and the packet operations ask for it (E179).
+        order (``_lock_support``). The P1 paths and the packet operations ask for it.
         """
         actor.require_workspace(self.workspace_id)
         if purpose not in {'display', 'process'}:
@@ -183,7 +183,7 @@ class KnowledgeQueries:
                                      'superseded_members': sum(m['support_status'] != 'current' for m in members)}}
 
     def remove_question_words(self, result_id: str, actor: ActorContext, *, connection) -> None:
-        """Remove the question words from the saved scope of one answer result, in the caller transaction (S15-G2).
+        """Remove the question words from the saved scope of one answer result, in the caller transaction.
 
         Accept only a result whose request ID starts with ``answer:`` (else ``knowledge_query_result_not_found``).
         Set ``query_scope.text`` to the empty text and ``query_scope.logical_terms`` to the empty list; add no
@@ -285,7 +285,7 @@ class KnowledgeQueries:
         return {'checked_at': checked_at, 'frontier': frontier, 'expiries': [], 'states': states}
 
     def member_support(self, result_id: str, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> dict[str, dict[str, bool]]:
-        """Return the content-free support of each pinned member of one result, one member at a time (S22-GF4).
+        """Return the content-free support of each pinned member of one result, one member at a time.
 
         Maps each observation ID to ``readable``, ``can_process``, ``can_display``, ``can_retain``,
         ``current`` and ``claims_supported`` (every pinned interpretation of the member is

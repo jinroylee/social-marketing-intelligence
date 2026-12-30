@@ -1,7 +1,7 @@
-"""The conversation owner: saved threads, turns, context members and drafts (S15 AC1–AC11).
+"""The conversation owner: saved threads, turns, context members and drafts.
 
 Each command takes the request lock and then the conversation lock, and checks in this order:
-authority, existence, the saved request, then the current state (IMPLEM-019, catalog C6.9).
+authority, existence, the saved request, then the current state.
 Every command first expires old rows in its own transaction. A read writes no row and shows no
 human text of an expired row. Answers stay with ``KnowledgeAssistant``; this owner stores only
 the human input, the context references and their bounds.
@@ -34,7 +34,7 @@ from .model import (FIRST_INPUT_CUT, MAX_CONTEXT_BYTES, MAX_CONTEXT_TURNS, MAX_T
 UNREADABLE = {'state': 'unreadable', 'code': codes.K1_VALUE_UNREADABLE}
 RETENTION_ACTOR = 'conversation-retention'
 MAX_EXPIRY_LIMIT = 10_000
-# Python holds a time from year 1 to 9999; a stored time outside these bounds reads as unreadable (as S14).
+# Python holds a time from year 1 to 9999; a stored time outside these bounds reads as unreadable.
 _LOW, _HIGH = '0002-01-01 00:00+00', '9999-12-30 00:00+00'
 
 
@@ -210,7 +210,7 @@ class Conversations:
         _require(row is not None, codes.CONVERSATION_TURN_NOT_FOUND)
         return row
 
-    # Expiry (AC10).
+    # Expiry.
 
     def expire(self, *, limit: int | None = None) -> dict[str, int]:
         """Remove expired rows in database time, one item per transaction; return the counts of this call.
@@ -276,7 +276,7 @@ class Conversations:
                            'deletion_digest = %s WHERE id = %s', (state, request_id, digest, conversation_id))
         return changed
 
-    # Commands (AC3, AC4, AC6, AC9, AC10).
+    # Commands
 
     def create(self, actor: ActorContext, *, request_id: str, title: str | None = None, include_synthetic: bool = False) -> dict:
         """CC1: save an active conversation with head 0, or reopen the exact saved request (``duplicate``)."""
@@ -395,7 +395,7 @@ class Conversations:
         return self._receipt('prepared', conversation_id=conversation_id, turn_id=turn_id, answer_id=answer['answer_id'], state=state)
 
     def _fix_context(self, connection, turn: dict, actor: ActorContext) -> list:
-        """At preparation: mark included members whose turn is now cancelled and fix the answer IDs (AC5, S15-R1-C3).
+        """At preparation: mark included members whose turn is now cancelled and fix the answer IDs.
 
         No byte bound applies again: the send-time bound reserved the answer-ID bytes, so the included items fit the
         context port. A stored context above the port bound is damaged state: ``conversation_state_unreadable`` before any
@@ -492,7 +492,7 @@ class Conversations:
         return {'status': status, 'conversation_id': conversation_id, 'turn_id': turn_id, 'answer_id': answer_id, 'head': head,
                 'draft_version': draft_version, 'state': state}
 
-    # Reads (AC3, AC7, AC8).
+    # Reads
 
     def _now(self, connection) -> datetime:
         return connection.execute('SELECT now() AS now').fetchone()['now']

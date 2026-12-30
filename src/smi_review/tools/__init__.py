@@ -1,4 +1,4 @@
-"""The S14 internal agent tools: an in-process adapter with MCP-shaped descriptors and results (S14-Q1, AC10-AC13).
+"""The internal agent tools: an in-process adapter with MCP-shaped descriptors and results.
 
 ``AgentTools.describe()`` lists the descriptors of ``TOOLS``; ``AgentTools.call(context,
 name, arguments)`` returns one tool result and never raises. Trusted host code builds the
@@ -11,7 +11,7 @@ Check order of ``call``: the name bound (a string of at most 128 characters, els
 tool then calls one public owner with the context actor. The adapter holds no SQL and stores
 no tool result. Every owner code maps by ``tool_error``; every other exception is
 ``unavailable`` with reason null. A result above 1,048,576 encoded bytes is
-``tool_result_too_large`` (S14-Q6).
+``tool_result_too_large``.
 """
 
 from __future__ import annotations
@@ -98,7 +98,7 @@ DESCRIPTIONS = {
 
 @dataclass(frozen=True)
 class ToolContext:
-    """The trusted context of one tool call; only host code builds it (S14-Q2).
+    """The trusted context of one tool call; only host code builds it.
 
     ``agent`` is an automation actor; ``requester`` is the human who supplied ``supplied_scope``
     (the exact scope keys that the human entered), or None. Raises ``ValueError`` for another shape.
@@ -126,7 +126,7 @@ class ToolFault(Exception):
 
 
 def tool_error(code: str) -> ToolFault:
-    """Map one owner code by the first rule that applies (AC13); the reason is the owner code when it is well formed."""
+    """Map one owner code by the first rule that applies; the reason is the owner code when it is well formed."""
     reason = code if isinstance(code, str) and _REASON.fullmatch(code) else None
     if not isinstance(code, str):
         return ToolFault('unavailable')
@@ -239,13 +239,13 @@ class AgentTools:
                                           limit=arguments.get('limit', 50))}
 
     def _allowance(self, context: ToolContext, arguments: dict) -> dict:
-        """The S1 allowance view of one stored scope (S26 AC19); an unreadable value is the S1 marker in a success result."""
+        """The S1 allowance view of one stored scope; an unreadable value is the S1 marker in a success result."""
         if self.costs is None:
             raise ToolFault('unavailable')
         return {'data': marked(self.costs.allowance_view(arguments['scope_id'], context.agent))}
 
     def _synthetic(self, proposal_id: str, actor: ActorContext) -> None:
-        """Refuse a proposal of a journey saved with ``include_synthetic`` true (S14-G4)."""
+        """Refuse a proposal of a journey saved with ``include_synthetic`` true."""
         journey = self.enrichment.find_journey(proposal_id, actor)
         if journey is not None and journey['include_synthetic']:
             raise EvidenceError('synthetic_evidence_excluded')

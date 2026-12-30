@@ -1,4 +1,4 @@
-"""The S20 M1 reads MR1-MR9 and commands MC1-MC8 under ``/api/v1`` (S20 AC1-AC8, S23 AC9, S24 AC10).
+"""The M1 reads MR1-MR9 and commands MC1-MC8 under ``/api/v1``.
 
 Every route registers through ``decisions.reply`` (a read with its ``ReplyShape``, a command
 behind the admission check). Parsers check a request in the order of the contract and return
@@ -256,7 +256,7 @@ CONFIGURATION = {**dict.fromkeys(('model', 'model_version', 'scope_id', 'rate_ve
                                   'output_weight', 'measurement_policy', 'execution_mode', 'provider', 'execution'), text),
                  **dict.fromkeys(('max_input_tokens', 'max_output_tokens', 'max_request_bytes', 'max_response_bytes', 'timeout_seconds'), count),
                  'model_contract_version': _or_null(text),
-                 # M2 AC8: present only for an endpoint that is not the default one and for a model outside the verified contract.
+                 # Present only for an endpoint that is not the default one and for a model outside the verified contract.
                  'endpoint': text, 'model_contract': _one_of(OPERATOR_DECLARED)}
 USAGE = dict.fromkeys(('input_tokens', 'output_tokens', 'total_tokens', 'cached_tokens', 'cache_write_tokens', 'reasoning_tokens'), count)
 _MISSING_FIELDS = ('captured_at', 'published_at', 'metric_measured_at', *METRICS)
@@ -264,7 +264,7 @@ COMPARISON = ('baseline_posts', 'detection_posts', 'increase_posts', 'ratio')
 POSITIONS = controversy_method.POSITIONS
 
 
-# Stored sentences (S20-G24): (field, method version or route identity) -> (code, the sentence that the producer writes).
+# Stored sentences: (field, method version or route identity) -> (code, the sentence that the producer writes).
 
 def _sentences() -> dict[tuple[str, Any], tuple[str, str]]:
     volume = {name: volume_method.method_document(name, VolumeThreshold(1, 1, 2)) for name in volume_method.METHOD_VERSIONS}
@@ -415,7 +415,7 @@ def _controversy_document(stored: dict) -> dict[str, Any]:
 
 
 def _definition(value: Any) -> Any:
-    """A stored engagement definition that ``EngagementDefinition`` accepts, as its eleven fields (G35)."""
+    """A stored engagement definition that ``EngagementDefinition`` accepts, as its eleven fields."""
     definition = engagement_method.stored_definition({'definition': value})
     return unreadable() if definition is None else asdict(definition)
 
@@ -446,12 +446,12 @@ def _number(value: Any) -> bool:
 
 
 def amount(value: Any) -> Any:
-    """A computed engagement value (a median or a median age): a finite number from 0 to 10^15 (G11)."""
+    """A computed engagement value (a median or a median age): a finite number from 0 to 10^15."""
     return _checked(value, _number(value) and 0 <= value <= MAX_METRIC)
 
 
 def engagement_ratio(value: Any) -> Any:
-    """A computed engagement ratio: a finite number from 0 to 2×10^15, the maximum ratio of half-integer medians (S23-D11)."""
+    """A computed engagement ratio: a finite number from 0 to 2×10^15, the maximum ratio of half-integer medians."""
     return _checked(value, _number(value) and 0 <= value <= 2 * MAX_METRIC)
 
 
@@ -484,7 +484,7 @@ SAMPLE_COUNTS = ('sample', 'missing', 'out_of_band')
 
 
 def engagement_comparison(comparison: dict | None) -> Any:
-    """The comparison of an engagement assessment (S23 AC4), each value through its reader, or null."""
+    """The comparison of an engagement assessment, each value through its reader, or null."""
     return None if comparison is None else fields(comparison, ENGAGEMENT_COMPARISON, tuple(ENGAGEMENT_COMPARISON))
 
 
@@ -533,7 +533,7 @@ def _pinned(expected: Any) -> Callable[[Any], Any]:
     return lambda value: _checked(value, type(value) is type(expected) and value == expected)
 
 
-# Each pinned key of the S24 method document reads only the value that the owner writes (AC7); the
+# Each pinned key of the shift method document reads only the value that the owner writes; the
 # version and the definition have their own readers.
 _SHIFT_PINNED = shift_method.method_document(SemanticShiftDefinition(1, 0, 1, 0), shift_codes.V1)
 SHIFT_DOCUMENT = {**{name: _pinned(value) for name, value in _SHIFT_PINNED.items()},
@@ -549,7 +549,7 @@ SHIFT_JUDGMENT = ('observation_id', 'window', 'native_id', 'code', 'language', '
 
 
 def shift_judgment(judgment: Any) -> Any:
-    """One provisional code with its window, its language and its exact governed excerpt (S24 AC7)."""
+    """One provisional code with its window, its language and its exact governed excerpt."""
     return unreadable() if judgment is DAMAGED else {name: judgment[name] for name in SHIFT_JUDGMENT}
 
 
@@ -560,7 +560,7 @@ def _shift_inputs(row: dict) -> dict[str, Any]:
 
 
 def _shift_fields(row: dict) -> dict[str, Any]:
-    """The MR8 keys of a semantic shift assessment (S24 AC10) from the owner document; ``coding`` and ``comparison`` are computed by the owner."""
+    """The MR8 keys of a semantic shift assessment from the owner document; ``coding`` and ``comparison`` are computed by the owner."""
     judgments, validation = row['judgments'], row['validation']
     return {'status': text(row['status']), 'reason': _or_null(text)(row['reason']), 'usable': row['usable'], 'support_purged': row['support_purged'],
             'validation': unreadable() if validation is DAMAGED else validation,
@@ -583,7 +583,7 @@ def _posts_population(data: dict, main: dict) -> dict[str, Any]:
 
 
 def _age_band_population(data: dict, main: dict) -> dict[str, Any]:
-    """S23 AC9a: the age band of the pinned definition, or the unreadable value for each bound."""
+    """The age band of the pinned definition, or the unreadable value for each bound."""
     document = data['method_document']
     definition = unreadable() if is_unreadable(document) else document['definition']
     band = {name: unreadable() if is_unreadable(definition) else definition[name] for name in ('reference_age_seconds', 'age_tolerance_seconds')}
@@ -600,7 +600,7 @@ def _at(document: Any, name: str) -> Any:
 
 
 def _sample_counts(data: dict) -> dict[str, Any]:
-    """S23 AC9a: the six sample counts of both windows, each null when the comparison is null."""
+    """The six sample counts of both windows, each null when the comparison is null."""
     comparison = data['comparison']
     values = {f'{side}_{name}': None if comparison is None else _at(comparison[side], name) for side in SIDES for name in SAMPLE_COUNTS}
     return item('counts_unavailable' if comparison is None else 'counts_exact', **values)
@@ -614,7 +614,7 @@ CODED_COUNTS = ('negative', 'resolved', 'coded')
 
 
 def _coded_counts(data: dict) -> dict[str, Any]:
-    """S24 AC10: the negative, resolved and coded posts of both windows, or ``counts_unavailable`` with null values.
+    """The negative, resolved and coded posts of both windows, or ``counts_unavailable`` with null values.
 
     A baseline that was not coded (a snapshot) gives null baseline counts beside the detection counts.
     """
@@ -631,7 +631,7 @@ def _receipt_freshness(data: dict, main: dict) -> dict[str, Any]:
 
 
 def _age_basis_freshness(data: dict, main: dict) -> dict[str, Any]:
-    """S23 AC9a: `receipt_upper_bound` for LIVE_PAGE and a `complete_sample` detection window, else `measured`."""
+    """`receipt_upper_bound` for LIVE_PAGE and a `complete_sample` detection window, else `measured`."""
     document = data['method_document']
     live = (not is_unreadable(document) and document['version'] == engagement_method.LIVE_PAGE and main['sample_class'] == 'complete_sample')
     basis = engagement_method.RECEIPT_UPPER_BOUND if live else engagement_method.MEASURED
@@ -641,7 +641,7 @@ def _age_basis_freshness(data: dict, main: dict) -> dict[str, Any]:
 
 @dataclass(frozen=True)
 class Method:
-    """One M1 assessment method (S23 AC9): each two-way method branch of S20 is one field here.
+    """One M1 assessment method: each difference between the methods is one field here.
 
     A ``pair`` method compares a detection window with a baseline window or null; the other method
     judges one window. ``document`` projects a stored method document that is a bounded object,
@@ -954,8 +954,8 @@ class MonitoringReads:
     def __init__(self, recent: RecentMonitoring, polling: RecentPolling, volume: QuantitativeAlerts, controversy: SemanticAlerts,
                  snapshots: MonitoringStore, reviewer: Callable[[], ActorContext], *, monitoring_operator: bool,
                  topic_defaults: dict | None = None, engagement: EngagementAlerts | None = None, semantic_shift: SemanticShift | None = None):
-        """``engagement`` None makes the engagement method unconfigured (S23 AC9); ``semantic_shift`` None makes the
-        semantic shift method unconfigured (S24 AC10)."""
+        """``engagement`` None makes the engagement method unconfigured; ``semantic_shift`` None makes the
+        semantic shift method unconfigured."""
         self.recent, self.polling, self.snapshots, self.reviewer = recent, polling, snapshots, reviewer
         self.volume, self.controversy, self._engagement, self._semantic_shift = volume, controversy, engagement, semantic_shift
         self.monitoring_operator = monitoring_operator
@@ -1073,7 +1073,7 @@ class MonitoringReads:
                    # `accepts_assessment` is false for an owner with no definition, so the offer needs the state `ready`.
                    'assess_engagement': self.engagement.accepts_assessment(moment),
                    'assess_controversy': self.controversy.accepts_assessment(moment),
-                   # A definition, a ready model, the tables and both row limits (S24 AC10).
+                   # A definition, a ready model, the tables and both row limits.
                    'assess_semantic_shift': self.semantic_shift.accepts_assessment(moment)}
         return tuple(name for name, offer in offered.items() if offer)
 
@@ -1215,7 +1215,7 @@ class MonitoringReads:
         return self._assessed(found, command['detection_window_id'])
 
     def assess_engagement(self, context, command: dict) -> ApiRead:
-        """MC7: compare the matched-age native engagement of two saved windows (S23 AC9)."""
+        """MC7: compare the matched-age native engagement of two saved windows."""
         found = command_call(self.engagement.assess_with_disposition, command['detection_window_id'], command['baseline_window_id'], self.reviewer(),
                              request_id='m1:engagement:' + command['request_id'])
         return self._assessed(found, command['detection_window_id'])
@@ -1227,7 +1227,7 @@ class MonitoringReads:
         return self._assessed(found, command['window_id'])
 
     def assess_semantic_shift(self, context, command: dict) -> ApiRead:
-        """MC8: code the detection window and the baseline window or null with at most one model call (S24 AC10).
+        """MC8: code the detection window and the baseline window or null with at most one model call.
 
         A database failure in the finalization is not an owner refusal: it reaches the router as 503
         ``unavailable`` with no reason, and the claim stays ``in_progress``.

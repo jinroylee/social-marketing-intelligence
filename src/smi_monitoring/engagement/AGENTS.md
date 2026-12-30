@@ -1,6 +1,6 @@
 # Matched-age native engagement history
 
-Own `EngagementAlerts`, `EngagementDefinition`, the engagement assessments, their request receipts and the retained alert and local notification of each assessment (S23). This owner compares the median native likes of distinct X posts in one age band between a baseline window and a detection window. Read [the engagement contract](../../../docs/monitoring.md#matched-age-native-engagement), [the S23 contract](../../../.scratch/pilot-roadmap/contracts/S23-contract.md) and [the volume guidance](../alerts/AGENTS.md) before you change the sample, the decision, a request rule or a read.
+Own `EngagementAlerts`, `EngagementDefinition`, the engagement assessments, their request receipts and the retained alert and local notification of each assessment. This owner compares the median native likes of distinct X posts in one age band between a baseline window and a detection window. Read [the engagement contract](../../../docs/monitoring.md#matched-age-native-engagement) and [the volume guidance](../alerts/AGENTS.md) before you change the sample, the decision, a request rule or a read.
 
 Modules:
 
@@ -32,4 +32,4 @@ Invariants:
 
 Antipatterns: a copy of the comparability rule or of the damage rule; a sample that has two captures of one post; a numeric compare of native IDs; a stored metric value or text; a comparison from a window with damage or with lost support; a read that creates a table; `int`, `sorted` or the statistic on a stored text value; a method version, metric or threshold that a form or a payload gives.
 
-S29 adds the two event ports `event_refs(actor, before=None, limit=...)` and `event_item(event_id, actor)` for the inbox. They call the shared functions of `../alert_events.py`; `event_refs` reads identity and time only, and `event_item` reads the assessment of the alert at one moment of the recent owner. The detection, the rows and `notifications(actor)` of this owner stay unchanged.
+The two event ports `event_refs(actor, before=None, limit=...)` and `event_item(event_id, actor)` serve the inbox. They call the shared functions of `../alert_events.py`; `event_refs` reads identity and time only, and `event_item` reads the assessment of the alert at one moment of the recent owner. The detection, the rows and `notifications(actor)` of this owner stay unchanged.

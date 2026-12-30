@@ -1,6 +1,6 @@
-"""The S13 task reads TR1-TR4 under ``/api/v1`` (AC5, AC6).
+"""The task reads TR1-TR4 under ``/api/v1``.
 
-Each route registers through ``decisions.reply.read`` with its ``ReplyShape``, so the S12
+Each route registers through ``decisions.reply.read`` with its ``ReplyShape``, so the shared
 reply budget fits every reply. Parsers check each path ID and query key before an owner
 call: an unknown or repeated key, a task ID that is not a canonical lowercase UUID, or a
 value outside the closed sets and bounds is 400 ``invalid_request``. An unknown task, or a
@@ -118,7 +118,7 @@ class TaskReads:
         owners = view['owners']
         if not owners:
             return ApiRead(view['data'])
-        # The request time is the owner transaction time (the S10 rule), the same instant that compose_governed uses as
+        # The request time is the owner transaction time, the same instant that compose_governed uses as
         # checked_at, so a database clock ahead of the process clock does not withhold the read.
         request_time = (min(utc(owner['checked_at']) for owner in owners.values())
                         if all(owner_metadata_valid(owner) for owner in owners.values()) else None)

@@ -1,7 +1,7 @@
-"""The S14 scope review reads AR1-AR5 and commands AC1-AC3 under ``/api/v1`` (S14 AC2-AC7).
+"""The scope review reads AR1-AR5 and commands AC1-AC3 under ``/api/v1``.
 
 Every route registers through ``decisions.reply`` (a read with its ``ReplyShape``, a command
-behind the admission check), so ``Route.reasons`` is set and the S12 reply budget fits every
+behind the admission check), so ``Route.reasons`` is set and the shared reply budget fits every
 read. Parsers check each path ID, query key and body value before an owner call. Executors
 call only public owners: ``AcquisitionTasks`` (proposal page, scope review, approval,
 submission, task status) and ``AssistantEnrichment`` (journeys). Owner codes map through
@@ -9,7 +9,7 @@ submission, task status) and ``AssistantEnrichment`` (journeys). Owner codes map
 
 AR1-AR4 are source-free: a proposal holds human-entered scope, route configuration,
 limits and IDs. AR5 holds the governed answer evidence of a journey proposal and composes
-the ingestion and knowledge validity ports (S10). A command body is exactly ``request_id``
+the ingestion and knowledge validity ports. A command body is exactly ``request_id``
 (a canonical lowercase UUID) and ``payload``; the owner request identity is
 ``a1:<command>:<request_id>``. No command executes the worker.
 """
@@ -53,7 +53,7 @@ CONFIGURATION_REASONS = ('proposal_human_approval_required', 'answer_requester_r
 A1_REASONS = (*NOT_FOUND_REASONS, *CONFLICT_REASONS, *RESUME_REASONS, *INVALID_REASONS, *CONFIGURATION_REASONS)
 
 FIXTURE_ROUTE = 'fixture-json'
-# The installed route codes, as closed display codes; a capability consumer imports no adapter module (S08 AC12).
+# The installed route codes, as closed display codes; a capability consumer imports no adapter module.
 # tests/test_research_reply_budget.py checks that they equal the adapter route constants.
 KEYWORD_ROUTE = 'offline-keyword-json'
 LIVE_ROUTE = 'brightdata-tiktok-keyword'
@@ -210,7 +210,7 @@ def _strings(value: Any) -> bool:
 
 
 def _body(document: dict, payload_keys: frozenset[str], optional: frozenset[str] = frozenset()) -> tuple[str, dict]:
-    """The S14 command body: exactly ``request_id`` and ``payload``; the payload holds ``payload_keys`` and may hold ``optional``."""
+    """The command body: exactly ``request_id`` and ``payload``; the payload holds ``payload_keys`` and may hold ``optional``."""
     if set(document) != {'request_id', 'payload'} or not isinstance(document['payload'], dict):
         raise invalid()
     payload = document['payload']
@@ -260,7 +260,7 @@ def submission_command(document: dict, captures: dict) -> dict:
 
 
 def receipt(status: str, *, proposal_id=None, scope_digest=None, approval_id=None, task_id=None, journey_id=None) -> ApiRead:
-    """The S14 receipt: IDs, the digest and the status only."""
+    """The receipt: IDs, the digest and the status only."""
     data = {'status': status, 'proposal_id': proposal_id, 'scope_digest': scope_digest, 'approval_id': approval_id,
             'task_id': task_id, 'journey_id': journey_id}
     return ApiRead(data, receipt=data)
@@ -353,7 +353,7 @@ class ResearchReads:
                 'finding_count': len(findings), 'findings_truncated': False, 'missing_information': answer['missing_information']}
         if not owners:
             return ApiRead(data)
-        # The request time is the owner transaction time (the S10 rule), so a skewed process clock does not withhold the read.
+        # The request time is the owner transaction time, so a skewed process clock does not withhold the read.
         request_time = (min(utc(owner['checked_at']) for owner in owners.values())
                         if all(owner_metadata_valid(owner) for owner in owners.values()) else None)
         return compose_governed(data, owners, metadata={**metadata, 'reason': 'unavailable'}, request_time=request_time)
@@ -371,7 +371,7 @@ class ResearchReads:
         """The journey of a proposal, or None for a supplied proposal.
 
         The owner writes check that the stored scope, limits and approval read whole (409 ``proposal_input_changed``)
-        after the saved request of the request ID, so an exact replay stays ``duplicate`` (S14 AC5).
+        after the saved request of the request ID, so an exact replay stays ``duplicate``.
         """
         return call(self.enrichment.find_journey, proposal_id, actor)
 

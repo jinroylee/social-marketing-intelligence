@@ -1,4 +1,4 @@
-"""The S21 monitoring history read MR10 under ``/api/v1`` (S21 AC1-AC4).
+"""The monitoring history read MR10 under ``/api/v1``.
 
 ``HistoryReads`` checks the request in the order of the contract, calls ``MonitoringHistory.read``
 and composes the governed envelope. It holds no SQL and no rule of an interval or a point. Its
@@ -94,5 +94,5 @@ class HistoryReads:
                                 metadata={'selection': {'kind': 'monitoring_history', 'topic_key': query.topic_key}, 'reason': 'unavailable'})
 
     def routes(self) -> tuple[Route, ...]:
-        """The one route of S21."""
+        """The one route of the interval history."""
         return (reply.read('/monitoring/topics/(?P<topic_key>[^/]+)/history', self.query, self.read, SHAPE),)
