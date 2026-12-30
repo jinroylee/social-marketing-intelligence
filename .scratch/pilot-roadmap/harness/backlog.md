@@ -355,3 +355,5 @@ only the lines whose class occurred in 2 or more spec tickets. A preflight item 
 - Roadmap tool (S05-docs, 2026-12-30): `implementation-roadmap/source/verify_plan.py` fails before each change: missing evidence `src/smi_review/static/review.js` (S04) and `src/smi_review/graph_views.py` (S18), seven broken links to them, and the closed W02 record.
 - Roadmap tool: `build_plan.py` deletes hand-written notes (S18, S22, S23, S24, S26, S30) and one S23 text from `traceability.md` and `traceability.json`. Put the notes into `plan_source.json`, or stop the generator for these files.
 - CI: the GitHub check stops after 30 minutes and has no approval store; the full check takes about 4 h 40 min. A shorter CI check needs a ticket (protected file).
+- S08 (2026-12-30): `examples/catalogs/beauty-v1.json` has no Korean name, so Korean posts get 0 interpretations and no sign of the reason. A catalog with Korean names is necessary before the marketer check.
+- S08 idea, needs the owner: accept posts whose caption has another spelling of the search word (8 of 10 unused posts of the corpus run missed the exact word, and 8 of 10 name a cushion).
