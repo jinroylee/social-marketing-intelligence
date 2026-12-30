@@ -1600,7 +1600,7 @@ These are the values that **this code verifies**. The list does not claim that t
 
 The operator supplies all byte, time and token bounds of the route, the rates and weights, the provider-reported `openai`/`responses` scope and the shared ceiling. The HTTPS transport makes one request to the configured endpoint. The default endpoint is `https://api.openai.com/v1`, and the request goes to `/v1/responses`. The request has a strict schema, no tools, state, stream or background, `store=false`, the default tier and disabled truncation. There is no paid preflight or automatic retry.
 
-Valid final usage can settle a result that is invalid, refused, incomplete or stale. Missing or invalid usage, model or tier, or a lost response, keeps the liability or the meter failure. Reconciliation cannot recover a response. No live acceptance receipt and no actual human model-quality gate is complete. [Model contract](campaigns.md#bounded-natural-language-interpretation), [cost basis](costs.md#responses-token-measurement-and-provider-provenance).
+Valid final usage can settle a result that is invalid, refused, incomplete or stale. Missing or invalid usage, model or tier, or a lost response, keeps the liability or the meter failure. Reconciliation cannot recover a response. The software tests use simulated connections. In the bounded live probe of 2026-12-29 and 2026-12-30, seven model requests of the product succeeded. Live readiness and human model quality are not established. [Model contract](campaigns.md#bounded-natural-language-interpretation), [cost basis](costs.md#responses-token-measurement-and-provider-provenance).
 
 #### Change the model and the endpoint
 

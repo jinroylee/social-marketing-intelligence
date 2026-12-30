@@ -8,7 +8,7 @@ Assignee: none. The spec is built.
 Owner: Named local operator plus the model, ingestion, monitoring and notification maintainers
 Direct spec blockers: [Give the operator recorded commands for cost controls and bounded X polling](03-operator-commands.md) (Every live route refuses until a cost scope and route binding exist, and X also needs a recorded activation; these commands are the only shipped path.)
 Direct decision blockers: None.
-Configuration or actual-evidence prerequisites: The user granted bounded live authorization (U1) on 2026-12-29, for the caps of this spec only. On 2026-12-30 the user approved up to 15 more Bright Data keyword requests. The grant covers no later call.
+Configuration or actual-evidence prerequisites: The user granted bounded live authorization (U1) on 2026-12-29, for the caps of this spec only. On 2026-12-30 the user approved up to 15 more Bright Data keyword requests for this spec. The approval of up to 80 more requests on the same day is for the corpus of S08 only. Each other call needs a new authorization by the user.
 
 ## User outcome
 
