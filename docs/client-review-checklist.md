@@ -1,6 +1,6 @@
 # Human client review checklist
 
-This checklist belongs to S25/S35 and to later screen reviews. No agent has executed it. U5 declines browser automation. Node modules, element contracts and HTTP headers do not establish the acceptance of the rendered result, accessibility, language or browser security.
+This checklist is for human reviewers. No agent has executed it, and no browser automation is used. Node modules, element contracts and HTTP headers do not establish the acceptance of the rendered result, accessibility, language or browser security.
 
 Use the [local setup guide](user-guide.md), an explicitly migrated development workspace and a registered catalog. Start the file-configured review server. Then open its loopback URL in a browser that a human operates. Use permitted local data. If there is no separate authorization, keep actual provider and model execution disabled.
 
@@ -10,14 +10,14 @@ For each case, record the revision, browser, viewport, locale, reviewer and obse
 2. Enter original Korean or Japanese prose and choose semantic values. Switch between EN and KO many times. Confirm that the shell labels, the accessibility names and the document language change. Confirm that the controls, input text, selection and request identity stay intact. The legacy body stays identified as English, and source text keeps its original language. After a successful switch, the loading status must not appear again.
 3. Use keyboard navigation and the skip link. Confirm a visible 3px focus, a logical focus order and no trap. Examine the controls with a screen reader. Confirm that the known source-language annotations stay correct.
 4. Do the review at desktop width and at the narrow 650px/375px widths, with long Korean and Japanese labels. Examine the text wrap, table scroll, form usability, inspector placement and text contrast. Confirm the Signal, Petal, Graphite and White colors and the local CJK fonts. Enable reduced motion. No idle animation is necessary.
-5. Use the browser history to go away from the page and then back to it. Confirm that the restored presentation controls work. Confirm that each governed consumer clears old copies before revalidation. S04 keeps the locale in the page. S10 owns the continuity of the locale across navigation.
+5. Use the browser history to go away from the page and then back to it. Confirm that the restored presentation controls work. Confirm that each governed consumer clears old copies before revalidation. The page keeps the locale, and the saved locale preference keeps it across navigation.
 6. After a consumer that shows source data implements the public metadata contract, keep it open through a known invalidation, a dependency expiry and a failed or offline revalidation. Confirm that each dependent label, tooltip, explanation and chart or graph copy clears by its deadline. Confirm that the selected IDs and original drafts stay. A late response must not restore a newer tombstone. Examine a status that is genuinely source-free independently.
 7. Examine the network and security behavior of the browser on loopback. Confirm that the page uses only local modules and the local API. Confirm that no source URL fetch, redirect, CDN download or font download occurs. Verify the enforcement of no-store and of the restrictive CSP, the failure of foreign-origin writes and the CSRF recovery without raw server or provider text.
 8. For each completed screen, review the EN/KO wording and the CJK layout with the intended user. The application does not translate original evidence automatically. Record quality limits separately from software test results.
 
-## S10 campaign workspace and inspector
+## Campaign workspace and inspector
 
-These cases belong to S25/S35. They are not a build gate.
+These cases are for human reviewers. They are not a build gate.
 
 1. Open `/` with two saved campaigns. Confirm each campaign head, the create-brief link and, with no dataset or no catalog, the "Load your evidence first" guidance. Confirm that no dataset panel or total campaign count appears. Restart the server and reload. Confirm the same campaigns and order.
 2. Open a campaign and a candidate from its comparison list. Confirm that the URL holds `campaign` and `candidate`, that Back closes the inspector and that a reload reopens it. Open a URL with a bad ID and confirm the not-found text.
@@ -39,9 +39,9 @@ These cases belong to S25/S35. They are not a build gate. Do each case one time 
 8. Stop the database while a command runs, or make the response fail after the server can have saved. Confirm the `decisions.uncertain` text and that the screen offers to send the same request again. Confirm that it does not start a new request by itself.
 9. Open a screen URL with a bad ID, for example `view=shortlist` with `shortlist=abc`. Confirm the not-found text. Confirm that Back and Forward follow the screens. Review all reason texts and status texts in EN and KO with the intended user.
 
-## S14 scope review (A1)
+## Scope review (A1)
 
-These cases belong to S25/S35. They are not a build gate, and no agent executed them in S14. Do each case one time in EN and one time in KO. Use the A1 screen ([A1](local-review.md#research-proposals-and-the-a1-screen)).
+These cases are for human reviewers. They are not a build gate, and no agent executed them. Do each case one time in EN and one time in KO. Use the A1 screen ([A1](local-review.md#research-proposals-and-the-a1-screen)).
 
 1. Ask a KB question that has no published support in the conversation screen. In the sources of the turn, follow **Propose bounded enrichment for this answer**. Enter Korean or Japanese text in the query and a subject. Save the scope. Confirm that the journey view shows the exact query, subjects and window, the route description, the limits, the spending basis and the uncertainty codes, with no raw code or JSON.
 2. On the scope review, try to approve without the confirmation and confirm the refusal text. Confirm and approve. Confirm that no task exists yet and that the screen offers the submission. Restart the server, reload and submit. Confirm the task link and the queued status.
@@ -51,7 +51,7 @@ These cases belong to S25/S35. They are not a build gate, and no agent executed 
 
 ## S15 conversations
 
-These cases belong to S25/S35. They are not a build gate, and no agent executed them in S15. Do each case one time in EN and one time in KO. Use the conversation screen ([conversations](local-review.md#conversations-and-the-k1-screen)) on a server whose configuration has a `[conversations]` section with `enabled = true`. A conversation is a saved thread of questions; a turn is one question in it (see the [glossary](../GLOSSARY.md)).
+These cases are for human reviewers. They are not a build gate, and no agent executed them. Do each case one time in EN and one time in KO. Use the conversation screen ([conversations](local-review.md#conversations-and-the-k1-screen)) on a server whose configuration has a `[conversations]` section with `enabled = true`. A conversation is a saved thread of questions; a turn is one question in it (see the [glossary](../GLOSSARY.md)).
 
 1. Open `/knowledge/questions`. Start two conversations with **Start the conversation** (KO: **대화 시작**), one with a Korean title and one with a Japanese title. Confirm that the rail shows both, newest first, with the exact titles.
 2. In conversation A, type a question with a Korean input method. Press Enter while the composition is open. Confirm that nothing is sent. End the composition and press Enter. Confirm that one turn appears and that the screen prepares its answer without another action. Press Shift+Enter and confirm a new line.
@@ -68,7 +68,7 @@ These cases belong to S25/S35. They are not a build gate, and no agent executed 
 
 ## S16 discovery operations
 
-These cases belong to S25/S35. They are not a build gate, and no agent executed them in S16. Do each case one time in EN and one time in KO. Use the D1 screen ([scheduled discovery](local-review.md#scheduled-discovery-and-the-d1-screen)) on a server started with `--schedule-operator` and the offline keyword manifest. Scheduled discovery is the recurring keyword discovery that a schedule operator authorizes (see the [glossary](../GLOSSARY.md)).
+These cases are for human reviewers. They are not a build gate, and no agent executed them. Do each case one time in EN and one time in KO. Use the D1 screen ([scheduled discovery](local-review.md#scheduled-discovery-and-the-d1-screen)) on a server started with `--schedule-operator` and the offline keyword manifest. Scheduled discovery is the recurring keyword discovery that a schedule operator authorizes (see the [glossary](../GLOSSARY.md)).
 
 1. Open `/schedules` on an empty workspace. Confirm the form defaults (UTC, 09:00, 7 and 50), the empty allowance, occurrence and tick texts, and no raw code or JSON.
 2. Enter `1e1` as the lookback days. Confirm the integer text and that **Save successor configuration** (KO: **후속 설정 저장**) sends nothing. Enter valid values and two keyword rows, one with a Korean query. Save. Confirm the saved receipt, version 1 and the fixed time zone note.
@@ -81,7 +81,7 @@ These cases belong to S25/S35. They are not a build gate, and no agent executed 
 
 ## S18 knowledge graph
 
-These cases belong to S25/S35. They are not a build gate, and no agent executed them in S18. Do each case one time in EN and one time in KO. Use the graph screen ([knowledge graph](local-review.md#knowledge-graph)) with published support for two accounts that share a mentioned brand. Each step names its expected outcome and the Node test of `tests/client/graph.test.mjs` that proves the outcome with the real modules. The Node test does not prove the rendered layout, the browser focus ring or the screen reader output.
+These cases are for human reviewers. They are not a build gate, and no agent executed them. Do each case one time in EN and one time in KO. Use the graph screen ([knowledge graph](local-review.md#knowledge-graph)) with published support for two accounts that share a mentioned brand. Each step names its expected outcome and the Node test of `tests/client/graph.test.mjs` that proves the outcome with the real modules. The Node test does not prove the rendered layout, the browser focus ring or the screen reader output.
 
 1. Open `/knowledge/graph`. Enter a literal text, select **Account** and select **Search entities**. Expected: the URL becomes `/knowledge/graph?search=SEARCH_ID`, and the seed matches show on the canvas and in the list. Select **Search entities** two times quickly; one search is saved. Proof: `E100 AC3 a lost GC1 response keeps the request ID`.
 2. Drag a node with the pointer. Expected: the node moves and its edges follow. When the browser cancels a drag, the node goes back. Select **Pin**, then **Lay out again**. Expected: the pinned node keeps its place and its name says pinned. Proof: `E126 E128 drag moves a node`, `E133 a pinned, expanded node name`.
@@ -96,7 +96,7 @@ These cases belong to S25/S35. They are not a build gate, and no agent executed 
 
 ## S20 monitoring workspace (M1)
 
-State: not run. These cases belong to S25/S35. They are not a build gate, and no agent executed them in S20. Do each case one time in EN and one time in KO. Use the M1 screen ([monitoring workspace](local-review.md#monitoring-workspace-and-the-m1-screen)) on a server started with `--monitoring-operator`, `--recent-x-fixture` and `--monitoring-volume-threshold`, with a stored source policy. Each step names its expected outcome and the Node test of `tests/client/monitoring.test.mjs` that proves the outcome without a browser.
+State: not run. These cases are for human reviewers. They are not a build gate, and no agent executed them. Do each case one time in EN and one time in KO. Use the M1 screen ([monitoring workspace](local-review.md#monitoring-workspace-and-the-m1-screen)) on a server started with `--monitoring-operator`, `--recent-x-fixture` and `--monitoring-volume-threshold`, with a stored source policy. Each step names its expected outcome and the Node test of `tests/client/monitoring.test.mjs` that proves the outcome without a browser.
 
 1. Open `/monitoring/topics` and save a new topic with a Korean query. Expected: the topic view opens, the query shows unchanged and the panel says that the topic is not activated. Proof: `AC14: a new topic opens its topic view`.
 2. Change a setting in tab A and save another value in tab B. Save in tab A. Expected: tab A shows the conflict, keeps your text and offers the two choices. Proof: `E90: the second of two tabs`.
@@ -111,7 +111,7 @@ State: not run. These cases belong to S25/S35. They are not a build gate, and no
 
 ## S21 interval history
 
-State: not run. These cases belong to S25/S35. They are not a build gate, and no agent executed them in S21. Do each case one time in EN and one time in KO. Use the panel **Stream over time** (KO: **시간에 따른 스트림**) of a topic with a collected window, a saturated window, an empty window, a missed interval and a paused period ([interval history](local-review.md#monitoring-interval-history-mr10)). Each step names its expected outcome and the Node test of `tests/client/monitoring-history-screen.test.mjs` that proves the outcome without a browser.
+State: not run. These cases are for human reviewers. They are not a build gate, and no agent executed them. Do each case one time in EN and one time in KO. Use the panel **Stream over time** (KO: **시간에 따른 스트림**) of a topic with a collected window, a saturated window, an empty window, a missed interval and a paused period ([interval history](local-review.md#monitoring-interval-history-mr10)). Each step names its expected outcome and the Node test of `tests/client/monitoring-history-screen.test.mjs` that proves the outcome without a browser.
 
 1. Look at the chart at a narrow and at a wide width. Expected: the axis texts, the legend and the markers are legible, and each marker has its own shape. Proof: `AC10: the panel holds its parts in order`.
 2. Compare the chart with the table. Expected: each value, each "at least" and each missing reason is the same in the two. Proof: `E02, AC11: the table has the texts of each row`.
@@ -124,7 +124,7 @@ State: not run. These cases belong to S25/S35. They are not a build gate, and no
 
 ## S22 investigation and promotion (M2)
 
-State: not run. These cases belong to S25/S35. They are not a build gate, and no agent executed them in S22. Do each case one time in EN and one time in KO. Use the M2 views ([M2](local-review.md#alert-investigation-and-promotion-m2)) with a volume alert and a controversy alert of a topic with collected windows, a KB publication that matches the topic wording and a server that has the monitoring operator role (`--monitoring-operator`). An [alert investigation](../GLOSSARY.md) puts existing KB context beside an alert, and a [monitoring promotion](../GLOSSARY.md) copies selected captures into the KB through normal ingestion. Each step names its expected outcome and the Node test that proves the outcome with the real client module (`tests/client/investigation-screen.test.mjs`, `tests/client/investigation-form.test.mjs`, `tests/client/monitoring.test.mjs`). The Node test does not prove the browser layout, the focus ring, the screen reader output or the language quality.
+State: not run. These cases belong to S25/S35. They are not a build gate, and no agent executed them. Do each case one time in EN and one time in KO. Use the M2 views ([M2](local-review.md#alert-investigation-and-promotion-m2)) with a volume alert and a controversy alert of a topic with collected windows, a KB publication that matches the topic wording and a server that has the monitoring operator role (`--monitoring-operator`). An [alert investigation](../GLOSSARY.md) puts existing KB context beside an alert, and a [monitoring promotion](../GLOSSARY.md) copies selected captures into the KB through normal ingestion. Each step names its expected outcome and the Node test that proves the outcome with the real client module (`tests/client/investigation-screen.test.mjs`, `tests/client/investigation-form.test.mjs`, `tests/client/monitoring.test.mjs`). The Node test does not prove the browser layout, the focus ring, the screen reader output or the language quality.
 
 The views read through IR1 to IR4 and send IC1 and IC2. The old form routes `POST /monitoring/windows/WINDOW_ID/promote`, `POST /monitoring/alerts/ALERT_ID/investigations` and `POST /monitoring/semantic-alerts/ALERT_ID/investigations` answer 404 and write no row.
 
@@ -149,7 +149,7 @@ The views read through IR1 to IR4 and send IC1 and IC2. The old form routes `POS
 
 ## S24 semantic shift
 
-State: not run. These cases belong to S25/S35. They are not a build gate of S24, and no agent executed them. Do each case one time in EN and one time in KO. Use the M1 topic view and the semantic shift views ([M1](local-review.md#monitoring-workspace-and-the-m1-screen)) on a server started with `--monitoring-operator` and a `[monitoring.semantic_shift]` table, with two comparable windows of a topic. A [semantic shift](monitoring.md#provisional-semantic-shift-with-a-baseline) is a provisional change in the coded negative share of posts (see the [glossary](../GLOSSARY.md)); it is not public opinion. Each step names its expected outcome and the Node test of `tests/client/monitoring-shift.test.mjs` that proves the outcome with the real client module. The inbox link has the E155 inbox test of `tests/test_s24_app.py`. The Node test does not prove the browser layout, the focus ring, the screen reader output or the language quality.
+State: not run. These cases are for human reviewers. They are not a build gate, and no agent executed them. Do each case one time in EN and one time in KO. Use the M1 topic view and the semantic shift views ([M1](local-review.md#monitoring-workspace-and-the-m1-screen)) on a server started with `--monitoring-operator` and a `[monitoring.semantic_shift]` table, with two comparable windows of a topic. A [semantic shift](monitoring.md#provisional-semantic-shift-with-a-baseline) is a provisional change in the coded negative share of posts (see the [glossary](../GLOSSARY.md)); it is not public opinion. Each step names its expected outcome and the Node test of `tests/client/monitoring-shift.test.mjs` that proves the outcome with the real client module. The inbox link has the E155 inbox test of `tests/test_s24_app.py`. The Node test does not prove the browser layout, the focus ring, the screen reader output or the language quality.
 
 1. Open the topic view with no definition, with a definition and no ready model, and with both. Expected: the shift form is offered only when the method is ready; before that, the panel shows only the configuration text. Proof: `E109 outcome 1, AC13: the topic view offers the shift form only when the method is ready and MR2 offers assess_semantic_shift`.
 2. Select a detection window and its baseline and start the assessment. Expected: the detail view opens with both shares, both denominators, the change and the direction. Proof: `E109 outcome 2: a pair sends MC8 with both windows and opens the detail view with both denominators and the change`.
@@ -159,7 +159,7 @@ State: not run. These cases belong to S25/S35. They are not a build gate of S24,
 
 ## S26 spending (S1)
 
-State: not run. These cases belong to S25/S35. They are not a build gate, and no agent executed them in S26. Do each case one time in EN and one time in KO. Use the S1 screen ([spending](local-review.md#spending-and-the-s1-screen)) on a server started with `--spending-operator` and a file with two `[cost_scopes]` definitions, one of them configured. Each step names the Node test that proves the expected outcome with the real client module; the human check adds the browser, the layout, the focus and the language.
+State: not run. These cases are for human reviewers. They are not a build gate, and no agent executed them. Do each case one time in EN and one time in KO. Use the S1 screen ([spending](local-review.md#spending-and-the-s1-screen)) on a server started with `--spending-operator` and a file with two `[cost_scopes]` definitions, one of them configured. Each step names the Node test that proves the expected outcome with the real client module; the human check adds the browser, the layout, the focus and the language.
 
 1. Open `/costs`. Expected: the overview holds each definition with its state, allowance and result statement, the other stored scopes and the first operations page. Proof: `AC14, AC15: each recorded read renders as text with no code of a code leaf, no field name and no JSON text`.
 2. Select the definition that is not configured and submit. Expected: one request goes, the status shows the receipt, the focus moves to the status and the overview reads again. Proof: `AC14, AC16 R6, E150: select and submit send one SC1; the receipt starts one SR1 read and focus moves to the status`.
@@ -174,7 +174,7 @@ State: not run. These cases belong to S25/S35. They are not a build gate, and no
 
 ## S30 measurement and learning (P1)
 
-State: not run. These cases belong to S25/S35. They are not a build gate, and no agent executed them in S30. Do each case one time in EN and one time in KO. Use the P1 screen ([measurement and learning](local-review.md#measurement-and-learning-and-the-p1-screen)) on a campaign with a generated current-KB shortlist of its current brief and a second shortlist of an older brief. A measurement plan is a proposal for how to measure a campaign result; a decision note is human feedback on a shortlist (see the [glossary](../GLOSSARY.md)). Each step names its expected outcome and the Node test that proves the outcome with the real client module (`tests/client/learning.test.mjs`, `tests/client/learning-form.test.mjs`). The Node test does not prove the browser layout, the focus ring, the screen reader output or the language quality.
+State: not run. These cases are for human reviewers. They are not a build gate, and no agent executed them. Do each case one time in EN and one time in KO. Use the P1 screen ([measurement and learning](local-review.md#measurement-and-learning-and-the-p1-screen)) on a campaign with a generated current-KB shortlist of its current brief and a second shortlist of an older brief. A measurement plan is a proposal for how to measure a campaign result; a decision note is human feedback on a shortlist (see the [glossary](../GLOSSARY.md)). Each step names its expected outcome and the Node test that proves the outcome with the real client module (`tests/client/learning.test.mjs`, `tests/client/learning-form.test.mjs`). The Node test does not prove the browser layout, the focus ring, the screen reader output or the language quality.
 
 The screen reads through LR1 to LR5 and sends LC1 to LC3. The old form routes `POST /campaigns/CAMPAIGN_ID/plans` and `POST /campaigns/CAMPAIGN_ID/notes` answer 404 and write no row. P1 makes no browser review record: a reviewer records with `tools/operational_quality.py record`. A lost permission removes the texts and keeps the attribution. The screen withholds a read only for broken owner metadata or an expired lease, and then it shows no attribution. A default gap sentence is stored in the UI locale that the form shows. Stored text is original human input and is not translated later.
 
@@ -197,7 +197,7 @@ The screen reads through LR1 to LR5 and sends LC1 to LC3. The old form routes `P
 
 ## S29 inbox and email (N1)
 
-State: not run. These cases belong to S25/S35. They are not a build gate, and no agent executed them in S29. Do each case one time in EN and one time in KO. Use the N1 screen ([inbox and email channel](local-review.md#inbox-and-email-channel-n1)) with the mode `simulated` of the [operator guide](user-guide.md#25-inbox-and-email-notifications). An accepted email is not proof of receipt. Actual delivery validation belongs to S31.
+State: not run. These cases are for human reviewers. They are not a build gate, and no agent executed them. Do each case one time in EN and one time in KO. Use the N1 screen ([inbox and email channel](local-review.md#inbox-and-email-channel-n1)) with the mode `simulated` of the [operator guide](user-guide.md#25-inbox-and-email-notifications). An accepted email is not proof of receipt. Actual delivery validation belongs to S31.
 
 1. Open `/inbox` with one completion of each outcome and one alert of each kind. Expected: one list, newest first; the outcome, the history, the current availability, the read state and the email are separate parts. Proof: the parity rows of `tests/test_s29_parity.py`.
 2. Select **Mark as read** (KO: **읽음으로 표시**) with the keyboard. Expected: the read state changes, the email part does not change and the focus stays on the control. Proof: `inbox-screen.test.mjs`.
