@@ -1,12 +1,12 @@
-"""The pure core of the matched-age native engagement method (S23): definition, sample, statistic and decision.
+"""The pure core of the matched-age native engagement method: definition, sample, statistic and decision.
 
 Each function reads plain window documents of `RecentSnapshot.window` and does no I/O. The store
 checks engagement damage (`engagement_damaged`) first; the other functions trust a window that is
 not damaged and give it to `recorded_window` before they read it.
 
 Ages are integer microseconds from timezone-aware instants. The offset of a stored time and the
-time zone of the database session do not change an age (G12, G31). A native post is the exact
-`native_id` string: `0000123` and `123` are two posts (G15).
+time zone of the database session do not change an age. A native post is the exact
+`native_id` string: `0000123` and `123` are two posts.
 """
 
 from __future__ import annotations
@@ -32,7 +32,8 @@ from . import codes
 V1 = 'matched-age-engagement-v1'
 LIVE_PAGE = 'matched-age-engagement-live-page-v1'
 METHOD_VERSIONS = (V1, LIVE_PAGE)
-# The version that the product compositions pass (W02, accepted 2026-12-02); an omitted argument gives V1.
+# The version that the product compositions pass. It accepts an X page, for which the receipt time is the upper bound of the
+# measurement time of the metrics. An omitted argument gives V1.
 PRODUCT_METHOD_VERSION = LIVE_PAGE
 METHOD_NAME = 'matched_age_native_engagement'
 SIGNIFICANCE = 'configured_threshold_signal'
@@ -41,7 +42,7 @@ MEASURED = 'measured'
 RECEIPT_UPPER_BOUND = 'receipt_upper_bound'
 MATCHED_AGE = 'matched_age'
 YOUNG_AGE = 'young_age'
-# The S11 capability metric that the configured `like_count` needs on a registered route (Q7).
+# The capability metric that the configured `like_count` needs on a registered route.
 LIKE_CAPABILITY = 'x_public_like_count'
 _MICROSECOND = timedelta(microseconds=1)
 _SECOND = 10**6
@@ -110,7 +111,7 @@ DEFINITION_FIELDS = tuple(field.name for field in fields(EngagementDefinition))
 
 
 def method_document(version: str, definition: EngagementDefinition) -> dict[str, Any]:
-    """Return the pinned method document of AC4."""
+    """Return the pinned method document."""
     return {'name': METHOD_NAME, 'version': version, 'definition': asdict(definition), 'significance': SIGNIFICANCE, 'uncertainty': UNCERTAINTY}
 
 
@@ -121,7 +122,7 @@ def stored_version(method: Any) -> str | None:
 
 
 def stored_definition(method: Any) -> EngagementDefinition | None:
-    """Return the definition of a stored method document, or None when it cannot be read or the dataclass refuses it (G35)."""
+    """Return the definition of a stored method document, or None when it cannot be read or the dataclass refuses it."""
     definition = method.get('definition') if isinstance(method, dict) and bounded(method) else None
     if not isinstance(definition, dict) or set(definition) != set(DEFINITION_FIELDS):
         return None
@@ -132,15 +133,15 @@ def stored_definition(method: Any) -> EngagementDefinition | None:
 
 
 def number(twice: int, divisor: int = 2) -> int | float:
-    """Return `twice / divisor` in the number form of G11: a JSON integer when the value is whole, else a float."""
+    """Return `twice / divisor` in the number form of the assessment document: a JSON integer when the value is whole, else a float."""
     return twice // divisor if twice % divisor == 0 else twice / divisor
 
 
 def engagement_damaged(window: dict, policy: Callable[[Any], dict | None]) -> bool:
-    """Return whether a window has engagement damage (G4 to G7): the one damage rule of the engagement owner.
+    """Return whether a window has engagement damage: the one damage rule of the engagement owner.
 
     `window` is a `RecentSnapshot.window` document from a marked cursor and `policy` is
-    `RecentSnapshot.policy`. The window is damaged when `window_damaged` of the recent owner (S22) is
+    `RecentSnapshot.policy`. The window is damaged when `window_damaged` of the recent owner is
     true, when the topic `cadence_minutes` is not an integer from 1 to 1,440, or when `acquisition`
     holds `route` with a value that is not a string or `synthetic` with a value that is not a boolean.
     """
@@ -165,7 +166,7 @@ class Member:
 
 @dataclass(frozen=True)
 class Sample:
-    """The sample of one window (G14). `members` is sorted by observation UUID; `unknown_time` marks a member with no measurement age."""
+    """The sample of one window. `members` is sorted by observation UUID; `unknown_time` marks a member with no measurement age."""
 
     members: tuple[Member, ...]
     missing: int
@@ -190,7 +191,7 @@ class Sample:
         return [member.observation_id for member in self.members]
 
     def digest_part(self) -> dict[str, Any]:
-        """Return the part of one window in the input digest; it holds no text, time or native ID (G31)."""
+        """Return the part of one window in the input digest; it holds no text, time or native ID."""
         return {'members': [[member.observation_id, member.value, member.age] for member in self.members],
                 'missing': self.missing, 'out_of_band': self.out_of_band}
 
@@ -204,7 +205,7 @@ def _time(value: Any) -> datetime | None:
 
 
 def window_sample(window: dict, definition: EngagementDefinition, version: str) -> Sample:
-    """Return the sample of one recorded window that is not damaged (definitions of the contract, G2, G8, G12 to G15).
+    """Return the sample of one recorded window that is not damaged.
 
     The measurement time of a capture is `metric_measured_at`, or the window `metrics_retrieved_at`
     under LIVE_PAGE for a live window. A post counts once, with its chosen capture: the in-band
@@ -243,7 +244,7 @@ def window_sample(window: dict, definition: EngagementDefinition, version: str) 
 
 
 def window_limitations(window: dict, sample: Sample, definition: EngagementDefinition, version: str) -> set[str]:
-    """Return the window-level limitations of AC3 of one recorded window that is not damaged."""
+    """Return the window-level limitations of one recorded window that is not damaged."""
     limitations = set()
     if not window['support_permitted'] or any(capture['body'] is None for capture in window['observations']):
         limitations.add(codes.SOURCE_SUPPORT_UNAVAILABLE)
@@ -260,10 +261,10 @@ def window_limitations(window: dict, sample: Sample, definition: EngagementDefin
         if LIKE_CAPABILITY not in capabilities.entry(route).metrics:
             limitations.add(codes.METRIC_CAPABILITY_ABSENT)
     except EvidenceError:
-        pass  # `unknown_source_route`: a route outside the S11 registry gives no limitation.
+        pass  # `unknown_source_route`: a route outside the capability registry gives no limitation.
     if definition.age_tolerance_seconds > window['configuration']['cadence_minutes'] * 60 + definition.indexing_delay_seconds:
         limitations.add(codes.AGE_TOLERANCE_EXCEEDS_CADENCE)
-    # A known missing value applies whatever other limitation the window has (Q6).
+    # A known missing value applies whatever other limitation the window has.
     if definition.missing_value_policy == 'withhold' and sample.missing:
         limitations.add(codes.METRIC_VALUE_MISSING)
     # The sample size needs every member with a body and an age; a lost body or an unknown time already withholds the window.
@@ -303,7 +304,7 @@ def _side(sample: Sample) -> dict[str, Any]:
 
 
 def evaluate(baseline: dict | None, detection: dict, definition: EngagementDefinition, version: str) -> Evaluation:
-    """Return the evaluation of a pair of windows that are not damaged (AC3, AC4).
+    """Return the evaluation of a pair of windows that are not damaged.
 
     The pair limitations come from the shared comparability rule of the volume owner; the window
     limitations come from `window_limitations` of each window. With no limitation, the decision is

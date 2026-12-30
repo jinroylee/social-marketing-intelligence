@@ -1,4 +1,4 @@
-"""The released email templates (S29 AC7). A released version keeps its bytes: a change of a text is a new version.
+"""The released email templates. A released version keeps its bytes: a change of a text is a new version.
 
 ``render`` writes the whole message itself. The bytes thus do not depend on the version of the standard library, and each
 retry of a delivery sends the message whose digest the delivery pinned.

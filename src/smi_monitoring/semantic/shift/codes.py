@@ -1,4 +1,4 @@
-"""Shift registry: the versions, codes and owner sets of `smi_monitoring.semantic.shift` (S24 AC15).
+"""Shift registry: the versions, codes and owner sets of `smi_monitoring.semantic.shift`.
 
 The method reuses the installed controversy statuses (`CONTROVERSY_STATUSES`) and stored reasons
 (`CONTROVERSY_REASONS`), the installed semantic refusals and the pair limitations of the shared
@@ -12,13 +12,13 @@ from smi_monitoring.alerts import codes as volume_codes
 from smi_monitoring.recent import codes as recent_codes
 from smi_monitoring.semantic import codes as semantic_codes
 
-# Versions (AC1, Definitions). An omitted `method_version` gives V1; the product passes LIVE_PAGE.
+# Versions. An omitted `method_version` gives V1; the product passes LIVE_PAGE.
 V1 = semantic_codes.SHIFT_METHOD_VERSION
 LIVE_PAGE = semantic_codes.SHIFT_LIVE_PAGE_VERSION
 METHOD_VERSIONS = (V1, LIVE_PAGE)
 PRODUCT_METHOD_VERSION = LIVE_PAGE
 
-# The pinned parts of the method document (AC7).
+# The pinned parts of the method document.
 METHOD_NAME = 'coded_negative_share_shift'
 VOCABULARY = 'post-attitude-codes-v1'
 SCHEMA_VERSION = 'post-attitude-coding-v1'
@@ -46,7 +46,7 @@ SPAN_CODES = (NEGATIVE, POSITIVE, AMBIGUOUS)
 # The provisional language of one capture (a closed set); the order is that of the output schema.
 POST_LANGUAGES = ('ko', 'ja', 'en', 'other', 'undetermined')
 
-# The validator codes of AC6, in the order of the checks.
+# The validator codes, in the order of the checks.
 CODING_OUTPUT_BOUNDS_INVALID = 'coding_output_bounds_invalid'
 CODING_MEMBER_UNKNOWN = 'coding_member_unknown'
 CODING_MEMBER_MISSING = 'coding_member_missing'
@@ -54,7 +54,7 @@ CODING_POST_CONFLICT = 'coding_post_conflict'
 CODING_SPAN_INVALID = 'coding_span_invalid'
 VALIDATOR_CODES = (CODING_OUTPUT_BOUNDS_INVALID, CODING_MEMBER_UNKNOWN, CODING_MEMBER_MISSING, CODING_POST_CONFLICT, CODING_SPAN_INVALID)
 
-# The checks of the stored validation (AC6) and their states. `baseline` is the check of the owner.
+# The checks of the stored validation and their states. `baseline` is the check of the owner.
 VALIDATION_CHECKS = ('bounds', 'membership', 'coverage', 'spans', 'baseline')
 OUTPUT_CHECKS = VALIDATION_CHECKS[:4]
 PASSED = 'passed'
@@ -62,7 +62,7 @@ FAILED = 'failed'
 NOT_RUN = 'not_run'
 CHECK_STATES = (PASSED, FAILED, NOT_RUN)
 
-# The result limitations of AC7 and the limitations of the method itself, on every assessment.
+# The result limitations and the limitations of the method itself, on every assessment.
 CODED_SAMPLE_BELOW_MINIMUM = 'coded_sample_below_minimum'
 CODING_UNRESOLVED_LIMIT_EXCEEDED = 'coding_unresolved_limit_exceeded'
 LANGUAGE_MIX_INCOMPARABLE = 'language_mix_incomparable'
@@ -70,7 +70,7 @@ RESULT_LIMITATIONS = frozenset({CODED_SAMPLE_BELOW_MINIMUM, CODING_UNRESOLVED_LI
 METHOD_LIMITATIONS = (
     'provisional_automated_interpretation', 'semantic_entailment_not_verified', 'not_complete_market_coverage',
     'source_claims_not_independent_verification', 'language_and_usefulness_not_human_validated')
-# The window and pair limitations of AC4, with their installed meaning.
+# The window and pair limitations, with their installed meaning.
 WINDOW_LIMITATIONS = frozenset({
     semantic_codes.SOURCE_SUPPORT_UNAVAILABLE, semantic_codes.COLLECTION_INCOMPLETE, semantic_codes.NO_RECENT_TEXT,
     semantic_codes.MODEL_INPUT_CAPTURE_LIMIT_EXCEEDED, semantic_codes.COLLECTION_SATURATED})
@@ -83,7 +83,7 @@ SHIFT_LIMITATIONS = frozenset({
     *METHOD_LIMITATIONS, *RESULT_LIMITATIONS, *VALIDATOR_CODES, *WINDOW_LIMITATIONS, *PAIR_LIMITATIONS,
     semantic_codes.SEMANTIC_INPUT_SUPPORT_UNAVAILABLE, semantic_codes.METHOD_VERSION_UNSUPPORTED})
 
-# The states of `comparison.state` (AC7) and the directions of the change rule.
+# The states of `comparison.state` and the directions of the change rule.
 NOT_ASSESSED = 'not_assessed'
 ASSESSED = 'assessed'
 WITHHELD = 'withheld'

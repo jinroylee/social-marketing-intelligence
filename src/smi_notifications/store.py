@@ -1,4 +1,4 @@
-"""Registration of owner events, channel versions, attention, send again, clean-up and the reads of the notification owner (S29).
+"""Registration of owner events, channel versions, attention, send again, clean-up and the reads of the notification owner.
 
 ``Notifications`` holds no source value. The composition gives it the event owners as ports with ``event_refs`` and
 ``event_item``; this package imports none of them and names no table of them.
@@ -97,7 +97,7 @@ def checked_reference(reference: Any) -> dict[str, Any] | None:
 
 
 def can_reissue(*, operator: bool, channel_state: str, newest: bool, state: str, attempt_count: Any, attempt_rows: int, dispatched_rows: int) -> bool:
-    """Whether a delivery is accepted for a new send, without the bound on the count of reissues (S29 AC10).
+    """Whether a delivery is accepted for a new send, without the bound on the count of reissues.
 
     It is the newest delivery of its original and ``uncertain``, ``failed``, or ``cancelled`` with proof that no attempt was
     dispatched: each attempt row is present and none has a dispatch time.

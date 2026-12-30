@@ -50,7 +50,7 @@ MONITORING_SEMANTIC_REQUEST_LIMIT = 'monitoring_semantic_request_limit'
 SEMANTIC_REQUEST_CONFLICT = 'semantic_request_conflict'
 UNSUPPORTED_CONTROVERSY_METHOD_VERSION = 'unsupported_controversy_method_version'
 
-# The two versions of the coded negative share shift method of `shift/` (S24). The literals live
+# The two versions of the coded negative share shift method of `shift/`. The literals live
 # here so that no other source file holds them; `shift/codes.py` re-exports them.
 SHIFT_METHOD_VERSION = 'coded-negative-share-shift-v1'
 SHIFT_LIVE_PAGE_VERSION = 'coded-negative-share-shift-live-page-v1'

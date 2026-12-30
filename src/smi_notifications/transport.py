@@ -1,4 +1,4 @@
-"""One SMTP submission of one message to one recipient, over TLS, in one time limit (S29 AC8).
+"""One SMTP submission of one message to one recipient, over TLS, in one time limit.
 
 ``send`` returns a ``SendResult`` and raises no ``Exception``. The result depends on the point that the submission reached:
 
