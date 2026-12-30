@@ -34,7 +34,7 @@ def check_docs(root: Path) -> list[str]:
     else:
         errors.append("Missing docs/data-model.md")
     instructions = [root / "AGENTS.md"]
-    for directory in ("src", "tools", "docs", "tests"):
+    for directory in ("src", "tools", "docs", "tests", "harness"):
         instructions.extend(root.joinpath(directory).rglob("AGENTS.md"))
     for instruction in instructions:
         sibling = instruction.with_name("CLAUDE.md")

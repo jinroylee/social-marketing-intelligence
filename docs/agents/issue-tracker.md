@@ -1,6 +1,6 @@
 # Local Markdown issue workflow
 
-Use one file for each active implementation issue under `.scratch/<feature>/issues/`. Number the files in dependency order. Link the [accepted requirements](../functional-requirements.md), the [interface/acceptance contract](../implementation-spec.md), the relevant owner contracts and the direct blockers. Keep the product truth in those durable documents. Do not make a second copy in the ticket.
+Use one file for each active implementation issue under `harness/state/tickets/`. Git ignores that directory. Number the files in dependency order. Link the [accepted requirements](../functional-requirements.md), the [interface/acceptance contract](../implementation-spec.md), the relevant owner contracts and the direct blockers. Keep the product truth in those durable documents. Do not make a second copy in the ticket.
 
 1. Read the issue, its direct blockers and the relevant domain guidance. Start when the blockers are resolved and the shared checks of the integration branch pass. If an exception is explicitly authorized, document it.
 2. To claim the issue, set `Status: claimed`. If the implementation needs separation, use an isolated branch or worktree. Follow the approved test boundary for public operations. Use real PostgreSQL and simulated external I/O, unless actual execution is separately authorized.

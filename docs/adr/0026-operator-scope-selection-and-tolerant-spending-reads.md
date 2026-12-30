@@ -1,10 +1,10 @@
 # Operator scope selection and tolerant spending reads
 
-Status: accepted for the local pilot (S26).
+Status: accepted for the local pilot.
 
 ## Context
 
-Before S26, a cost scope came only from the CLI (`configure-cost-scope --section NAME`) or from trusted Python. The cost pages were server HTML (`cost_views`) over the strict owner reads. A strict read fails as a whole when one stored value has an unexpected type. The S1 screen must show every operation and must let the named operator select a trusted definition from the browser.
+Before this decision, a cost scope came only from the CLI (`configure-cost-scope --section NAME`) or from trusted Python. The cost pages were server HTML (`cost_views`) over the strict owner reads. A strict read fails as a whole when one stored value has an unexpected type. The S1 screen must show every operation and must let the named operator select a trusted definition from the browser.
 
 ## Decision
 
@@ -24,7 +24,7 @@ SR1–SR4 use tolerant reads of `smi_costs`. A tolerant read never fetches a who
 
 ### TR4 limit
 
-The `task_lineage` inspector reads TR4, which uses the strict cost reads of the task owner. A damaged cost value makes TR4 fail, and the inspector shows its error text. SR4 still renders the cost operations of the task with the marker in place of the damaged value. S26 does not change TR4.
+The `task_lineage` inspector reads TR4, which uses the strict cost reads of the task owner. A damaged cost value makes TR4 fail, and the inspector shows its error text. SR4 still renders the cost operations of the task with the marker in place of the damaged value. This decision does not change TR4.
 
 ## Alternatives
 

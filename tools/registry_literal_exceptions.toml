@@ -1,4 +1,4 @@
-# Literals that have the same spelling as a registered code but another meaning (H3 AC12).
+# Literals that have the same spelling as a registered code but another meaning.
 # Each entry exempts one literal in one file from the one-spelling rule and from AC13 clause (a).
 # Keys: file, literal, reason. The agreement test fails for an entry that matches no literal.
 

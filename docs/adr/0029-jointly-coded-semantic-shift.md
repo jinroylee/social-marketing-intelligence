@@ -1,6 +1,6 @@
 # Code both windows in one blind call and compute the shift outside the model
 
-Status: accepted for the local pilot (S24). This ADR adds a method. [ADR 0020](0020-bounded-semantic-positions-full-input-policy.md) stays in force for the controversy method.
+Status: accepted for the local pilot. This ADR adds a method. [ADR 0020](0020-bounded-semantic-positions-full-input-policy.md) stays in force for the controversy method.
 
 ## Context
 

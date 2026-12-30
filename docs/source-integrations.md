@@ -68,7 +68,7 @@ The [task worker](tasks.md) uses this contract with simulated fixture I/O and wi
 
 ## Retained Bright Data verification evidence
 
-The [redacted API and ingestion receipt](../.scratch/brightdata-source-readiness/api-retry-2026-10-12T092701Z.json) records a successful bounded check of a profile and its posts. Two synchronous HTTP 200 responses produced one account and ten posts. Offline mapper replay resolved their identities and author links. The receipt is a record of operational verification. It is not a current check of service health, and it is not a completed discovery benchmark.
+A redacted API and ingestion receipt of 2026-10-12 recorded a successful bounded check of a profile and its posts. The receipt is not in the repository. Two synchronous HTTP 200 responses produced one account and ten posts. Offline mapper replay resolved their identities and author links. The receipt is a record of operational verification. It is not a current check of service health, and it is not a completed discovery benchmark.
 
 The mapper supports the current and the legacy identity fields of the provider. It rejects author IDs that conflict. Keep native IDs separate from handles (the user names that a platform shows, which can change). Keep the source namespaces. Do not merge Bright Data accounts or metrics with public-web accounts or metrics unless supported rules for equivalence and comparability exist.
 
@@ -303,7 +303,7 @@ The route issues no hidden live request to count tokens. The contract for model,
 
 ## Reviewed primary-contract sources
 
-The reviews of the primary contracts used the captures of provider documents below. The raw captures, with their manifests, receipts and logs, were in `.scratch/operational-implementation/`. That directory was deliberately removed on 2026-11-05. Only the recorded sizes and SHA-256 fingerprints remain. When you enable a route, fetch the current provider documentation and verify it again. None of these captures is a receipt of live operation or of human review.
+The reviews of the primary contracts used the captures of provider documents below. The raw captures, with their manifests, receipts and logs, were deliberately removed on 2026-11-05. Only the recorded sizes and SHA-256 fingerprints remain. When you enable a route, fetch the current provider documentation and verify it again. None of these captures is a receipt of live operation or of human review.
 
 | Captured primary source | Captured bytes / SHA-256 |
 | --- | --- |

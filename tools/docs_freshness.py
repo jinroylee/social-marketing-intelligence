@@ -3,8 +3,8 @@
 The check reads the Git listing, the checked documents and the resolution corpus. It opens no
 network or database connection, starts no process other than ``git ls-files``, imports and runs no
 repository module and writes no file. ``run(root)`` returns the output lines and the exit code;
-``main()`` prints them for the repository that contains this file. The rules are those of the H3
-contract (AC2 to AC9) and are described in ``docs/development.md``.
+``main()`` prints them for the repository that contains this file. ``docs/development.md``
+describes the rules.
 """
 
 from __future__ import annotations
@@ -179,10 +179,10 @@ def checked_documents(listing: Listing) -> list[str]:
     """Return the tracked checked documents in byte order."""
     documents = []
     for path in listing.tracked:
-        if not path.endswith('.md') or path.startswith(('implementation-roadmap/', '.scratch/', 'assets/')):
+        if not path.endswith('.md') or path.startswith('assets/'):
             continue
         name = path.rsplit('/', 1)[-1]
-        if (path.startswith('docs/') or path in ('README.md', 'GLOSSARY.md') or name == 'AGENTS.md'
+        if (path.startswith(('docs/', 'harness/docs/')) or path in ('README.md', 'GLOSSARY.md') or name == 'AGENTS.md'
                 or (path.startswith('examples/') and name == 'README.md')):
             documents.append(path)
     return sorted(set(documents), key=_path_key)
@@ -260,10 +260,10 @@ def _in_corpus(path: str, include_tests: bool) -> bool:
     # The allowlist is not corpus: its items would otherwise resolve their own entries.
     if path.endswith('.md') or path == ALLOWLIST:
         return False
-    if path.startswith(('src/', 'tools/', 'examples/', '.github/workflows/')) or path in ('pyproject.toml',
-                                                                                      'compose.yaml'):
+    if (path.startswith(('src/', 'tools/', 'harness/tools/', 'examples/', '.github/workflows/'))
+            or path in ('pyproject.toml', 'compose.yaml')):
         return True
-    if path.startswith('tests/'):
+    if path.startswith(('tests/', 'harness/tests/')):
         return include_tests or (path.endswith('.py') and not path.rsplit('/', 1)[-1].startswith('test_'))
     return False
 
@@ -323,7 +323,7 @@ def _module_name(path: str) -> str | None:
         return None
     if path.startswith('src/'):
         parts = path[4:-3].split('/')
-    elif path.startswith('tools/'):
+    elif path.startswith(('tools/', 'harness/tools/')):
         parts = path[:-3].split('/')
     else:
         return None
@@ -676,7 +676,7 @@ class Corpus:
             module = _module_name(path)
             if module is None:
                 continue
-            if path.startswith('src/') or path.startswith('tools/'):
+            if path.startswith(('src/', 'tools/', 'harness/tools/')):
                 module_files.setdefault(module, path)
             visited = self._visit(path, module)
             if visited is None:
@@ -744,9 +744,9 @@ class Corpus:
         return self._parse()[5]
 
     def module_path(self, dotted: str) -> str | None:
-        """Return the listed file of a module or package of ``src/`` or ``tools/``."""
+        """Return the listed file of a module or package of ``src/``, ``tools/`` or ``harness/tools/``."""
         parts = dotted.split('.')
-        prefix = '' if parts[0] == 'tools' else 'src/'
+        prefix = '' if parts[0] in ('tools', 'harness') else 'src/'
         stem = prefix + '/'.join(parts)
         for candidate in (stem + '.py', stem + '/__init__.py'):
             if candidate in self.listing.files:
@@ -756,7 +756,7 @@ class Corpus:
     @property
     def top_packages(self) -> frozenset[str]:
         if not hasattr(self, '_top_packages'):
-            names = {'tools'}
+            names = {'tools', 'harness'}
             for path in self.listing.files:
                 parts = path.split('/')
                 if len(parts) >= 2 and parts[0] == 'src' and IDENT_RE.fullmatch(parts[1].removesuffix('.py')):
@@ -1587,7 +1587,7 @@ def check_document(resolver: Resolver, document: str, text: str) -> list[Failure
             if LOWER_SNAKE.fullmatch(entity) and entity not in resolver.corpus.created_tables:
                 failures.append(Failure(document, line, 'table', entity))
     name = document.rsplit('/', 1)[-1]
-    if name == 'AGENTS.md' and document.startswith(('src/', 'tools/', 'tests/')):
+    if name == 'AGENTS.md' and document.startswith(('src/', 'tools/', 'tests/', 'harness/')):
         for line, target in link_targets(text):
             resolved = resolver.resolve_path(target, directory, document_relative_only=True)
             if resolved is False:

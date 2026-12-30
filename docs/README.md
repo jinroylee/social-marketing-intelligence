@@ -11,8 +11,7 @@ Start with the [complete user and operator guide](user-guide.md). It gives the s
 | [Data model](data-model.md) | Physical tables and ERDs, table dictionary, sample lineage and a conceptual domain that is marked separately |
 | [Functional requirements](functional-requirements.md) | A/B/C workflows, and the requirements for acquisition, spending and the explorer, with current coverage |
 | [Interface and acceptance contract](implementation-spec.md) | Shared semantics of operations, invariants and the T01–T30 acceptance obligations |
-| [Roadmap and readiness](roadmap.md) | Human and live validation that is not complete, and the long-term goals that the project keeps |
-| [Implementation roadmap](../implementation-roadmap/README.md) | A proposed build order of 45 specs that are not implemented. It goes from the installed system to the approved product and lists the open decisions |
+| [Roadmap and readiness](roadmap.md) | Human and live validation that is not complete, the work that is not built and the long-term goals that the project keeps |
 | [Product proposal](../POPOSAL.md) / [core flows](../FR.md) | Product thesis, multilingual ontology, measurement goals and short target workflows |
 
 ## Implemented contracts
@@ -30,7 +29,7 @@ Start with the [complete user and operator guide](user-guide.md). It gives the s
 | Browser routes, protected forms and configuration | [Local review](local-review.md) |
 | Source capability, provenance and live prerequisites | [Source integrations](source-integrations.md) |
 | Human review rules and exact operational packets | [Evaluation](evaluation.md) |
-| Human client review | [S25/S35 browser and language checklist](client-review-checklist.md). It is not an automated acceptance record |
+| Human client review | [Browser and language checklist](client-review-checklist.md). It is not an automated acceptance record |
 | Local and CI checks | [Development](development.md) |
 
 ## Design decisions
@@ -54,6 +53,7 @@ Start with the [complete user and operator guide](user-guide.md). It gives the s
 - [finite acquisition plans](adr/0028-finite-acquisition-plans.md)
 - [jointly coded semantic shift](adr/0029-jointly-coded-semantic-shift.md)
 - [source-free external notifications](adr/0030-source-free-external-notifications.md) (proposed)
+- [the receipt time of a live page](adr/0031-live-window-receipt-time.md)
 
 For a specific decision, follow the links from the related feature contract.
 
@@ -69,4 +69,4 @@ Keep one authoritative description of each contract. Obey these rules:
 - Label accepted future design separately from installed software and from live or human validation.
 - Keep durable trade-offs in ADRs. Use Git for the chronology of code and design.
 
-Temporary implementation notes can stay in `.scratch/` while they are useful. You do not have to keep completed plans, duplicate ticket drafts or session histories. Keep real work that is not complete in the roadmap. Raw source evidence and verification evidence stay subject to their own retention policy.
+Keep temporary implementation notes, tickets and session histories out of the tracked files. The agent harness has its own directory for its runtime state. Keep real work that is not complete in the roadmap. Raw source evidence and verification evidence stay subject to their own retention policy.

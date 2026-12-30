@@ -1,6 +1,6 @@
 # Send source-free emails with one delivery record for each event
 
-Status: proposed (S29). The product owner did not accept it yet.
+Status: proposed. The product owner did not accept it yet.
 
 ## Context
 
@@ -21,7 +21,7 @@ The new owner `smi_notifications` registers the events of the task owner and of 
 
 ## Consequences
 
-The design gives at most one planned email for each event. It does not give exactly-once delivery: an email can be lost, and a person can cause a second message. An accepted email is not proof of receipt. Actual delivery validation belongs to S31. A disabled or changed channel stops the emails, and the inbox continues. The event time comes from the clock of its owner and the frontier is database time, so a clock difference can move an event across the frontier. An email that left stays in the mailbox after a source withdrawal; it holds no source value. Cost accounting for email is not installed, and a cost scope on the email route blocks the channel.
+The design gives at most one planned email for each event. It does not give exactly-once delivery: an email can be lost, and a person can cause a second message. An accepted email is not proof of receipt. Actual delivery validation is outstanding (see the [roadmap](../roadmap.md)). A disabled or changed channel stops the emails, and the inbox continues. The event time comes from the clock of its owner and the frontier is database time, so a clock difference can move an event across the frontier. An email that left stays in the mailbox after a source withdrawal; it holds no source value. Cost accounting for email is not installed, and a cost scope on the email route blocks the channel.
 
 ## Alternatives
 

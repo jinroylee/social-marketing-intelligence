@@ -37,109 +37,18 @@ category = "example"
 reason = "Shortcut label for a database UUID in the sample."
 
 [[allow]]
+document = "docs/agents/issue-tracker.md"
+kind = "path"
+item = "harness/state/tickets/"
+category = "runtime_path"
+reason = "Ticket directory of the harness; Git ignores it."
+
+[[allow]]
 document = "docs/development.md"
 kind = "name"
 item = "VARIABLE_NAME"
 category = "example"
 reason = "Placeholder for an operator-chosen environment variable name."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = ".codex/"
-category = "runtime_path"
-reason = "Agent configuration directory that the protected-path policy reserves."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = ".cursor/"
-category = "runtime_path"
-reason = "Agent configuration directory that the protected-path policy reserves."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = ".scratch/pilot-roadmap/holdout/"
-category = "runtime_path"
-reason = "Holdout root that the protected-path policy reserves before it exists."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = "environments/<role>/<generation>"
-category = "runtime_path"
-reason = "Path in the external H2 layout directory."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = "layout.json"
-category = "runtime_path"
-reason = "File in the external H2 layout directory outside the repository."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = "leases/<role>.active.json"
-category = "runtime_path"
-reason = "Lease file in the external H2 layout directory."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = "outputs/<role>/<generation>/dispatches/<dispatch_id>/request.txt"
-category = "runtime_path"
-reason = "Path in the external H2 layout directory."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = "outputs/<role>/<generation>/runs/<run_id>/stdout.log"
-category = "runtime_path"
-reason = "Path in the external H2 layout directory."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = "result.json"
-category = "runtime_path"
-reason = "Run result file in the external H2 layout directory."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = "result.md"
-category = "runtime_path"
-reason = "Dispatch result file in the external H2 layout directory."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = "sources/<role>/<generation>/tree"
-category = "runtime_path"
-reason = "Path in the external H2 layout directory."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = "state/<role>.json"
-category = "runtime_path"
-reason = "State file in the external H2 layout directory."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = "tests/test_x.py::test[password=1]"
-category = "example"
-reason = "Invented pytest node ID that shows credential-like text in a test ID."
-
-[[allow]]
-document = "docs/development.md"
-kind = "path"
-item = "tools/check_approvals.json"
-category = "runtime_path"
-reason = "Protected approval manifest that the policy reserves; it is not committed on this branch."
 
 [[allow]]
 document = "docs/knowledge.md"
@@ -196,13 +105,6 @@ kind = "name"
 item = "retweet_count"
 category = "external_name"
 reason = "X API field name."
-
-[[allow]]
-document = "docs/source-integrations.md"
-kind = "path"
-item = ".scratch/operational-implementation/"
-category = "history"
-reason = "Directory that the document says was removed on 2026-11-05."
 
 [[allow]]
 document = "docs/source-integrations.md"
@@ -308,3 +210,136 @@ kind = "path"
 item = "selections.json"
 category = "example"
 reason = "File that the human operator writes for the command; not a repository file."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = ".codex/"
+category = "runtime_path"
+reason = "Agent configuration directory that the protected-path policy reserves."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = ".cursor/"
+category = "runtime_path"
+reason = "Agent configuration directory that the protected-path policy reserves."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "environments/<role>/<generation>"
+category = "runtime_path"
+reason = "Path in the external layout directory."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "harness/state/check-records/"
+category = "runtime_path"
+reason = "Directory that the recorder makes; Git ignores the runtime state of the harness."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "harness/state/holdout/"
+category = "runtime_path"
+reason = "Holdout root that the protected-path policy reserves before it exists."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "harness/state/reviews/"
+category = "runtime_path"
+reason = "Directory for review records; Git ignores the runtime state of the harness."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "layout.json"
+category = "runtime_path"
+reason = "File in the external layout directory outside the repository."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "leases/<role>.active.json"
+category = "runtime_path"
+reason = "Lease file in the external layout directory."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "outputs/<role>/<generation>/dispatches/<dispatch_id>/request.txt"
+category = "runtime_path"
+reason = "Path in the external layout directory."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "outputs/<role>/<generation>/runs/<run_id>/stdout.log"
+category = "runtime_path"
+reason = "Path in the external layout directory."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "result.json"
+category = "runtime_path"
+reason = "Run result file in the external layout directory."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "result.md"
+category = "runtime_path"
+reason = "Dispatch result file in the external layout directory."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "sources/<role>/<generation>/tree"
+category = "runtime_path"
+reason = "Path in the external layout directory."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "state/<role>.json"
+category = "runtime_path"
+reason = "State file in the external layout directory."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "tests/test_x.py::test[password=1]"
+category = "example"
+reason = "Invented pytest node ID that shows credential-like text in a test ID."
+
+[[allow]]
+document = "harness/docs/tools.md"
+kind = "path"
+item = "tools/check_approvals.json"
+category = "runtime_path"
+reason = "Protected approval manifest that the policy reserves; it is not committed on this branch."
+
+[[allow]]
+document = "docs/adr/0026-operator-scope-selection-and-tolerant-spending-reads.md"
+kind = "name"
+item = "cost_views"
+category = "history"
+reason = "Retired cost page module; the sentence says that the present screen replaces it."
+
+[[allow]]
+document = "docs/architecture.md"
+kind = "name"
+item = "cost_views"
+category = "history"
+reason = "Retired cost page module; the sentence says that the present screen replaces it."
+
+[[allow]]
+document = "src/smi_review/AGENTS.md"
+kind = "name"
+item = "cost_views"
+category = "history"
+reason = "Retired cost page module; the sentence says that the present screen replaces it."

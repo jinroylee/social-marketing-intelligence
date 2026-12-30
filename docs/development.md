@@ -10,19 +10,20 @@ uv run --locked python tools/check.py
 
 The command does these steps in this order:
 
-1. `guard`: it checks test integrity.
-2. `lint`, `types` and `imports`: it runs the Ruff lint with the rule sets of the [Ruff baseline](#ruff-rule-sets-and-baseline). Then it runs mypy on the [changed Python files](#type-check-of-changed-files) and the [import contracts](#import-contracts) with import-linter.
-3. `docs`: it validates the local links in product documents, the coverage of physical ERD tables and the relative instruction symlinks. Then it runs the documentation freshness check. To run the freshness check alone, use `uv run --locked python tools/docs_freshness.py`.
-4. `client_catalog` and `node`: it runs the Node catalog and module tests.
-5. `database`: it checks the PostgreSQL connection one time.
-6. `python`: it runs all collectable pytest tests serially with short tracebacks, and it measures coverage. See [parallel tests](#parallel-tests-and-worker-databases) for an explicit parallel run.
-7. `coverage`: it checks the [coverage of the changed lines](#changed-line-coverage).
+1. `lint`, `types` and `imports`: it runs the Ruff lint with the rule sets of the [Ruff baseline](#ruff-rule-sets-and-baseline). Then it runs mypy on the [changed Python files](#type-check-of-changed-files) and the [import contracts](#import-contracts) with import-linter.
+2. `docs`: it validates the local links in product documents, the coverage of physical ERD tables and the relative instruction symlinks. Then it runs the documentation freshness check. To run the freshness check alone, use `uv run --locked python tools/docs_freshness.py`.
+3. `client_catalog` and `node`: it runs the Node catalog and module tests.
+4. `database`: it checks the PostgreSQL connection one time.
+5. `python`: it runs all collectable pytest tests serially with short tracebacks, and it measures coverage. See [parallel tests](#parallel-tests-and-worker-databases) for an explicit parallel run.
+6. `coverage`: it checks the [coverage of the changed lines](#changed-line-coverage).
+
+Before the first stage, the command selects the comparison base for the `types` and `coverage` stages. An explicit `--base` overrides `SMI_CHECK_BASE`. If neither is set, the command uses `HEAD~1`. A base that is empty, missing or not a commit exits 2 with `INPUT_INVALID`, and no stage starts. The synopsis is `uv run --locked python tools/check.py [--base REV] [--static] [--parallel]`. Use the complete option names.
 
 The command stops at the first stage that fails. The tests use temporary schemas and remove them after execution.
 
 Start the local database with `docker compose up -d --wait postgres`. You can also configure `SMI_TEST_DATABASE_URL` for a different PostgreSQL instance for development or test. If the preflight fails, the command gives one sanitized message that tells you what to do. Then it stops before the tests that need the database.
 
-To run the lint, type, import, documentation, catalog and Node module checks without PostgreSQL, use `uv run --locked python tools/check.py --static`. `--static` does not run the `database`, `python` and `coverage` stages. `--parallel` asks for a parallel python stage (see [parallel tests](#parallel-tests-and-worker-databases)). `--static` and `--parallel` cannot be combined: the pair exits 2 with `INPUT_INVALID` before the guard starts. The test prerequisites are deliberate. A missing database causes a failed check. The command does not silently skip the test suite.
+To run the lint, type, import, documentation, catalog and Node module checks without PostgreSQL, use `uv run --locked python tools/check.py --static`. `--static` does not run the `database`, `python` and `coverage` stages. `--parallel` asks for a parallel python stage (see [parallel tests](#parallel-tests-and-worker-databases)). `--static` and `--parallel` cannot be combined: the pair exits 2 with `INPUT_INVALID` before the first stage. The test prerequisites are deliberate. A missing database causes a failed check. The command does not silently skip the test suite.
 
 The [CI workflow](../.github/workflows/checks.yml) runs on pushes and pull requests. It does these steps:
 
@@ -34,9 +35,9 @@ The [CI workflow](../.github/workflows/checks.yml) runs on pushes and pull reque
 
 The configured workflow becomes active when you push the change to the repository. The branch-protection requirements stay a part of the configuration of the repository host.
 
-CI first runs `python -m tools.h1.ci` against the Actions event. For a PR, the selector keeps the exact base SHA. For an ordinary push, it keeps the exact nonzero before SHA. The selector explicitly fetches missing objects from origin. For a push of a new branch or tag with a zero or absent before SHA, the selector selects the fork point with the fetched default branch. If the fork point is missing, unrelated or equal to the candidate, the selector refuses with an operational error about the comparison history.
+CI first runs `python -m tools.ci_base` against the Actions event. For a PR, the selector keeps the exact base SHA. For an ordinary push, it keeps the exact nonzero before SHA. The selector explicitly fetches missing objects from origin. For a push of a new branch or tag with a zero or absent before SHA, the selector selects the fork point with the fetched default branch. If the fork point is missing, unrelated or equal to the candidate, the selector refuses with an operational error about the comparison history.
 
-If an explicit event base is unavailable, the selector also refuses. It does not fall back to a different window. This CI selection and fetch occur outside the guard. Invalid guard bases from a caller still exit 2. The guard never fetches or substitutes HEAD.
+If an explicit event base is unavailable, the selector also refuses. It does not fall back to a different window. The shared check itself does not fetch history, and it does not substitute another base.
 
 The checkout with full history supplies the remote-tracking ref of the default branch. The selector first uses that available history. It fetches the ref only when the ref is missing. If the transport is unavailable, a fork point that is already available stays valid. A missing explicit event object still needs a successful fetch or an operational refusal.
 
@@ -55,7 +56,7 @@ SMI_TEST_CLOCK_SHIFT_DAYS=90 uv run --locked pytest -v -m 'clock_sensitive and n
 
 The verbose session header records the unshifted base, the day offset and the effective base. To compare two runs from exactly the same instant, set `SMI_TEST_CLOCK_BASE` to a real aware UTC instant. Capture that instant for the verification run, and use it in the two commands. By default, the clock always captures the current instant. The day offset applies one time.
 
-Run these commands sequentially against one shared or unconfigured database pool. The H2 exception below applies only to verified separate role databases after coordinator activation. Separate test schemas share PostgreSQL session advisory locks, which have keys for workspace and topic. Thus separate suite processes that run in parallel against one database can interfere. The pytest-xdist workers of one run do not interfere, because each worker uses [its own database](#parallel-tests-and-worker-databases).
+Run these commands sequentially against one shared or unconfigured database pool. The exception is a separate database for each run. Separate test schemas share PostgreSQL session advisory locks, which have keys for workspace and topic. Thus separate suite processes that run in parallel against one database can interfere. The pytest-xdist workers of one run do not interfere, because each worker uses [its own database](#parallel-tests-and-worker-databases).
 
 The subset includes these cases:
 
@@ -118,7 +119,7 @@ Optional advice: a disposable test server can also run with fsync off, synchrono
 
 ### Ruff rule sets and baseline
 
-`[tool.ruff.lint]` selects the rule sets `E9`, `F`, `B`, `S`, `UP`, `SIM` and `PERF`. `[tool.ruff.lint.per-file-ignores]` is the baseline. It has one entry for each file that had violations at the H5 base, with the exact rule codes of that file. A new violation of a code that the entry of a file does not list fails the `lint` stage. One path-scoped entry, `"tests/**/*.py" = ["S101", "S603"]`, allows the pytest `assert` statement and subprocess children in all test files. Code under `src/` and `tools/` has no such entry.
+`[tool.ruff.lint]` selects the rule sets `E9`, `F`, `B`, `S`, `UP`, `SIM` and `PERF`. `[tool.ruff.lint.per-file-ignores]` is the baseline. It has one entry for each file that had violations when the rule sets were added, with the exact rule codes of that file. A new violation of a code that the entry of a file does not list fails the `lint` stage. One path-scoped entry, `"tests/**/*.py" = ["S101", "S603"]`, allows the pytest `assert` statement and subprocess children in all test files. Code under `src/` and `tools/` has no such entry.
 
 Known limit: the baseline has the granularity of a file and a code. A new violation of a code that the entry of that file already lists passes. Ruff has no line-level baseline. A line-level comparator would be a custom tool.
 
@@ -331,19 +332,19 @@ The fixture model does not understand prose, judge relevance or establish the qu
 | `database` | `url_env` (optional exact environment reference), `schema` (optional existing schema). If there is no URL reference and no explicit DSN, use the documented local development connection |
 | `local` | `actor_id = "local-marketer"`, `workspace_id = "local"`, `evidence_dir = ".evidence"`, optional registered `catalog_id` |
 | `cost_scopes.NAME` | Optional named `CostScope` definition. The loader validates it also when no command selects it. Required strings: `scope_id`, `provider`, `service`, `classification`, `currency`, `period_start`, `period_end`. Metered definitions also need `unit`, `rate_version` and an exact `unit_rate` string or integer. The optional `measurement_basis` has the default `synthetic`. Unknown keys, floats and implicit application are not permitted |
-| `review` | `port = 8765` (0–65535: zero selects a free local port), `schedule_operator = false`, `monitoring_operator = false`, `spending_operator = false` (S26: the S1 scope selection; the flag `--spending-operator` sets it), `notification_operator = false` (S29: the email channel commands; the flag `--notification-operator` sets it, and the key joins the digest only when it is true), `display_max_age_seconds = 30`, `revalidation_interval_seconds = 15` (strict 1..300, and the interval must not be greater than the maximum age) |
+| `review` | `port = 8765` (0–65535: zero selects a free local port), `schedule_operator = false`, `monitoring_operator = false`, `spending_operator = false` (the scope selection of the spending screen; the flag `--spending-operator` sets it), `notification_operator = false` (the email channel commands; the flag `--notification-operator` sets it, and the key joins the digest only when it is true), `display_max_age_seconds = 30`, `revalidation_interval_seconds = 15` (strict 1..300, and the interval must not be greater than the maximum age) |
 | `routes` | Exactly `model`, `x_recent`, `brightdata_keyword`, `brightdata_profile`, `email` |
 | Each route | `mode` is `simulated` or `provider`. `enabled`, `operation_authorized` and `source_use_authorized` are independent strict booleans with the default false. Optional keys: `credential_env`, `scope_id`, `fixture` |
 | `routes.model` | Also `contract` with the existing `ResponsesRoute` fields, except `execution_mode` (its value comes from `mode`), `endpoint` and `model_contract`. The optional keys `model_env` and `endpoint_env` name [environment variables](#model-name-and-endpoint-from-the-environment). For enabled fixture simulation, `criteria` is 1–20 valid criteria that are fully specified. It needs the fixture model and revision names above |
 | `routes.x_recent` | Enabled simulated mode needs a local `fixture`. Provider mode rejects a fixture. The installed live caps stay at one page, one request and ten posts. Unsupported cap keys fail validation |
 | `routes.brightdata_keyword` | Enabled simulation needs the installed `offline-keyword-json` manifest through `offline.manifest`. Provider mode uses the existing gated task worker. No fixture relabels a provider collector |
 | `routes.brightdata_profile` | Enabled simulated profile collection is not installed, and validation rejects it. Provider credentials go to the direct supplied-profile collector and to the approved detail step of tasks (each installed kind). Their existing scope and cost contracts stay distinct |
-| `routes.email` | The email route (S29). An enabled route needs the table `[notifications.email]`, else readiness reports `email_configuration_required`. The mode `provider` also needs `credential_env` and `operation_authorized = true`. The mode `simulated` opens no connection. `source_use_authorized` and `fixture` have no effect. A `scope_id` gives `email_cost_accounting_uninstalled` |
+| `routes.email` | The email route. An enabled route needs the table `[notifications.email]`, else readiness reports `email_configuration_required`. The mode `provider` also needs `credential_env` and `operation_authorized = true`. The mode `simulated` opens no connection. `source_use_authorized` and `fixture` have no effect. A `scope_id` gives `email_cost_accounting_uninstalled` |
 | `sources` | Optional. Only `capability_registry`, and its only accepted value is `"source-capabilities-v1"`. Another value stops loading with `capability_registry_mismatch`. Another key stops loading with `unknown_key` |
 | `offline` | Optional `manifest`, `version = "offline-fixture-v1"`, `limits`, `supplementation`, `selection`. When this section configures them, manifest commands can omit their repeated CLI flag |
 | `offline.limits` | Strict positive 64-bit integers `max_requests`, `max_pages`, `max_records`, `max_bytes`. The existing task owner enforces its smaller hard limits. Only the supplied keys override each consumer. Omitted or empty fields keep the task defaults (ten records) and the general ingestion defaults (100 records). `max_requests = 3` does not change those record defaults |
 | `offline.selection` | Optional. When present, all seven keys are required and have no default: `version` (a text of 1–100 characters), `method` (only `"bounded-recency-engagement-v1"`), `recency_rule` (only `"published_at_desc"`), `recency_bucket_days` (an integer 1–366), `engagement_rule` (only `"route_primary_metric_desc"`), `trend_baseline` (only `"none"`), `unknown_disposition` (only `"after_known"`). Another value, a missing key or another key stops loading with `invalid_selection_policy` |
-| `offline.supplementation` | Only the existing `SupplementationPolicy` keys: `version`, `field`, `route`, `max_capture_age_seconds`, `expected_information_value`, `minimum_information_value`. `field` is `nickname`, `profile_metrics` or `post_history` (S28). The two last values need `version = "supplementary-detail-v1"` and `route = "brightdata-tiktok-detail"`. Without this version, loading stops with `invalid_supplementation_policy`. With this version and another route, loading continues, but the kind and the route are not an installed pair, so the detail step makes no request |
+| `offline.supplementation` | Only the existing `SupplementationPolicy` keys: `version`, `field`, `route`, `max_capture_age_seconds`, `expected_information_value`, `minimum_information_value`. `field` is `nickname`, `profile_metrics` or `post_history`. The two last values need `version = "supplementary-detail-v1"` and `route = "brightdata-tiktok-detail"`. Without this version, loading stops with `invalid_supplementation_policy`. With this version and another route, loading continues, but the kind and the route are not an installed pair, so the detail step makes no request |
 | `monitoring` | Optional `volume` with `minimum_baseline_posts`, `minimum_increase_posts`, `minimum_ratio`. Optional `controversy` with `minimum_concern_posts`, `minimum_counterposition_posts`. Optional `engagement` with exactly the ten keys of the [engagement definition](monitoring.md#matched-age-native-engagement), each necessary; a bad key gives `invalid_engagement_definition`. Without `engagement`, the configuration digest does not change. Optional `semantic_shift` with exactly the four keys `minimum_resolved_posts`, `maximum_unresolved_percent`, `minimum_change_points` and `maximum_language_difference_points` of the [shift definition](monitoring.md#provisional-semantic-shift-with-a-baseline), each necessary; a bad key gives `invalid_semantic_shift_definition`. Without `semantic_shift`, the configuration digest does not change. The existing owner bounds apply |
 | `defaults` | `topic_cadence_minutes = 60` (1–1440), `topic_window_minutes = 120` (1–10080), `topic_max_records = 50` (1–100), `topic_retention_hours = 24` (1–720), `runtime_interval_seconds = 60` (1–3600). Topic values fill only new topic forms. `runtime_interval_seconds` is the time between two ticks of `smi-runtime run` |
 | `runtime` | Optional. Without it, `smi-runtime tick` and `smi-runtime run` exit 1 with `runtime_unconfigured`. When present, every key is required and has no default: `automation_id` (a text that is not `local.actor_id`), `components` (a non-empty list of distinct names from `schedule`, `tasks`, `polling`, `volume`, `engagement`, `notifications`, `maintenance`; `engagement` needs the table `monitoring.engagement`, else `engagement_definition_unconfigured`), `restart_policy` (`on-failure`, `always` or `never`) and `max_backoff_seconds` (60–86400) |
@@ -356,7 +357,7 @@ The bound catalog is the default for new campaign and investigation forms. The c
 
 ### Conversation settings
 
-The optional `[conversations]` table turns on the saved conversations of the knowledge assistant (S15). See [the owner contract](knowledge.md#saved-conversations).
+The optional `[conversations]` table turns on the saved conversations of the knowledge assistant. See [the owner contract](knowledge.md#saved-conversations).
 
 ```toml
 [conversations]
@@ -372,7 +373,7 @@ Obey these rules:
 - Each key is required when the table is present. No key has a default.
 - A missing or out-of-bound integer key stops loading with `ConfigurationError('invalid_bound', 'conversations.<key>')`. A missing or non-boolean `enabled` stops loading with `invalid_boolean`. An unknown key stops loading with `unknown_key`.
 - `draft_retention_days` larger than `retention_days` stops loading with `invalid_bound` for `conversations.draft_retention_days`.
-- The table enters the configuration digest only when it is present. Without it, the digest is the same as before S15. The readiness keys do not change.
+- The table enters the configuration digest only when it is present. Without it, the digest is the same as for a file from before this table. The readiness keys do not change.
 - Storage is off when the table is absent or `enabled` is false. Then every conversation route of `/api/v1` except the answer read `GET /api/v1/answers/{answer_id}` answers 503 `configuration_required` with the reason `conversation_persistence_disabled` and writes no row. The browser page `/knowledge/questions` shows that asking needs conversation storage.
 - A change of `retention_days` or `draft_retention_days` applies at once to the saved rows: the effective expiry is the earlier of the stored date and the last activity plus the current retention. A change of the context bounds applies only to new turns. Each turn keeps the bounds of its acceptance.
 
@@ -380,7 +381,7 @@ Obey these rules:
 
 ### Email channel keys
 
-The optional table `[notifications.email]` configures the email channel (S29). A present table needs each key, and no key has a default. The seven operational keys are an operator value: the product gives no recommended number. The [operator guide](user-guide.md#25-inbox-and-email-notifications) gives the activation steps.
+The optional table `[notifications.email]` configures the email channel. A present table needs each key, and no key has a default. The seven operational keys are an operator value: the product gives no recommended number. The [operator guide](user-guide.md#25-inbox-and-email-notifications) gives the activation steps.
 
 | Key of `[notifications.email]` | Rule |
 | --- | --- |
@@ -551,7 +552,7 @@ Result projections contain fixed statuses and reasons, generated UUIDs and selec
 
 ### Conversation expiry
 
-`expire-conversations` is the eighth operator control (S15). It removes expired conversations, expired drafts and the questions of turn answers that have no turn. It calls `Conversations.expire` with the current settings, or with the stored dates when storage is off. Thus it also runs when the `[conversations]` table is absent.
+`expire-conversations` is the eighth operator control. It removes expired conversations, expired drafts and the questions of turn answers that have no turn. It calls `Conversations.expire` with the current settings, or with the stored dates when storage is off. Thus it also runs when the `[conversations]` table is absent.
 
 ```bash
 uv run --locked smi-ingest --config pilot.toml expire-conversations --limit 10
@@ -569,14 +570,14 @@ The check reads the Git listing, the documents and the source text. It imports a
 
 ### Checked documents and examined text
 
-The checked documents are the tracked Markdown files under `docs/`, `README.md`, `GLOSSARY.md`, every `AGENTS.md` and every `README.md` under `examples/`. The check does not read `implementation-roadmap/`, `POPOSAL.md`, `FR.md`, `.scratch/` or `assets/`. It does not read a tracked document that is absent from the working tree or is not a regular file. A document larger than 8 MiB gives `Document too large for freshness check: <document>`. A document that is not UTF-8 gives `Unreadable document for freshness check: <document>`.
+The checked documents are the tracked Markdown files under `docs/` and `harness/docs/`, `README.md`, `GLOSSARY.md`, every `AGENTS.md` and every `README.md` under `examples/`. The check does not read `POPOSAL.md`, `FR.md` or `assets/`. It does not read a tracked document that is absent from the working tree or is not a regular file. A document larger than 8 MiB gives `Document too large for freshness check: <document>`. A document that is not UTF-8 gives `Unreadable document for freshness check: <document>`.
 
 The check examines only these items:
 
 - Inline code spans outside fenced blocks. A span stays inside one block. A blank line, a fence line, an ATX heading, a list item and a line that starts with `|` end a block. A backtick string without an equal closing string is text. A name that you write without a code span is not examined. Thus, write module names, file names and codes in code spans, also in `AGENTS.md` files.
 - Shell commands in fences whose first info word is `bash`, `sh`, `shell`, `zsh` or `console`. The check splits each line by POSIX shell quoting. It splits commands at `|`, `||`, `&&`, `;` and `&`. It removes redirections and leading `NAME=value` words. It does not read comments, here-document bodies, lines that it cannot split, or `console` lines that do not start with `$ `. A here-document body ends at the first line that is exactly the delimiter word. For `<<-`, the check first removes the leading tab characters of the line. It removes no other whitespace. It examines only commands of the command class.
 - Entity names in the `erDiagram` fences of `docs/data-model.md`. A lower-snake-case entity must be a table that a file with the exact name `schema.sql` creates. Other SQL files define no tables.
-- Link targets in each `AGENTS.md` under `src/`, `tools/` and `tests/`, relative to that file.
+- Link targets in each `AGENTS.md` under `src/`, `tools/`, `tests/` and `harness/`, relative to that file.
 
 Text inside HTML comments is examined. Other fenced blocks are not examined. Lines end at LF, CRLF or CR only. One leading byte order mark is removed.
 
@@ -588,11 +589,11 @@ The check puts each span in the first class that matches. A span that is empty, 
 2. An option span starts with `--`. The option must be an option of a repository program or a whole option token of the source text.
 3. A route starts with `/` or an HTTP method. It is not examined.
 4. A path has no whitespace, and it has `/` or a known file extension. It resolves in the Git index or in the untracked files that exist, relative to the root or to the document. The comparison is byte for byte. A placeholder such as `<role>` or `{id}` matches one or more characters in one segment. `*` and `**` are globs. A trailing `/` needs a directory. A path whose first segment is a placeholder is not examined. A bare file name resolves by its basename.
-5. A module is a dotted name whose first part is a package under `src/` or is `tools`. The module file must exist, or the module must bind the last part.
+5. A module is a dotted name whose first part is a package under `src/` or is `tools` or `harness`. The module file must exist, or the module must bind the last part.
 6. A symbol is a dotted name or a call. For a class, each member must be defined in the class, in a repository base class or as a `self` attribute. For a table of a `schema.sql` file, the second part must be a column of that table. Otherwise every part must be a name. Each keyword of a call must be a parameter of one repository definition that has that name.
 7. A name is an identifier. It must be a whole token of the source text, comments included, or one of the words `None`, `True`, `False`, `null`, `true`, `false`, `undefined` and `NaN`.
 
-The source text is the tracked and untracked files under `src/`, `tools/` and `examples/`, `.github/workflows/`, `pyproject.toml`, `compose.yaml` and the Python files under `tests/` whose name does not start with `test_`. For a document under `tests/`, it also includes every file under `tests/`. Markdown files are not source text. The allowlist file `tools/docs_freshness_allowlist.toml` is never part of the source text, so an allowlist entry does not resolve its own item. It stays in the repository listing, and a path span that names it resolves. No other file leaves the source text. The check skips a source file that it cannot read or decode.
+The source text is the tracked and untracked files under `src/`, `tools/`, `harness/tools/` and `examples/`, `.github/workflows/`, `pyproject.toml`, `compose.yaml` and the Python files under `tests/` and `harness/tests/` whose name does not start with `test_`. For a document under `tests/`, it also includes every file under `tests/`. Markdown files are not source text. The allowlist file `tools/docs_freshness_allowlist.toml` is never part of the source text, so an allowlist entry does not resolve its own item. It stays in the repository listing, and a path span that names it resolves. No other file leaves the source text. The check skips a source file that it cannot read or decode.
 
 ### Failure lines and allowlist
 
@@ -624,7 +625,7 @@ Each covered set of reason codes and failure codes has one registry module in th
 
 A code that the recent owner and the polling owner both emit is in the recent registry only. The polling owner imports it. `INVALID_COST_FIELDS` maps each field of the cost `text(value, field)` helper to its `invalid_cost_<field>` code. The helper takes the code from this mapping. An unmapped field raises `KeyError`. `operator.py` builds `REASONS` and `STATUSES` from individually named registry constants. A new registry code does not enter `REASONS` automatically.
 
-The H3 contract lists the sets that have no registry and the reason for each set. Examples are the task failure codes, the HTML error map and the other `EvidenceError` codes of `smi_ingestion`.
+Some sets have no registry, because their owner adds values freely. Examples are the task failure codes, the HTML error map and the other `EvidenceError` codes of `smi_ingestion`.
 
 ### One spelling
 
@@ -680,298 +681,19 @@ uv run --locked python tools/check.py
 
 `tests/client/composer-check.mjs` explores each order of the composer events of a budget against a model server. `composer.test.mjs` runs small budgets. After a change of `composer.mjs`, run the larger default budget also: `node tests/client/composer-check.mjs` (`violations` must be empty).
 
-Run PostgreSQL suites sequentially in one shared or unconfigured database pool. Verified separate H2 role bindings have the concurrent path that the H2 section below describes. `tests/test_client_foundation.py` starts a real loopback server with PostgreSQL owners and downloads the shipped module assets. Then it executes those actual modules in Node against real bootstrap and command responses. Its element contracts are not a browser or a DOM renderer. The successful command is explicitly composed for tests and is not installed in production.
+Run PostgreSQL suites sequentially in one shared or unconfigured database pool. Runs with a separate database for each run can go at the same time. `tests/test_client_foundation.py` starts a real loopback server with PostgreSQL owners and downloads the shipped module assets. Then it executes those actual modules in Node against real bootstrap and command responses. Its element contracts are not a browser or a DOM renderer. The successful command is explicitly composed for tests and is not installed in production.
 
 The tests send these cases over HTTP: Host, Origin and CSRF checks, unknown or duplicate fields, forged authority and bounded serialization. Node tests with a controlled clock prove the behavior for these cases: the removal of displayed values, races, delays, invalid metadata, disposal and the safe preservation of state. A controlled broken Node test must make the shared static command fail. If Node is missing, the command also fails explicitly. Neither check silently skips missing prerequisites.
 
-The strict `[review]` keys `display_max_age_seconds` (default 30) and `revalidation_interval_seconds` (default 15) accept integers 1..300. The interval must not be greater than the maximum age. The keys go into the effective digest and the bootstrap. They are engineering defaults for the display, not a policy for source retention or capture age. See the [D1–D4 client/adapter contracts](local-review.md#shared-client-foundation) and the [human review checklist](client-review-checklist.md). No S04 check authorizes browser automation or claims an actual quality of the rendered pages or the language.
+The strict `[review]` keys `display_max_age_seconds` (default 30) and `revalidation_interval_seconds` (default 15) accept integers 1..300. The interval must not be greater than the maximum age. The keys go into the effective digest and the bootstrap. They are engineering defaults for the display, not a policy for source retention or capture age. See the [D1–D4 client/adapter contracts](local-review.md#shared-client-foundation) and the [human review checklist](client-review-checklist.md). No check authorizes browser automation or claims an actual quality of the rendered pages or the language.
 
 
 ## Controlled literal retrieval reference
 
-After the focused tests, run `uv run --locked python tools/benchmark_retrieval.py --output .scratch/pilot-roadmap/implementor/S07-benchmark.json` alone against local PostgreSQL 16. The benchmark builds an isolated schema and then drops it. Through the public operations, it ingests and publishes 1,000 posts (social media content items) in 200 publications. It alternates the core GIN index and an isolated equivalent term-posting index. For each category, five warmups and twenty fresh requests include the complete public query materialization and manifest commits. The benchmark excludes fixture, model and provider I/O.
+After the focused tests, run `uv run --locked python tools/benchmark_retrieval.py --output /tmp/retrieval-benchmark.json` alone against local PostgreSQL 16. The benchmark builds an isolated schema and then drops it. Through the public operations, it ingests and publishes 1,000 posts (social media content items) in 200 publications. It alternates the core GIN index and an isolated equivalent term-posting index. For each category, five warmups and twenty fresh requests include the complete public query materialization and manifest commits. The benchmark excludes fixture, model and provider I/O.
 
 The benchmark records these items separately: first observations, p50, p95, max, errors, work and output checks, retry-cache timing, plans, index sizes and environment. The controlled p95 budget is two seconds. It is not a CI stopwatch or a universal SLA. Never run this benchmark concurrently with database tests. [Contract](adr/0024-governed-literal-retrieval.md).
 
-## H1 test integrity and recorded checks
+## Agent harness
 
-After `uv sync --locked`, install the locked tools-only parser with `npm ci --prefix tools --ignore-scripts`. Acorn **8.15.0** parses ECMAScript 2022 and does not import the inspected modules. Files with the suffix .mjs or .js use module mode. Files with the suffix .cjs use script mode. The Python checks use `ast` and `tokenize`, also for encoding cookies and BOMs. A check does not download a parser.
-
-`uv run --locked python tools/check_test_integrity.py --base REV [--head REV]` inspects the selected direct comparison. `uv run --locked python tools/check.py [--base REV] [--static] [--parallel]` first starts the same guard. Use the complete flag names. An explicit `--base` overrides `SMI_CHECK_BASE`. If neither is set, the guard uses `HEAD~1`. Empty, missing or non-commit bases fail closed.
-
-There is no implicit merge-base, no ancestry requirement, no automatic fetch and no fallback. Working-tree mode compares base to index and base to working tree separately. This includes nonignored new test files and protected files. CI fetches the history and supplies its event baseline. Nested invocations of the shared check keep the resolved baseline.
-
-The guard compares existing executable Python and Node tests, imports, decorators, setup and helpers conservatively as ordered syntax. A change to existing non-code fixtures under tests needs exact approval. Independent additions and formatting with identical syntax stay permitted. These changes need review: duplicate or rebound existing test or assertion bindings, and changed assertions, exception expectations or parametrization. Actual suppression comments keep their associated statement or region. Quoted fixture strings are data.
-
-The guard supports aliases from static imports and simple assignments. Equivalence through arbitrary dynamic aliases or eval is outside this check.
-
-Static module and class bindings include these items: conditional definitions, targets of loop, with and assignment expressions, deletion, writes to class or fixture members and the replacement of a known assertion API. The guard also checks direct process exits at module level. These checks inspect syntax. They do not execute source, and they do not try a general runtime or eval analysis.
-
-An ordinary constant or an ordinary import name that a change adds independently can repeat, in a new file or in an existing file. A narrow `except ImportError` import fallback is permitted. A repetition alone does not need approval. Duplicate tests, the recognized replacement of a test or assertion API and a new binding of a baseline name still need approval. New files stay subject to the rules for suppression, broad handlers and protected paths. A copy of a helper does not authorize the removal or alteration of its original.
-
-The guard input limits are **8 MiB** for each monitored source or approval file, **32 MiB** in total and a depth of **64** for approval JSON. Logs have no product size cap. The JSON parser rejects duplicate keys, unknown fields, non-finite numbers and BOMs. The schema_version is the integer 1, not a boolean. Unsupported source grammar, encoding or resources return INPUT_INVALID, without source excerpts or tracebacks. Diagnostic paths are quoted as JSON, keep the exact Unicode and Git spelling and escape terminal controls.
-
-Lines use the positions of the language parser. The guard removes duplicate diagnostic tuples and sorts them by path, numeric line and rule.
-
-The rule IDs are ASSERTION_CHANGE, EXCEPTION_GUARD_CHANGE, PARAMETER_CHANGE, TEST_CHANGE, SUPPRESSION_ADDED, BROAD_EXCEPT_ADDED, PROTECTED_CHANGE, APPROVAL_INVALID and INPUT_INVALID. The guard exits 0 for a clean or approved result, 1 for violations and 2 for invalid input. If the guard reports a violation, restore the change or request exact approval from the product owner. The shared check forwards a nonzero guard status and the diagnostics.
-
-### Closed additive detection scope
-
-The guard is a conservative trigger for review. It is not proof that additive code cannot weaken a test. Edits to existing tests or helpers, deletions and changes to protected files still need exact approval, independently of the list below. The guard does not represent supported dynamic code outside this list as statically proved safe.
-
-The explicit Python star tables contain these items:
-
-- The pytest/unittest root exports that the policy already lists.
-- `_pytest.outcomes` skip/Skipped/xfail.
-- `unittest.case` TestCase/skip/skipIf/skipUnless/expectedFailure/SkipTest.
-
-The known async bases are `unittest.IsolatedAsyncioTestCase` and `unittest.async_case.IsolatedAsyncioTestCase`. This includes direct and aliased imports and subclasses or mixins in the same file. The guard does not discover unknown exports at runtime.
-
-Exact lowercase suppression markers that contain a colon also match after CJK or other non-ASCII comment prose. The existing spacing rules apply, and there is no Unicode normalization. Longer words that look like markers and dialects in uppercase or without a colon are outside the required vocabulary. Literal computed members include valid cooked strings from templates with zero substitutions. Interpolated templates, concatenation and other computed expressions do not get support for member resolution.
-
-Node definition overloads share one exact identity of test/it/describe/context or subtest. Mock APIs do not use that classifier. Known titles are these items:
-
-- Strings.
-- Untagged templates.
-- + syntax that produces a string.
-- Unchanged lexical const titles and const aliases.
-- The specified unmodified simple variables from direct for-of/forEach calls on a literal string array.
-
-Known callback references need a function declaration or a const function expression in the same file, without reassignment or redefinition. The guard does not infer the return types of members or calls. It does not trace array variables, and it does not compute title values. Unresolved first arguments stay options candidates. The guard inspects explicit argument-1 options, and a known title cannot clear true or unknown options.
-
-Static resolution covers these items:
-
-- Direct imports.
-- `as` aliases.
-- Simple assignment aliases in the same file.
-- Literal member and subscript names.
-- Known pytest/unittest star imports.
-- Node namespace, named and destructured API or context bindings.
-
-Python comprehension locals and JavaScript lexical blocks do not rebind baseline module names. The guard still checks Python module loop/with targets, walrus writes to an enclosing scope and actual mutation of outer variables. Equivalent imports of an API name that was absent before are permitted only when their canonical import target is the same. `unittest.mock` without `as` binds `unittest`. Assignments, different targets and added bindings of baseline names keep their approval requirements.
-
-| Additive operation | Closed recognition boundary |
-| --- | --- |
-| Python suppression | pytest skip/importorskip/xfail, mark skip/skipif/xfail, pytestmark/param marks. unittest skip/skipIf/skipUnless/expectedFailure/SkipTest and skipTest on TestCase, IsolatedAsyncioTestCase, unittest.case.TestCase and subclasses/mixins in the same file. _pytest.outcomes skip/Skipped/xfail |
-| Node suppression | test/it/describe/context skip/todo/only calls/options and context skip/todo/runOnly, also with literal computed members and destructured subtest callbacks |
-| Binding/collection | The existing checks for assignment, annotated/augmented/destructuring assignment, update/delete, named expression, loop/with, conditional definition, duplicate test/class member and baseline fixture owner. Disabled module/class/test __test__ controls. Explicit global/nonlocal writes to baseline names from new bodies |
-| Python mutation | Direct attributes/literal subscripts and __dict__. setattr/delattr with a literal name. vars(owner)[literal]. Recognized literal sys.modules entries. importlib.reload of a known test module. The guard inspects these listed writes through recognized APIs or baseline owners in added function/test bodies and also at module/class sites. Owners that are truly local or new stay independent. Ordinary CONFIG.update and other unlisted calls add no new mutation rule. The guard does not reject ordinary reloads as API mutation |
-| Node mutation | Object.assign, literal Object.defineProperty/defineProperties, Reflect.set/defineProperty and literal computed/destructuring writes on recognized APIs or baseline owners, also in new function bodies |
-| Termination/replacement | sys.exit, os._exit, raise SystemExit and os execl/execle/execlp/execlpe/execv/execve/execvp/execvpe. process.exit/reallyExit, also with literal computed/destructured aliases. The guard inspects these items conservatively: module/class branches, decorators, bases/metaclasses, annotations/defaults and class fields/static blocks. This also applies to the listed sites when they are nested in functions, and to JS parameter defaults that are not called |
-
-The listed defaults include positional and keyword-only defaults of def and lambda at any nesting level. A lambda body is ordinary function-body code. Bare references to a decorator or metaclass API do not imply calls. The enumerated syntax for an explicit call or raise is necessary. Ordinary termination in a function body adds no new detection requirement if it is not at one of those listed definition or default sites.
-
-The detector does not evaluate conditions. It does not exempt annotation or default sites because of the time of execution. The association of suppression with a whole region stays unchanged. Non-finite JavaScript numeric AST values keep a distinct tagged representation and cannot collide with null.
-
-These new mechanisms are excluded:
-
-- Arbitrary eval/exec and generated code.
-- Nonliteral computed names.
-- Dispatch through getattr.
-- Runtime imports.
-- Inference through helper calls or across procedures.
-- Inference of external inheritance or exports.
-- Arbitrary monkeypatch frameworks.
-- Import hooks.
-- Bytecode manipulation.
-- More signal or crash APIs, for example abort/kill.
-
-Source grammar that the parser does not support still fails with INPUT_INVALID. For a new evasion outside the list, do not add a detector and do not claim safety. Record it as outside the additive boundary of H1.
-
-### Human approval channel
-
-Only the human product owner provisions `<git-common-dir>/h1-trust/context.json`. Agents can write requests in the repository, but they must never write this real trust store. The coordinator relays a human decision, but it does not create an approval. This is a supervised local operational boundary, not OS isolation from an administrator with the same UID. This design adds no signing infrastructure and no credentials.
-
-The strict context schema is `{schema_version: 1, approvals: [{approval_commit, manifest_sha256, decision_id}], revoked: [decision_id]}`. Each reference is a full commit SHA. The guard reads the tracked `tools/check_approvals.json` blob from that immutable Git object, and the blob must match its lowercase 64-hex SHA-256. A missing context grants nothing, and a malformed context that is present fails closed. Candidate files, author-name strings, assertions of authority from the CLI or the environment and pending requests cannot grant approval.
-
-The strict manifest schema is `{schema_version: 1, approvals: [{ticket, base_sha, paths: [{path, before_sha256, after_sha256, before_mode, after_mode, rules}]}]}`. Paths are exact canonical file paths relative to the repository, without wildcard, absolute or traversal scopes. Hashes cover the bytes of the whole file. Modes are Git mode strings. Absent sides have a null hash and mode. Renames need a deletion entry and an addition entry.
-
-An approval binds to the exact base, path spelling, bytes, modes and listed rules. Any more byte edit needs new coverage for that file. The approval commit can be on an independent branch to prevent a self-hash cycle.
-
-To grant an approval, the human reviews that immutable manifest and its patch. Then the human installs its reference, hash and decision ID into the external context through the channel that the human controls. To revoke the approval, the human adds its decision ID to revoked.
-
-Neither the Answerer verdict nor a plan approves a protected patch. Thus pending H1 changes fail with PROTECTED_CHANGE until the actual human sign-off. Do not create a bootstrap bypass. Trust changes make the reuse of records invalid.
-
-Protected paths are names that match without regard to ASCII case. Approval matching uses the exact case. These paths are protected:
-
-- Any AGENTS.md, CLAUDE.md or conftest.py component.
-- `.github/`, `.claude/`, `.codex/`, `.cursor/`, `.agents/`.
-- `.gitignore`.
-- pytest.ini, .pytest.ini, pytest.toml, .pytest.toml, tox.ini, setup.cfg, ruff.toml and .ruff.toml.
-- The complete tool.pytest/tool.ruff subtrees of pyproject.toml.
-- tools/check.py, check_docs.py, check_client.mjs, check_test_integrity.py, check_record.py, check_approvals.json, the tools package manifest/lock and the tools/h1/ parser/policy dependencies.
-- `tools/docs_freshness.py`, `tools/docs_freshness_allowlist.toml`, `tools/registry_literal_exceptions.toml` and `tools/generate_client_registry.py`. `src/smi_review/static/client/registry.mjs` is not protected. Its equality test guards it.
-- The harness replay/, lenses/, REVIEW.md, harness-v2.md and templates/validator-vote.md.
-- `.scratch/pilot-roadmap/holdout/` and harness/holdout/.
-
-Before you use a future external holdout root, register it in this policy. This rule alone does not protect unrelated pyproject sections.
-
-### Recorded full run
-
-Use `uv run --locked python tools/check_record.py [--repo PATH] [--base REV] [--label TEXT] [--rerun]` and cite the immutable JSON that it prints. After H1 approval, this tool supersedes the scratch recorder. The historical records of the scratch recorder stay historical. H1 bootstrap verification can still use that interim recorder when a dispatch explicitly specifies it. Its failed guard result must stay visible.
-
-The recorder keeps the known `check_record.py interim-v1` index rows and their matching SHA latest JSON as history. It never uses them again as schema-1 evidence. The first attempt of the repository recorder appends its new entry and keeps that byte prefix of the index. Unknown or inconsistent history still fails closed.
-
-The recorder needs clean committed inputs, with no staged or unstaged tracked artifacts. It rejects nonignored untracked files. The exception is non-executable output artifacts under exactly implementor/ and harness/check-records/ in `.scratch/pilot-roadmap/`. Imports, help and a refusal because of a dirty tree create no output directories. Linked worktrees execute their own SHA, but they publish under `.scratch/pilot-roadmap/harness/check-records/` of the main repository.
-
-The guard reads monitored working files also when their Git index entries are assume-unchanged or skip-worktree. The recorder refuses each of these flags with DIRTY_TREE, also for flagged inputs that are identical byte for byte. It uses the index metadata and does not open private contents. Neither tool clears the flags. Resolve them explicitly before you record.
-
-The execution identity contains the full SHA, the resolved base, the full command and mode, the guard and record schema and the effective human approval context. Matching default requests serialize and check the evidence again after they get the lock. Use again only the latest completed matching attempt, also if it failed. Never search back for a green attempt. `--rerun` keeps a distinct attempt, also within one second. File locks release when the process exits.
-
-Evidence that is corrupt or invalid for the match gives RECORD_INVALID. The recorder does not implicitly overwrite it or test again. An intact index can contain an attempt that is invalid because of a source change or a launch failure. In this case, restore clean inputs, and explicitly use `--rerun` to append a fresh attempt. The next default request can then use that newest valid attempt again.
-
-Correct an invalid base, a malformed trust context or a corrupt index first. `--rerun` does not repair those inputs, and it does not discard history. Default requests and explicit rerun requests both validate the index format before they launch a child. The publication validates the format again under its lock. Corrupt logs or latest pointers still cannot be used again. A distinct attempt can be appended only with valid input and valid index infrastructure.
-
-A valid failed check stays a reusable CHECK_FAILED. It is not evidence that is invalid for the match. The recorder atomically publishes the identity-specific latest file and the SHA-prefix latest file. It publishes them with append-only index entries and immutable attempt, log and frame files.
-
-Schema_version **1** records sha, base_sha, approval_context, command, sanitation_policy, exit_code, valid, source_unchanged, duration_s, log, log_sha256, frames_file/frames_sha256, counts and stages. Duration uses monotonic seconds. Log and frame hashes cover the exact stored bytes. Index entries include the SHA-256 of the immutable attempt. A reuse cross-checks the latest, index, attempt, log and frame evidence, and it derives the counts again. A coordinated rewrite of all local artifacts by an administrator is outside H1.
-
-The required Python counters are passed, failed, errors, skipped and xfailed. The supplemental Python counters xpassed/deselected and the Node counter cancelled are separate. The Node counters pass/fail are required. Completed known counts include zeroes. not_run stages have null counts. The recorder never invents zero success for interrupted or unparseable work.
-
-Nonzero deselected/cancelled, absent mandatory summaries or zero collected tests cannot be a valid full success. Start, end and exit byte offsets that the runner owns attribute the terminal summaries. The recorder accepts the Node TAP summary style and the current Unicode summary style. It stores and hashes the raw stream without truncation, also when the stream contains invalid UTF-8. Replacement decoding is only for display and parsing.
-
-The recorded child removes the inherited PYTEST_ADDOPTS, PYTEST_PLUGINS, PYTEST_DISABLE_PLUGIN_AUTOLOAD, PYTHONPATH, PYTHONHOME, NODE_OPTIONS and NODE_PATH. The recorder records only the sanitation policy `h1-runner-overrides-v1`, never the values of those variables. Locked dependencies and approved repository configuration stay. Pytest uses `--maxfail=0 --continue-on-collection-errors`, so ordinary collection errors do not hide other collectable failures. A prerequisite failure still skips the later stages. `--static` is not a full recorded run.
-
-A normal child with a nonzero exit returns its numeric exit and CHECK_FAILED. DIRTY_TREE and RECORD_INVALID return 2 with distinct statuses. A child that did not start has a null exit_code, false validity and a sanitized launch_error. These conditions cannot become green: signals, a changed HEAD, changed inputs or trust, missing artifacts or artifacts with a wrong hash, incomplete writes and success evidence that cannot be parsed. Existing children must emit sanitized output. H1 adds no general DLP for secrets that malicious child code prints deliberately.
-
-Unit tests use synthetic trust stores and controlled children. They do not use the real trust store, credentials or live providers.
-
-## H2 managed role worktrees
-
-`uv run --locked python tools/manage_role_worktrees.py` manages exactly `implementor`, `review` and `validator`. The coordinator does the handover of the writer branch and the activation of herdr routing. The protected Validator template stays unchanged. Appended task notes supply the effective pinned source, the exact external inputs and results and the herdr completion protocol. The tool supplies the integration handoff. It does not edit scripts, templates or roles.json that the coordinator owns.
-
-The operator creates a dedicated external layout directory with an absolute path and a non-secret `layout.json`:
-
-```json
-{
-  "schema_version": 1,
-  "repo": "/absolute/control/checkout",
-  "holdout": "/absolute/reserved/external/holdout",
-  "roles_file": "/absolute/control/checkout/.scratch/pilot-roadmap/harness/roles.json",
-  "roles": {
-    "implementor": {"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor"},
-    "review": {"credential_env": "H2_REVIEW_DB", "label": "review"},
-    "validator": {"credential_env": "H2_VALIDATOR_DB", "label": "validator"}
-  },
-  "inputs": {
-    "review": {"required": [".scratch/pilot-roadmap/contracts/H2-contract.md"], "optional": [], "external": []},
-    "validator": {"required": [".scratch/pilot-roadmap/contracts/H2-contract.md"], "optional": [], "external": []}
-  }
-}
-```
-
-Replace only the non-secret paths and reference names. Supply the three values privately in the caller environment. Each value must identify an existing separate local PostgreSQL database with an explicit host, port, dbname and user. No tool creates or drops a database, and no tool accepts an administrative credential. URI and keyword DSNs accept only host, port, dbname, user, password, connect_timeout, application_name and sslmode=disable. The host is localhost, a loopback address or an absolute local socket directory.
-
-The tool refuses a remote, multihost, service or file fallback. It removes inherited PG variables, common or application DSNs and alternate bindings from managed children. It supplies the selected SMI_TEST_DATABASE_URL and a null-device PGPASSFILE privately. Metadata names are distinct ASCII environment names, not SMI_TEST_DATABASE_URL. Labels are 1–64 ASCII letters, digits, underscores or hyphens.
-
-Metadata has a cap of 65,536 UTF-8 bytes and a container depth of 16, where the top container counts as 1. Strict JSON rejects duplicate keys, a BOM, nonfinite numbers and wrong schemas. The existing unversioned five-terminal herdr roles.json stays read-only. Input refusals exit 2. Operational refusals exit 1 with fixed classes, and they do not echo the rejected value or argv.
-
-If the host gives ENAMETOOLONG for an absolute path that is otherwise valid, the tool exits 1 unsupported_path. This also applies to acceptance_incomplete with that reason. Paths that are malformed, that traverse or that have a forbidden symlink stay exit 2 invalid_input. The path-limit class also covers composed metadata paths, generation paths and run-output paths. The tool probes planned internal paths before it creates them. If an output path fails before the child starts, the tool releases the ownership that did not start.
-
-Failure paths of a generation reseal the source parents, and readiness validates their placement permissions. Unsupported UTF-8 Git names refuse before checkout with unsupported_git_path. Unsupported encoding in an included durable document refuses with unsupported_document_encoding and the repository-relative name of the document, without content. Unsupported encoding during preparation refuses with unsupported_git_encoding. The tool cleans only that unpublished generation.
-
-Managed commands propagate normal child exits 0–255 and map signal N to 128+N. In returned and persisted results, they use the fixed status child for normal exits and signal for signals. The origin field stays child or signal. Tool refusals and launch_failure stay distinct.
-
-To create, inspect, refresh and remove roles, use `create`, `status`, `refresh`, `remove`, `--layout`, `--role` and an explicit full `--sha` for create/refresh. A writer create needs the matching integration/pilot-roadmap tip, which must exist and be free. A refresh is a clean fast-forward only. A writer removal or refresh refuses all tracked, untracked and ignored dirt and in-progress Git state. The tool does not read or delete an incidental file to clean the dirt. Stashes and refs stay intact.
-
-Reader status, run and refresh refuse drift of source, index, profile or permissions, and they do not repair it. With valid input, run and refresh for an absent role exit 1 absent. Remove exits 0 absent. These operations create no layout artifacts and change no permissions. Admission and database leases fail fast. There is no queue and no reclamation that uses only age or PID.
-
-Readers use literal index projections for each worktree and do not change the shared Git configuration. Outside the pilot scratch directory, tracked public inputs stay present. In the pilot scratch directory, fixed private roots have priority over selected inputs. The projection includes public inputs that H1 monitors and spec, contracts and harness inputs. It also includes exact selected neutral files and finite role lessons. NFC plus casefold is only for comparison, and collisions refuse.
-
-The finite set of reader secret names and the two historical holdout roots stay absent, and the tool does not read their contents. Conflicts between monitored and excluded paths and missing required document targets refuse publication. The holdout path is reserved outside all worktrees and outside the layout, input, output, cache and state paths. The tool never creates or reads it. Managed writer revisions that contain tracked historical holdouts refuse. They do not become sparse.
-
-Every candidate tracked pathname must decode as strict UTF-8, including hidden and fixed-excluded entries. For every role, unsupported names cause exit 1 unsupported_git_path before checkout or publication. The tool can inspect Git tree metadata, but excluded blobs stay unread. A failed refresh preserves the previous ready assignment. The status and run of that assignment validate its own supported revision.
-
-Writer create, refresh and status refuse tracked symlinks into the external reserved holdout or its descendants with exit 1 excluded_revision. Before publication or validation, the tool evaluates Git path and target metadata, supported host aliases and tracked link and directory chains. It never opens or reads holdout file contents. Public and unrelated outside writer links keep their existing behavior.
-
-The tool traverses host symlinks before the parent components that follow them. Unrelated targets that are missing, inaccessible or too long, or that loop, do not cause the rejection of a writer revision. The configured checks of layout paths stay unchanged. A NUL byte in a tracked link target refuses before checkout with exit 2 unsafe_link.
-
-The tool prepares locked dependencies for managed roles before it freezes the readers. It syncs them again one time after the freeze. Thus the first managed `uv run` finds them current and does not install them again into its log. Managed execution removes inherited import and runner overrides. It also removes the environment selection of the caller (VIRTUAL_ENV, CONDA_PREFIX, UV_PROJECT, UV_WORKING_DIRECTORY, UV_PYTHON, UV_PROJECT_ENVIRONMENT), because the tool selects the environment of the role. It also removes the entry for the `bin` directory of the inherited VIRTUAL_ENV from PATH and puts the `bin` directory of the role environment first. Thus a bare `python`, `python3` or `pytest` runs from the role environment and imports application modules from the source of the role. Other PATH entries keep their order, and the tool does not change an absent or empty PATH. The tool does not remove other inherited uv or tool variables, for example UV_FROZEN, UV_NO_PROJECT, UV_PYTHON_PREFERENCE, UV_NO_DEV, UV_CONFIG_FILE and RUST_LOG. Start the managed tools from a shell that sets none of them. It disables the uv dotenv lookup and supplies only the external cache redirect to pytest.
-
-Run evidence frames must account for each stdout.log byte (H1 validation is unchanged). Thus the managed setup leaves nothing for uv to report before the runner of tools/check.py starts. This is true for a shell that sets no other uv or tool variables. Output before the first frame of the runner makes the run evidence not valid, and the acceptance stays incomplete. The H1 recorder sanitation policy is unchanged. These items are external: Python environments, bytecode, Ruff and pytest caches, probes, and reports and results that are specific to a generation or a dispatch. The tool installs Node dependencies outside the source, in an ancestor of the generation, and makes them read-only.
-
-Probes with the actual worker identity for ordinary overwrite, create, rename and unlink must fail before publication. Environments with unsupported permissions refuse readiness. This is a local boundary for ordinary writes. It is not a boundary against an administrator with the same UID, and it does not give confidentiality for shared Git objects. Managed verification never makes the source permissions less strict.
-
-Sparse readers keep the H1 `DIRTY_TREE` refusal to record. The clean full writer/control checkout produces the product record. A specifically scheduled `uv run --locked python tools/accept_role_worktrees.py --layout ... --base FULL_TICKET_BASE --sha FULL_CANDIDATE_SHA` supplies the separate real H2 evidence for the lock and the paired full check. It runs after provisioning, exact protected approval and coordinator activation. The two actual Python and database stages must overlap. Full commands, logs, events and counts and an unchanged source are required.
-
-The overlap witness accepts only the environment interpreter of that role in the process group of each reader run. The interpreter must have a bin-directory name python, python3 or python3.X, and it must run `-m pytest`. The witness must observe it live while the two Python frames are open. Provisioned acceptance needs a layout path in ASCII. With a path that is not ASCII, the witness can fail to match, and the acceptance stays incomplete with a nonzero exit. The lifecycle commands keep their support for paths that are not ASCII. No reduced suite or reused record can replace this evidence.
-
-Default H2 unit tests use controlled connections and processes. They add no database provisioning and no skip, xfail or deselection. Missing provisioned acceptance is a blocker, not a unit result that passes. Existing H1 and client commands and the 30-minute CI job limit stay unchanged.
-
-In .scratch/pilot-roadmap/reviews/, the tool applies NFC normalization and casefold to each path component and then splits it on ASCII hyphen, underscore and dot. An exact vote, votes, voter or voters token makes the path fixed-excluded, also when it is selected. Neutral names without those tokens stay eligible under the other profile rules. Public templates and replay outside that root are not affected. The coordinator must not copy or relabel private votes into neutral or external inputs. The tool supplies no content classifier.
-
-H2 rejects obvious PostgreSQL URI tokens, also case variants and the driver spellings psycopg/psycopg2/asyncpg. It also rejects password assignments and options that end in password at argv or path boundaries. Ordinary pytest node IDs, for example `tests/test_x.py::test[password=1]`, stay literal safe arguments. Literal ID and name spans in brackets keep their contents across scripts. The check still screens supported credential forms outside those spans. This finite check does not scan arbitrary secret content.
-
-The checks of operation syntax, required SHA format and command tokens occur before layout access. Valid syntax still goes through the existing repository and resource checks.
-
-### Reconfiguring a managed role
-
-1. Save the old configuration as non-secret metadata outside the source. Keep the outputs and the source evidence of the role.
-2. Wait until the role is idle. Then `remove` the role with the old configuration that is still installed in layout.json. Active or stale leases continue to refuse the retirement.
-3. Edit the exact required/optional/external inputs, the label or the credential-reference name of the role in layout.json.
-4. `create` the role at the explicit supported full SHA. The tool assigns a new generation and keeps the earlier outputs.
-
-If you changed the configuration too early, first restore the saved old configuration. Validate the old generation. Then do the remove/edit/create sequence above. Status, run, acceptance, refresh and removal intentionally refuse configuration drift. A changed configuration never authorizes the use or the deletion of the old source. This procedure applies to the bindings of each role and to the input declarations of each reader, and there is no automatic reconfiguration command.
-
-H2 dispatch artifacts use `outputs/<role>/<generation>/dispatches/<dispatch_id>/request.txt` and `result.md`. Execution artifacts use `outputs/<role>/<generation>/runs/<run_id>/stdout.log`, `result.json` and `events.jsonl`. Equal identifier strings are valid across namespaces. Duplicate run IDs in one generation refuse.
-
-The execution result.json is command evidence. The result.md is the worker completion that the coordinator routes. A dispatch can cite many command results. Command success alone never completes a dispatch.
-
-Direct managed runs persist `lock_probe` in result.json for normal, signal and launch-failure results. If the helper is lost or drift occurs after the run, the Refused result carries the observed receipt, and the tool keeps recovery ownership. These refusals do not promise a result.json for the direct run. Acceptance copies observed receipts into its evidence, also for nonzero refusal or launch outcomes. This includes output-setup errors and sibling errors after the helper is ready. Before any observation, the receipt stays absent.
-
-A receipt identifies these items:
-
-- Its attempt and the requesting role.
-- The non-secret binding references and labels.
-- The observation ID and time.
-- Three held acquisitions of the same key.
-- The fourth review connection as a negative control.
-- The outcomes of the probe cleanup.
-
-Missing, unsuccessful or mismatched receipts make acceptance incomplete, also when the child commands succeed. Receipts contain no DSNs or credential values. Controlled unit receipts are not provisioned acceptance evidence.
-
-### H2 commands and terminal paths
-
-All lifecycle and execution commands use the repository entry point. For the other managed roles, replace review with implementor or validator. The creation of the implementor needs the free-branch handover from the coordinator.
-
-```sh
-uv run --locked python tools/manage_role_worktrees.py create --layout /absolute/external/layout --role review --sha FULL_COMMIT_SHA
-uv run --locked python tools/manage_role_worktrees.py status --layout /absolute/external/layout --role review
-uv run --locked python tools/manage_role_worktrees.py refresh --layout /absolute/external/layout --role review --sha FULL_COMMIT_SHA
-uv run --locked python tools/manage_role_worktrees.py remove --layout /absolute/external/layout --role review
-uv run --locked python tools/manage_role_worktrees.py run --layout /absolute/external/layout --role review --run-id UNIQUE_RUN_ID -- COMMAND
-uv run --locked python tools/accept_role_worktrees.py --layout /absolute/external/layout --base FULL_TICKET_BASE --sha FULL_CANDIDATE_SHA
-```
-
-| Tool role | herdr terminal key | Source | External generation output root |
-| --- | --- | --- | --- |
-| implementor | implementor | `<layout>/sources/implementor/<generation>/tree` | `<layout>/outputs/implementor/<generation>` |
-| review | review_lead | `<layout>/sources/review/<generation>/tree` | `<layout>/outputs/review/<generation>` |
-| validator | validator | `<layout>/sources/validator/<generation>/tree` | `<layout>/outputs/validator/<generation>` |
-
-Status reports the current terminal handle, where and agent from the roles.json that the coordinator owns. The review lead and its children share the review assignment. Orchestrator and answerer stay control roles. The common source pattern is `sources/<role>/<generation>/tree`. Environments use `environments/<role>/<generation>`, ownership records use `state/<role>.json` and active ownership uses `leases/<role>.active.json`. These paths are relative to the external layout root.
-
-Dispatch and execution paths use the distinct namespaces above. All emitted lifecycle responses use schema_version 1. Bindings contain credential_env names and non-secret labels, never values.
-
-Readers are detached at the selected full SHA and are read-only. Under the actual worker identity, ordinary overwrite, append, truncate, creation of files or directories, rename and unlink fail. Refresh and removal need an idle role. Separate verified role databases can run concurrently only after the coordinator activates routing. The review pool shares one database lease, also for its lead, hunters and voters. Unconfigured jobs keep the legacy serialization of the shared database, and the tool does not universally disable that lock.
-
-### H2 stale ownership and source drift
-
-The coordinator first stops the routing to the affected role. It keeps the source evidence, the outputs and `leases/<role>.active.json` of that role. Before you explicitly remove the stale active record of that role, verify that each recorded process group is stopped. This includes the descendants and the database helper.
-
-A database_starting record with no group is uncertain. Before recovery, identify and verify the helper that is in flight. A missing PID does not permit reclamation, and elapsed age also does not permit it. Do not change the records of other roles.
-
-For source drift, keep the evidence. Under the control of the coordinator, restore the declared HEAD, index, profile, dependency identity and permissions. If the old configuration was edited too early, first restore it. Keep the role out of service until `status` validates the complete declared state. If retirement is necessary, then use remove/create on the idle validated role. The tool supplies no force removal and no silent repair.
-
-Sparse recording still refuses DIRTY_TREE. After exact protected approval, use the unchanged product recorder from the clean full writer/control checkout.
-
-The coordinator owns the rollback. For a rollback, do these steps:
-
-- Verify that the managed process groups are stopped.
-- Keep the outputs.
-- Remove only validated idle roles.
-- Restore the legacy routing.
-
-Operator databases and holdout resources stay intact. The protected validator-vote.md template stays unchanged. Appended task notes supply the effective source and the external completion paths.
-
-External status holds the shared admission protection for its complete readiness observation. Contention of lifecycle operations for the same role returns exit 1 busy during preparation, publication and cleanup. Status creates no artifacts. Stable managed runs keep their ownership lock observable and permit source inspection. Stale or uncertain ownership keeps its recovery refusal. The tool constructs internal lifecycle responses under their existing admission and does not get the admission again.
+The directory `harness/` contains tools for work with several agent roles: a guard for the tests, a recorder for the full check and separate worktrees for each role. The shared check does not start them, and the product does not need them. See `harness/docs/tools.md`.
