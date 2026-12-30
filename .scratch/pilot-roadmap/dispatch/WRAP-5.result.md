@@ -10,4 +10,4 @@ report: .scratch/pilot-roadmap/implementor/WRAP-5-report.md (at the head)
 - Tests that read the documents: 315 passed, 1 failed. RED: tests/test_s29_docs.py::test_e162 (red since WRAP-2; I recommend to remove it).
 - No heading changed. No link to .scratch, ORCHESTRATION.md or implementation-roadmap stays. One .scratch path stays as text in source-integrations.md: an entry of tools/docs_freshness_allowlist.toml needs it. Remove both together.
 - user-guide 16.3: the demo file path is now ~/smi-local-demo/recent-x-current.json. I did not run the recipe.
-- WRAP-2 rest: tests/client/schedule-form.test.mjs still has NO RESULT after about 39 minutes. It is not stuck: it wrote a new line since WRAP-4. No failure line until now.
+- WRAP-2 rest: tests/client/schedule-form.test.mjs finished: 120 tests, 120 passed, 0 failed, 40 minutes, on the final text of WRAP-2. (Updated after the first write of this file; the reports of WRAP-2, WRAP-4 and WRAP-5 still say 'still running'.)
