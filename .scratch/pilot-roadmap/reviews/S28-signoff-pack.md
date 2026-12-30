@@ -2,7 +2,7 @@
 ## 1. Result
 - The code of S28 is complete, reviewed and corrected at head `9e2a8d9b`. No BLOCKER and no MAJOR finding exists.
 - One MINOR finding stays open as known issue S28-V1 (section 3.2).
-- S28 is not closed. The full recorded check of the group S28, M2, L1 and D1 is pending. The approval manifest is pending.
+- **S28 is closed (2026-12-30).** The full recorded check of the group is green (2026-12-30, 05:27 to 10:06, Python 3.13.9): 12,803 of 12,803 Python tests, 1,154 of 1,154 browser-code tests, changed-line coverage 99.23 %. Record: `harness/check-records/16331f58ea46-1798576029780440000-889cf14925484d6c9dcd8b8d08fac054.json`.
 - No live call to the provider was made. The tests use simulated replies only.
 - You pre-approved the sign-offs on 2026-12-24. This pack lists the protected edits and what you must look at.
 
@@ -123,8 +123,6 @@ I read the full diff of the 13 files: 25 old lines are replaced, and no file is 
 - **The 9 failures of the full run**: 7 are on the known Python 3.14 list, 1 came from a leftover `.hypothesis` folder, and 1 came with a lost database connection, as did the 3 errors. The files of the last two groups passed in a second run. The 7 failures were not run at the S28 base.
 - **Recorded check at `79efeaa4`**: it stopped at the approval guard, as expected. It named only the 7 `AGENTS.md` files and the files of T1 to T13. Its Python and browser stages did not run.
 
-## 7. Pending
-- The full recorded check on the combined code of S28, M2, L1 and D1. A new failure stops the closure.
-- The approval manifest, on the same combined code. It must contain the edits of sections 5.1 and 5.2.
-- The closure of S28, after the two items above.
-- The live test of Bright Data (ticket S05). It waits for L1 and for a new request limit from you.
+## 7. Closed
+- The full recorded check of the group is green (2026-12-30, 05:27 to 10:06, Python 3.13.9): 12,803 of 12,803 Python tests, 1,154 of 1,154 browser-code tests, changed-line coverage 99.23 %. Record: `harness/check-records/16331f58ea46-1798576029780440000-889cf14925484d6c9dcd8b8d08fac054.json`.
+- Closure: `reviews/GROUP-1-closure-note.md`.

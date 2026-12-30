@@ -3,7 +3,7 @@
 ## 1. Result
 
 - The code of L1 is complete and reviewed at head `228bb037`. The review found no BLOCKER, no MAJOR and no MINOR finding.
-- L1 is not closed. The full recorded check of the group S28, M2, L1 and D1 is pending. The approval manifest is pending.
+- **L1 is closed (2026-12-30).** The full recorded check of the group is green (2026-12-30, 05:27 to 10:06, Python 3.13.9): 12,803 of 12,803 Python tests, 1,154 of 1,154 browser-code tests, changed-line coverage 99.23 %. Record: `harness/check-records/16331f58ea46-1798576029780440000-889cf14925484d6c9dcd8b8d08fac054.json`.
 - The build and its tests made no live call to the provider.
 - You pre-approved the sign-offs on 2026-12-24. This pack lists the protected edits and what you must look at.
 
@@ -68,9 +68,6 @@ One `AGENTS.md` changes: `src/smi_ingestion/adapters/tiktok_keyword/AGENTS.md`. 
 
 I corrected two faults in the hidden tests before this result: a Korean text that is correct on the screen, and a helper that read a task before its first run. The hidden tests need Python 3.14.
 
-## 6. Pending
-
-- The full recorded check on the combined code of S28, M2, L1 and D1. A new failure stops the closure.
-- The approval manifest on the same combined code, with the edits of section 4.
-- The closure of L1.
-- The live test of Bright Data (ticket S05), after a new request limit from you.
+## 6. Closed
+- The full recorded check of the group is green (2026-12-30, 05:27 to 10:06, Python 3.13.9): 12,803 of 12,803 Python tests, 1,154 of 1,154 browser-code tests, changed-line coverage 99.23 %. Record: `harness/check-records/16331f58ea46-1798576029780440000-889cf14925484d6c9dcd8b8d08fac054.json`.
+- Closure: `reviews/GROUP-1-closure-note.md`.

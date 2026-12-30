@@ -3,7 +3,7 @@
 ## 1. Result
 
 - The code of M2 is complete, reviewed and corrected at head `0adadb77`. No BLOCKER, MAJOR or MINOR finding is open.
-- M2 is not closed. The full recorded check of the group S28, M2, L1 and D1 is pending. The approval manifest is pending.
+- **M2 is closed (2026-12-30).** The full recorded check of the group is green (2026-12-30, 05:27 to 10:06, Python 3.13.9): 12,803 of 12,803 Python tests, 1,154 of 1,154 browser-code tests, changed-line coverage 99.23 %. Record: `harness/check-records/16331f58ea46-1798576029780440000-889cf14925484d6c9dcd8b8d08fac054.json`.
 - The build and its tests made no live call to a model.
 - You pre-approved the sign-offs on 2026-12-24. This pack lists the protected edits and what you must look at.
 
@@ -68,9 +68,6 @@ T1 is the only edit of a test that existed before M2. **No assertion is removed 
 - **Review lead**: Codex Sol made the examination and part of the votes. Then its content filter stopped it, and Claude Opus made the other votes. The rule for this case is in `M2-r1/C3-vote-rule.md`.
 - **Hidden tests**: I corrected four text patterns and one test stub. The reasons are in the manifest of the tests. No check of a product result changed.
 
-## 6. Pending
-
-- The full recorded check on the combined code of S28, M2, L1 and D1. A new failure stops the closure.
-- The approval manifest on the same combined code, with the edits of section 4.
-- The closure of M2.
-- The live model test (ticket S05). 8 of the 10 approved requests are left.
+## 6. Closed
+- The full recorded check of the group is green (2026-12-30, 05:27 to 10:06, Python 3.13.9): 12,803 of 12,803 Python tests, 1,154 of 1,154 browser-code tests, changed-line coverage 99.23 %. Record: `harness/check-records/16331f58ea46-1798576029780440000-889cf14925484d6c9dcd8b8d08fac054.json`.
+- Closure: `reviews/GROUP-1-closure-note.md`.

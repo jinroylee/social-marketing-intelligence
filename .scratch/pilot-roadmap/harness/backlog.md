@@ -346,3 +346,8 @@ only the lines whose class occurred in 2 or more spec tickets. A preflight item 
 - Product (D1-r1-C1, 2026-12-29): one lock around the full `smi-ingest migrate` command. Today two simultaneous first runs give one `database_error` (UniqueViolation 23505); one repeat succeeds. 11 of 12 steps have the property.
 - Tests (D1 plan gate of round 1, 2026-12-29): add rows for two stopped instances with the switch OFF (PG1) and for a newer reply that changes or removes a stopped instance (PG2). AC4 gives the result; no defect is known.
 - Product (G1-fix, 2026-12-29): `LocalFileCollector.collect` in `src/smi_ingestion/adapters/local.py:35` calls `checkpoint.get` with no dict check, as G1-C1 did. Route `fixture-json`, synthetic input only, not reproduced.
+- Group close (2026-12-30): S28-V1 (MINOR, known issue) stays open; text in `reviews/S28-signoff-pack.md` section 3.2; the correction covers all three step kinds together.
+- Group close: five changed lines have no test: `bright_data.py` 775, 776, 973 and `smi_tasks/plans/__init__.py` 313, 391.
+- Harness: use Python 3.13 for each record from now on. It is the version of the CI, and it gives a green Python stage and a coverage value. On 3.14, seven known tests fail.
+- Harness: `wait_role.sh` exits with 4 when a writer only waits for a long record. Watch the record process and the result file.
+- Harness: a new test worktree needs `npm ci --prefix tools --ignore-scripts`; without it, test_h1_round3 and test_h1_round4 fail (311 tests).

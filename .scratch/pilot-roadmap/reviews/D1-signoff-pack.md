@@ -3,7 +3,7 @@
 ## 1. Result
 
 - The code of D1 is complete and reviewed at head `59c0d3a8`. No finding needs a correction.
-- D1 is not closed. The full recorded check of the group S28, M2, L1 and D1 is pending.
+- **D1 is closed (2026-12-30).** The full recorded check of the group is green (2026-12-30, 05:27 to 10:06, Python 3.13.9): 12,803 of 12,803 Python tests, 1,154 of 1,154 browser-code tests, changed-line coverage 99.23 %. Record: `harness/check-records/16331f58ea46-1798576029780440000-889cf14925484d6c9dcd8b8d08fac054.json`.
 - D1 changes no protected file and no existing test. It needs no file approval.
 - You pre-approved the sign-offs on 2026-12-24.
 
@@ -48,7 +48,6 @@ The demo run of 2026-12-29 on a new local database found these defects:
 
 The review also named two test cases that would be good to add (two stopped instances with the switch off, and a newer reply that changes the list). The contract gives the result for both, and no defect is known. They are in the backlog.
 
-## 5. Pending
-
-- The full recorded check on the combined code of S28, M2, L1 and D1. A new failure stops the closure.
-- The closure of D1.
+## 5. Closed
+- The full recorded check of the group is green (2026-12-30, 05:27 to 10:06, Python 3.13.9): 12,803 of 12,803 Python tests, 1,154 of 1,154 browser-code tests, changed-line coverage 99.23 %. Record: `harness/check-records/16331f58ea46-1798576029780440000-889cf14925484d6c9dcd8b8d08fac054.json`.
+- Closure: `reviews/GROUP-1-closure-note.md`.

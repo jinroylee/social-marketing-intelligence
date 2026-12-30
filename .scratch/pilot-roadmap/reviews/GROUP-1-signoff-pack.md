@@ -4,9 +4,9 @@ The four ticket packs give the details: `S28-signoff-pack.md`, `M2-signoff-pack.
 
 ## 1. State
 
-- All four tickets are built and reviewed. The combined code is at `b52bb4c6`.
+- All four tickets are built and reviewed. The recorded head is `16331f58`.
 - No BLOCKER and no MAJOR finding is open. One MINOR known issue is open: S28-V1.
-- The one full recorded check is pending. No ticket closes before it.
+- The full recorded check is green. The four tickets closed on 2026-12-30.
 
 ## 2. The approval
 
@@ -39,6 +39,6 @@ The four ticket packs give the details: `S28-signoff-pack.md`, `M2-signoff-pack.
 | Record | Result |
 | --- | --- |
 | First, 2026-12-30 00:13 to 04:52, Python 3.13 | Not green. Browser code 1,154 of 1,154. Python 12,802 of 12,803, `test_e70` failed. The coverage stage did not run. |
-| Second | Pending |
+| Second, 2026-12-30 05:27 to 10:06, Python 3.13 | **Green, all ten stages.** Browser code 1,154 of 1,154. Python 12,803 of 12,803. Changed-line coverage 99.23 % (651 lines, 5 missing; the limit is 90 %). |
 
 - Python 3.13 is the version of the CI. The earlier records used Python 3.14, where seven other known tests fail. The seven failures existed before this group. They stay in the backlog.

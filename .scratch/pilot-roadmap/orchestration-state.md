@@ -1092,3 +1092,8 @@ UPDATE 2026-12-29 17:45
 - 05:08 FIRST GROUP RECORD done (c80118fb, 00:13:54 to 04:52:43, 16723 s): valid, NOT green. Node 1154 of 1154; Python 12802 passed, 1 failed (test_e70, TypeError at line 470, value empty before the first tick); coverage stage not run; no lost connection. Rerun of the file alone: 28 passed. Decision (c) of the writer: correct the test (G1-C2, reviews/GROUP1-r1/accepted.md), new approval S28-M2-L1-D1-signoff-2, then a second complete record at the new head. Ticket G1-fix2 to writer 1.
 
 - 05:26 G1-C2 done: correction 1aca4862, Validator NO FINDINGS (reviews/GROUP1-r1/focused-check-2.md), 10 of 10 runs and the whole file (28) passed. Merged as 6afafcd9. Trust entry S28-M2-L1-D1-signoff-2 installed (28 approvals, backup made), guard exit 0. SECOND GROUP RECORD dispatched to writer 2 (GROUP1-record2). Other agents stay idle; install no trust entry until it ends.
+
+UPDATE 2026-12-30 10:07 (S28, M2, L1 AND D1 CLOSED; counter 30 = OWNER CHECKPOINT)
+- The second group record is GREEN: all ten stages at 16331f58, base 8cacd7d4, Python 3.13.9: 12,803 Python, 1,154 Node, coverage 99.23 %, 05:27 to 10:06. Record harness/check-records/16331f58ea46-1798576029780440000-889cf14925484d6c9dcd8b8d08fac054.json. Closure: reviews/GROUP-1-closure-note.md. Trust store 28 approvals.
+- Open known issue: S28-V1 (MINOR). The group test rule ends here: normal rules for the next ticket, unless the owner extends it.
+- Next: S05 model row (8 OpenAI requests left), then S08, S31 to S34 after S05. The Bright Data row needs a new owner limit. S25 needs the owner's browser pass. S35 human. S36 to S39 later. Do not start H6/H7.
