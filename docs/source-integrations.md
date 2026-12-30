@@ -124,9 +124,9 @@ A review verified the primary documentation on **2026-10-23**: [individual schem
 The complete probe of **2026-12-29 and 2026-12-30** used 52 requests. These facts were observed in this sample, and the provider does not guarantee them:
 
 - Ten tasks finished, with one returned row for each task. The rows have nine different posts and the regions JP, KR and US.
-- Four rows matched the approved scope. Six rows were outside the scope, because a word of the query was not in the caption.
+- Four rows matched the approved scope. Six rows were outside the scope: five because a word of the query was not in the caption, and one because its publication date was before the approved window.
 - The earlier mapper refused three of the four matching rows. After the change to `brightdata-tiktok-keyword:v2`, the repeated task published its post. This is the one published post of `brightdata-tiktok-keyword:v2`.
-- One task needed 3 to 5 requests and about 2 minutes, with the delay of 30 seconds.
+- One task used 3 to 10 requests. The two tasks that ran completely with the delay of 30 seconds used 3 and 4 requests and took less than 4 minutes each.
 - `account_id` had the handle and `profile_username` had the display name in 10 of 10 rows.
 - These fields had a value in 10 of 10 rows: `post_id`, `profile_id`, `description`, `create_time`, `url`, `play_count`, `digg_count`, `comment_count`, `collect_count`, `share_count`, `num_share_count`, `profile_followers` and `region`. The hashtags had a value in 8 rows and the video duration in 6 rows.
 - No row had a capture time.
