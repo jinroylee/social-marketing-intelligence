@@ -213,7 +213,7 @@
       },
       "decision_blockers": [],
       "ui_bearing": false,
-      "config": "Blocked until the user grants bounded live authorization, credentials, per-capability call counts, the bounded discovery corpus and one spending ceiling (U1). If not granted, the build continues on fixtures and premise-dependent specs stay provisional. U1 is not granted, so this spec stays queued.",
+      "config": "The user granted bounded live authorization (U1) on 2026-12-29, for the caps of this spec only. On 2026-12-30 the user approved up to 15 more Bright Data keyword requests. The grant covers no later call.",
       "title": "Probe bounded live model, discovery, X and email-provider feasibility early",
       "lane": "live-validation",
       "size": "M",
@@ -245,6 +245,7 @@
         "reason": "Operator-run procedure with a fixed record format; needs U1 authorization, not design decisions.",
         "decisions": []
       },
+      "status": "complete. All four capability rows passed on 2026-12-29 and 2026-12-30: model, Bright Data keyword, X recent and email. This file is the plan that the probe started from. The record is [the S05 probe results](../../.scratch/pilot-roadmap/reviews/S05-probe-results.md). A passed row shows that the route works for the requests of the probe. It shows no production readiness, no final charge and no permission for more calls.",
       "requirements": [
         "FR-C01",
         "FR-P04",
@@ -379,13 +380,13 @@
         "S07"
       ],
       "rationale": {
-        "S05": "Requires passed model and Bright Data keyword rows and the bounded discovery corpus under U1.",
+        "S05": "Requires passed model and Bright Data keyword rows and the bounded discovery corpus.",
         "S06": "Discovered posts must carry published mention interpretations.",
         "S07": "Shortlists and answers must use pilot-scale, question-scoped retrieval."
       },
       "decision_blockers": [],
       "ui_bearing": false,
-      "config": "Requires an actual marketer, a KR/JP reader, the model and Bright Data keyword rows of the live probes passed, and the bounded discovery corpus authorized under U1. U1 is not granted, so this spec stays queued.",
+      "config": "This spec waits for three items: a named marketer, a KR/JP reader and the bounded discovery corpus. The model row and the Bright Data keyword row of the live probes passed on 2026-12-29 and 2026-12-30, so U1 is no longer a blocker. The corpus is not complete: one real post is published, because one task returns at most one post.",
       "title": "Check shortlist and answer usefulness with a marketer on real discovered data",
       "lane": "human-validation",
       "size": "S",
@@ -397,7 +398,7 @@
         ".scratch/product-design-2026-11/ui-review-status.md"
       ],
       "outcome": "Early, on real discovered data, a marketer and a KR/JP reader judge whether shortlists, mention judgments and extractive answers are useful, so S06 and S07 can change before the campaign and chat UIs are built.",
-      "scope": "Under U1 caps, the operator runs the bounded live keyword-discovery corpus through the installed live task path with automated interpretation. The installed live keyword route returns at most one post for each task (docs/source-integrations.md). The corpus size is the count that the S05 keyword row records. The reviewers grade about 10 briefs' shortlists and about 10 questions' supporting findings, including EN and KO questions over KR/JP captions, through whatever UI exists at that build (legacy forms and CLI expected; the new campaign and chat screens if they have landed). Record denominators, precision@k for supporting findings (no threshold claimed) and mention-judgment errors. Pre-declared outcomes: retrieval fails -> revise the S07 ranking rule or pull a named subset of S36 forward before S15 lands; mention judgments fail -> revise the S06 catalog rules. Non-goals: UI review (S25, S35); release gating.",
+      "scope": "The operator runs the bounded live keyword-discovery corpus through the installed live task path with automated interpretation. The installed live keyword route returns at most one post for each task (docs/source-integrations.md). The corpus size is the count that the S05 keyword row records. The reviewers grade about 10 briefs' shortlists and about 10 questions' supporting findings, including EN and KO questions over KR/JP captions, through whatever UI exists at that build (legacy forms and CLI expected; the new campaign and chat screens if they have landed). Record denominators, precision@k for supporting findings (no threshold claimed) and mention-judgment errors. Pre-declared outcomes: retrieval fails -> revise the S07 ranking rule or pull a named subset of S36 forward before S15 lands; mention judgments fail -> revise the S06 catalog rules. Non-goals: UI review (S25, S35); release gating.",
       "interface": "Record reviewer, language, build and configuration digest and live provenance under the quality owner's attributable review contract, plus per-item grades and denominators.",
       "migration": "No production schema change beyond quality-owner records. Update docs/evaluation.md with the actual checkpoint outcome and unresolved gaps.",
       "integration": "Each triggered pre-declared outcome is filed against its owning spec's execution issue. Results are inputs to S35.",
@@ -3159,10 +3160,9 @@
     {
       "id": "U1",
       "decision": "Grant bounded live authorization and credentials early: model; Bright Data keyword, including a bounded discovery corpus for the early marketer check (up to 10 keywords; the installed live keyword route returns at most one post for each task, so the probe records the count that the verified route returns); X recent for one topic over a bounded number of windows; the email mailbox's semantics. Per-capability call counts and one spending ceiling.",
-      "default": "Request at plan start with the smallest useful caps. If not granted, the probes and the early marketer check stay blocked, the build continues on fixtures and premise-dependent specs stay provisional.",
+      "default": "Answered: the user granted U1 on 2026-12-29 for the caps of the live probes only, and approved up to 15 more Bright Data keyword requests on 2026-12-30. All four probe rows passed. The grant covers no call of the readiness rows.",
       "affects": [
         "live-feasibility-probes",
-        "early-marketer-checkpoint",
         "provider-readiness",
         "monitoring-readiness",
         "detail-route-readiness",

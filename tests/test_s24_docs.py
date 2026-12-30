@@ -24,6 +24,29 @@ DECISION_SENTENCE = 'S24 defines no version that uses the three rules, because i
 # AC16: the requirement and planning snapshots that S24 does not edit.
 SNAPSHOTS = ('FR.md', 'implementation-roadmap/specs/32-monitoring-readiness.md', 'implementation-roadmap/implementation-sequence.md',
              'implementation-roadmap/specs/24-semantic-shift.md', 'implementation-roadmap/plan.json')
+# The texts that S05-docs changes in two of these snapshots, each with its text at the base: the generator renders the U1 answer and the S05 and S08 states.
+S05_SNAPSHOT_CHANGES = {
+    'implementation-roadmap/implementation-sequence.md': (
+        ('Answered: the user granted U1 on 2026-12-29 for the caps of the live probes only, and approved up to 15 more Bright Data keyword requests on 2026-12-30. All four probe rows passed. The grant covers no call of the readiness rows. | S05, S31, S32, S33, S34 |',
+         'Request at plan start with the smallest useful caps. If not granted, the probes and the early marketer check stay blocked, the build continues on fixtures and premise-dependent specs stay provisional. | S05, S08, S31, S32, S33, S34 |'),
+    ),
+    'implementation-roadmap/plan.json': (
+        ('"config": "The user granted bounded live authorization (U1) on 2026-12-29, for the caps of this spec only. On 2026-12-30 the user approved up to 15 more Bright Data keyword requests. The grant covers no later call."',
+         '"config": "Blocked until the user grants bounded live authorization, credentials, per-capability call counts, the bounded discovery corpus and one spending ceiling (U1). If not granted, the build continues on fixtures and premise-dependent specs stay provisional. U1 is not granted, so this spec stays queued."'),
+        ('      "status": "complete. All four capability rows passed on 2026-12-29 and 2026-12-30: model, Bright Data keyword, X recent and email. This file is the plan that the probe started from. The record is [the S05 probe results](../../.scratch/pilot-roadmap/reviews/S05-probe-results.md). A passed row shows that the route works for the requests of the probe. It shows no production readiness, no final charge and no permission for more calls.",\n',
+         ''),
+        ('"Requires passed model and Bright Data keyword rows and the bounded discovery corpus."',
+         '"Requires passed model and Bright Data keyword rows and the bounded discovery corpus under U1."'),
+        ('"config": "This spec waits for three items: a named marketer, a KR/JP reader and the bounded discovery corpus. The model row and the Bright Data keyword row of the live probes passed on 2026-12-29 and 2026-12-30, so U1 is no longer a blocker. The corpus is not complete: one real post is published, because one task returns at most one post."',
+         '"config": "Requires an actual marketer, a KR/JP reader, the model and Bright Data keyword rows of the live probes passed, and the bounded discovery corpus authorized under U1. U1 is not granted, so this spec stays queued."'),
+        ('"scope": "The operator runs the bounded live keyword-discovery corpus',
+         '"scope": "Under U1 caps, the operator runs the bounded live keyword-discovery corpus'),
+        ('"default": "Answered: the user granted U1 on 2026-12-29 for the caps of the live probes only, and approved up to 15 more Bright Data keyword requests on 2026-12-30. All four probe rows passed. The grant covers no call of the readiness rows."',
+         '"default": "Request at plan start with the smallest useful caps. If not granted, the probes and the early marketer check stay blocked, the build continues on fixtures and premise-dependent specs stay provisional."'),
+        ('        "live-feasibility-probes",\n        "provider-readiness",\n',
+         '        "live-feasibility-probes",\n        "early-marketer-checkpoint",\n        "provider-readiness",\n'),
+    ),
+}
 NEW_TABLES = {
     'monitoring_semantic_shift_assessments': ['uuid id PK', 'text workspace_id', 'uuid detection_window_id FK', 'uuid baseline_window_id FK',
                                               'text assessment_digest', 'jsonb method', 'jsonb configuration', 'uuid_array detection_input_ids',
@@ -202,8 +225,16 @@ def test_e102_each_hit_states_the_installed_method_or_is_a_snapshot():
         if path in SNAPSHOTS:
             continue
         assert not stale.search(hit), hit
+    assert set(S05_SNAPSHOT_CHANGES) < set(SNAPSHOTS)
     for path in SNAPSHOTS:
-        assert git('diff', BASE, '--', path) == '', path
+        if path not in S05_SNAPSHOT_CHANGES:
+            assert git('diff', BASE, '--', path) == '', path
+            continue
+        snapshot, base = read(path), git('show', f'{BASE}:{path}')
+        for changed, base_text in S05_SNAPSHOT_CHANGES[path]:
+            assert snapshot.count(changed) == 1, changed
+            snapshot = snapshot.replace(changed, base_text)
+        assert base and snapshot == base, path
 
 
 # --- E103 ------------------------------------------------------------------------------------

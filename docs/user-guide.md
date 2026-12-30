@@ -1663,7 +1663,7 @@ The live worker setup also needs these items:
 
 A new keyword scope returns at most one bounded TikTok post. Pending snapshot progress and download keep independent one-use HTTP cost commitments and not-before fences. Unknown provider capture times stay unknown. They cannot support freshness avoidance.
 
-A live probe of 2026-12-29 returned five rows and published no post. The live behavior of the present mapper, `brightdata-tiktok-keyword:v2`, the final charges and the live language quality are not verified. Schedule `configure(..., live=True)` records the exact route authority. A change to a file or runtime switch cannot activate an offline configuration. A due tick still only acknowledges work.
+A live probe of 2026-12-29 returned five rows and published no post. The complete probe of 2026-12-29 and 2026-12-30 published one post with the present mapper, `brightdata-tiktok-keyword:v2`. The final charges and the live language quality are not verified. Schedule `configure(..., live=True)` records the exact route authority. A change to a file or runtime switch cannot activate an offline configuration. A due tick still only acknowledges work.
 
 The optional **one missing nickname** extension has no CLI enablement flag. Trusted Python composition uses these three parts:
 

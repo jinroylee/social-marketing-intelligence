@@ -606,7 +606,7 @@ Normal capture-based avoidance stays active. Unknown provider capture times cann
 
 The D1 screen records the activation with `POST /api/v1/schedules/activation` (DC2, `ScheduledDiscovery.change_activation`) under the trusted schedule operator role. A settings save (DC1, `save_settings`) never changes the mode and is refused while the schedule is live. Live admission also needs the server flag `--enable-live-discovery` and a configured live manifest and version. Worker execution uses the existing live command, which has separate gates.
 
-A read-only startup reopens the persisted history and reads no source manifests. Technical verification uses simulated HTTPS and real PostgreSQL. These items stay unmet runtime prerequisites: actual credentials, source-use permission, operation authorization, an enabled runtime, commercial limits and a separately authorized live receipt of `brightdata-tiktok-keyword:v2`. The probe of 2026-12-29 is not this receipt. This software does not establish live readiness or human quality.
+A read-only startup reopens the persisted history and reads no source manifests. Technical verification uses simulated HTTPS and real PostgreSQL. The live probe of 2026-12-29 and 2026-12-30 had its own authorization and published one post with `brightdata-tiktok-keyword:v2`. For other use, these items stay unmet runtime prerequisites: actual credentials, source-use permission, operation authorization, an enabled runtime and commercial limits. This software and the probe do not establish live readiness or human quality.
 
 ## Acquisition plans
 

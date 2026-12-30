@@ -721,7 +721,7 @@ Activation request retries keep the identity and the original authority, with `d
 
 A repeated deactivation leaves the activation disabled. Use the public polling read or the topic view of M1 to inspect that state.
 
-`RecentPolling` in `smi_monitoring.polling` extends the same recent evidence owner with **one official X recent-search route**. This route is independent of KB keywords, publications, alerts and campaigns. `MonitoringStore.migrate` installs its additive schema and the shared accounting prerequisites. The installed path is disabled by default, and no live-readiness receipt exists. The last check of the primary documentation was on **2026-10-28**. See [the route contract](source-integrations.md#gated-official-x-recent-search) and [retained primary-contract evidence](source-integrations.md#retained-primary-contract-evidence).
+`RecentPolling` in `smi_monitoring.polling` extends the same recent evidence owner with **one official X recent-search route**. This route is independent of KB keywords, publications, alerts and campaigns. `MonitoringStore.migrate` installs its additive schema and the shared accounting prerequisites. The installed path is disabled by default. A bounded live probe ran on 2026-12-29 and 2026-12-30, and no live-readiness record exists. The last check of the primary documentation was on **2026-10-28**. See [the route contract](source-integrations.md#gated-official-x-recent-search) and [retained primary-contract evidence](source-integrations.md#retained-primary-contract-evidence).
 
 The public trusted-Python operations are:
 
@@ -748,6 +748,14 @@ The route rejects responses after the deadline, and the uncertainty keeps the on
 
 The `meta.next_token` of the provider shows that more uncollected pages exist. It gives no authority to fetch them. The module keeps the original publication time, and the original capture and metric measurement times remain unknown. The stable response-attempt identity separates different actual retrievals. It does not use the local retrieval time as a source timestamp or as proof of freshness. Metrics map only likes, reposts and replies, with their source definitions, and unsupported views remain missing.
 
+The live probe of **2026-12-29 and 2026-12-30** collected 11 windows of 120 minutes, with at most 10 posts for each window. These facts were observed in this sample, and the provider does not guarantee them:
+
+- 4 of 11 windows were saturated: 4 of 4 for a broad word and 0 of 7 for a narrow phrase.
+- The ten posts of a window for the broad word covered only its last 26 to 41 minutes.
+- The receipt time was 14.7 to 18.4 hours after the publication time, because the windows were in the past.
+
+The probe agrees with decision W02: the receipt time is only an upper bound, a page with no next token is a complete sample for the literal query, and a saturated page supports only a lower bound. The recommendation of the probe for the depth is the installed default: a shorter cadence within the configured cost, and the display of a saturated page as a lower bound. Each activation of the probe has its recorded deactivation.
+
 Every live page has partial or unknown market coverage. Local literal query and half-open publication-window eligibility still apply. This route adds no anomaly method. The live-page method versions in [the volume section](#configured-quantitative-volume-assessments) and [the controversy section](#bounded-provisional-quality-controversy-assessments) assess live pages. Decision W02 is accepted. The review application and the local runtime construct the volume and controversy owners with `distinct-post-volume-live-page-v1` and `bounded-quality-controversy-live-page-v1`. Assessments that already exist keep their pinned method version and outcome. The review application constructs the semantic shift owner with `coded-negative-share-shift-live-page-v1`; the receipt-time rules of W02 do not apply to it because it uses no metric. Window reads show the saturation and the receipt-time upper bound of each live page ([Reopen and lifecycle](#reopen-and-lifecycle)).
 
 Each HTTP attempt reserves ten declared post units through the persisted `x-recent-search` cost binding. The operator must supply these values:
@@ -763,16 +771,15 @@ The module never takes default rates from documentation. The returned post count
 
 If the gate is restored, refused pre-dispatch work can retry with its same identity. Final accounting and meter recovery use the [cost contract](costs.md#official-x-recent-search-commitments) that already exists.
 
-These items remain **unmet external runtime prerequisites**:
+The live probe had its own authorization, for its 12 requests only. For other use, these items remain **unmet external runtime prerequisites**:
 
 - a credential
 - the current commercial bounds and rates
 - the source-use, display and storage clearance
 - the applicable deletion and update compliance
-- an explicit operation authorization
-- a separately authorized bounded live receipt.
+- an explicit operation authorization.
 
-Local fake-HTTP and PostgreSQL checks establish only gated software behavior. They make no claim of live readiness, policy approval, complete coverage or human usefulness.
+Local fake-HTTP and PostgreSQL checks establish only gated software behavior. The checks and the live probe make no claim of live readiness, policy approval, complete coverage or human usefulness.
 
 Source request admission also locks one route cooldown that is shared across **all workspaces in this installed PostgreSQL schema**. Dispatches are at least two seconds apart. This conservatively limits this installation to 450 requests per rolling 15 minutes. A cooldown refusal occurs before HTTP and commits no monetary liability. The same refused identity can retry after the trusted UTC time passes.
 
