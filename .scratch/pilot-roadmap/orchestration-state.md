@@ -1105,3 +1105,5 @@ UPDATE 2026-12-30 10:22 (S05: ALL FOUR ROWS PASSED)
 - Bright Data row passed: 13 more requests (52 of 54). Task 54516394 published the first real TikTok post (usable_update) with the L1 mapper. Facts: reviews/S05-probe-results.md; full rows in ~/smi-pilot/records. All gates off, all ceilings paused. Ticket S05-docs (documents only) to writer 1. After it: S05 closes (counter 31).
 - S08 corpus problem: one task returns at most one post; one real post is published. Owner decision needed (more keywords and requests, or another way).
 - X posts of the probe expire 2026-12-30 13:41 KST (24 hours): check the retention purge of smi_pilot after that time.
+
+- 2026-12-30 10:25 Owner order: commit, merge all work into main and push to origin. Checked before the push: no secret, no private address, no file above 5 MB; main is an ancestor of coord. Fast-forward of main and push of main only. S05-docs (writer 1) is still in work and is not in this push.
