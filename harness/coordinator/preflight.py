@@ -93,7 +93,10 @@ def parse_status(text: str) -> dict:
     return {"5h": pct("5h limit"), "weekly": pct("Weekly limit"), "permissions": perm.group(1).strip() if perm else None}
 
 
-def session_quota(root: Path = Path.home() / ".codex" / "sessions") -> dict:
+CODEX_SESSIONS = Path.home() / ".codex" / "sessions"
+
+
+def session_quota(root: Path = CODEX_SESSIONS) -> dict:
     """Fallback quota (percent left) from the last rate_limits record of the newest Codex session file. Reads only
     the numeric used_percent and window_minutes fields; prints nothing."""
     files = sorted(root.rglob("*.jsonl"), key=lambda f: f.stat().st_mtime) if root.is_dir() else []
@@ -168,7 +171,7 @@ def accepted_rules_problems(ticket_text: str, state: Path) -> list[str]:
                 problems.append(f"{rnd}: cited decisions file answers/{name} missing")
                 continue
             blocks = RULE_ID.split(path.read_text())
-            for fid, body in zip(blocks[1::2], blocks[2::2]):
+            for fid, body in zip(blocks[1::2], blocks[2::2], strict=True):
                 m = re.fullmatch(re.escape(rnd) + r"-(\w+)", fid, re.I)
                 rule = re.search(r"^RULE:\s*(.+)$", body, re.M)
                 if m and rule:
@@ -237,7 +240,7 @@ def main() -> int:
 
     auth = json.loads(run("claude", "auth", "status", "--json").stdout or "{}")
     expires = auth.get("loginExpiresAt")
-    hours = (dt.datetime.fromisoformat(expires.replace("Z", "+00:00")) - dt.datetime.now(dt.timezone.utc)).total_seconds() / 3600 if expires else -1
+    hours = (dt.datetime.fromisoformat(expires.replace("Z", "+00:00")) - dt.datetime.now(dt.UTC)).total_seconds() / 3600 if expires else -1
     check(bool(auth.get("loggedIn")) and hours > a.login_hours, "claude-login", f"loggedIn={auth.get('loggedIn')} hours_left={hours:.1f}")
 
     terms = json.loads(run(HC, "ls", "--json").stdout or "{}").get("terminals", [])

@@ -171,7 +171,7 @@ def cmd_status(_):
     rj = roles_json()
     tabs = orca_tabs()
     print(f"{'role':12} {'handle':6} {'running':26} {'banner/limit':44} {'orca tab':9} roles.json")
-    for role, cfg in ROLES.items():
+    for role in ROLES:
         addr = role_terminal(role)
         if not addr:
             print(f"{role:12} {'-':6} {'MISSING':26} {'':44} {'-':9} {rj.get(role, {}).get('handle')}")

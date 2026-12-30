@@ -3,6 +3,7 @@
 extend = "../pyproject.toml"
 
 [lint.extend-per-file-ignores]
+"coordinator/**/*.py" = ["S105", "S314", "S603", "S607"]
 "tests/**/*.py" = ["S101", "S603"]
 "tests/h1_support.py" = ["B008", "S607", "UP031"]
 "tests/role_worktrees_support.py" = ["S106"]

@@ -3,7 +3,6 @@
 import contextlib
 import io
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -244,7 +243,7 @@ class PostReboot(unittest.TestCase):
     def test_command_exit_code_and_lines(self):
         for results, code in (([(True, "docker", "ok")], 0), ([(True, "docker", "ok"), (False, "postgres", "x")], 1)):
             out = io.StringIO()
-            with mock.patch.object(agents, "postreboot_checks", lambda: results), contextlib.redirect_stdout(out):
+            with mock.patch.object(agents, "postreboot_checks", return_value=results), contextlib.redirect_stdout(out):
                 self.assertEqual(agents.cmd_postreboot(None), code)
             self.assertEqual(len(out.getvalue().splitlines()), len(results) + 1)
 

@@ -7,6 +7,7 @@ The tools use these fixed paths:
 | Path | Use |
 | --- | --- |
 | `roles.json` | The terminal of each role. The layout configuration names this file |
+| `tickets/`, `dispatch/`, `contracts/`, `answers/`, `reviews/`, `launchers/`, `retro/` | The files of the coordinator scripts. See [the runbook](../RUNBOOK.md) |
 | `check-records/` | The immutable records of the full check |
 | `implementor/` | The output artifacts of the writer |
 | `holdout/` | Tests that the writer does not see |
