@@ -1001,7 +1001,7 @@ def _strip_quote(line: str) -> str:
 
 
 def parse_markdown(text: str) -> tuple[list[Span], list[Fence]]:
-    """Return the inline code spans and the fenced blocks of a document (AC2 a and b)."""
+    """Return the inline code spans and the fenced blocks of a document."""
     if text.startswith('﻿'):
         text = text[1:]
     lines = LINE_END.split(text)
@@ -1187,7 +1187,7 @@ def simple_commands(tokens) -> tuple[list[list[Word]], list[tuple[str, bool]]]:
 
 
 def shell_commands(fence: Fence) -> list[tuple[int, list[Word]]]:
-    """Return (line, words) for each simple command of a shell fence (AC2 b)."""
+    """Return (line, words) for each simple command of a shell fence."""
     commands: list[tuple[int, list[Word]]] = []
     lines = [(number, _strip_quote_markers(line)) for number, line in fence.lines]
     index = 0
@@ -1529,7 +1529,7 @@ def _path_regex(path: str) -> re.Pattern:
 # Document checks ------------------------------------------------------------------------------------
 
 def link_targets(text: str) -> list[tuple[int, str]]:
-    """Return (line, target) for the inline link targets of an AGENTS.md (AC2 d)."""
+    """Return (line, target) for the inline link targets of an AGENTS.md."""
     if text.startswith('﻿'):
         text = text[1:]
     line_starts = [0] + [match.end() for match in LINE_END.finditer(text)]

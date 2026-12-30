@@ -79,11 +79,7 @@ uv run --locked pytest -q --tb=short
 
 Keep each node ID that fails, and classify it as clock-aging or as a different defect. The shared check runs all collectable tests serially in a started pytest stage with short tracebacks. It continues after ordinary collection errors. It does not stop at the first failure.
 
-## Verified baseline
-
-On 2026-11-07, `uv run --locked python tools/check.py` passed the lint, the documentation consistency, the real PostgreSQL preflight and all 911 tests. The normal and the +90-day controlled-clock selections each passed all 332 selected tests from the same recorded real UTC base. The full shared check includes the separate cases for the default clock, subprocess, CLI, historical calendar and DST. No product policy for freshness, retention or windows changed.
-
-These results describe that verification run. Before you report a new baseline, run the commands again against the current code and database.
+The full shared check includes the separate cases for the default clock, subprocess, CLI, historical calendar and DST. Before you report a result, run the commands again against the current code and database.
 
 ## Parallel tests and static tools
 
@@ -685,7 +681,7 @@ Run PostgreSQL suites sequentially in one shared or unconfigured database pool. 
 
 The tests send these cases over HTTP: Host, Origin and CSRF checks, unknown or duplicate fields, forged authority and bounded serialization. Node tests with a controlled clock prove the behavior for these cases: the removal of displayed values, races, delays, invalid metadata, disposal and the safe preservation of state. A controlled broken Node test must make the shared static command fail. If Node is missing, the command also fails explicitly. Neither check silently skips missing prerequisites.
 
-The strict `[review]` keys `display_max_age_seconds` (default 30) and `revalidation_interval_seconds` (default 15) accept integers 1..300. The interval must not be greater than the maximum age. The keys go into the effective digest and the bootstrap. They are engineering defaults for the display, not a policy for source retention or capture age. See the [D1–D4 client/adapter contracts](local-review.md#shared-client-foundation) and the [human review checklist](client-review-checklist.md). No check authorizes browser automation or claims an actual quality of the rendered pages or the language.
+The strict `[review]` keys `display_max_age_seconds` (default 30) and `revalidation_interval_seconds` (default 15) accept integers 1..300. The interval must not be greater than the maximum age. The keys go into the effective digest and the bootstrap. They are engineering defaults for the display, not a policy for source retention or capture age. See the [client and adapter contracts](local-review.md#shared-client-foundation) and the [human review checklist](client-review-checklist.md). No check authorizes browser automation or claims an actual quality of the rendered pages or the language.
 
 
 ## Controlled literal retrieval reference
