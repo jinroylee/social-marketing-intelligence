@@ -10,6 +10,7 @@ SOURCES, TASKS = 'docs/source-integrations.md', 'docs/tasks.md'
 V2 = '`brightdata-tiktok-keyword:v2`'
 
 # The file, the old text of the contract table and literal parts of the new text.
+# S05-docs: the live probe of 2026-12-29 and 2026-12-30 made six of these new texts false. `REPLACED_BY_S05` has each replaced text.
 CHANGED = [
     (SOURCES, 'an HTTPS TikTok URL and any returned username that are consistent',
      ['an HTTPS TikTok URL with the form `/@<handle>/video/<post_id>` or `/@<handle>/photo/<post_id>`',
@@ -22,26 +23,40 @@ CHANGED = [
     (SOURCES, 'keeps the same download phase and its retry delay', ['keeps the same download phase and has the delay of a download request.']),
     (SOURCES, 'There is no live receipt for this route.',
      ['A live probe of 2026-12-29 returned five rows. It published no post,', 'compared the display name of the creator with the handle in the URL.',
-      'The charges of the probe are not known.', f'There is no live receipt for {V2}.']),
+      'The charges of the probe are not known.', f'This is the one published post of {V2}.']),
     (SOURCES, 'The existing exact history of queries and context records the actual mapper and processing revision.',
      ['records the mapper and the processing revision at the time of the decision. The derivation records the mapper that made the values.',
       'The two differ when the system decided the task before an upgrade of the mapper']),
     (SOURCES, 'Get a bounded live verification, with its own authorization, for the installed keyword route below.',
-     [f'Get a bounded live verification of {V2}, with its own authorization,', 'The probe of 2026-12-29 is not this verification.']),
+     [f'The probe of 2026-12-29 and 2026-12-30 gave a bounded live receipt of {V2}, with its own authorization and with one published post.',
+      'The probe, the contract from the primary documentation and the local simulated software checks do not establish current live readiness.']),
     (SOURCES, 'Its measured live behavior and the stop rule based on expected information value stay unverified.',
-     ['The probe of 2026-12-29 measured only the requests and the returned rows.',
-      f'The live behavior of {V2} and the stop rule based on expected information value stay unverified.']),
-    (SOURCES, 'current commercial bounds and rates, and a bounded live receipt', [f'current commercial bounds and rates, and one bounded live receipt of {V2}.']),
+     [f'The live behavior of {V2} was observed for one published post.',
+      'The stop rule based on expected information value stays unverified.']),
+    (SOURCES, 'current commercial bounds and rates, and a bounded live receipt', ['The authorization of the live probe was for its own requests only.',
+      'operation authorization, and current commercial bounds and rates.']),
     (TASKS, 'The actual mapper is `brightdata-tiktok-keyword:v1`.',
      [f'The actual mapper is {V2}. Results from before L1 name the earlier version, `brightdata-tiktok-keyword:v1`.']),
     (TASKS, 'A download 202 keeps the same pending GET phase and delay.',
      ['A download 202 keeps the same pending GET phase and has the delay of a download request.']),
-    (TASKS, 'a separately authorized live receipt.', [f'a separately authorized live receipt of {V2}. The probe of 2026-12-29 is not this receipt.']),
+    (TASKS, 'a separately authorized live receipt.', [f'The live probe of 2026-12-29 and 2026-12-30 had its own authorization and published one post with {V2}.',
+      'operation authorization, an enabled runtime and commercial limits.']),
     ('docs/data-model.md', '`discovery_history.retrieval_context` keeps the actual live mapper key',
      ['`discovery_history.retrieval_context` keeps the live mapper key at the time of the decision', 'The derivation has the key of the mapper that made the values.']),
     ('docs/user-guide.md', 'The actual requests, usable fields, final charges and live language quality are still not verified here.',
-     ['A live probe of 2026-12-29 returned five rows and published no post.', f'The live behavior of the present mapper, {V2}, the final charges and the live '
-      'language quality are not verified.']),
+     ['A live probe of 2026-12-29 returned five rows and published no post.', f'The complete probe of 2026-12-29 and 2026-12-30 published one post with the '
+      f'present mapper, {V2}. The final charges and the live language quality are not verified.']),
+]
+REPLACED_BY_S05 = [
+    (SOURCES, f'There is no live receipt for {V2}.'),
+    (SOURCES, f'Get a bounded live verification of {V2}, with its own authorization,'),
+    (SOURCES, 'The probe of 2026-12-29 is not this verification.'),
+    (SOURCES, 'The probe of 2026-12-29 measured only the requests and the returned rows.'),
+    (SOURCES, f'The live behavior of {V2} and the stop rule based on expected information value stay unverified.'),
+    (SOURCES, f'current commercial bounds and rates, and one bounded live receipt of {V2}.'),
+    (TASKS, f'a separately authorized live receipt of {V2}.'),
+    (TASKS, 'The probe of 2026-12-29 is not this receipt.'),
+    ('docs/user-guide.md', f'The live behavior of the present mapper, {V2}, the final charges and the live language quality are not verified.'),
 ]
 ADDED = [
     (SOURCES, [f'- {V2} is the installed mapper. It reads the handle from `account_id`.',
@@ -62,6 +77,11 @@ def text(path):
 def test_e35_a_changed_sentence_has_its_new_text_only(path, old, new):
     assert old not in text(path)
     assert [part for part in new if part not in text(path)] == []
+
+
+@pytest.mark.parametrize(('path', 'old'), REPLACED_BY_S05, ids=[f'{path}-{index}' for index, (path, _) in enumerate(REPLACED_BY_S05)])
+def test_s05_a_sentence_that_the_live_probe_made_false_is_gone(path, old):
+    assert old not in text(path)
 
 
 @pytest.mark.parametrize(('path', 'new'), ADDED, ids=[path for path, _ in ADDED])
