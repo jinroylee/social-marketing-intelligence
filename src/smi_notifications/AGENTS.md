@@ -1,6 +1,6 @@
 # Inbox attention and email delivery
 
-Own the registration of source-free events, their read state, the email channel with its activation, and the email deliveries of one workspace (S29). Read [the operator guide](../../docs/user-guide.md#25-inbox-and-email-notifications), [the N1 contract](../../docs/local-review.md#inbox-and-email-channel-n1) and [ADR 0030](../../docs/adr/0030-source-free-external-notifications.md) before you change behaviour.
+Own the registration of source-free events, their read state, the email channel with its activation, and the email deliveries of one workspace. Read [the operator guide](../../docs/user-guide.md#25-inbox-and-email-notifications), [the N1 contract](../../docs/local-review.md#inbox-and-email-channel-n1) and [ADR 0030](../../docs/adr/0030-source-free-external-notifications.md) before you change behaviour.
 
 ## Interface
 

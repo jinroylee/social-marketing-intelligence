@@ -46,8 +46,8 @@ CONTEXT_INSTRUCTION = (' Context entries are prior human questions of the same c
 def request_document(route, question, facts, context=None):
     """One strict tool-free relevance selection; the model cannot invent factual prose.
 
-    ``context`` is None or a list of prior-question documents (S15 AC5). Without context the
-    document is the same as before S15. With context the input holds ``question``, ``context``
+    ``context`` is None or a list of prior-question documents. Without context the
+    document is the same as for a question with no conversation. With context the input holds ``question``, ``context``
     and ``support``, and the instructions add one sentence about the context entries.
     """
     properties = {'support_ids': {'type': 'array', 'items': {'type': 'string'}},

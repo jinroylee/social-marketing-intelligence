@@ -45,7 +45,7 @@ POST_METRICS = frozenset({'brightdata.play_count.v1', 'brightdata.digg_count.v1'
                           'brightdata.collect_count.v1'})
 _STEP_KEYS = frozenset({'kind', 'route', 'query', 'subject_ids', 'published_from', 'published_before', 'field', 'target', 'limits'})
 _LIMIT_KEYS = ('max_requests', 'max_pages', 'max_records', 'max_bytes')
-# The cost method of the one request of a detail step: of a nickname, and of the two kinds of S28.
+# The cost method of the one request of a detail step: of a nickname, and of the kinds `profile_metrics` and `post_history`.
 _NICKNAME_METHOD, _DETAIL_METHOD = 'brightdata-profile-nickname-http-v1', 'brightdata-tiktok-detail-http-v1'
 
 
@@ -100,7 +100,7 @@ def _field_state(support: dict[str, Any]) -> str:
 def _selection_keys(checkpoint: dict[str, Any]) -> dict[str, Any]:
     """The broad selection and its frontier, kept at the top of each later run checkpoint.
 
-    The run checkpoint readers find the selection there (S11 AC8). A checkpoint without a selection carries nothing, so
+    The run checkpoint readers find the selection there. A checkpoint without a selection carries nothing, so
     an unpinned run keeps its checkpoint serialization.
     """
     if 'selection' not in checkpoint:
@@ -176,7 +176,7 @@ class AcquisitionPlan:
         """Write the plan of the task one time and return it; a later call returns the saved plan.
 
         Call it on the transaction that records the discovery decision. The steps come only from the approved scope. An
-        unfinished task with a nickname fill document from before S27 gets that document as its detail step. An attempt that has prepared
+        unfinished task with an older nickname fill document gets that document as its detail step. An attempt that has prepared
         publication support gets no plan, and the result is null. ``now`` is the clock of the capture ages when the
         composition gave none.
         """

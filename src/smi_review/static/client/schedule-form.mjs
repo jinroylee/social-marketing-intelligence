@@ -1,4 +1,4 @@
-/** Settings form reducer of the S16 discovery screen D1 (contract AC11). Pure: no DOM, no timer, no transport, no random value.
+/** Settings form reducer of the discovery screen D1. Pure: no DOM, no timer, no transport, no random value.
  *
  * `reduceForm(state, event)` returns `{state, effects}`. The state is frozen; the screen keeps it and performs each effect in order:
  *   - `{kind: 'command', command, requestId, body}`: send one D1 command. `command` is `save` (DC1), `activate` or `deactivate` (DC2) or
@@ -13,28 +13,28 @@
  * `refused {reason}`, `uncertain`, `loadCurrent`, `keepMine {requestId}`, `reload`, `checkSaved`, `withheld`, `navigated`,
  * `localeChanged {locale}`. The caller gives each request ID: the reducer never makes one, and it uses a given ID only for a new command.
  *
- * Rules R1-R9 of the contract: an older DR1 result never replaces a newer one; a dirty form keeps its edits and its base version; while a
+ * Rules: an older DR1 result never replaces a newer one; a dirty form keeps its edits and its base version; while a
  * command is in flight or its result is not known, no other command starts, except the exact resend; a conflict keeps the edits and
  * offers "load current" and "keep mine" for a save or one reload for the other commands; locale, withhold and navigation change no field.
  * The form is dirty exactly when its canonical document differs from the stored document. An unconfigured schedule has the DR1
  * `defaults` as its stored document, so the untouched default form is not dirty.
  *
- * `edited_since_send` records a user action as a state fact (S16-R2-C3, S16-R3-C1): null when no command is open; false at the send
+ * `edited_since_send` records a user action as a state fact: null when no command is open; false at the send
  * of a command when it is null; true after an edit, an added row or a removed row while a command is in flight, unknown, or between
  * its receipt and the first DR1 read applied after it. Another command and an exact resend keep it. `receipt` (`{seq, version}` or
  * null) holds the read sequence number of the DR1 read that the last `accepted` or `duplicate` receipt started, and the receipt
  * version. The fact and `receipt` end at the first applied DR1 read whose sequence number is at least `receipt.seq` and that arrives
  * while no command is in flight or unknown; a refusal and a conflict end them only when no receipt read is open. While the fact is
- * true, a DR1 read replaces the edits only when they equal the document of that read (R7). A DR1 read whose version is below
- * `receipt.version` started before the receipt and is older (R6), so `base_version` never goes below the receipt version.
+ * true, a DR1 read replaces the edits only when they equal the document of that read. A DR1 read whose version is below
+ * `receipt.version` started before the receipt and is older, so `base_version` never goes below the receipt version.
  *
- * `offers(state)` gives the controls that a state offers (S16-R4-C4). The screen renders and enables each control from it, and the
+ * `offers(state)` gives the controls that a state offers. The screen renders and enables each control from it, and the
  * reducer ignores a recovery or a check that it does not offer. While a command result is not known, only the check and the resend are
- * offered (R3); the save conflict stays, and its actions show again when the check read succeeds.
+ * offered; the save conflict stays, and its actions show again when the check read succeeds.
  */
 
 export const KINDS = Object.freeze(['save', 'activate', 'deactivate', 'tick']);
-/** The contract (AC11) names this event and the state field `conflict`. The spelling equals the API error code `conflict` with another
+/** The contract names this event and the state field `conflict`. The spelling equals the API error code `conflict` with another
  * meaning: `tools/registry_literal_exceptions.toml` exempts it in this file only, so the screen imports the event name from here. */
 export const CONFLICT_EVENT = 'conflict';
 const ACTION = Object.freeze({save: 'configure_schedule', activate: 'change_activation', deactivate: 'change_activation',
@@ -74,7 +74,7 @@ function storedOf(read) {
   return {document: copy(read.current === null || read.current === undefined ? read.defaults : read.current.document), version: read.version};
 }
 
-/** Whether the form differs from the stored document (S16-G3). */
+/** Whether the form differs from the stored document. */
 export function isDirty(state) {
   return canonical(state.edited) !== canonical(state.stored.document);
 }
@@ -113,12 +113,12 @@ export function initialForm(read, seq = 0, locale = 'en') {
     next_seq: seq, waiting: null, recent: null, notice: null, result: null, locale, edited_since_send: null, receipt: null});
 }
 
-/** The controls that a form state offers (AC11 R2-R5, R9, S16-G4). `true` means the screen shows the control enabled.
+/** The controls that a form state offers. `true` means the screen shows the control enabled.
  *   - `checkSaved` and `resend` only while a command result is not known; the check not while its read is open.
  *   - `save`, `activate`, `deactivate` and `tick` only with their allowed action, while no command is in flight or unknown and no read of
  *     the form is open. The screen shows one of `activate` and `deactivate`, from the DR1 mode.
  *   - `loadCurrent` and `keepMine` for a save conflict, `reload` for a conflict of another command: not while a command result is not
- *     known (R3) and not while the read of the recovery is open. A command in flight does not stop them (R4, R5).
+ *     known and not while the read of the recovery is open. A command in flight does not stop them.
  *   - `addKeyword` while the list has fewer than ten rows, `removeKeyword` while it has a row; not for an unreadable list.
  * The edit fields are not here: they are offered in every state, and the screen disables them for a reader without the operator role. */
 export function offers(state) {
@@ -150,7 +150,7 @@ function startRead(next, effects, purpose) {
   effects.push({kind: 'read', seq: next.next_seq});
 }
 
-/** Send one command. A command opens the fact `edited_since_send` and never ends it (R7). */
+/** Send one command. A command opens the fact `edited_since_send` and never ends it. */
 function send(next, effects, kind, requestId, body) {
   next.in_flight = {kind, request_id: requestId, body};
   next.edited_since_send ??= false;
@@ -159,10 +159,10 @@ function send(next, effects, kind, requestId, body) {
   effects.push({kind: 'command', command: kind, requestId, body: copy(body)});
 }
 
-/** Apply a DR1 read by R1: an older read changes nothing; a clean form takes the read; a dirty form keeps its edits and base.
+/** Apply a DR1 read: an older read changes nothing; a clean form takes the read; a dirty form keeps its edits and base.
  * A read is older when it started before the last applied read, or when its version is below the stored version or the receipt
  * version: two reads can be served in the other order, and the owner version only grows. After an edit since the send of a command,
- * the form is clean only when the edits equal the document of this read (R7, S16-R2-C3). */
+ * the form is clean only when the edits equal the document of this read. */
 function apply(next, seq, read, keepEdits = false) {
   if (seq < next.last_read_seq || read.version < next.stored.version || read.version < (next.receipt?.version ?? 0)) return false;
   const stored = storedOf(read);
@@ -186,7 +186,7 @@ function apply(next, seq, read, keepEdits = false) {
   return true;
 }
 
-/** Decision S16-gatefix 3 (E90): after keep mine sent nothing, the conflict stays until an applied read allows the save. That read ends
+/** After keep mine sent nothing, the conflict stays until an applied read allows the save. That read ends
  * the conflict and moves the base to its version, because the user chose to keep the edits over the newer head. */
 function release(next) {
   if (next.conflict?.keep === true && next.allowed.includes(ACTION.save) && next.in_flight === null && next.uncertain === null) {
@@ -196,16 +196,16 @@ function release(next) {
 }
 
 /** One command event. `resend` is the explicit resend of the command whose result is not known: it sends that exact command, whatever
- * the form document is (S16-R2-C2); a `save` event while a result is not known resends only when the form holds the same document. */
+ * the form document is; a `save` event while a result is not known resends only when the form holds the same document. */
 function command(next, effects, kind, requestId, resend = false) {
   if (next.waiting !== null && next.waiting.purpose !== 'check') return;
   if (kind === 'save' && !next.allowed.includes(ACTION.save)) {
-    // R9: no save while the schedule is live, also not the resend of an unknown save.
+    // No save while the schedule is live, also not the resend of an unknown save.
     next.notice = 'discovery.form.liveBlocksSave';
     return;
   }
   if (next.uncertain !== null) {
-    // R3: only the exact resend; for a save event, the same document is the same command.
+    // Only the exact resend; for a save event, the same document is the same command.
     const same = next.uncertain.kind === kind && (resend || kind !== 'save' || canonical(formDocument(next)) === canonical(next.uncertain.body.payload));
     if (same && next.in_flight === null) {
       const {request_id: id, body} = next.uncertain;
@@ -226,7 +226,7 @@ function command(next, effects, kind, requestId, resend = false) {
       next.notice = 'discovery.form.fieldErrors';
       return;
     }
-    // A save after a check with the document of the earlier unknown save sends that same request again (R3).
+    // A save after a check with the document of the earlier unknown save sends that same request again.
     const recent = next.recent;
     if (recent !== null && recent.kind === 'save' && canonical(formDocument(next)) === canonical(recent.body.payload)) {
       next.recent = null;
@@ -261,7 +261,7 @@ function edit(next, event) {
   markEdited(next);
 }
 
-/** An edit while a command is open stays until a read shows the same document (R7). */
+/** An edit while a command is open stays until a read shows the same document. */
 function markEdited(next) {
   if (next.edited_since_send !== null) next.edited_since_send = true;
 }
@@ -285,10 +285,10 @@ function resolveRead(next, effects, event, ok) {
     return false;
   }
   const read = event.read;
-  // S16-R1-C1: a recovery resolves against the newest applied read. When `apply` rejects an older read, `next.stored` and
+  // A recovery resolves against the newest applied read. When `apply` rejects an older read, `next.stored` and
   // `next.allowed` still hold the newer read, so no value of the rejected read reaches the form or a command.
-  // S16-R3-C1: when the newest applied read is still below the version of a receipt, the recovery has no current read: it counts as a
-  // failed read, so the conflict and its actions stay (R5) and the base never goes below the receipt version (R6, R7).
+  // When the newest applied read is still below the version of a receipt, the recovery has no current read: it counts as a
+  // failed read, so the conflict and its actions stay and the base never goes below the receipt version.
   const floor = next.receipt?.version ?? 0;
   if (waiting.purpose === 'loadCurrent' || waiting.purpose === 'keepMine') {
     apply(next, event.seq, read, waiting.purpose === 'keepMine');
@@ -297,8 +297,8 @@ function resolveRead(next, effects, event, ok) {
       return true;
     }
   }
-  // S16-R4-C4: load current chosen while a command was in flight does not resolve the conflict when that result became unknown (R3):
-  // the read applies by R1, the edits and the conflict stay, and the actions show again after the check.
+  // Load current chosen while a command was in flight does not resolve the conflict when that result became unknown:
+  // the read applies, the edits and the conflict stay, and the actions show again after the check.
   if (waiting.purpose === 'loadCurrent' && next.uncertain !== null) {
     next.conflict = {kind: next.conflict.kind, current_version: next.conflict.current_version, read: 'idle'};
     return true;
@@ -378,7 +378,7 @@ export function reduceForm(state, event) {
         next.in_flight = null;
         const version = typeof event.receipt.version === 'number' ? event.receipt.version : null;
         if (version !== null) next.base_version = version;
-        // P31: one DR1 read after each receipt.
+        // One DR1 read after each receipt.
         startRead(next, effects, null);
         next.receipt = {seq: next.next_seq, version: Math.max(version ?? 0, next.receipt?.version ?? 0)};
       }

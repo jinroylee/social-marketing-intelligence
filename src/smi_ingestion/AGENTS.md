@@ -34,4 +34,4 @@ The retrieval submodule owns retained bounded literal term arrays/core GIN on ca
 
 `IngestedEvidence.require_exact(references, actor, connection=...)` raises `invalid_support_reference` when an assertion or metric ID of a `SupportReference` does not belong to its named derivation in the workspace. It is also a source-free existence check that purges nothing and gives no permission. Use it with `validity` when a saved reference decides a count.
 
-For S27, a failed payload save commits the known frontier of the run (`selection_omissions`) before the failure goes on, so each ranked candidate keeps its reason.
+For a task with an acquisition plan, a failed payload save commits the known frontier of the run (`selection_omissions`) before the failure goes on, so each ranked candidate keeps its reason.

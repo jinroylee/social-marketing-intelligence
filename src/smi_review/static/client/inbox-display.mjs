@@ -1,4 +1,4 @@
-/** The display schema of the inbox screen N1 (S29 AC16): each leaf of NR1, NR2 and NR3, of the three receipts and of an error reason.
+/** The display schema of the inbox screen N1: each leaf of NR1, NR2 and NR3, of the three receipts and of an error reason.
  *
  * `inboxDisplay(kind, value)` is the one total render function over the shared engine `createDisplay` of `catalogs.mjs`. Null gives
  * `inbox.value.none` or the null text of the leaf. The unreadable value and a wrong JSON type give `inbox.value.unreadable`. A code
@@ -20,7 +20,7 @@ const NAMES = ['ownerKind', 'ownerState', 'outcome', 'attention', 'disposition',
 export const INBOX_MAPS = Object.freeze(Object.fromEntries(NAMES.map(name => [name, catalogMap(`inbox.${name}.`)])));
 /** The five numbers of the channel panel. */
 export const COUNT_NAMES = Object.freeze(['unread', 'waiting', 'sending', 'failed', 'uncertain']);
-/** The labels of the panel. The number `sending` has the text of the delivery state, from the one key of that state (AC16, E211). */
+/** The labels of the panel. The number `sending` has the text of the delivery state, from the one key of that state. */
 const CHANNEL_TEXT = Object.freeze({...catalogMap('inbox.channel.'), sending: INBOX_MAPS.deliveryState.sending});
 /** The field labels: one text for each record key of the schema. The key of an owner state in NR1 is an owner kind. */
 export const INBOX_FIELDS = Object.freeze({...catalogMap('inbox.field.'), ...INBOX_MAPS.ownerKind, ...Object.fromEntries(COUNT_NAMES.map(name => [name, CHANNEL_TEXT[name]]))});

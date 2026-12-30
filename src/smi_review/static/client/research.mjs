@@ -1,4 +1,4 @@
-/** Scope review screen (S14 AC14): the proposal list (AR1), the scope review (AR2) with the approval (AC2) and submission (AC3)
+/** Scope review screen: the proposal list (AR1), the scope review (AR2) with the approval and submission
  * commands, the new-enrichment form of an answer (AR3 and AC1) and the enrichment follow-up (AR4).
  *
  * Mount contract. The server shell (`views.research_shell`) renders one mount point:
@@ -12,7 +12,7 @@
  *   The ID is the raw path segment. An ID that is not a canonical lowercase UUID, and an unknown VIEW, show the not-found text
  *   and send no request. The view does not change on the client: a link opens another server page.
  *
- * Screens build text nodes only: stored text never becomes markup. Every S14 value shows through `researchDisplay` with its
+ * Screens build text nodes only: stored text never becomes markup. Every scope review value shows through `researchDisplay` with its
  * RESEARCH_DISPLAY entry of catalogs.mjs, so a code shows only as catalog text and stays in `data-value`. The open list page, the scope
  * review, the enrichment context and the follow-up revalidate through the shared freshness utility. The governed answer evidence (AR5) opens
  * in the shared inspector (workspace.mjs, `?scope=<proposal_id>`); this module shows no governed value.
@@ -114,7 +114,7 @@ function region(document, mount, translator) {
   return self;
 }
 
-/** One "label: value" line of the field `key` of `data` (an S14 record of the schema kind `kind`). */
+/** One "label: value" line of the field `key` of `data` (a scope review record of the schema kind `kind`). */
 function fieldLine(part, kind, data, key, tag = 'p') {
   const shown = researchDisplayAt(kind, data, [key]), label = RESEARCH_FIELD_TEXT[key];
   return part.text(tag, tr => `${label(tr)}: ${shown.text(tr)}`, {'data-field': key, ...researchDisplayAttributes(shown)});
@@ -125,7 +125,7 @@ function approvalLine(part, approval, task, tag = 'p') {
   const label = RESEARCH_FIELD_TEXT.approval_state;
   return part.text(tag, tr => `${label(tr)}: ${shown.text(tr)}`, {'data-field': 'approval_state', ...researchDisplayAttributes(shown)});
 }
-/** The error text of a refused read or command, and the S14 reason text when the error has a reason. */
+/** The error text of a refused read or command, and the reason text when the error has a reason. */
 function errorNodes(part, error) {
   const nodes = [part.text('p', tr => errorText(error, tr), {'data-error': typeof error?.code === 'string' ? error.code : ERROR.UNAVAILABLE})];
   if (typeof error?.reason === 'string') {
@@ -197,7 +197,7 @@ export function mountResearch({document, api, translator, freshness, location = 
     });
   }
 
-  /** Open one source-free S14 read through freshness: `render(data)` on each read; a withhold clears `part` and shows the state
+  /** Open one source-free scope review read through freshness: `render(data)` on each read; a withhold clears `part` and shows the state
    * (`loading` is the text while no read has returned). */
   function openRead(key, path, part, render, onWithhold = () => {}, loading = L.loading) {
     let lastError = null;
@@ -372,7 +372,7 @@ export function mountResearch({document, api, translator, freshness, location = 
     save.addEventListener('click', event => {
       event.preventDefault?.();
       if (save.hasAttribute('disabled')) return;
-      // The query and the window stay exact literals; the server validates them (S14 E07, E08).
+      // The query and the window stay exact literals; the server validates them.
       const payload = {intent: String(intent.value), subject_ids: parseSubjects(subjects.value), search_query: String(query.value ?? ''),
         published_from: String(from.value ?? ''), published_before: String(before.value ?? '')};
       if (synthetic) payload.include_synthetic = true;

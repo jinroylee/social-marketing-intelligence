@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS cost_meter_recoveries (
     PRIMARY KEY (workspace_id, recovery_id),
     FOREIGN KEY (workspace_id, operation_id) REFERENCES cost_operations(workspace_id, id)
 );
--- One operator form request (S26): the request ID is idempotent and a changed body with the same ID is a conflict.
+-- One operator form request: the request ID is idempotent and a changed body with the same ID is a conflict.
 -- No row limit: one trusted local operator writes rows of under 1 KB. The readers check each column, so no CHECK here.
 CREATE TABLE IF NOT EXISTS cost_scope_requests (
     workspace_id text NOT NULL,
@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS cost_scope_requests (
     PRIMARY KEY (workspace_id, request_id)
 );
 
--- Keep the one-unit bindings. The ten-post X page and the TikTok detail request have 10 units. A build from before S28
+-- Keep the one-unit bindings. The ten-post X page and the TikTok detail request have 10 units. An older build
 -- refuses a database with a binding of the detail route, because its CHECK allows 10 units only for X.
 ALTER TABLE cost_route_controls DROP CONSTRAINT IF EXISTS cost_route_controls_max_units_check;
 ALTER TABLE cost_route_controls ADD CONSTRAINT cost_route_controls_max_units_check

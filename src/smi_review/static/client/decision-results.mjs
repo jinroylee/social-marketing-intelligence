@@ -1,4 +1,4 @@
-/** Result screens of the campaign decisions (S12 AC13): the comparison view with the
+/** Result screens of the campaign decisions: the comparison view with the
  * curation dialog (R13, R6), the shortlist view (R14, R7) and the regeneration offer
  * view (R15, R8).
  *
@@ -29,7 +29,7 @@ export function fullUnknowns(candidate) {
 }
 
 /** The saved acknowledgements of one R14 selected item: its `acknowledged_unknowns`, then `criterion:<id>` for each
- * judgment reference with `acknowledged` true, in criteria order (S12-R1-C8: R14 sends each criterion code on its judgment). */
+ * judgment reference with `acknowledged` true, in criteria order (R14 sends each criterion code on its judgment). */
 export function savedAcknowledged(item) {
   const rationale = Array.isArray(item.rationale) ? item.rationale : [];
   return [...(Array.isArray(item.acknowledged_unknowns) ? item.acknowledged_unknowns : []),
@@ -389,7 +389,7 @@ export function openShortlist(ctx, query) {
       disposition.add(disposition.text('p', codeText(DISPOSITION_TEXT, status), {'data-disposition-status': status ?? ''}));
       if (status === 'refused' && reason) disposition.add(disposition.text('p', reasonText(reason)), disposition.code(reason, {'data-disposition-reason': ''}));
       if (status === 'submitted' && task) disposition.add(disposition.text('a', LABEL.task, {href: `/tasks/${task}`, 'data-task': task}));
-      // The task state is the task owner's current execution state, outcome and progress or failure code (S12-parity).
+      // The task state is the task owner's current execution state, outcome and progress or failure code.
       const progress = data.disposition.task;
       if (progress) {
         disposition.add(disposition.text('span', codeText(EXECUTION_TEXT, progress.execution_state), {'data-task-state': progress.execution_state ?? ''}),

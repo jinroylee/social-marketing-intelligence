@@ -29,7 +29,7 @@ class ApiFault(Exception):
     reason code and, for a head conflict, the two integer heads.
 
     ``data`` is ``None`` or a source-free dict of string keys and string values that becomes the ``data`` of the
-    error envelope (S26: the ``current_digest`` of an S1 ``cost_definition_changed`` refusal). The shared client
+    error envelope (the ``current_digest`` of an S1 ``cost_definition_changed`` refusal). The shared client
     reads the error ``data`` as it reads the ``data`` of any envelope, so the ``error`` object keeps its fixed keys.
     """
 
@@ -74,7 +74,7 @@ class ApiRead:
 
     Governed adapters supply all actual-input dependencies and opaque owner frontier.
     Invalid metadata withholds data, retaining only explicitly permitted metadata.
-    The S10 inspector route is the first production route that supplies governed source values.
+    The inspector route is the first production route that supplies governed source values.
     """
 
     data: dict

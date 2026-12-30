@@ -1,5 +1,5 @@
 /** Shared parts of the campaign decision screens: the URL query, text-only regions,
- * form controls and the command flow (S12 AC13).
+ * form controls and the command flow.
  *
  * Regions build nodes with createElement/textContent only. Translated labels are
  * functions from the finite maps; `relabel` re-runs them on a locale change and does
@@ -174,7 +174,7 @@ export function createCommand(part, api, {onDone, onConflict = () => {}}) {
 }
 
 /**
- * Read the campaign heads from the newest item of R10 and of R11 (S12-R3-C4): `{brief_version, shortlist_version, current_brief_id}`,
+ * Read the campaign heads from the newest item of R10 and of R11: `{brief_version, shortlist_version, current_brief_id}`,
  * with shortlist version 0 when the campaign has no shortlist, or the first error envelope.
  */
 export async function readHeads(api, campaignId) {
@@ -191,5 +191,5 @@ export function headsLine(part, heads) {
   return part.text('p', tr => tr.t('decisions.heads', {brief: heads.brief_version ?? '—', shortlist: heads.shortlist_version ?? '—'}), {'data-heads': ''});
 }
 
-/** Code-point length; the AC8 bounds count Unicode code points. */
+/** Code-point length; the server bounds count Unicode code points. */
 export const codePoints = value => typeof value === 'string' ? [...value].length : 0;

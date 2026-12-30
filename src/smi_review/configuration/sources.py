@@ -8,7 +8,7 @@ from smi_ingestion.adapters.capabilities import SourceCapabilities
 
 from .readiness import installed_policy
 
-# Registry routes whose configuration facet is the S02 state of a pilot route entry.
+# Registry routes whose configuration facet is the state of a pilot route entry.
 S02_ROUTES = {'x-recent-search': 'x_recent', 'brightdata-tiktok-keyword': 'brightdata_keyword',
               'brightdata-tiktok-profile': 'brightdata_profile', 'brightdata-tiktok-detail': 'brightdata_profile'}
 DETAIL_ROUTES = ('brightdata-tiktok-profile', 'brightdata-tiktok-detail')
@@ -19,8 +19,8 @@ def source_facets(config, projection: dict[str, Any], switches: dict[str, bool])
     """Return route ID -> the five independent facets plus missing prerequisites and the manifest check.
 
     ``projection`` is one ``readiness(config)`` result; ``switches`` holds the trusted runtime
-    switch of each S02 route. No manifest file is read: a set manifest path counts as configured,
-    and the file is checked when a task is admitted. The two detail routes share one S02 route: only the route of the
+    switch of each pilot route. No manifest file is read: a set manifest path counts as configured,
+    and the file is checked when a task is admitted. The two detail routes share one pilot route: only the route of the
     configured policy has its facets, and the other one is ``not_configured``. Without an installed policy that is the
     nickname route.
     """

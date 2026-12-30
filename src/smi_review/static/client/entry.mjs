@@ -18,18 +18,18 @@ startShell(document, {initialLocale}).then(shell => {
   // The workspace is the default screen; the decisions region shows the screen of the `view` key.
   // A page with the `[data-tasks]` mount (`/tasks`, `/tasks/{task_id}`) shows the task screen T1 and
   // the shared inspector instead of the decisions region. A page with the `[data-research]` mount (the four scope review
-  // addresses of S14) shows the scope review screen and the shared inspector instead. A page with the `[data-conversations]`
-  // mount (`/knowledge/questions`, `/knowledge/conversations/{id}`, `/knowledge/answers/{id}`, S15) shows the conversation screen.
+  // addresses of the scope review) shows the scope review screen and the shared inspector instead. A page with the `[data-conversations]`
+  // mount (`/knowledge/questions`, `/knowledge/conversations/{id}`, `/knowledge/answers/{id}`) shows the conversation screen.
   // Its `close()` sends the leave-save of a changed composer text first, so it runs before the shell closes freshness.
-  // A page with the `[data-discovery]` mount (`/schedules`, S16) shows the discovery operations screen D1.
-  // A page with the `[data-graph-screen]` mount (`/knowledge/graph`, S18) shows the graph screen; it shows its selections in the
+  // A page with the `[data-discovery]` mount (`/schedules`) shows the discovery operations screen D1.
+  // A page with the `[data-graph-screen]` mount (`/knowledge/graph`) shows the graph screen; it shows its selections in the
   // shared inspector through `inspect` of the mounted workspace.
-  // A page with the `[data-monitoring]` mount (the monitoring addresses, S20) shows the monitoring workspace M1, which shows its
+  // A page with the `[data-monitoring]` mount (the monitoring addresses) shows the monitoring workspace M1, which shows its
   // window and assessment selections in the same inspector.
-  // A page with the `[data-spending]` mount (`/costs`, `/costs/{operation_id}`, `/tasks/{task_id}/costs`, S26) shows the S1 screen;
+  // A page with the `[data-spending]` mount (`/costs`, `/costs/{operation_id}`, `/tasks/{task_id}/costs`) shows the S1 screen;
   // its task view opens the `task_lineage` inspector through the shared history.
-  // A page with the `[data-learning]` mount (`/learning`, `/learning/packets/{id}`, `/campaigns/{id}/planning`, S30) shows the P1 screen.
-  // A page with the `[data-inbox]` mount (`/inbox`, `/inbox/{id}`, S29) shows the inbox screen N1, which shows one event in the shared
+  // A page with the `[data-learning]` mount (`/learning`, `/learning/packets/{id}`, `/campaigns/{id}/planning`) shows the P1 screen.
+  // A page with the `[data-inbox]` mount (`/inbox`, `/inbox/{id}`) shows the inbox screen N1, which shows one event in the shared
   // inspector.
   // The screens read one URL, so a selection that one of them pushes routes the others too.
   const screens = [];
@@ -48,9 +48,9 @@ startShell(document, {initialLocale}).then(shell => {
               : document.querySelector('[data-spending]') ? mountSpending
                 : document.querySelector('[data-learning]') ? mountLearning
                   : document.querySelector('[data-inbox]') ? mountInbox : mountDecisions;
-  // The query of the two inbox addresses has no effect (S29 AC16), so the workspace gets the address with no query there.
+  // The query of the two inbox addresses has no effect, so the workspace gets the address with no query there.
   if (mountScreen === mountInbox) options.location = {href: globalThis.location.origin + globalThis.location.pathname, search: ''};
-  // The graph screen reads only `search`, `select` and `locale`: the URL keys of the workspace select nothing there (S18 AC2).
+  // The graph screen reads only `search`, `select` and `locale`: the URL keys of the workspace select nothing there.
   const workspace = mountWorkspace({...options, urlSelection: mountScreen !== mountGraph});
   screens.push(workspace, mountScreen({...options, inspector: workspace}));
   globalThis.addEventListener('pagehide', event => {

@@ -1,4 +1,4 @@
-"""Escaped local offline-task submission form; the task pages are the client screen T1 (S13)."""
+"""Escaped local offline-task submission form; the task pages are the client screen T1."""
 
 import json
 import uuid

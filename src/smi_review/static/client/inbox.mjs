@@ -1,17 +1,17 @@
-/** The inbox screen N1 (S29 AC16, AC17, AC19): the events of the five owners, their read state, their email state and the email channel.
+/** The inbox screen N1: the events of the five owners, their read state, their email state and the email channel.
  * DOM, events and effects only.
  *
  * `entry.mjs` mounts it on `[data-inbox]`. The mount names the view in `data-inbox-view` (`list`, `event`) and, for `event`, the ID in
  * `data-event-id`. An ID that is not a canonical lowercase UUID, or an unknown view, shows `inbox.notFound` and sends no read.
  *
- * Reads go through freshness with one key for each open read (AC19): `inbox:` + the JSON text of the cursor (one NR1 page; the cursor of
+ * Reads go through freshness with one key for each open read: `inbox:` + the JSON text of the cursor (one NR1 page; the cursor of
  * the first page is null), `inbox-item:<event_id>` (NR2 of the page `/inbox/{id}` or of the inspector) and `inbox-channel` (NR3). The
- * R5 read effects of the reducer are the only reads outside a key: the screen reads each open page in order, gives the answer to the
+ * read effects of the reducer are the only reads outside a key: the screen reads each open page in order, gives the answer to the
  * reducer with the number of the effect and shortens the lease of the view. A view that holds no lease starts its own read again in
  * place of it. When a page gives another `next_cursor`, the later pages close and open again in order, up to the count of pages that
  * were open. When a page is withheld, the later pages close with it.
  *
- * The governed values are in the reducer state (F1, F2) and in the inspector entry only, and only while a lease holds. The list, the
+ * The governed values are in the reducer state (`items`, `channel`) and in the inspector entry only, and only while a lease holds. The list, the
  * page `/inbox/{id}` and the inspector kind `outcome_link` share `itemParts` and `eventNodes`; the inspector shows a link to the page
  * in place of the control "Send again".
  *
@@ -176,7 +176,7 @@ function emailNodes(part, email) {
   return [...nodes, ...acceptedNotes(part, email)];
 }
 
-/** The five parts of one item, each with its own label (AC16). */
+/** The five parts of one item, each with its own label. */
 export function itemParts(part, item, controls) {
   const attention = readable(item.attention) ? item.attention : null;
   const content = {
@@ -501,7 +501,7 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
         if (event.type !== 'uncertain') handles.delete(requestId);
         const {effects} = apply(event);
         if (state.receipt !== null) sent = true;
-        // R5: the inspector is one more open read of the same event.
+        // The inspector is one more open read of the same event.
         if (effects.length && inspected !== null) rereadInspector();
         render();
       });
@@ -509,8 +509,8 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
     read({read, seq}) { if (read === 'items') rereadItems(seq); else rereadChannel(seq); },
   };
   /** One read outside its key. `take(data)` applies the answer. A view with no lease, before the read or after it, starts
-   * its own read again in place of it (AC19); `shorten` goes first, so a body whose deadline has passed ends the lease and is not applied.
-   * `newest()` is rule R1 for this read: when it is false, a newer read was applied, and neither the body nor its envelope changes anything. */
+   * its own read again in place of it; `shorten` goes first, so a body whose deadline has passed ends the lease and is not applied.
+   * `newest()` is the read order rule for this read: when it is false, a newer read was applied, and neither the body nor its envelope changes anything. */
   async function reread(key, newest, take, failed) {
     const open = views.get(key);
     if (open === undefined) return false;
@@ -558,7 +558,7 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
         const seq = started();
         entry.seq = seq;
         const response = await api.read(entry.path, {signal});
-        // AC19: a 404 of NR2 clears the values at once, also while the lease holds.
+        // A 404 of NR2 clears the values at once, also while the lease holds.
         if (current() && entry.seq === seq && response.kind === 'error' && response.error?.code === ERROR.NOT_FOUND) { lost(GAPS.MISSING, seq); render(); }
         return response;
       },
@@ -574,12 +574,12 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
   function closeView(key) { const open = views.get(key); views.delete(key); open?.handle.close(); }
 
   const itemsStarted = () => { apply({type: 'readStarted'}); return state.next_seq; };
-  /** Whether a body of this read may show: the reducer applies it (R1), and no newer read gave a 404. */
+  /** Whether a body of this read may show: the reducer applies it, and no newer read gave a 404. */
   function newestPage(entry, seq) {
     const index = pages.indexOf(entry);
     return index >= 0 && seq >= Math.max(state.last_items_read[index] ?? 0, state.floor.items, entry.missing);
   }
-  /** Apply one body of an NR1 page or of the NR2 page. An older read changes nothing (R1). */
+  /** Apply one body of an NR1 page or of the NR2 page. An older read changes nothing. */
   function loadPage(entry, seq, data) {
     const index = pages.indexOf(entry);
     if (index < 0) return;
@@ -618,7 +618,7 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
 
   // The inspector --------------------------------------------------------------------------------------------------------
   function setInspector(shown, state, data) { shown.entry.state = state; shown.data = data; }
-  /** Rule R1 of AC17 also holds here: a read with a number below the newest applied one, or below the floor of the last receipt, changes
+  /** The read order rule also holds here: a read with a number below the newest applied one, or below the floor of the last receipt, changes
    * nothing. */
   const newestInspector = (shown, seq) => seq >= Math.max(shown.entry.applied, shown.entry.floor);
   /** Apply one read answer: a body, or the gap of a 404. */
@@ -652,7 +652,7 @@ export function mountInbox({document, api, translator, freshness, inspector = nu
     const channel = {path: PATHS.channel, state: GAPS.LOADING, seq: 0};
     openPage(null);
     open('inbox-channel', channel, {started: itemsStarted, show: (seq, data) => apply({type: 'channelLoaded', seq, data}),
-      lost: reason => apply({type: 'channelWithheld', reason}), leaseSourceFree: true});  // AC19: NR3 is source-free and has a lease
+      lost: reason => apply({type: 'channelWithheld', reason}), leaseSourceFree: true});  // NR3 is source-free and has a lease
   }
   render();
   const unsubscribe = translator.subscribe?.(() => dispatch({type: 'localeChanged'}));

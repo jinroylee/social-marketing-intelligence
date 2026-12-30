@@ -1,4 +1,4 @@
-"""The S26 S1 spending reads SR1-SR4 and the scope selection command SC1 under ``/api/v1`` (S26 AC2-AC7).
+"""The S1 spending reads SR1-SR4 and the scope selection command SC1 under ``/api/v1``.
 
 Every route registers through ``decisions.reply`` (a read with its ``ReplyShape``, a command behind the admission
 check). Executors call only the public cost owner (``UsageAccounting``), the task owner read (SR4 existence) and the
@@ -246,7 +246,7 @@ SHAPES = {
                                                                 'reconciliations_truncated'),
                                                         _capped(('meter_recoveries',), 'recovery_id', 'meter_recovery_count',
                                                                 'meter_recoveries_truncated'),
-                                                        # S26-GF3: each `unresolved` ID list is cut on its own; its count and flag
+                                                        # Each `unresolved` ID list is cut on its own; its count and flag
                                                         # are in `unresolved_counts` and `unresolved_truncated`.
                                                         *(reply.CappedList(('unresolved', name), frozenset(), ('unresolved_counts', name),
                                                                            ('unresolved_truncated', name)) for name in _UNRESOLVED))),
@@ -400,7 +400,7 @@ class SpendingReads:
         return {'request_id': document['request_id'], 'payload': payload}
 
     def routes(self) -> tuple[Route, ...]:
-        """SR1-SR4 and SC1, each through the S12 reply path."""
+        """SR1-SR4 and SC1, each through the shared reply path."""
         return (reply.read('/spending', no_query, self.overview, SHAPES['overview']),
                 reply.read('/spending/operations', page_query, self.operations, SHAPES['operations']),
                 reply.read('/spending/operations/(?P<operation_id>[^/]+)', operation_query, self.operation, SHAPES['operation']),

@@ -1,16 +1,16 @@
-/** The S1 screen (S26 AC14, AC18): usage, costs and the one scope selection form. DOM, events and effects only.
+/** The S1 screen: usage, costs and the one scope selection form. DOM, events and effects only.
  *
  * `entry.mjs` mounts it on `[data-spending]`. The mount names the view in `data-spending-view` (`overview`, `operation`, `task`) and,
  * for `operation` and `task`, the canonical lowercase UUID in `data-operation-id` or `data-task-id`. A missing or malformed ID, or an
  * unknown view, shows `spending.notFound` and sends no read.
  *
- * Reads go through freshness with one key for each open read (AC18): `spending` (SR1), `spending-operations:` + the JSON text of
- * `[scope, cursor]` (one SR2 page), `spending-operation:<id>` (SR3) and `spending-task:<id>` (SR4). The reducer `read` effect (R6) is
+ * Reads go through freshness with one key for each open read: `spending` (SR1), `spending-operations:` + the JSON text of
+ * `[scope, cursor]` (one SR2 page), `spending-operation:<id>` (SR3) and `spending-task:<id>` (SR4). The reducer `read` effect is
  * the only read outside a key. When a revalidation of an SR2 page gives another `next_cursor`, the later pages close and open again
- * in order, up to the count of pages that were open (S26-G30). A withhold clears the content of its view as a whole.
+ * in order, up to the count of pages that were open. A withhold clears the content of its view as a whole.
  *
  * Every value shows through `spendingDisplay` as a text node; a code stays only in `data-value`. The scope form shows only the controls
- * that `offers` holds. Focus (G40): after a rebuild the focus goes to the control with the same `data-spending-control`, else to the
+ * that `offers` holds. Focus: after a rebuild the focus goes to the control with the same `data-spending-control`, else to the
  * status element `[data-spending-status]`. The screen has no key handler of its own.
  */
 import {UNAVAILABLE} from './freshness.mjs';
@@ -31,7 +31,7 @@ const LINK_TEXT = Object.freeze({operation: tr => tr.t('spending.link.operation'
 const NOT_FOUND_TEXT = Object.freeze({operation: tr => tr.t('spending.notFound'), task: tr => tr.t('spending.task.notFound')});
 const EMPTY_TEXT = Object.freeze({operations: tr => tr.t('spending.operations.empty'), task: tr => tr.t('spending.task.empty'),
   other: tr => tr.t('spending.list.empty')});
-/** The fixed texts of the retired cost pages (the parity map P13–P17, P33, P34, P41): each shows only when its condition holds. */
+/** The fixed texts of the retired cost pages: each shows only when its condition holds. */
 const NOTE_TEXT = Object.freeze({
   basisSynthetic: tr => tr.t('spending.basis.synthetic'), basisProvider: tr => tr.t('spending.basis.providerReported'),
   ceilingSynthetic: tr => tr.t('spending.enforcement.syntheticCeiling'), ceilingProvider: tr => tr.t('spending.enforcement.providerCeiling'),
@@ -59,7 +59,7 @@ export function readMount(mount) {
   return VIEWS.includes(view) && typeof id === 'string' && UUID.test(id) ? {view, id} : {view: null, id: null};
 }
 
-/** The freshness key of one SR2 page; `scope` and `cursor` are null for all scopes and the first page (G31). */
+/** The freshness key of one SR2 page; `scope` and `cursor` are null for all scopes and the first page. */
 export function operationsKey(scope, cursor) {
   return 'spending-operations:' + JSON.stringify([scope, cursor]);
 }
@@ -82,16 +82,16 @@ export function mountSpending({document, api, translator, freshness, history, ne
   const pagesRegion = make('div', {'data-spending-pages': ''});
   mount.replaceChildren(title, status, formRegion, content, pagesRegion);
 
-  // `announced` keeps the receipt status of the last result for the status text after its read ends F6; a control clears it.
+  // `announced` keeps the receipt status of the last result for the status text after its read ends it; a control clears it.
   let closed = false, form = initialSpending(), shownSeq = 0, focusNext = null, announced = null;
   const handles = new Map();
   const views = new Map();
   const main = {state: 'loading', data: undefined};
-  /** The open SR2 pages in order and the count of pages that the marketer opened (G30). */
+  /** The open SR2 pages in order and the count of pages that the marketer opened. */
   let pages = [], wanted = 1;
 
   // Rendering -------------------------------------------------------------------------------------------------------------
-  /** One value through `spendingDisplay`; a money amount shows with `currency`, the currency of its record (P18, P26, P28). */
+  /** One value through `spendingDisplay`; a money amount shows with `currency`, the currency of its record. */
   const valueNode = (kind, value, currency = null) => {
     const shown = spendingDisplay(kind, value);
     const money = kind.money === true && typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value) && typeof currency === 'string' && currency !== '';
@@ -109,7 +109,7 @@ export function mountSpending({document, api, translator, freshness, history, ne
     }
     // A record with its own currency (an allowance view, a summary, an entry) gives it to its amounts; else the outer currency holds.
     const here = typeof value.currency === 'string' ? value.currency : currency;
-    // A definition that differs from its stored scope (G35): the trusted-file fields first, the stored allowance under its own heading.
+    // A definition that differs from its stored scope: the trusted-file fields first, the stored allowance under its own heading.
     const differs = value.state === 'differs' && Object.hasOwn(value, 'definition_digest');
     if (differs) node.append(note('trustedFile'));
     for (const [key, field] of Object.entries(kind.fields)) {
@@ -177,7 +177,7 @@ export function mountSpending({document, api, translator, freshness, history, ne
     const out = [];
     if (typeof value.operation_id === 'string' && UUID.test(value.operation_id) && view !== 'operation') {
       const href = `/costs/${value.operation_id}`;
-      // An operation summary links with its service as the text (P04, E146); the task view adds the operation ID link (P58).
+      // An operation summary links with its service as the text; the task view adds the operation ID link.
       if (Object.hasOwn(value, 'service')) {
         out.push(make('a', {href, 'data-spending-link': 'service'}, spendingDisplay(SUMMARY_FIELDS.service, value.service).text(tr)));
         if (view === 'task') out.push(make('a', {href, 'data-spending-link': 'operation'}, value.operation_id));
@@ -239,7 +239,7 @@ export function mountSpending({document, api, translator, freshness, history, ne
     }
   }
 
-  /** The text of an S1 reason; a reason that the screen does not know shows `spending.reason.unknown` (E55). */
+  /** The text of an S1 reason; a reason that the screen does not know shows `spending.reason.unknown`. */
   const reasonText = reason => (Object.hasOwn(SPENDING_MAPS.reason, reason) ? SPENDING_MAPS.reason[reason](tr) : tr.t('spending.reason.unknown'));
   function statusText() {
     const row = controlRow(form);

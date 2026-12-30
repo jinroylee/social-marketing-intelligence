@@ -1,11 +1,11 @@
-/** The discovery operations screen D1 (S16): settings, activation, due tasks, allowance, occurrences, history, route capability,
+/** The discovery operations screen D1: settings, activation, due tasks, allowance, occurrences, history, route capability,
  * selection basis and runtime health of the registered keyword schedule, mounted on `[data-discovery]` at `/schedules`.
  *
  * Reads go through freshness: DR1 (key `schedule`), DR3 (key `runtime-health`) and the capability read (key
  * `source-capabilities`); a DR2 version detail is one read on selection. The settings form is the pure reducer of
  * `schedule-form.mjs`; this module performs its effects and gives each command one transport handle, so an exact resend sends
  * the same request ID and body. The screen offers an action only when DR1 `allowed_actions` holds it, and it enables each control of
- * the form, the status panel, the activation and the tick only when `offers` of the form state gives it (S16-R4-C4).
+ * the form, the status panel, the activation and the tick only when `offers` of the form state gives it.
  *
  * Every D1 value shows through `discoveryDisplay` with its DISCOVERY_DISPLAY entry; times show in the accounting zone of the
  * schedule with the zone name (UTC for an unconfigured schedule or a zone that `Intl` refuses). Elements hold text nodes only.
@@ -21,7 +21,7 @@ import {DISCOVERY_DISPLAY as D, DISCOVERY_FIELD_TEXT, DISCOVERY_REASON_TEXT, dis
 import {CONFLICT_EVENT, INTEGER_FIELDS, canonical, fieldErrors, fieldText, initialForm, isDirty, offers, reduceForm} from './schedule-form.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-/** The live keyword route: its `activation` facet is the route activation fact of the activation panel (AC8). */
+/** The live keyword route: its `activation` facet is the route activation fact of the activation panel. */
 export const LIVE_ROUTE = 'brightdata-tiktok-keyword';
 const PATHS = Object.freeze({save: '/schedules/configuration', activate: '/schedules/activation', deactivate: '/schedules/activation',
   tick: '/schedules/tick'});
@@ -46,7 +46,7 @@ export function commandEvent(response) {
   return {type: 'refused', reason};
 }
 
-/** The screen stale bound in ms (AC9): 3 × the runtime interval plus the revalidation interval, both in seconds. */
+/** The screen stale bound in ms: 3 × the runtime interval plus the revalidation interval, both in seconds. */
 export function staleBoundMs(runtimeSeconds, revalidationSeconds) {
   return (3 * runtimeSeconds + revalidationSeconds) * 1000;
 }
@@ -369,7 +369,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
     } else {
       nodes.push(p.field('live_authority', D.schedule.fields.live_authority.fields.state, schedule.live_authority?.state));
     }
-    // The activation facet of the live keyword route (AC3 slot).
+    // The activation facet of the live keyword route.
     const facet = make('p', {'data-discovery-route-facet': ''});
     facet.append(p.text('span', t => t.t('discovery.activation.routeFacet')), mark(': '));
     if (capability.state === 'unconfigured') facet.append(p.text('span', t => t.t('discovery.activation.facetUnavailable'), {'data-discovery-value': 'facet'}));
@@ -472,7 +472,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
         p.field('status', kind.fields.status, discoveryPart(item, 'status'), undefined, 'occurrence.status'),
         p.field('reason', kind.fields.reason, discoveryPart(item, 'reason'), undefined, 'occurrence.reason'),
         p.field('recorded_at', kind.fields.recorded_at, discoveryPart(item, 'recorded_at'), undefined, 'occurrence.recorded_at'));
-      // The field paths are `occurrence.task_*`: E62 (S13) keeps the agent tool name of the task status read out of the source.
+      // The field paths are `occurrence.task_*`: a test keeps the agent tool name of the task status read out of the source.
       const linked = discoveryPart(item, 'task');
       if (plain(linked) && typeof linked.task_id === 'string' && UUID.test(linked.task_id)) {
         const taskKind = kind.fields.task.fields;
@@ -585,7 +585,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
     p.fill(...nodes);
   }
 
-  /** The health panel is current when the last DR3 read succeeded within the screen stale bound (AC9). */
+  /** The health panel is current when the last DR3 read succeeded within the screen stale bound. */
   const healthCurrent = () => health.okAt !== null && !health.failed && clock.wall() <= health.okAt + bound;
 
   function lastRecorded(p, instance) {
@@ -690,7 +690,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
   for (const view of [scheduleView, healthView, capabilityView]) view.refresh();
 
 
-  // A dirty form asks before the page leaves (S16-Q6); the client keeps no browser storage.
+  // A dirty form asks before the page leaves; the client keeps no browser storage.
   const beforeUnload = event => { if (isDirty(form)) event.preventDefault(); };
   const navigated = () => dispatch({type: 'navigated'});
   events?.addEventListener('beforeunload', beforeUnload);
@@ -715,7 +715,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
   });
 }
 
-/** The switch lines of the activation panel (D1 AC4), each `{instance, count}`, in the order of the first instance of each line.
+/** The switch lines of the activation panel, each `{instance, count}`, in the order of the first instance of each line.
  * The stopped instances with an equal schedule switch value share one line, and `instance` is the one with the newest "last recorded"
  * time. Each other instance has its own line, also a stopped one whose switch value or "last recorded" time cannot be read. */
 function switchLines(instances) {

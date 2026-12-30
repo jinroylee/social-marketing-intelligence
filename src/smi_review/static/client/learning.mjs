@@ -1,14 +1,14 @@
-/** The P1 screen (S30 AC14, AC18, AC19): measurement plans, decision notes and review packets. DOM, events and effects only.
+/** The P1 screen: measurement plans, decision notes and review packets. DOM, events and effects only.
  *
  * `entry.mjs` mounts it on `[data-learning]`. The mount names the view in `data-learning-view` (`campaign`, `packet`, `index`) and,
  * for `campaign` and `packet`, the ID in `data-campaign-id` or `data-packet-id`. An ID that is not a canonical lowercase UUID, or an
  * unknown view, shows `learning.notFound` and sends no read.
  *
  * A link between the three views (`data-learning-link`) changes the address through the shared history and does not load the page, so
- * the reducer state of each campaign (`reduceLearning` of `learning-form.mjs`) stays across the views and Back until a page load
- * (S30-G43). `route()` reads the address again; Back gives a `popstate`.
+ * the reducer state of each campaign (`reduceLearning` of `learning-form.mjs`) stays across the views and Back until a page load.
+ * `route()` reads the address again; Back gives a `popstate`.
  *
- * Reads go through freshness with one key for each open read (AC19): `learning-campaign:<id>` (LR1), `learning-plans:<id>:<cursor>`
+ * Reads go through freshness with one key for each open read: `learning-campaign:<id>` (LR1), `learning-plans:<id>:<cursor>`
  * (LR2), `learning-notes:<id>:<cursor>` (LR3), `learning-packets:` + the JSON text of `[campaign, cursor]` (LR4),
  * `learning-packet:<id>` (LR5) and `learning-campaigns:<cursor>` (the campaign list of the index). The cursor of a first page is the
  * empty text. The R4 reads of a receipt are the only reads outside a key: the LR1 read with the read number of the reducer, and the
@@ -16,7 +16,7 @@
  *
  * Every value shows through `learningDisplay` or `planFact` as a text node; a code stays only in `data-value`. A form shows only the
  * controls that `offers` gives. Field elements are not built again for an edit, so the caret and an open IME composition stay; each
- * other change builds the regions again and puts the focus back with `focusTarget` (AC18).
+ * other change builds the regions again and puts the focus back with `focusTarget`.
  */
 import {catalogMap} from './catalogs.mjs';
 import {UNAVAILABLE} from './freshness.mjs';
@@ -81,15 +81,15 @@ export function mountLearning({document, api, translator, freshness, history, lo
   mount.replaceChildren(header, status, content);
 
   let closed = false, view = null, id = null;
-  /** The reducer state of each campaign (S30-G43), the command handle of each request ID, the open freshness views. */
+  /** The reducer state of each campaign, the command handle of each request ID, the open freshness views. */
   const states = new Map();
   const handles = new Map();
   const views = new Map();
   /** The read entries of the open view: `main` (LR1, LR5) and the pages of each list. */
   let main = {state: 'loading', data: undefined}, lists = {};
-  /** The receipt status of the last answer of each form, for the status text after its reads end F6. */
+  /** The receipt status of the last answer of each form, for the status text after its reads end the receipt. */
   const announced = new Map();
-  /** The form whose command answer came last: the status region speaks its status line (P05). */
+  /** The form whose command answer came last: the status region speaks its status line. */
   let spoken = null;
   const fields = new Map();
 
@@ -151,7 +151,7 @@ export function mountLearning({document, api, translator, freshness, history, lo
     return [more];
   }
   /** The items of the shown pages of a list, and the state text of each page that is not shown. The note history is governed: when
-   * the lease of one of its pages ends or a page is withheld, the history shows no note of any page (E123, R9). */
+   * the lease of one of its pages ends or a page is withheld, the history shows no note of any page. */
   function listItems(name, key) {
     const pages = lists[name]?.pages ?? [];
     if (name === 'notes' && pages.some(page => page.state === 'withheld')) return {items: [], states: ['withheld']};
@@ -164,7 +164,7 @@ export function mountLearning({document, api, translator, freshness, history, lo
   const newest = rows => rows.reduce((best, item) => (best === null || (Number.isSafeInteger(item.version) && item.version > best.version) ? item : best), null);
   const shortlistRows = () => (Array.isArray(main.data?.shortlists) ? main.data.shortlists.filter(item => item && readable(item.shortlist_id)) : []);
   const defaultGaps = () => [tr.t('learning.plan.defaultGap.access'), tr.t('learning.plan.defaultGap.baseline')];
-  /** The plan form values before an edit (P21-P23): the newest LR2 plan of the current brief, else the brief objective and products. */
+  /** The plan form values before an edit: the newest LR2 plan of the current brief, else the brief objective and products. */
   function planShown() {
     const brief = main.data?.brief;
     const plans = listItems('plans', 'plans').items.filter(item => item?.brief_id === brief?.brief_id);
@@ -178,7 +178,7 @@ export function mountLearning({document, api, translator, freshness, history, lo
     const f = formState(state(), 'note');
     return {shortlist_id: f.chosen_shortlist ?? newest(shortlistRows())?.shortlist_id ?? null, text: ''};
   }
-  /** E172: the current brief document cannot be read: the brief, its `objective` or its `product_ids` is the marker. */
+  /** The current brief document cannot be read: the brief, its `objective` or its `product_ids` is the marker. */
   const briefUnreadable = brief => [brief, brief?.objective, brief?.product_ids].some(value => value?.state === 'unreadable');
   const shown = form => {
     const f = formState(state(), form);
@@ -226,7 +226,7 @@ export function mountLearning({document, api, translator, freshness, history, lo
     if (form === 'plan' || form === 'note') {
       const draft = shown(form);
       const found = form === 'plan' ? planProblems(draft, draft.gaps === UNTOUCHED_GAPS ? defaultGaps() : undefined) : noteProblems(draft);
-      // Before the first edit only a bound problem of the prefilled stored values shows (E174), not a field that is still empty.
+      // Before the first edit only a bound problem of the prefilled stored values shows, not a field that is still empty.
       const problems = f.draft !== null ? found : Object.fromEntries(Object.entries(found).filter(([, problem]) => problem.kind === 'tooLong'));
       for (const [key, target] of fields) {
         if (!key.startsWith(`${form}.`)) continue;
@@ -331,7 +331,7 @@ export function mountLearning({document, api, translator, freshness, history, lo
       if (forms.includes(form)) li.append(exportControl(form, item, packets));
       list.append(li);
     }
-    // An export form whose shortlist left LR1 while its command is in flight or not known stays until its answer (R11).
+    // An export form whose shortlist left LR1 while its command is in flight or not known stays until its answer.
     for (const form of forms.filter(name => !rows.some(item => `export:${item.shortlist_id}` === name))) {
       const li = make('li');
       li.append(exportControl(form, null, packets));
@@ -552,7 +552,7 @@ export function mountLearning({document, api, translator, freshness, history, lo
     if (campaign !== id) return;
     if (event.type === 'edit') renderMeta(form); else render();
   }
-  /** Whether the reducer applied the LR1 read `seq`: the screen shows only the data that the forms use (R5). */
+  /** Whether the reducer applied the LR1 read `seq`: the screen shows only the data that the forms use. */
   const applied = (campaign, seq) => states.get(campaign).last_read === seq;
   function answer(campaign, seq, response) {
     if (closed || campaign !== id) return;
@@ -589,7 +589,7 @@ export function mountLearning({document, api, translator, freshness, history, lo
       const handle = views.get(pageKey(name, list.owner, null))?.handle;
       if (handle === undefined) return;
       // A read that was pending before the receipt can show the list without the saved item. `refresh` then starts no read and
-      // gives the promise of the pending one, so the read of R4 starts when that one ends. A closed view starts no read.
+      // gives the promise of the pending one, so the read after a receipt starts when that one ends. A closed view starts no read.
       const {generation} = handle.state;
       const older = handle.refresh('explicit');
       if (handle.state.generation === generation) older.then(() => handle.refresh('explicit'));
@@ -651,7 +651,7 @@ export function mountLearning({document, api, translator, freshness, history, lo
     }
     render();
   }
-  /** Open the view of an internal link without a page load; the history entry lets Back return (S30-G43). */
+  /** Open the view of an internal link without a page load; the history entry lets Back return. */
   function go(href) {
     const next = pathView(href);
     if (next === null) { location.assign?.(href); return; }

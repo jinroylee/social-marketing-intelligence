@@ -1,4 +1,4 @@
-"""The graph routes of ``/api/v1``: the page read PR (S17), the search command GC1 and the search header read GR1 (S18).
+"""The graph routes of ``/api/v1``: the page read PR, the search command GC1 and the search header read GR1.
 
 PR (``GET /graph/searches/{search_id}/pages``) is read-only over ``KnowledgeGraph.page``. Its parser validates every query
 key before the owner call. Owner refusal codes map to fixed API errors; page statuses (``restart_required`` included) are
@@ -110,7 +110,7 @@ def graph_page_routes(graph: KnowledgeGraph) -> tuple[Route, ...]:
     return (Route('GET', '/graph/searches/(?P<search_id>[^/]+)/pages', parse_page_query, execute),)
 
 
-# GC1 and GR1 (S18 AC3, AC4) -------------------------------------------------------------------------------------------
+# GC1 and GR1 -------------------------------------------------------------------------------------------
 
 INVALID_GRAPH_SCOPE = 'invalid_graph_scope'
 INVALID_GRAPH_REQUEST = 'invalid_graph_request'
@@ -135,7 +135,7 @@ def _strings(value: Any) -> bool:
 
 
 def search_command(document: dict, captures: dict) -> dict:
-    """GC1 body checks after the writer rule, in the AC3 order; the first failure is the answer.
+    """GC1 body checks after the writer rule, in a fixed order; the first failure is the answer.
 
     Keys and types give reason null, the 40-character rule gives reason null, and a ``GraphScope`` refusal gives
     ``invalid_graph_scope``. Every check runs before the owner call, so a bad body gets 400 also for a saved request ID.
@@ -173,7 +173,7 @@ def header_query(document: dict, captures: dict) -> str:
 
 
 def gc1_fault(error: EvidenceError) -> ApiFault:
-    """The AC3 owner code map; any other owner code is 503 ``unavailable`` with reason null."""
+    """The owner code map; any other owner code is 503 ``unavailable`` with reason null."""
     if error.code in SCOPE_CODES:
         return invalid(INVALID_GRAPH_SCOPE)
     if error.code == INVALID_GRAPH_REQUEST:

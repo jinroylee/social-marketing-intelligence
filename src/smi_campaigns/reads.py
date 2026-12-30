@@ -280,14 +280,14 @@ def read_candidate_evidence(store: CampaignStore, candidate_id: str, actor: Acto
             interpretation_ids, actor, include_synthetic=include_synthetic, connection=connection) if interpretation_ids else None
         states = knowledge['states'] if knowledge else {}
         returned = order[:MEMBER_LIMIT]
-        # Only members the knowledge owner still supports may bound the deadline (AC5 Expiries).
+        # Only members the knowledge owner still supports may bound the deadline.
         withdrawn = {str(s['observation_id']) for s in supports
                      if s['interpretation_id'] is not None and states.get(str(s['interpretation_id'])) != 'supported'}
         display_ids = [o for o in returned if o not in withdrawn]
         validity = None
         try:
             if frozen and not order:
-                # The dataset checks precede the member checks, also for a candidate without support (S10-R1-C4).
+                # The dataset checks precede the member checks, also for a candidate without support.
                 EvidenceSetReader(store.db, store.workspace_id).check_dataset(
                     row['dataset_id'], actor, include_synthetic=include_synthetic, connection=connection)
             elif frozen:
@@ -404,7 +404,7 @@ def _values(store: CampaignStore, members: list[dict], validity: dict | None, ac
     return observed, items
 
 
-# --- S12 source-free decision reads ----------------------------------------------------------------------------------
+# --- Source-free decision reads --------------------------------------------------------------------------------------
 
 # The client safe-integer bound; a stored count above it, negative or not an integer is unreadable.
 MAX_READABLE_COUNT = 9_007_199_254_740_991
@@ -425,7 +425,7 @@ def readable_count(value: Any) -> bool:
 
 
 def unreadable(code: str) -> dict[str, str]:
-    """The value that replaces a whole stored JSON value which the S12 reads cannot decode."""
+    """The value that replaces a whole stored JSON value which the decision reads cannot decode."""
     return {'state': 'unreadable', 'code': code}
 
 
@@ -510,7 +510,7 @@ def request_records(store: CampaignStore, request_id: str) -> frozenset[tuple[st
     """Return each campaign record of this workspace that holds ``request_id`` as ``(kind, campaign_id)``.
 
     ``kind`` is ``campaign``, ``brief``, ``interpretation``, ``comparison``, ``shortlist`` or
-    ``ranking``. The S12 commands use it to refuse a request ID that another command, another
+    ``ranking``. The decision commands use it to refuse a request ID that another command, another
     R5 method or another campaign holds; the owner operations still decide a replay of their own.
     Server-made nested IDs (``recommendation:``, ``ranking:``, ``regeneration:``) never equal a UUID.
     """
@@ -659,7 +659,7 @@ def _projected(raw: Any, readable, code: str, keys: tuple[str, ...]) -> Any:
 
 def comparison_page(store: CampaignStore, campaign_id: str, actor: ActorContext, *, after: str | None = None,
                     limit: int = 20) -> dict[str, Any]:
-    """Return the comparisons of one campaign, newest first by ``(prepared_at, id)``, and its newest ranking assessments (S12-P2, S12-P3).
+    """Return the comparisons of one campaign, newest first by ``(prepared_at, id)``, and its newest ranking assessments.
 
     ``limit`` is 1-50. ``after`` is the ID of the last comparison of the previous page; an
     ID that is not a comparison of this campaign raises ``invalid_comparison_cursor``.
@@ -706,7 +706,7 @@ def comparison_page(store: CampaignStore, campaign_id: str, actor: ActorContext,
 
 
 def read_interpretation_view(store: CampaignStore, interpretation_id: str, actor: ActorContext) -> dict[str, Any]:
-    """Reopen one interpretation outcome for R12 with only the columns it returns, read as text (S12-R1-C6).
+    """Reopen one interpretation outcome for R12 with only the columns it returns, read as text.
 
     The result has ``interpretation_id``, ``campaign_id``, ``brief_id``, ``brief_version``,
     ``status``, ``reason``, ``generated_by``, ``executable_profile``, ``configuration``,
@@ -714,7 +714,7 @@ def read_interpretation_view(store: CampaignStore, interpretation_id: str, actor
     loader rule cannot read (``criteria`` not a list included) is ``{state: 'unreadable',
     code: 'campaign_brief_unreadable'}``. ``configuration`` keeps
     ``INTERPRETATION_CONFIGURATION_KEYS`` and ``usage`` keeps ``USAGE_KEYS``; each is null
-    when none was stored and that unreadable value when it cannot be read (S12-parity).
+    when none was stored and that unreadable value when it cannot be read.
     The brief document is not read. Raises ``criteria_interpretation_not_found``.
     """
     actor.require_workspace(store.workspace_id)
@@ -739,7 +739,7 @@ def read_interpretation_view(store: CampaignStore, interpretation_id: str, actor
 
 
 def offer_context(store: CampaignStore, shortlist_id: str, actor: ActorContext) -> dict[str, Any]:
-    """The source-free context of a regeneration offer for one source shortlist; it reads no stored JSON (S12-R1-C6).
+    """The source-free context of a regeneration offer for one source shortlist; it reads no stored JSON.
 
     The result is ``{campaign_id, shortlist_version, brief_id, brief_version, ranked,
     interpretations}``: the current brief and the succeeded interpretations of that brief as
@@ -787,11 +787,11 @@ def read_brief(store: CampaignStore, brief_id: str, actor: ActorContext) -> dict
             'interpretation_count': count, 'interpretations_truncated': count > BRIEF_INTERPRETATION_LIMIT, 'checked_at': checked_at}
 
 
-# --- S12 governed decision reads (comparison page and shortlist view) ---------------------------------------------------
+# --- Governed decision reads (comparison page and shortlist view) ---------------------------------------------------
 
 COMPARISON_PAGE_LIMIT = 23
 SHORTLIST_PAGE_LIMIT = 23
-# The largest position and rank cursor of the S12 page reads, the same domain as the version cursors (S12-R3-B2).
+# The largest position and rank cursor of the page reads, the same domain as the version cursors.
 MAX_POSITION = 2_147_483_647
 COMPARISON_UNREADABLE = 'comparison_unreadable'
 RANKING_ASSESSMENT_UNREADABLE = 'ranking_assessment_unreadable'
@@ -801,7 +801,7 @@ RETRIEVAL_FIELDS = ('scope_digest', 'scan_bound', 'metadata_inspections', 'candi
 _RETRIEVAL_FLAGS = frozenset({'publication_limit_reached', 'result_limit_reached', 'account_limit_reached'})
 CRITERION_KEYS = ('label', 'kind', 'value', 'required', 'operator', 'unknown_handling', 'importance')
 JUDGMENT_KEYS = ('criterion_id', 'state', 'review_status', 'support_ids')
-# R14 judgment references carry no support IDs: the selection cites its own, and R13 lists each judgment's (S12-R1-C8 page budget).
+# R14 judgment references carry no support IDs: the selection cites its own, and R13 lists each judgment's.
 RATIONALE_KEYS = ('criterion_id', 'state', 'review_status')
 EXCLUDED, DEFERRED = 'excluded_on_required_evidence', 'deferred_unknown_requirements'
 FRESHNESS_KEYS = ('fresh_candidates', 'stale_candidates', 'unknown_capture_candidates')
@@ -814,8 +814,8 @@ def support_state(body_present: bool, dependencies, statuses: dict, claims, purp
     current source health per observation (``can_<purpose>``, ``current``) and
     ``claims`` the IDs of the interpretations the knowledge owner still supports. A
     purged body, a denied purpose or a withdrawn interpretation is unavailable; a
-    superseded derivation needs review. ``CampaignStore.read_comparison``, the S12
-    comparison page and the S12 shortlist view all use this rule.
+    superseded derivation needs review. ``CampaignStore.read_comparison``, the
+    comparison page and the shortlist view all use this rule.
     """
     states = [statuses[str(s['observation_id'])] for s in dependencies]
     if not body_present or any(not s[f'can_{purpose}'] for s in states):
@@ -890,7 +890,7 @@ def _source_dates(value: Any) -> bool:
 
 
 def _readable_candidate_body(body: Any, current: bool = False) -> bool:
-    """A body that the governed reads and the freshness rule can read; a current-knowledge body needs its ``source_dates`` (S12-R1-C5)."""
+    """A body that the governed reads and the freshness rule can read; a current-knowledge body needs its ``source_dates``."""
     return (_readable_body(body) and _optional(body.get('assessment'), lambda v: isinstance(v, str))
             and _optional(body.get('observations'), lambda v: isinstance(v, list) and all(isinstance(o, str) for o in v))
             and (_source_dates(body.get('source_dates')) if current else _optional(body.get('source_dates'), _source_dates)))
@@ -1041,7 +1041,7 @@ def _profile_without_criteria(profile: Any) -> Any:
 
 
 def _projected_coverage(coverage: Any) -> Any:
-    """The AC6 coverage fields; the discovery seeds are counted, never copied."""
+    """The coverage fields; the discovery seeds are counted, never copied."""
     if not isinstance(coverage, dict) or 'candidate_count' not in coverage:
         return coverage
     retrieval = coverage.get('retrieval')
@@ -1180,7 +1180,7 @@ def _rationale(judgments: list[dict], order: list[str] | None, acknowledged: Any
 
 def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorContext, *, include_synthetic: bool = False,
                         after: int | None = None, limit: int = 20) -> dict[str, Any]:
-    """Reopen one shortlist revision as a governed view with one page of its selected items (S12-R1-C8).
+    """Reopen one shortlist revision as a governed view with one page of its selected items.
 
     The result is ``{outcome: 'governed', checked_at, owners, shortlist, statement}`` or
     ``{outcome: 'withheld', checked_at, metadata}``. ``shortlist`` has the
@@ -1276,7 +1276,7 @@ def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorCon
                  'recorded_by': revision['recorded_by'], 'actor_kind': revision['actor_kind'], 'recorded_at': revision['recorded_at'].isoformat(),
                  'method_version': revision['method_version'], 'ordering': revision['ordering'],
                  'selection_summary': decode_stored(revision['summary'], _readable_summary, SHORTLIST_UNREADABLE)[0],
-                 # The criteria come one time, in the R13 item shape; the profile keeps its other keys (S12 GF1).
+                 # The criteria come one time, in the R13 item shape; the profile keeps its other keys.
                  'criteria': _criteria(view['profile']), 'executable_profile': _profile_without_criteria(view['profile']),
                  'execution_profile': shortlist_execution_profile(base, ranking=configuration, method_version=revision['method_version'],
                                                                   ordering=revision['ordering'],
@@ -1299,7 +1299,7 @@ def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorCon
     return {'outcome': 'governed', 'checked_at': checked_at, 'owners': view['owners'], 'shortlist': shortlist, 'statement': statement}
 
 
-# S30 learning reads. Each returns ``stored_json.DAMAGED`` in place of a stored value that its producer does not write;
+# Learning reads. Each returns ``stored_json.DAMAGED`` in place of a stored value that its producer does not write;
 # only the P1 adapter (``smi_review.learning_reads``) turns it into the P1 unreadable marker.
 
 def _decoded(raw: Any) -> Any:
@@ -1339,7 +1339,7 @@ def _selected_count(raw: Any, rows: int) -> Any:
 
 
 def learning_context(store: CampaignStore, campaign_id: str, actor: ActorContext, *, connection, limit: int = 50) -> dict[str, Any]:
-    """Return the source-free P1 campaign context (S30 LR1) in the caller transaction; no write and no validity port.
+    """Return the source-free P1 campaign context (LR1) in the caller transaction; no write and no validity port.
 
     Keys: ``campaign_id``, ``brief`` (``brief_id``, ``version``, ``objective``, ``product_ids`` of the current brief),
     ``brief_readable``, ``shortlists`` (the ``limit`` newest by version: ``shortlist_id``, ``version``, ``status``,
@@ -1372,7 +1372,7 @@ def learning_context(store: CampaignStore, campaign_id: str, actor: ActorContext
 
 
 def shortlist_owners(store: CampaignStore, connection, shortlist_id: str, actor: ActorContext) -> dict[str, Any] | None:
-    """Return the validity metadata of every support row of one shortlist, in the caller transaction (S30 LR3).
+    """Return the validity metadata of every support row of one shortlist, in the caller transaction (LR3).
 
     The owners are those of ``read_candidate_evidence`` (``campaigns``, ``ingestion`` or the frozen dataset, ``knowledge``)
     over the support rows of the selected candidates. A shortlist with no support row gives one entry

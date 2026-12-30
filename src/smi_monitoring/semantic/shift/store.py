@@ -1,4 +1,4 @@
-"""The owner of the provisional coded negative share shift (S24): claims, one metered call, finalization and governed reads.
+"""The owner of the provisional coded negative share shift: claims, one metered call, finalization and governed reads.
 
 `SemanticShift` follows the steps of the controversy owner `SemanticAlerts`: it commits a
 source-free claim, admits at most one model call through the shared Responses and cost owners,
@@ -49,7 +49,7 @@ MAX_NOTIFICATIONS = 100
 TABLES = ('monitoring_semantic_shift_assessments', 'monitoring_semantic_shift_requests', 'monitoring_semantic_shift_alerts')
 GENERATED_BY = {'actor_id': 'monitoring-shift-model', 'kind': 'automation'}
 OPERATION_PREFIX = 'semantic-shift:'
-# The four fixed notification sentences of AC9, in the order in which they apply.
+# The four fixed notification sentences, in the order in which they apply.
 LOST_SENTENCE = 'Retained semantic shift X alert. Current derived finding unavailable; original input support was lost.'
 UNREADABLE_SENTENCE = 'Retained semantic shift X alert. Current derived finding cannot be read.'
 SYNTHETIC_SENTENCE = ('Synthetic sample: provisional coded negative share {word} from {b}% ({nb}/{rb} posts) to {d}% ({nd}/{rd} posts). '
@@ -60,9 +60,9 @@ _WORDS = {codes.INCREASE: 'increased', codes.DECREASE: 'decreased'}
 _OMITTED = object()
 _DIGEST = re.compile(r'[0-9a-f]{64}')
 _STORED_KEYS = frozenset({'observation_id', 'code', 'language', 'start', 'end'})
-# The support of the inputs of one assessment now (AC8): a readable loss purges; damage purges nothing.
+# The support of the inputs of one assessment now: a readable loss purges; damage purges nothing.
 _AVAILABLE, _LOST, _DAMAGED = 'available', 'lost', 'damaged'
-# The point states of S21 (`smi_monitoring.history.codes`), as this owner gives them.
+# The point states of the interval history (`smi_monitoring.history.codes`), as this owner gives them.
 _POINT_STATES = {codes.NOT_ASSESSED: 'not_assessed', codes.ASSESSED: 'available', codes.NOT_ASSESSABLE: 'not_assessable', codes.WITHHELD: 'withheld'}
 
 
@@ -142,7 +142,7 @@ def _coding(judgments: list[dict], inputs: dict[str, list[dict] | None]) -> dict
 
 
 def message(assessment: dict) -> str:
-    """Return the fixed English notification sentence of one assessment document (AC9): the first sentence that applies."""
+    """Return the fixed English notification sentence of one assessment document: the first sentence that applies."""
     if assessment['support_purged']:
         return LOST_SENTENCE
     comparison = assessment['comparison']
@@ -158,7 +158,7 @@ def message(assessment: dict) -> str:
 
 
 def _point_comparison(assessment: dict) -> dict[str, Any]:
-    """Return the history point comparison `{state, outcome, assessment_id, baseline_window_id}` of one assessment document (AC12)."""
+    """Return the history point comparison `{state, outcome, assessment_id, baseline_window_id}` of one assessment document."""
     comparison = assessment['comparison']
     state = _POINT_STATES[comparison['state']]
     outcome = assessment['outcome'] if state in ('available', 'not_assessable') else None
@@ -173,7 +173,7 @@ def _null_point(reason: str, *, assessment_id: str | None = None, comparison: di
 
 
 def _event_facts(assessment: dict) -> dict[str, Any] | None:
-    """The values that `message` states, as keys (S29); None when it states no value."""
+    """The values that `message` states, as keys; None when it states no value."""
     comparison = assessment['comparison']
     if assessment['support_purged'] or not assessment['usable'] or comparison['state'] != codes.ASSESSED:
         return None
@@ -233,7 +233,7 @@ class SemanticShift:
 
     @staticmethod
     def _installed(connection) -> bool:
-        # A database migrated before S24 has no shift table, and a read runs no DDL (AC3).
+        # An older database that is not migrated has no shift table, and a read runs no DDL.
         rows = connection.execute('SELECT to_regclass(t) IS NOT NULL AS present FROM unnest(%s::text[]) t', (list(TABLES),)).fetchall()
         return all(row['present'] for row in rows)
 
@@ -259,7 +259,7 @@ class SemanticShift:
         return self.assess_with_disposition(detection_window_id, baseline_window_id, actor, request_id=request_id)['assessment']
 
     def assess_with_disposition(self, detection_window_id, baseline_window_id, actor: ActorContext, *, request_id) -> dict[str, Any]:
-        """Return `{'status': 'assessed' | 'duplicate', 'assessment': <the assessment document>}` (AC3).
+        """Return `{'status': 'assessed' | 'duplicate', 'assessment': <the assessment document>}`.
 
         The checks run in this order: the actor (`monitoring_operator_required`); the definition
         (`semantic_shift_definition_unconfigured`); the request ID (`invalid_semantic_request`) and the
@@ -318,7 +318,7 @@ class SemanticShift:
     def _claim(self, connection, assessment_id, windows: dict, key: str, method: dict, configuration: dict, actor: ActorContext) -> dict | None:
         """Insert the claim of a new assessment; return what the call needs, or None when no call follows.
 
-        With a limitation of AC4 (other than `baseline_missing` alone) the row is final at once:
+        With a limitation (other than `baseline_missing` alone) the row is final at once:
         `not_assessable` with the sorted limitations. A model input above the context bound is final
         at once too: `blocked` with `semantic_context_bound_exceeded`. Else the row is `in_progress`.
         """
@@ -350,7 +350,7 @@ class SemanticShift:
                 'windows': {role: window and window['window_id'] for role, window in recorded.items()}}
 
     def _execute(self, assessment_id, actor: ActorContext, definition: SemanticShiftDefinition, call: dict) -> None:
-        """Admit and make the one model call of a claim, then finalize it under the workspace policy lock (AC5, AC6)."""
+        """Admit and make the one model call of a claim, then finalize it under the workspace policy lock."""
         observations = call['document']['observations']
 
         def attach(operation_id):
@@ -408,7 +408,7 @@ class SemanticShift:
                                    (uuid.uuid4(), assessment_id, uuid.uuid4(), now))
 
     def _support(self, moment, window_ids: dict[str, str | None], digest: Any, stored_ids: dict[str, list | None]) -> str:
-        """Return the support of the inputs of one assessment at this moment: available, lost or damaged (AC8).
+        """Return the support of the inputs of one assessment at this moment: available, lost or damaged.
 
         A window that is not damaged and has an input that is withdrawn, expired or denied is a
         readable loss, also when the other window is damaged. Else a damaged window or an
@@ -432,7 +432,7 @@ class SemanticShift:
     # Reads.
 
     def _read(self, moment, assessment_id) -> dict[str, Any]:
-        """Return the assessment document of AC7 and AC8 at one moment; each damaged stored value is `DAMAGED` in its own key."""
+        """Return the assessment document at one moment; each damaged stored value is `DAMAGED` in its own key."""
         identity = _uuid(str(assessment_id))
         require(identity is not None and self._installed(moment.connection), semantic_codes.MONITORING_SEMANTIC_ASSESSMENT_NOT_FOUND)
         row = marked_cursor(moment.connection).execute(
@@ -464,7 +464,7 @@ class SemanticShift:
         intact = judgments is not DAMAGED and DAMAGED not in judgments
         usable = row['status'] == semantic_codes.SUCCEEDED and current and method_readable and intact
         coding = _coding(judgments, inputs) if usable else {codes.BASELINE: None, codes.DETECTION: None}
-        # Judgment damage of a pair gives `withheld` for each stored outcome (AC8, S24-G30); the outcome key keeps its stored value.
+        # Judgment damage of a pair gives `withheld` for each stored outcome; the outcome key keeps its stored value.
         comparison = self._comparison(row['outcome'] if intact else None, window_ids[codes.BASELINE], usable, coding, definition)
         computed = [*([] if not purged else [semantic_codes.SEMANTIC_INPUT_SUPPORT_UNAVAILABLE]),
                     *([] if supported_version or method is DAMAGED else [semantic_codes.METHOD_VERSION_UNSUPPORTED])]
@@ -495,14 +495,14 @@ class SemanticShift:
         if DAMAGED in items:
             return items
         everything = [o for role in (codes.DETECTION, codes.BASELINE) for o in (inputs[role] or [])]
-        # A missing input, an ID two times or a group with two codes or languages makes the whole list unreadable (S24-G30).
+        # A missing input, an ID two times or a group with two codes or languages makes the whole list unreadable.
         if validator.check_members(stored, everything)['code'] is not None:
             return DAMAGED
         return items
 
     @staticmethod
     def _comparison(outcome: Any, baseline_id: str | None, usable: bool, coding: dict, definition: SemanticShiftDefinition | None) -> dict[str, Any]:
-        """Return `comparison {state, baseline_window_id, change_points, direction}`, computed from the coding and the pinned definition (AC7)."""
+        """Return `comparison {state, baseline_window_id, change_points, direction}`, computed from the coding and the pinned definition."""
         result = {'state': codes.WITHHELD, 'baseline_window_id': baseline_id, 'change_points': None, 'direction': None}
         if baseline_id is None:
             return {**result, 'state': codes.NOT_ASSESSED}
@@ -544,7 +544,7 @@ class SemanticShift:
         return self._read(moment, assessment_id)
 
     def _candidate(self, method: Any) -> bool:
-        """Whether a finished assessment can give the history point of its detection window (AC12, S24-G27, G28, S24-D8).
+        """Whether a finished assessment can give the history point of its detection window.
 
         A method document, a version value or a pinned definition that cannot be read makes a candidate. A known
         version with a readable definition and a document that is not the pinned document of both makes a candidate
@@ -558,13 +558,12 @@ class SemanticShift:
         return version == self.method_version and definition == self.definition
 
     def newest_for_windows(self, moment, window_ids) -> dict[str, dict]:
-        """Return `{window_id: assessment document}` of the assessment that gives the history point of each detection window (AC12).
+        """Return `{window_id: assessment document}` of the assessment that gives the history point of each detection window.
 
         The candidates are the assessments of the window as detection window with a status other
         than `in_progress` and either the version and the pinned definition of this owner, or a
         method document, a version value, a pinned definition or another method field that cannot
-        be read (S24-D8). Newest first
-        (`recorded_at`, then the greatest ID): the first usable candidate is the result, unless a
+        be read. Newest first (`recorded_at`, then the greatest ID): the first usable candidate is the result, unless a
         newer candidate lost its support (purged after the read), which is then the result. With
         no usable candidate the newest candidate is the result. An unconfigured owner and a
         database with no shift table give `{}`.
@@ -591,7 +590,7 @@ class SemanticShift:
         return result
 
     def points(self, moment, topic: dict, window_ids) -> dict[str, dict]:
-        """Return the `coded_negative_share` history point of each window (AC12); the history owner calls it as `read_points`.
+        """Return the `coded_negative_share` history point of each window; the history owner calls it as `read_points`.
 
         A usable assessment whose detection window has no `coded_sample_below_minimum` and no
         `coding_unresolved_limit_exceeded` gives the detection `negative_share` (unit `percent`, bound
@@ -632,7 +631,7 @@ class SemanticShift:
         values = {'workspace': self.workspace_id, 'topic': topic, 'position': before and before[0], 'id': before and before[1], 'limit': limit}
         cursor = marked_cursor(moment.connection)
         # The position is the recorded time in whole microseconds. A NULL time is `-Infinity`, so the row sorts last and stays
-        # on a page; the selected value, the cursor compare and the order use this one key (AC8, the M1 `_POSITION` form).
+        # on a page; the selected value, the cursor compare and the order use this one key (the M1 `_POSITION` form).
         rows = cursor.execute('SELECT p.id,p.position::text AS position FROM (SELECT a.id,'
                               "COALESCE(trunc(extract(epoch FROM a.recorded_at)*1000000),'-Infinity'::numeric) AS position "
                               'FROM monitoring_semantic_shift_assessments a JOIN monitoring_windows w ON w.id=a.detection_window_id '
@@ -664,7 +663,7 @@ class SemanticShift:
             return self._read(self.recent.snapshot(connection), assessment_id)
 
     def notifications(self, actor: ActorContext) -> list[dict[str, Any]]:
-        """Return the newest 100 local shift notifications (AC9); an empty list with no shift table.
+        """Return the newest 100 local shift notifications; an empty list with no shift table.
 
         Each entry is `{notification_id, alert_id, kind, created_at, href, message, direction, current_support}`;
         `direction` is null when the assessment is not usable now.
@@ -688,16 +687,16 @@ class SemanticShift:
             return result
 
     def event_refs(self, actor, *, before=None, limit):
-        """Return `{refs, next_before}`: one page of source-free alert references, newest first; no table gives no reference (S29)."""
+        """Return `{refs, next_before}`: one page of source-free alert references, newest first; no table gives no reference."""
         return alert_refs(self, _EVENTS, actor, before=before, limit=limit)
 
     def event_item(self, event_id, actor):
-        """Return the inbox item of one notification ID with the facts of its message, or None for an unknown ID (S29)."""
+        """Return the inbox item of one notification ID with the facts of its message, or None for an unknown ID."""
         return alert_item(self, _EVENTS, actor, event_id, kind='semantic_shift', href='/monitoring/semantic-shift-alerts/', read=self._read, facts=_event_facts)
 
 
 def _validated(response: dict, observations: list[dict]) -> dict[str, Any]:
-    """Return the result of one response: `incomplete`, `invalid` with the validator code, or `succeeded` with the judgments (AC6).
+    """Return the result of one response: `incomplete`, `invalid` with the validator code, or `succeeded` with the judgments.
 
     This one wrapper holds the decoding of the output text and the validator, which it calls only as
     the module attribute `validator.validate_coding`. It catches every `Exception` (`RecursionError`

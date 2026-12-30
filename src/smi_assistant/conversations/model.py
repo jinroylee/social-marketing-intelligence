@@ -1,7 +1,6 @@
-"""Pure rules of the conversation owner: settings, blank text, turn states and context selection (S15 AC2, AC5, AC7).
+"""Pure rules of the conversation owner: settings, blank text, turn states and context selection.
 
-No I/O. The store and the HTTP adapter both use these functions, so one rule gives each
-fact (IMPLEM-021, IMPLEM-023).
+No I/O. The store and the HTTP adapter both use these functions, so one rule gives each fact.
 """
 
 from __future__ import annotations
@@ -28,7 +27,7 @@ MAX_VERSION = 2_147_483_647
 MAX_CONTEXT_TURNS = 10
 MAX_CONTEXT_BYTES = 16_384
 #: The most bytes that an answer ID adds to an item whose answer ID is null: a quoted canonical UUID in place of ``null``
-#: (S15-R1-C3). The send-time byte bound counts this reserve, so the item with its fixed answer ID still fits at preparation.
+#: The send-time byte bound counts this reserve, so the item with its fixed answer ID still fits at preparation.
 ANSWER_ID_RESERVE = len(canonical(str(uuid.UUID(int=0)))) - len(canonical(None))
 INTERRUPTION_SECONDS = 120
 FIRST_INPUT_CUT = 200
@@ -107,7 +106,7 @@ class ConversationSettings:
 
 
 def turn_state(turn: Mapping[str, Any], answer: Mapping[str, Any] | str | None, now: datetime) -> str:
-    """The one turn state rule (AC7). ``turn`` has ``cancelled_at`` and ``preparation_started_at`` (aware times or None).
+    """The one turn state rule. ``turn`` has ``cancelled_at`` and ``preparation_started_at`` (aware times or None).
 
     ``answer`` is None when no answer row exists, ``UNREADABLE_ANSWER`` when the reader cannot read it,
     else the ``KnowledgeAssistant.read`` result with ``recorded_at`` as an aware time. ``now`` is database time.
@@ -163,10 +162,10 @@ class Candidate:
 
 
 def select_context(candidates: Sequence[Candidate], max_bytes: int) -> list[tuple[Candidate, str, str | None, int]]:
-    """Classify the examined prior turns, newest first (AC5).
+    """Classify the examined prior turns, newest first.
 
     Return ``(candidate, disposition, reason, item_bytes)`` for each candidate in the given order. A cancelled
-    turn is ``cancelled``; a turn whose counted bytes (``Candidate.counted_bytes``, S15-R1-C3) would make the
+    turn is ``cancelled``; a turn whose counted bytes (``Candidate.counted_bytes``) would make the
     counted total exceed ``max_bytes`` is ``omitted`` with ``context_byte_limit`` and the examination continues;
     each other turn is ``included``. ``item_bytes`` is the length of the item as it is now.
     """

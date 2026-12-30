@@ -158,7 +158,7 @@ class KeywordFixtureCollector:
         except (EvidenceError, OSError, ValueError, KeyError, TypeError) as error:
             if frontier is None:
                 raise
-            # The ranked selection stays durable when an emission fails before its commit (S11-HG1).
+            # The ranked selection stays durable when an emission fails before its commit.
             raise CollectionFailure(error.code if isinstance(error, EvidenceError) else 'source_unavailable', frontier) from error
         return CollectedBatch((draft,), following, position + 1 == len(selected), frontier=frontier)
 

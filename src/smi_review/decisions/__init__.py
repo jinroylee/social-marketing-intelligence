@@ -1,4 +1,4 @@
-"""The S12 campaign decision facade: eight commands and eleven reads over public owners; it holds no SQL.
+"""The campaign decision facade: eight commands and eleven reads over public owners; it holds no SQL.
 
 ``DecisionWorkspace.routes()`` returns the R1-R19 registrations for ``ApiRouter``:
 the commands (``commands``), the source-free reads (``history``) and the governed
@@ -24,7 +24,7 @@ __all__ = ['DecisionWorkspace', 'REASONS', 'campaign_fault']
 
 
 class DecisionWorkspace:
-    """Compose the S12 owner calls for one local reviewer and the server automation.
+    """Compose the owner calls for one local reviewer and the server automation.
 
     ``reviewer`` returns the configured human reviewer at request time (a test can
     replace ``ReviewApp.actor`` after construction). ``automation`` is the server

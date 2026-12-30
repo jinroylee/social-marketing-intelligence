@@ -38,7 +38,7 @@ _KNOWLEDGE_REFUSALS = frozenset({'knowledge_query_result_not_found', 'synthetic_
 # hold (`infinity`, a year after 9999); it is the one database error here, so a lost connection or a lock failure stays a fault.
 _DAMAGE = (ValueError, TypeError, KeyError, AttributeError, RecursionError, psycopg.DataError)
 # The stored columns of one investigation that a read gives.
-# The three alert kinds (S24 AC11). A volume alert and a semantic shift alert have a detection and a baseline window.
+# The three alert kinds. A volume alert and a semantic shift alert have a detection and a baseline window.
 AlertKind = Literal['quantitative', 'semantic', 'semantic_shift']
 _PAIR_KINDS = ('quantitative', 'semantic_shift')
 _ROW = ('SELECT id,alert_kind,alert_id,query_result_id,recent_dependencies,method_version,include_synthetic,explanation_withheld,recorded_by,'
@@ -46,7 +46,7 @@ _ROW = ('SELECT id,alert_kind,alert_id,query_result_id,recent_dependencies,metho
 
 
 def _readable_loss(moment, window: dict) -> bool:
-    """Whether a snapshot window shows a loss of support that does not depend on a damaged value (S22-R1D1).
+    """Whether a snapshot window shows a loss of support that does not depend on a damaged value.
 
     A readable loss is a capture whose body the recent owner removed with a stored reason (`state` is the
     stored purge reason, for example `source_withdrawn`), or a source policy of the window or of a capture
@@ -66,11 +66,11 @@ def _readable_loss(moment, window: dict) -> bool:
 
 
 def explanation_state(withheld: bool, lost: bool, damaged: bool) -> str:
-    """Return the state of a derived explanation in the order of S22 AC4.
+    """Return the state of a derived explanation in a fixed order: the first rule that applies.
 
     `withheld` is the stored flag, `lost` says that a readable state denies one original
     dependency, and `damaged` says that a dependency cannot be checked because a stored value
-    cannot be read. The flag or lost support gives `withheld`, also beside damage (S22-G8);
+    cannot be read. The flag or lost support gives `withheld`, also beside damage;
     damage alone gives `unreadable`; else the state is `shown`.
     """
     if withheld or lost:
@@ -138,7 +138,7 @@ class AlertInvestigations:
 
     @staticmethod
     def _alert_lost(moment, alert: dict) -> bool:
-        """Whether one or more original dependencies of the alert lost support (S22 AC4, S22-R1D1).
+        """Whether one or more original dependencies of the alert lost support.
 
         When no alert window is damaged, `current_support` and `usable` of the alert owner decide. The alert
         owner gives such values also for a damaged window, so for a damaged alert they are no evidence: then
@@ -157,7 +157,7 @@ class AlertInvestigations:
         the `alert-context` lock and the saved request, damaged alert windows (`StateUnreadable`),
         alert support, the limit of 5,000, then the KB query. A KB query that meets a stored value
         that its owner cannot decode (`_DAMAGE`) raises `StateUnreadable` and writes no row; its
-        refusals (`EvidenceError`) keep their meaning (S22-R1D2). The existence and saved-request
+        refusals (`EvidenceError`) keep their meaning. The existence and saved-request
         checks read no window, capture, policy or KB value, so an exact replay is not refused for
         a damaged or withdrawn window and reads no KB result. A caller ``connection`` keeps the
         locks through the caller's commit.
@@ -259,7 +259,7 @@ class AlertInvestigations:
         return (query, statuses) if all(bounded(value) for value in needed) else (DAMAGED, DAMAGED)
 
     def _lost_member(self, connection, result_id: str, actor: ActorContext, include_synthetic: bool) -> bool:
-        """Whether a readable member of an unreadable pinned KB result has lost support (S22-GF3, S22-GF4).
+        """Whether a readable member of an unreadable pinned KB result has lost support.
 
         `KnowledgeQueries.member_support` checks each member alone, so a member whose stored policy
         cannot be read is damaged only for itself. A readable member that is revoked or denied, is
@@ -279,7 +279,7 @@ class AlertInvestigations:
         return any(member['readable'] and not all(member[name] for name in names) for member in support.values())
 
     def record(self, moment, investigation_id: str, actor: ActorContext, include_synthetic: bool) -> dict:
-        """Return one saved investigation at the moment of a recent snapshot, with the state of its explanation (S22 AC3, AC4).
+        """Return one saved investigation at the moment of a recent snapshot, with the state of its explanation.
 
         The keys are the stored `investigation_id`, `alert_kind`, `alert_id`, `include_synthetic`,
         `method_version`, `recorded_by`, `actor_kind`, `recorded_at` and `recent_dependencies`
@@ -340,7 +340,7 @@ class AlertInvestigations:
     def read(self, investigation_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict:
         """Reopen exact dependencies; observed policy loss permanently withholds explanation.
 
-        Damage alone gives no explanation and stores no flag (S22 AC4); see `record`.
+        Damage alone gives no explanation and stores no flag; see `record`.
         """
         actor.require_workspace(self.workspace_id)
         with self.db.connect() as connection:

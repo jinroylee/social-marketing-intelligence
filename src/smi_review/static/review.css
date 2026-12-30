@@ -108,7 +108,7 @@ mark { background: #F4ABAF; color: var(--ink); padding: 2px 0; }
 .legacy-content p, .workspace-content p { max-width: 78ch; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 footer { max-width: none; font-size: 13px; }
-/* S18 graph screen (AC11): only #E6002A, #F4ABAF, #3E3A39 and #FFFFFF; a state is also text in the accessible name and the list. */
+/* Graph screen: only #E6002A, #F4ABAF, #3E3A39 and #FFFFFF; a state is also text in the accessible name and the list. */
 [data-graph-screen] form, [data-graph-screen] [data-graph-camera] { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; margin: 12px 0; }
 [data-graph-screen] label { display: flex; flex-direction: column; gap: 4px; }
 [data-graph-screen] [data-graph-field-error] { color: #E6002A; }
@@ -131,7 +131,7 @@ footer { max-width: none; font-size: 13px; }
 [data-monitoring-field] { display: flex; flex-wrap: wrap; gap: 8px; }
 [data-monitoring-result="refused"] { color: #E6002A; }
 [data-capture-text], [data-judgment-excerpt] { overflow-wrap: anywhere; }
-/* S21 interval history: only #E6002A, #F4ABAF, #3E3A39 and #FFFFFF; each marker has its own shape, and each state is also text. */
+/* Interval history: only #E6002A, #F4ABAF, #3E3A39 and #FFFFFF; each marker has its own shape, and each state is also text. */
 [data-history-control] { display: inline-flex; flex-direction: column; gap: 4px; margin: 0 16px 12px 0; }
 [data-history-chart] { display: block; width: 100%; background: #FFFFFF; border: 1px solid #3E3A39; }
 [data-history-chart] text { fill: #3E3A39; font-size: 11px; pointer-events: none; }
@@ -165,7 +165,7 @@ footer { max-width: none; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
-/* S29 inbox: only #E6002A, #F4ABAF, #3E3A39 and #FFFFFF; each state is text. */
+/* Inbox: only #E6002A, #F4ABAF, #3E3A39 and #FFFFFF; each state is text. */
 [data-inbox-channel] { padding: 16px 0; border-top: 1px solid #F4ABAF; border-bottom: 1px solid #F4ABAF; }
 [data-inbox-list], [data-inbox-needed], [data-inbox-deliveries] ul { list-style: none; padding: 0; }
 [data-inbox-item], [data-inbox-delivery] { padding: 12px 0; border-bottom: 1px solid #F4ABAF; }

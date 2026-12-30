@@ -1,4 +1,4 @@
-/** Composer and draft reducer of the S15 conversation screen (contract AC14). Pure: no DOM, no timer, no transport, no random value.
+/** Composer and draft reducer of the conversation screen. Pure: no DOM, no timer, no transport, no random value.
  *
  * `reduceComposer(state, event)` returns `{state, effects}`. The state is frozen; the screen keeps it and performs each effect in order:
  *   - `{kind: 'send', requestId, body: {input, expectedHead, draftVersion}}`: send CC2. One `requestId` always has the same body, so

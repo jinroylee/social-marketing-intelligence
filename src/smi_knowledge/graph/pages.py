@@ -1,7 +1,7 @@
 """Governed graph pages: seed and branch continuation over the pinned seed ordinals of one saved search.
 
 A seed page lists the matching entities of one seed ordinal. Ordinal 0 is the query result that
-``KnowledgeGraph.search`` pinned; ordinal n + 1 is one S07 ``KnowledgeQueries.search`` continuation, pinned
+``KnowledgeGraph.search`` pinned; ordinal n + 1 is one ``KnowledgeQueries.search`` continuation, pinned
 once in ``knowledge_graph_seed_pages``. A branch page continues one bounded breadth-first traversal from a
 root over the projection of the first ``seed_pages`` ordinals. A cursor is the ID of a source-free manifest row
 in ``knowledge_graph_pages``; it binds the request and the policy frontier of the page that issued it.
@@ -54,7 +54,7 @@ _ENTITY = re.compile('[a-f0-9]{64}')
 _RELATIONSHIP = re.compile('[a-f0-9]{64}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}')
 # A stored query JSON value that decodes but has the wrong shape makes the owner read raise one of these.
 _WRONG_SHAPE = (TypeError, KeyError, AttributeError)
-# S07 continuation codes that make a stored seed cursor unusable for this actor or synthetic mode.
+# Continuation codes that make a stored seed cursor unusable for this actor or synthetic mode.
 _CONTINUATION_REFUSALS = frozenset({'invalid_knowledge_continuation', 'knowledge_query_request_conflict'})
 
 
@@ -143,7 +143,7 @@ def _tuples(value):
 
 
 def _continuation_scope(document, token):
-    """Rebuild the pinned ordinal-0 ``QueryScope`` with an S07 page token; the context digest is unchanged."""
+    """Rebuild the pinned ordinal-0 ``QueryScope`` with a page token; the context digest is unchanged."""
     return QueryScope(**{**{key: _tuples(value) for key, value in document.items()}, 'continuation': token})
 
 
@@ -349,7 +349,7 @@ class _Page:
         return self._branch(manifest, seed_pages, derived)
 
     def _manifest(self):
-        """Look up and bind the cursor (AC5); decode its state."""
+        """Look up and bind the cursor; decode its state."""
         request = self.request
         row = self.connection.execute(
             'SELECT id,workspace_id,search_id,kind,actor_id,actor_kind,include_synthetic,root_id,traversal_digest,seed_pages,'
@@ -380,14 +380,14 @@ class _Page:
         return part, members, nodes, edges
 
     def _continuation(self, token):
-        """The saved ordinal-0 ``QueryScope`` with an S07 token; a saved key or value of the wrong type fails the page closed."""
+        """The saved ordinal-0 ``QueryScope`` with a page token; a saved key or value of the wrong type fails the page closed."""
         try:
             return _continuation_scope(self.origin['scope'], token)
         except _WRONG_SHAPE:
             raise _Unreadable(self.now) from None
 
     def _pin(self, ordinal, part, cursor):
-        """Return the query result of seed ordinal ``ordinal``; pin it once through one S07 continuation."""
+        """Return the query result of seed ordinal ``ordinal``; pin it once through one continuation."""
         connection = self.connection
         search_id = self.request['search_id']
         connection.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (f'knowledge-graph-seed:{search_id}',))

@@ -23,7 +23,8 @@ from . import codes
 V1 = 'distinct-post-volume-v1'
 LIVE_PAGE = 'distinct-post-volume-live-page-v1'
 METHOD_VERSIONS = (V1, LIVE_PAGE)
-# The version that the product compositions pass (W02, accepted 2026-12-02); the omitted argument stays version 1.
+# The version that the product compositions pass. It accepts an X page, for which the receipt time is the upper bound of the
+# measurement time of the metrics. An omitted argument gives V1.
 PRODUCT_METHOD_VERSION = LIVE_PAGE
 MAX_ASSESSMENTS = 5000
 MAX_REQUESTS = 20000
@@ -57,7 +58,7 @@ def method_document(version, threshold):
 def comparability(baseline, detection):
     """Return the pair limitations of two window documents: the one comparability rule of the alert owners.
 
-    The volume owner and the engagement owner (S23) call this function; neither copies it. `baseline`
+    The volume owner and the engagement owner call this function; neither copies it. `baseline`
     is None or a readable window document, and `detection` is a readable window document. The result
     lists `baseline_missing` for a null baseline. Otherwise it lists `native_publication_incomparable`
     when one exact `native_id` string is in both windows, `topic_incomparable`, `windows_incomparable`
@@ -191,7 +192,7 @@ def _message(assessment):
 
 
 def _event_facts(assessment):
-    """The values that `_message` states, as keys (S29); None when it states no value."""
+    """The values that `_message` states, as keys; None when it states no value."""
     comparison = assessment['comparison']
     if not comparison:
         return None
@@ -216,7 +217,7 @@ class QuantitativeAlerts:
         """`method_version` selects `distinct-post-volume-v1` (default when omitted) or
         `distinct-post-volume-live-page-v1`; any other value, including `None`, raises
         `unsupported_volume_method_version` before any database use. The product
-        compositions pass `PRODUCT_METHOD_VERSION` (W02 is accepted).
+        compositions pass `PRODUCT_METHOD_VERSION`.
         """
         if method_version is _OMITTED:
             method_version = V1
@@ -410,7 +411,7 @@ class QuantitativeAlerts:
         return [{**self._read(moment, row['id']), 'position': row['position']} for row in rows], count
 
     def alert_assessment(self, connection, alert_id):
-        """Return the assessment ID of a retained alert of this workspace as text, or None; read no window, capture or policy (S22)."""
+        """Return the assessment ID of a retained alert of this workspace as text, or None; read no window, capture or policy."""
         row = connection.execute('SELECT a.id::text AS id FROM monitoring_volume_assessments a JOIN monitoring_alerts l ON l.assessment_id=a.id '
                                  'WHERE l.id=%s AND a.workspace_id=%s', (alert_id, self.workspace_id)).fetchone()
         return row and row['id']
@@ -448,9 +449,9 @@ class QuantitativeAlerts:
             return result
 
     def event_refs(self, actor, *, before=None, limit):
-        """Return `{refs, next_before}`: one page of source-free alert references, newest first; no table gives no reference (S29)."""
+        """Return `{refs, next_before}`: one page of source-free alert references, newest first; no table gives no reference."""
         return alert_refs(self, _EVENTS, actor, before=before, limit=limit)
 
     def event_item(self, event_id, actor):
-        """Return the inbox item of one notification ID with the facts of its message, or None for an unknown ID (S29)."""
+        """Return the inbox item of one notification ID with the facts of its message, or None for an unknown ID."""
         return alert_item(self, _EVENTS, actor, event_id, kind='volume', href='/monitoring/alerts/', read=self._read, facts=_event_facts)

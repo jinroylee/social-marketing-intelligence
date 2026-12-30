@@ -1,24 +1,24 @@
-/** Command and selection reducer of the S22 views M2 (contract AC11). Pure: no DOM, no timer, no transport, no random value.
+/** Command and selection reducer of the M2 views. Pure: no DOM, no timer, no transport, no random value.
  *
  * Exports and their call shapes:
  *   - `initialInvestigation()` gives the state before the first event.
  *   - `reduceInvestigation(state, event)` gives `{state, effects}`. It never changes the given state. An event that does not apply
  *     gives the same state object and no effect.
  *   - `offers(state, target)` gives one flag for each name of `CONTROLS`. `offerRow(state, target)` gives the number (1 to 9) of the
- *     row of the AC11 offer table that applies: the first row that matches the state of the target. `ROW_CONTROLS[row - 1]` lists the
+ *     row of the offer table that applies: the first row that matches the state of the target. `ROW_CONTROLS[row - 1]` lists the
  *     controls of a row. The screen enables a control only when `offers` gives it, and the reducer ignores each other control event.
  *   - `targetState(state, target)` gives the state of one target, or a blank state for a target that has no state.
  *   - `windowTarget(windowId)` and `alertTarget(method, alertId)` give the key of a target. `targetKind(target)` gives `window`,
- *     `alert` or null (a key that is not a target). A target ID is a canonical UUID; `method` is `volume`, `controversy` or (S24) `semantic_shift`.
+ *     `alert` or null (a key that is not a target). A target ID is a canonical UUID; `method` is `volume`, `controversy` or `semantic_shift`.
  *   - `investigationEvent(response)` gives the answer event of one IC1 or IC2 response of `api.mjs`, without `target` and `requestId`.
- *   - `MAX_SELECTED` is 20, the largest selection (R2).
+ *   - `MAX_SELECTED` is 20, the largest selection.
  *
  * A target is one window or one method and alert ID. Each target has its own state, kept in screen memory only. The state of a target
- * holds the facts F2-F9 of AC11; F1 is `state.open`:
+ * holds the facts F2-F9; F1 is `state.open`:
  *   F1 `state.open === target`, F2 `selected` (IDs in selection order), F3 `synthetic`, F4 `in_flight` and F5 `uncertain` (each
  *   `{command, request_id, body}` or null), F6 `refusal` (`{reason, code}` or null), F7 `allowed`, F8 `shown` (the promotable IDs of
  *   the applied member page, or null), F9 `removed` (the IDs that an applied page removed). `reads` holds, for each read key, the
- *   number of the newest read that started while the target was open (R1). The state holds IDs, codes, flags and numbers only (R12).
+ *   number of the newest read that started while the target was open. The state holds IDs, codes, flags and numbers only.
  *
  * Events. Each event has `type`; each event other than `leave`, `close` and `localeChanged` has `target`.
  *   - Views: `open {target}` (the view of the target opens; F1 of the target that was open ends), `leave` (a view that is not a target
@@ -31,11 +31,11 @@
  *   - Controls: `select {target, id}`, `unselect {target, id}`, `clear {target}`, `promote {target, requestId}`,
  *     `setSynthetic {target, value}`, `investigate {target, requestId}`, `resend {target}` and `discardUncertain {target}`.
  *   - Answers, each with `target` and `requestId`: `accepted {id}` and `duplicate {id}` (`id` is the `promotion_id` or the
- *     `investigation_id` of the receipt), `refused {reason, code}` and `uncertain`. Only an answer with the request ID of F4 applies (R8).
+ *     `investigation_id` of the receipt), `refused {reason, code}` and `uncertain`. Only an answer with the request ID of F4 applies.
  *
  * Effects, in order:
  *   - `{kind: 'command', target, command, requestId, body}`: send one command. `command` is `promote` (IC2) or `investigate` (IC1).
- *     `body` is `{request_id, payload}`. `resend` sends the same `requestId` and the same `body` (R5).
+ *     `body` is `{request_id, payload}`. `resend` sends the same `requestId` and the same `body`.
  *   - `{kind: 'result', target, command, status, reason, id}`: give the result of one answer one time in the live region, with the
  *     target ID. `status` is `accepted`, `duplicate`, `refused` or `uncertain`.
  *   - `{kind: 'open', target, view, id, synthetic}`: open the `promotion` or the `investigation` view of the record `id` (one history
@@ -46,7 +46,7 @@ import {ERROR, RETRY} from './registry.mjs';
 
 export const MAX_SELECTED = 20;
 export const CONTROLS = Object.freeze(['select', 'unselect', 'clear', 'promote', 'setSynthetic', 'investigate', 'resend', 'discardUncertain']);
-/** The controls of each row of the AC11 offer table, in the order of the table. */
+/** The controls of each row of the offer table, in the order of the table. */
 export const ROW_CONTROLS = Object.freeze([
   [],  // row 1: F4
   ['resend', 'discardUncertain'],  // row 2: F5
@@ -88,11 +88,11 @@ export function targetState(state, target) {
   return Object.hasOwn(state.targets, target) ? state.targets[target] : BLANK;
 }
 
-/** The number of the AC11 offer table row that applies to the target: the first row that matches. */
+/** The number of the offer table row that applies to the target: the first row that matches. */
 export function offerRow(state, target) {
   const t = targetState(state, target);
   if (t.in_flight !== null) return 1;
-  if (t.uncertain !== null) return 2;  // R4: while F4 or F5 holds, no command starts
+  if (t.uncertain !== null) return 2;  // While F4 or F5 holds, no command starts
   if (targetKind(target) === 'window') {
     if (t.allowed && t.shown !== null) return t.selected.length === 0 ? 3 : t.selected.length < MAX_SELECTED ? 4 : 5;
     return t.selected.length === 0 ? 7 : 6;
@@ -112,7 +112,7 @@ const withTarget = (state, target, changes) => {
 };
 const changed = (state, target, changes) => ({state: withTarget(state, target, changes)});
 
-/** F1 ends for the open target. Its view facts end; F4 and F5 stay with their body (R6). */
+/** F1 ends for the open target. Its view facts end; F4 and F5 stay with their body. */
 function closeOpen(state) {
   if (state.open === null) return SAME;
   const left = withTarget(state, state.open, {
@@ -126,11 +126,11 @@ function closeOpen(state) {
   return {state: {...left, open: null}};
 }
 
-/** A member of an MR5 page is promotable when its state is `available` and its body is readable (contract "Promotable capture"). */
+/** A member of an MR5 page is promotable when its state is `available` and its body is readable. */
 const promotable = member => member.state === 'available' && member.body !== null && typeof member.body === 'object'
   && typeof member.body.text === 'string';
 
-/** Apply one MR5 page by R2: F8 starts, and each selected ID that the page shows as not promotable leaves F2 and goes to F9. */
+/** Apply one MR5 page: F8 starts, and each selected ID that the page shows as not promotable leaves F2 and goes to F9. */
 function applyPage(t, data) {
   const members = (Array.isArray(data?.members) ? data.members : [])
     .filter(member => member !== null && typeof member === 'object' && typeof member.observation_id === 'string');
@@ -157,7 +157,7 @@ function send(state, target, command, requestId, payload) {
 const CONTROL_EVENTS = Object.freeze({
   select(state, target, t, {id}) {
     if (!t.shown.includes(id) || t.selected.includes(id)) return SAME;
-    return changed(state, target, {selected: t.selected.concat([id]),  // R2: one time each, in selection order
+    return changed(state, target, {selected: t.selected.concat([id]),  // One time each, in selection order
       refusal: null,  // F6 ends: select
       removed: []});  // F9 ends: select
   },
@@ -175,9 +175,9 @@ const CONTROL_EVENTS = Object.freeze({
     return changed(state, target, {synthetic: value,  // F3 ends: setSynthetic false
       refusal: null});  // F6 ends: setSynthetic
   },
-  promote: (state, target, t, {requestId}) => send(state, target, 'promote', requestId, {observation_ids: t.selected.slice()}),  // R3
+  promote: (state, target, t, {requestId}) => send(state, target, 'promote', requestId, {observation_ids: t.selected.slice()}),  // R3: the body is a copy, so a later selection does not change it
   investigate: (state, target, t, {requestId}) => send(state, target, 'investigate', requestId, {include_synthetic: t.synthetic}),
-  resend: (state, target, t) => start(state, target, {uncertain: null}, t.uncertain),  // R5; F5 ends: resend
+  resend: (state, target, t) => start(state, target, {uncertain: null}, t.uncertain),  // F5 ends: resend
   discardUncertain: (state, target) => changed(state, target, {uncertain: null}),  // R11: nothing is sent; F5 ends: discardUncertain
 });
 
@@ -187,7 +187,7 @@ function answered(state, target, changes, command, status, {reason = null, id = 
     effects: [{kind: 'result', target, command: command.command, status, reason, id}]};
 }
 
-/** An accepted or duplicate receipt. F2 ends for each ID of the body, F3 ends, and the record view opens for the open target only (R7). */
+/** An accepted or duplicate receipt. F2 ends for each ID of the body, F3 ends, and the record view opens for the open target only. */
 function receipt(state, target, t, changes, status, id) {
   const command = t.in_flight;
   if (command.command === 'promote') {
@@ -217,7 +217,7 @@ const ANSWERS = Object.freeze({
     uncertain: t.in_flight}, t.in_flight, 'uncertain'),
 });
 
-/** The end of a lease or a withheld read. R10: no F2 ID changes. */
+/** The end of a lease or a withheld read. No F2 ID changes. */
 const LEASE_ENDS = Object.freeze({
   withheld: key => (key === 'members'
     ? {shown: null}  // F8 ends: the page is withheld
@@ -235,7 +235,7 @@ const READ_EVENTS = Object.freeze({
   },
   loaded(state, target, kind, {key, seq, data, allowed}) {
     const t = targetState(state, target);
-    if (state.open !== target || !KEYS[kind].includes(key) || seq !== t.reads[key]) return SAME;  // R1
+    if (state.open !== target || !KEYS[kind].includes(key) || seq !== t.reads[key]) return SAME;  // R1: only the newest read of the open target
     if (key === 'members') return changed(state, target, applyPage(t, data));
     return changed(state, target, {allowed: Array.isArray(allowed) && allowed.includes(ACTION[kind])});  // F7 starts; F7 ends: a newer answer
   },
@@ -254,7 +254,7 @@ function step(state, event) {
   }
   if (type === 'leave') return closeOpen(state);  // F1 ends: another view opens
   if (type === 'close') return closeOpen(state);  // F1 ends: the screen closes
-  if (type === 'localeChanged') return SAME;  // R9
+  if (type === 'localeChanged') return SAME;  // No text of the state depends on the locale.
   const kind = targetKind(target);
   if (kind === null) return SAME;
   if (Object.hasOwn(READ_EVENTS, type)) return READ_EVENTS[type](state, target, kind, event);
@@ -265,7 +265,7 @@ function step(state, event) {
   const t = targetState(state, target);
   if (Object.hasOwn(CONTROL_EVENTS, type)) return offers(state, target)[type] ? CONTROL_EVENTS[type](state, target, t, event) : SAME;
   if (Object.hasOwn(ANSWERS, type)) {
-    if (t.in_flight === null || event.requestId !== t.in_flight.request_id) return SAME;  // R8
+    if (t.in_flight === null || event.requestId !== t.in_flight.request_id) return SAME;  // Only the request in flight.
     return ANSWERS[type](state, target, t, event);
   }
   return SAME;
@@ -284,7 +284,7 @@ const DEFINITE = Object.freeze([ERROR.CONFLICT, ERROR.INVALID_REQUEST, ERROR.NOT
 /** The answer event of one IC1 or IC2 response, without `target` and `requestId`.
  *
  * A receipt with `status` `recorded` gives `accepted`, and `duplicate` gives `duplicate`; `id` is its `promotion_id` or
- * `investigation_id`. An error with the retry kind `unknown-external-response` (a database failure of a command, AC8) gives
+ * `investigation_id`. An error with the retry kind `unknown-external-response` (a database failure of a command) gives
  * `uncertain`. Another error with a code of `DEFINITE` gives `refused` with its reason and code. Each other response (a network
  * failure, `unavailable`, `response_too_large`, an unknown code or a receipt without its ID) gives `uncertain`. */
 export function investigationEvent(response) {

@@ -1,7 +1,7 @@
-/** The monitoring workspace M1 (S20): topics, one topic, one capture, the three assessment histories and one assessment, mounted on
- * `[data-monitoring]`. S23 adds the engagement method: the list `/monitoring/engagement-assessments` (MR7), the detail
+/** The monitoring workspace M1: topics, one topic, one capture, the three assessment histories and one assessment, mounted on
+ * `[data-monitoring]`. The engagement method has the list `/monitoring/engagement-assessments` (MR7), the detail
  * `/monitoring/engagement-assessments/{id}` (MR8 with the source-free MR1 method configuration) and the engagement form of the topic view. The address selects the view; the query keys `window` and `assessment` select the inspector value.
- * S24 adds the semantic shift method in the same way: the list `/monitoring/semantic-shift-assessments` (MR7), the detail
+ * The semantic shift method has, in the same way, the list `/monitoring/semantic-shift-assessments` (MR7), the detail
  * `/monitoring/semantic-shift-assessments/{id}` (MR8 with the source-free MR1 method configuration) and the shift form of the topic
  * view (MC8). With no definition the shift panel shows only the configuration text and no form control. An address of an unknown
  * kind with an ID is the not-found topic view, so it makes no read.
@@ -33,13 +33,13 @@ const METHODS = Object.freeze({volume: '/monitoring/assessments', controversy: '
 /** The address segment of each assessment list and detail view. */
 const METHOD_OF_SEGMENT = Object.freeze({assessments: 'volume', 'semantic-assessments': 'controversy', 'engagement-assessments': 'engagement',
   'semantic-shift-assessments': 'semantic_shift'});
-/** The methods whose detail view also shows the source-free method configuration of MR1 (S23 AC12, S24 AC14). */
+/** The methods whose detail view also shows the source-free method configuration of MR1. */
 const CONFIGURED_METHODS = Object.freeze(['engagement', 'semantic_shift']);
 /** The two histories that the topic view shows; the engagement history has its own view only. */
 const TOPIC_HISTORIES = Object.freeze(['volume', 'controversy']);
 /** The method of the assessment that each assessment command records. */
 const COMMAND_METHOD = Object.freeze({assessVolume: 'volume', assessEngagement: 'engagement', assessControversy: 'controversy', assessSemanticShift: 'semantic_shift'});
-/** The inputs of the engagement form: an edit of one ends the shown refusal of that form (S23 E103). */
+/** The inputs of the engagement form: an edit of one ends the shown refusal of that form. */
 const ENGAGEMENT_INPUTS = Object.freeze(['engagement_detection_window_id', 'engagement_baseline_window_id']);
 const WORKSPACE_KEYS = Object.freeze(['lineage', 'scope', 'turn', 'candidate']);
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -53,7 +53,7 @@ const code = value => (typeof value === 'string' ? value : null);
 export function readAddress(pathname) {
   let parts;
   try { parts = pathname.split('/').slice(1).map(decodeURIComponent); } catch { parts = pathname.split('/').slice(1).map(() => ''); }
-  // S22: the window, alert, investigation and promotion views of M2.
+  // The window, alert, investigation and promotion views of M2.
   const m2 = readInvestigationAddress(parts);
   if (m2 !== null) return m2;
   const [, kind, id] = parts;
@@ -61,7 +61,7 @@ export function readAddress(pathname) {
   if (kind === 'observations') return {view: 'capture', id: record};
   const method = Object.hasOwn(METHOD_OF_SEGMENT, kind ?? '') ? METHOD_OF_SEGMENT[kind] : null;
   if (method !== null) return id === undefined ? {view: 'assessments', method} : {view: 'assessment', method, id: record};
-  // S24 E153: an address of an unknown kind with an ID is no topic address.
+  // An address of an unknown kind with an ID is no topic address.
   if (kind !== 'topics' && id !== undefined) return {view: 'topic', topic: null};
   return id === undefined ? {view: 'topics'} : {view: 'topic', topic: TOPIC_KEY.test(id) ? id : null};
 }
@@ -74,7 +74,7 @@ function single(params, name, valid) {
 }
 
 /** The inspector selection of one query: `{kind: 'window'|'assessment', …}` or null. `assessment` comes before `window`; a repeated or
- * invalid key selects nothing; a key of the shared workspace has the inspector (AC12). */
+ * invalid key selects nothing; a key of the shared workspace has the inspector. */
 export function readMonitoringSelection(search) {
   const params = new URLSearchParams(search);
   if (WORKSPACE_KEYS.some(name => params.has(name))) return null;
@@ -274,7 +274,7 @@ function kit(part) {
   return {make: part.make, text: part.text, shown, value, row, field, fields, all, section, details, link, button, note};
 }
 
-/** The truthful sample lines of one window (AC10). Each window view shows them, with no control that hides them. */
+/** The truthful sample lines of one window. Each window view shows them, with no control that hides them. */
 function sampleLines(k, kind, window) {
   // The last collection of MR1 and MR2 has no sample class and no request duration.
   const known = (...names) => k.fields(kind, window, ...names.filter(name => Object.hasOwn(kind.fields, name)));
@@ -352,7 +352,7 @@ const limitationNodes = (k, codes, kind, empty) => {
   return [list];
 };
 
-/** The ten statement items (AC10): the text of each code and its data; a count shows with the bound of the item. */
+/** The ten statement items: the text of each code and its data; a count shows with the bound of the item. */
 function statementNodes(k, kind, statement) {
   return STATEMENT_ITEMS.map(name => {
     const item = kind.fields[name], value = plain(statement) ? statement[name] : undefined;
@@ -397,7 +397,7 @@ function sampleNodes(k, kind, sample, nav) {
   return [...k.fields(kind, sample, 'value', 'sample', 'missing', 'out_of_band', 'median_age_seconds'), ...supportNodes(k, kind.fields.support_ids, sample.support_ids, nav)];
 }
 
-/** One MR8 engagement assessment (S23 AC11): the outcome, both samples with their label, the limitations, the result statement, the
+/** One MR8 engagement assessment: the outcome, both samples with their label, the limitations, the result statement, the
  * method and both windows. A null comparison shows the withheld text; there is no investigation link (M2 has no engagement method). */
 function engagementNodes(k, data, nav) {
   const kind = M.engagement, compared = kind.fields.comparison, comparison = data.comparison;
@@ -433,7 +433,7 @@ const SIDE_TEXT = Object.freeze({
 /** The unreadable value of the adapter (`{state: 'unreadable', code}`); a record with its own field `state` is not one. */
 const unreadable = value => plain(value) && value.state === 'unreadable' && typeof value.code === 'string' && Object.keys(value).length === 2;
 
-/** The four fields of a semantic shift definition, each with its fixed label (S24 AC13); a null definition shows the none text. */
+/** The four fields of a semantic shift definition, each with its fixed label; a null definition shows the none text. */
 function shiftDefinition(k, kind, definition) {
   const group = k.make('div', {'data-monitoring-group': 'definition'});
   group.append(k.text('strong', LABEL.definition), ...(plain(definition) && !unreadable(definition)
@@ -441,7 +441,7 @@ function shiftDefinition(k, kind, definition) {
   return group;
 }
 
-/** The language mix of one coded window: each count carries the language note (S24 AC13, E117). */
+/** The language mix of one coded window: each count carries the language note. */
 function languageNodes(k, kind, languages) {
   if (!plain(languages) || unreadable(languages)) return [k.value('p', kind, languages)];
   const group = k.make('div', {'data-monitoring-group': 'languages'});
@@ -504,7 +504,7 @@ function shiftInputs(k, kind, ids, nav) {
   });
 }
 
-/** One MR8 semantic shift assessment (S24 AC13) in the order of the contract: the provisional note, the outcome, the comparison, both
+/** One MR8 semantic shift assessment in the order of the contract: the provisional note, the outcome, the comparison, both
  * samples, the missing baseline text, the validation checks, the judgments, both windows, the limitations, the method, the usage with
  * the cost link and the result statement. A withheld comparison shows the withheld note and no code. */
 function shiftNodes(k, data, nav) {
@@ -732,7 +732,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   }
   const windowKey = id => `monitoring-window:${id}:${cursorOf(`window:${id}`)}`;
   const windowRead = id => [windowKey(id), paged(`/monitoring/windows/${id}`, cursorOf(`window:${id}`))];
-  /** The freshness key and the path of each read that the shown view needs. A malformed key or ID needs none (AC11). */
+  /** The freshness key and the path of each read that the shown view needs. A malformed key or ID needs none. */
   function wanted() {
     const reads = new Map(), {view, topic, method, id} = address;
     if (view === 'topics') reads.set('monitoring-topics', '/monitoring/topics').set('monitoring-snapshots', '/monitoring/snapshots');
@@ -750,11 +750,11 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     }
     if (view === 'capture' && id !== null) reads.set(`monitoring-capture:${id}`, `/monitoring/captures/${id}`);
     if (view === 'assessment' && id !== null) reads.set(`monitoring-assessment:${method}:${id}`, `/monitoring/assessments/${method}/${id}`);
-    // S23 AC12: the engagement detail also shows the source-free method configuration of MR1.
+    // The engagement detail also shows the source-free method configuration of MR1.
     if (view === 'assessment' && id !== null && CONFIGURED_METHODS.includes(method)) reads.set('monitoring-topics', '/monitoring/topics');
     if (selection?.kind === 'window') reads.set(windowKey(selection.id), paged(`/monitoring/windows/${selection.id}`, cursorOf(`window:${selection.id}`)));
     if (selection?.kind === 'assessment') reads.set(`monitoring-assessment:${selection.method}:${selection.id}`, `/monitoring/assessments/${selection.method}/${selection.id}`);
-    for (const [key, path] of investigation.sharedReads()) reads.set(key, path);  // S22: the MR5 and MR8 keys of the M2 views
+    for (const [key, path] of investigation.sharedReads()) reads.set(key, path);  // The MR5 and MR8 keys of the M2 views
     return reads;
   }
   /** Close each key that the view no longer needs and open each missing one. */
@@ -788,7 +788,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
         let seq = receipt;
         receipt = null;
         if (topic !== null && seq === null) { dispatch({type: 'readStarted', topic}); seq = form.next_seq; }
-        const ticket = investigation.started(key);  // S22 R1: the read number of the MR5 read of the open window view
+        const ticket = investigation.started(key);  // The read number of the MR5 read of the open window view
         const response = await api.read(path, {signal});
         if (closed) return response;
         if (seq !== null) answerRead(topic, seq, response);
@@ -871,13 +871,13 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     dispatch({type, topic, requestId: newId(), ...extra});
   }
   function edit(field, value) {
-    // S23 E103: an edit of a window choice of the engagement form ends the refusal that the form shows.
+    // An edit of a window choice of the engagement form ends the refusal that the form shows.
     const shown = `${form.open}|assessEngagement`;
     if (ENGAGEMENT_INPUTS.includes(field) && results.get(shown)?.status === 'refused') { results.delete(shown); render(); }
     dispatch({type: 'edit', topic: form.open, field, value});
   }
 
-  // The live region: one new element for each command result, and nothing for a read (AC16).
+  // The live region: one new element for each command result, and nothing for a read.
   const live = K.make('div', {role: 'status', 'aria-live': 'polite', 'data-monitoring-live': ''});
   function announce(topic, text) {
     const node = K.make('p');
@@ -1108,7 +1108,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
 
   const windowRows = () => (address.view === 'topic' ? items(resource(`monitoring-windows:${address.topic}:${cursorOf(`windows:${address.topic}`)}`).data?.windows) : []);
   const endOf = row => tr => monitoringDisplay(M.windows.fields.windows.item.fields.window_end, row.window_end).text(tr);
-  /** Select the detection window; a listed window with an available baseline also selects that baseline (AC11). */
+  /** Select the detection window; a listed window with an available baseline also selects that baseline. */
   function chooseDetection(id) {
     edit('detection_window_id', id);
     const row = windowRows().find(item => item.window_id === id);
@@ -1132,7 +1132,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     notes: [K.note(ASSESSMENT_NOTE.controversy, 'controversy'), K.note(tr => tr.t('monitoring.controversy.reopenNote'), 'reopen')], fields: [judged],
     needs: {action: 'assess_controversy', missing: data => data?.methods?.controversy?.threshold === null || data?.methods?.controversy?.model_ready === false,
       configuration: tr => tr.t('monitoring.controversy.configurationRequired'), unavailable: tr => tr.t('monitoring.controversy.unavailable')}});
-  // S23: the engagement form has its own pair of window choices; a listed detection window also selects its available baseline.
+  // The engagement form has its own pair of window choices; a listed detection window also selects its available baseline.
   function chooseEngagementDetection(id) {
     edit('engagement_detection_window_id', id);
     const row = windowRows().find(item => item.window_id === id);
@@ -1145,8 +1145,8 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     action: tr => tr.t('monitoring.engagement.assess'), notes: [K.note(ASSESSMENT_NOTE.engagement, 'engagement')], fields: [engagedDetection, engagedBaseline],
     needs: {action: 'assess_engagement', missing: data => data?.methods?.engagement?.state !== 'ready', configuration: tr => tr.t('monitoring.reason.engagement_definition_unconfigured'),
       unavailable: tr => tr.t('monitoring.engagement.unavailable')}});
-  // S24: the semantic shift form has its own pair of window choices, like the engagement form. It shows the configuration text until
-  // the method has a definition and a ready model (AC13), and it says that a submit starts one paid model call (`costNote`).
+  // The semantic shift form has its own pair of window choices, like the engagement form. It shows the configuration text until
+  // the method has a definition and a ready model, and it says that a submit starts one paid model call (`costNote`).
   function chooseShiftDetection(id) {
     edit('shift_detection_window_id', id);
     const row = windowRows().find(item => item.window_id === id);
@@ -1199,9 +1199,9 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     if (url.href !== location.href) go(url.pathname + url.search);
   });
   const filterOptions = optionList(filterField);
-  // The interval history (S21) has its own reducer, its own freshness view and its own rendering.
+  // The interval history has its own reducer, its own freshness view and its own rendering.
   const stream = mountHistoryPanel({document, api, translator, freshness, nav});
-  // S22: the M2 views. They use the shared MR5 and MR8 keys of `resources` and the live region of M1.
+  // The M2 views. They use the shared MR5 and MR8 keys of `resources` and the live region of M1.
   const say = text => { const node = K.make('p'); node.textContent = text(translator); live.replaceChildren(node); };
   const investigation = mountInvestigation({document, api, translator, freshness, newId, nav, go, kit, say, enable, requestRender: () => render(),
     syncShared: () => sync(), windowRead, cursorOf, turnPage, resource, retry, views: {windowNodes, captureNodes, assessmentNodes, stateNodes}});
@@ -1299,7 +1299,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
       if (!current || row.state !== 'running') node.append(k.text('p', tr => tr.t('monitoring.health.lastRecorded', {time: monitoringDisplayAt(instance, row, ['heartbeat_at']).text(tr)}), {'data-health-last-recorded': ''}));
       for (const [name, title] of [['polling', tr => tr.t('monitoring.component.polling')], ['volume', tr => tr.t('monitoring.component.volume')],
         ['engagement', tr => tr.t('monitoring.component.engagement')]]) {
-        // S23: an instance that started before the engagement component has no such entry, so it shows no group.
+        // An instance that started before the engagement component has no such entry, so it shows no group.
         if (name === 'engagement' && !Object.hasOwn(plain(row.components) ? row.components : {}, name)) continue;
         const component = instance.fields.components.fields[name], values = row.components?.[name], group = k.make('div', {'data-health-component': name});
         group.append(k.text('strong', title), ...k.fields(component, values, 'enabled', 'state', 'last_attempt_at', 'last_success_at', 'reason', 'next_due'));
@@ -1314,7 +1314,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   function capabilityNodes(k, entry) {
     const nodes = [k.text('h2', tr => tr.t('monitoring.capability.title'))], kind = M.capability;
     if (entry.state !== 'shown') return [...nodes, ...stateNodes(k, entry.state, retry('source-capability:x-recent-search'))];
-    // The registry label is an English sentence, so the label is the catalog text of the route (AC16).
+    // The registry label is an English sentence, so the label is the catalog text of the route.
     const route = entry.data.route_id, label = Object.hasOwn(MONITORING_MAPS.route, String(route)) ? route : null;
     return [...nodes, ...k.fields(kind, {...entry.data, label}, 'route_id', 'label', 'operations', 'task_integration'),
       ...k.fields(kind.fields.readiness, entry.data.readiness, 'installed', 'configuration', 'permission', 'access', 'activation', 'manifest_check', 'missing_prerequisites')];
@@ -1385,7 +1385,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     move?.();
   }
 
-  /** The source-free configuration of MR1 beside an engagement (S23 AC12) or a semantic shift (S24 AC14) assessment: the read state, or
+  /** The source-free configuration of MR1 beside an engagement or a semantic shift assessment: the read state, or
    * the method. */
   function configuredNodes(k, entry, method) {
     const shift = method === 'semantic_shift', kind = M.topics.fields.methods.fields[method];
@@ -1408,13 +1408,13 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     volume.update(topic);
     engagement.update(topic);
     controversy.update(topic);
-    // S23 AC11: the engagement form shows only when the method is ready, or while its command is open.
+    // The engagement form shows only when the method is ready, or while its command is open.
     const engaged = form.topics[topic], busy = [engaged?.in_flight, engaged?.uncertain, engaged?.conflict].some(value => value?.kind === 'assessEngagement');
     hide(engagement.node, data?.methods?.engagement?.state !== 'ready' && !busy);
     engagement.facts.update([data?.methods?.engagement], k => (data?.methods?.engagement === undefined ? []
       : [k.section('definition', tr => tr.t('monitoring.engagement.definition'), ...k.all(M.topic.fields.methods.fields.engagement, data.methods.engagement))]));
     semanticShift.update(topic);
-    // S24 AC13 and S24-D5: the shift panel shows when the topic is loaded, or while its command is open. With no definition it shows only
+    // The shift panel shows when the topic is loaded, or while its command is open. With no definition it shows only
     // the configuration text (`needs.absent`); with a definition it shows the configuration text until its model is ready.
     const shifting = [engaged?.in_flight, engaged?.uncertain, engaged?.conflict].some(value => value?.kind === 'assessSemanticShift');
     hide(semanticShift.node, data === undefined && !shifting);
@@ -1473,7 +1473,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
       if (form.open !== null) dispatch({type: 'leaveTopic', topic: form.open});
       if (target !== null) dispatch({type: 'openTopic', topic: target});
     }
-    // S22: a newly opened window view reads its shared MR5 key again, so that the reducer numbers that read.
+    // A newly opened window view reads its shared MR5 key again, so that the reducer numbers that read.
     for (const key of investigation.route(address, location.search)) { const entry = resources.get(key); resources.delete(key); entry?.view.close(); }
     sync();
     stream.address(address.view === 'topic' ? address.topic : null, selection?.kind === 'window' ? selection.id : null);
@@ -1509,7 +1509,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     get state() { return form; },
     /** The interval history panel, for the tests. */
     stream,
-    /** The M2 views (S22), for the tests: `state` holds each value that they keep. */
+    /** The M2 views, for the tests: `state` holds each value that they keep. */
     investigation,
     close() {
       closed = true;

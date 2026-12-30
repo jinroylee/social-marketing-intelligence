@@ -1,13 +1,13 @@
-/** Task screen T1 (S13): the task list of `/tasks` and the task timeline of `/tasks/{task_id}`.
+/** Task screen T1: the task list of `/tasks` and the task timeline of `/tasks/{task_id}`.
  *
  * The list reads TR1 with the filters of the URL query (`status`, `outcome`, `origin`, `campaign_id`).
  * The timeline reads TR2 and TR3 through one freshness view. One revalidation reads TR3 from the
- * last cursor, then reads the next page from each returned cursor until the cursor is the head (G24).
+ * last cursor, then reads the next page from each returned cursor until the cursor is the head.
  * A `reset` drops the rows and rebuilds them from the returned events.
  *
  * Screens build text nodes only: stored text never becomes markup. Translated text comes from
  * literal keys, and every task value shows through `taskDisplay` with its TASK_DISPLAY entry of
- * catalogs.mjs, so a code shows only as catalog text and stays in `data-value` (R3-C1). A locale
+ * catalogs.mjs, so a code shows only as catalog text and stays in `data-value`. A locale
  * change re-runs the label functions on the same elements and starts no read. The governed lineage (TR4) opens in the shared inspector
  * (workspace.mjs) through the `lineage` URL query key; this module shows no governed value.
  */
@@ -149,7 +149,7 @@ export function mountTasks({document, api, translator, freshness, location = glo
     for (const [name, values] of Object.entries(FILTERS)) {
       const select = filters.make('select', {'data-filter': name, name});
       select.append(filters.text('option', LABEL.any, {value: ''}));
-      // The option text is the catalog text; the `value` attribute and so the query value stay the code (AC3).
+      // The option text is the catalog text; the `value` attribute and so the query value stay the code.
       for (const value of values) select.append(filters.text('option', taskDisplay(LIST.fields[name], value).text, {value}));
       const label = filters.make('label');
       label.append(filters.text('span', FILTER_LABEL[name]), select);
@@ -266,7 +266,7 @@ export function mountTasks({document, api, translator, freshness, location = glo
         if (data.reset) { added = []; reset = true; }
         if (Array.isArray(data.events)) added.push(...data.events);
         last = data;
-        // G24: follow each returned cursor until it is the head; stop when a cursor does not move forward.
+        // Follow each returned cursor until it is the head; stop when a cursor does not move forward.
         if (!Number.isSafeInteger(data.cursor) || !Number.isSafeInteger(data.head) || data.cursor >= data.head
             || data.cursor <= after && !data.reset) break;
         after = data.cursor;
@@ -495,7 +495,7 @@ export function mountTasks({document, api, translator, freshness, location = glo
         }
       }
     }
-    /** The acquisition plan (S27): the plan state, its method, each step and, for a finished plan, the ten items of its statement. */
+    /** The acquisition plan: the plan state, its method, each step and, for a finished plan, the ten items of its statement. */
     function plan(value) {
       if (value === null || value === undefined) return;
       const kind = TASK.fields.plan, {state: stateKind, steps: stepsKind, result_statement: statementKind, ...method} = kind.fields;

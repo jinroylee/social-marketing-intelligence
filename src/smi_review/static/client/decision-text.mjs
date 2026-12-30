@@ -1,4 +1,4 @@
-/** Finite code-to-message maps of the campaign decision screens (S12 AC14).
+/** Finite code-to-message maps of the campaign decision screens.
  *
  * Each entry calls the translator with a literal key, so tools/check_client.mjs finds
  * every key in the source. A code outside a map shows the unavailable text.
@@ -75,7 +75,7 @@ export const SUPPORT_TEXT = Object.freeze({
   [UNAVAILABLE]: tr => tr.t('decisions.support.unavailable'),
   review_required: tr => tr.t('decisions.support.review_required'),
 });
-/** The `{state: "unreadable", code}` codes of S12 stored values (row E24). */
+/** The `{state: "unreadable", code}` codes of stored decision values. */
 export const UNREADABLE_TEXT = Object.freeze({
   shortlist_unreadable: tr => tr.t('decisions.unreadable.shortlist_unreadable'),
   comparison_unreadable: tr => tr.t('decisions.unreadable.comparison_unreadable'),
@@ -93,7 +93,7 @@ export const COVERAGE_REASON_TEXT = Object.freeze({
   insufficient_relevance: tr => tr.t('decisions.coverage.insufficient_relevance'),
   insufficient_freshness: tr => tr.t('decisions.coverage.insufficient_freshness'),
 });
-/** Form fields of the brief bound hints (AC8); the hint names the field. */
+/** Form fields of the brief bound hints; the hint names the field. */
 export const FIELD_TEXT = Object.freeze({
   catalog_id: tr => tr.t('decisions.field.catalog_id'), brand_id: tr => tr.t('decisions.field.brand_id'),
   product_ids: tr => tr.t('decisions.field.product_ids'), objective: tr => tr.t('decisions.field.objective'),
@@ -121,7 +121,7 @@ export const OPTION_TEXT = Object.freeze({
   include: tr => tr.t('decisions.option.include'), exclude: tr => tr.t('decisions.option.exclude'),
   acknowledge: tr => tr.t('decisions.option.acknowledge'), defer: tr => tr.t('decisions.option.defer'),
 });
-/** R18 catalog choices (S12-P4): product specificity, the caption markers and the truncation note of each list. */
+/** R18 catalog choices: product specificity, the caption markers and the truncation note of each list. */
 export const SPECIFICITY_TEXT = Object.freeze({
   family: tr => tr.t('decisions.specificity.family'), variant: tr => tr.t('decisions.specificity.variant'),
 });

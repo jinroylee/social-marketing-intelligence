@@ -1,4 +1,4 @@
-"""The owner codes of the conversation owner, each spelled once (S15 contract, K1 reasons).
+"""The owner codes of the conversation owner, each spelled once (K1 reasons).
 
 ``K1_REASONS`` of ``smi_review.conversation_reads`` lists the public ones in contract order.
 """

@@ -63,7 +63,7 @@ def window_readable(window: dict) -> bool:
 def recorded_window(window: dict) -> dict:
     """Return the window without the top-level coverage and acquisition values that cannot be read.
 
-    An assessment takes such a value as unrecorded (S19), so one damaged number of a receipt makes
+    An assessment takes such a value as unrecorded, so one damaged number of a receipt makes
     a live page `incomplete` and does not stop the assessment. A whole document that cannot be
     read stays in place, and `window_readable` is then false.
     """
@@ -83,7 +83,7 @@ _MAX_METRIC = 10**15
 
 
 def capture_readable(capture: dict) -> bool:
-    """Return whether each stored value of one capture document has the form that this owner writes (S22).
+    """Return whether each stored value of one capture document has the form that this owner writes.
 
     `capture` is a document of `observation_document` from a marked cursor. `native_id` has 1 to
     24 digits and `source_reference` is the X status address of that ID. `body` is null (a purge
@@ -110,7 +110,7 @@ def capture_readable(capture: dict) -> bool:
 
 
 def window_damaged(window: dict, policy: Callable[[Any], dict | None]) -> bool:
-    """Return whether a window is damaged (S22-D2): the one damage rule of the reads and commands that need its values.
+    """Return whether a window is damaged: the one damage rule of the reads and commands that need its values.
 
     `window` is a `RecentSnapshot.window` document with every member, from a marked cursor. `policy`
     gives the stored policy row of a context ID (`RecentSnapshot.policy`). The window is damaged when
@@ -119,7 +119,7 @@ def window_damaged(window: dict, policy: Callable[[Any], dict | None]) -> bool:
     time or body), when the policy of the window or of one capture cannot be read, or when one capture
     is not `capture_readable`. A policy reference that is not text (for example `{}` or `[]` in place of
     `source_policy_id`) is a policy that cannot be read; the check reads it before it builds the set of
-    references, so no stored value raises here (S22-R1 C2). A single damaged number inside `coverage` or
+    references, so no stored value raises here. A single damaged number inside `coverage` or
     `acquisition` of the window does not count (`recorded_window` drops it).
     """
     configuration = window['configuration']

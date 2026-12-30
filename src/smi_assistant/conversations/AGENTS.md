@@ -1,6 +1,6 @@
 # Saved conversations
 
-Own the S15 conversations of the knowledge assistant: threads, turns, bounded context selection, drafts, turn states, deletion and expiry. Read the [owner contract](../../../docs/knowledge.md#saved-conversations), the [K1 routes](../../../docs/local-review.md#conversations-and-the-k1-screen) and the [physical ERD](../../../docs/data-model.md#saved-conversations) before you change behavior. The binding build contract is `.scratch/pilot-roadmap/contracts/S15-contract.md`.
+Own the saved conversations of the knowledge assistant: threads, turns, bounded context selection, drafts, turn states, deletion and expiry. Read the [owner contract](../../../docs/knowledge.md#saved-conversations), the [K1 routes](../../../docs/local-review.md#conversations-and-the-k1-screen) and the [physical ERD](../../../docs/data-model.md#saved-conversations) before you change behavior.
 
 ## Interface
 
@@ -20,7 +20,7 @@ This package depends on `smi_assistant` (`KnowledgeAssistant.ask`, `read`, `remo
 - Each command starts with `begin(actor)`: storage, authority, then `expire()` in its own transactions. The K1 routes call `begin` before they parse the body (`reply.command(..., first=...)`). A later refusal, also a parse refusal, does not undo that expiry. A refused command writes no conversation, turn, member or draft row.
 - Lock order: the request lock `k1-request:<workspace>:<command>:<request_id>`, then the conversation lock `k1-conversation:<workspace>:<conversation_id>`. Check the saved request before the current state, so an exact replay is `duplicate` and a changed body is `conversation_request_conflict`.
 - `send` commits the turn before any answer preparation and calls no model. `prepare` commits `preparation_started_at` and the fixed context, then calls `ask` one time with no open transaction. A turn gets at most one model call; no command reissues it.
-- Context selection examines the newest `max_context_turns` prior turns, newest first. The send-time byte bound counts each turn at its item bytes plus `ANSWER_ID_RESERVE` (34) when it has no answer yet (`Candidate.counted_bytes`, rule S15-R1-C3). `omitted` (`context_byte_limit`) and `cancelled` members are never replaced by an older turn. Each turn stores the bounds of its acceptance; later settings do not change it.
+- Context selection examines the newest `max_context_turns` prior turns, newest first. The send-time byte bound counts each turn at its item bytes plus `ANSWER_ID_RESERVE` (34) when it has no answer yet (`Candidate.counted_bytes`). `omitted` (`context_byte_limit`) and `cancelled` members are never replaced by an older turn. Each turn stores the bounds of its acceptance; later settings do not change it.
 - At preparation `_fix_context` applies no byte bound: an included member changes only to `cancelled`, and its answer ID and item bytes are fixed. A stored context above the 16,384-byte port is damaged state (`conversation_state_unreadable`, no write, no model call).
 - `turn_state` is the one state rule. Compare times with database `now()`. The interruption bound is 120 seconds.
 - Effective expiry is the earlier of the stored date and the last activity (or draft save) plus the current retention. Reads withhold expired human text but never remove rows; only commands and `expire` remove them.

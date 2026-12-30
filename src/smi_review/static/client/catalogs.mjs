@@ -4020,7 +4020,7 @@ export const catalogs = Object.freeze({
     'monitoring.historyVersion.window-distinct-posts-v1': 'Distinct posts of a window, version 1',
     'monitoring.historyVersion.controversy-input-posts-v1': 'Input posts of the controversy model, version 1',
     'monitoring.historyVersion.matched-age-engagement-live-page-v1': 'Engagement at the same age for live pages, version 1',
-    // S24: the semantic shift method (AC13, AC15).
+    // The semantic shift method.
     'monitoring.shift.provisionalNote': 'The codes and the languages are provisional model output. A human did not verify them. They are not public opinion.',
     'monitoring.shift.languageNote': 'Provisional language label from the model. It is not verified.',
     'monitoring.shift.snapshotNote': 'No baseline was used. This is a snapshot, and no change was assessed.',
@@ -9111,7 +9111,7 @@ export const catalogs = Object.freeze({
     'monitoring.historyVersion.window-distinct-posts-v1': '창의 서로 다른 게시물, 버전 1',
     'monitoring.historyVersion.controversy-input-posts-v1': '논란 모델의 입력 게시물, 버전 1',
     'monitoring.historyVersion.matched-age-engagement-live-page-v1': '라이브 페이지용 같은 경과 시간의 참여, 버전 1',
-    // S24: the semantic shift method (AC13, AC15).
+    // The semantic shift method.
     'monitoring.shift.provisionalNote': '코드와 언어는 모델의 잠정 출력입니다. 사람이 검증하지 않았습니다. 여론이 아닙니다.',
     'monitoring.shift.languageNote': '모델이 붙인 잠정 언어 표시입니다. 검증되지 않았습니다.',
     'monitoring.shift.snapshotNote': '기준 창을 사용하지 않았습니다. 이 결과는 스냅샷이며 변화는 평가하지 않았습니다.',
@@ -10186,9 +10186,9 @@ export const catalogs = Object.freeze({
 });
 
 
-/** The one finite client map of the S12 campaign reasons (contract AC3, `error.reason`).
+/** The one finite client map of the campaign reasons (`error.reason`).
  *
- * The keys are the closed AC3 reason list; the server exports the same list as
+ * The keys are the closed reason list; the server exports the same list as
  * `smi_review.decisions.faults.REASONS`. The map lives in this module so that the
  * catalog stays one self-contained file. The check below runs at import: each
  * `decisions.reason.*` key has one entry that uses it and each entry has its key, so
@@ -10284,7 +10284,7 @@ const mappedKeys = Object.entries(REASON_TEXT).map(([reason, text]) => {
 }).sort();
 if (reasonKeys.join('\n') !== mappedKeys.join('\n')) throw new Error('incomplete_reason_map');
 
-/** Task event phases (S13 T1); `unknown` is the text of a phase that the client does not know. */
+/** Task event phases (T1); `unknown` is the text of a phase that the client does not know. */
 export const TASK_PHASE_TEXT = Object.freeze({
   accepted: tr => tr.t('task.phase.accepted'),
   snapshot: tr => tr.t('task.phase.snapshot'),
@@ -10914,7 +10914,7 @@ const code = (...maps) => Object.freeze({kind: 'code', maps: Object.freeze(maps)
 const record = fields => Object.freeze({kind: 'record', fields: Object.freeze(fields)});
 const list = item => Object.freeze({kind: 'list', item});
 const counts = map => Object.freeze({kind: 'counts', map});
-/** An actor `{actor_id, kind}` (S13-G22): the actor ID and the text of its kind. */
+/** An actor `{actor_id, kind}`: the actor ID and the text of its kind. */
 const ACTOR = Object.freeze({kind: 'actor', code: code(TASK_ACTOR_KIND_TEXT)});
 const LIMITS = record({max_requests: COUNT, max_pages: COUNT, max_records: COUNT, max_bytes: COUNT});
 const SCHEDULE = record({occurrence_id: DATA, configuration_version: COUNT, keyword_key: DATA, accounting_day: DATA, operator_id: DATA});
@@ -10929,9 +10929,9 @@ const COVERAGE_COUNTS = ['collected_observations', 'ingested_observations', 'pub
 const PLAN_REASON = code(TASK_PLAN_REASON_TEXT, TASK_CODE_TEXT);
 const PLAN_STEP_STATE = code(TASK_PLAN_STEP_STATE_TEXT);
 const STOP_CLASS = code(TASK_PLAN_STOP_CLASS_TEXT);
-/** One result item `{code, data}` (S27): `fields` is the schema of its data. */
+/** One result item `{code, data}`: `fields` is the schema of its data. */
 const planItem = fields => record({code: code(TASK_PLAN_STATEMENT_TEXT), data: record(fields)});
-/** TR2 `plan` (S27). The order of the step members is the order of the lines on the screen. */
+/** TR2 `plan`. The order of the step members is the order of the lines on the screen. */
 const PLAN = record({
   state: code(TASK_PLAN_STATE_TEXT), method_version: DATA, value_policy_version: DATA, revision: COUNT,
   steps: list(record({
@@ -11017,7 +11017,7 @@ const plain = value => value !== null && typeof value === 'object' && !Array.isA
  * `fields` labels each record field, `none`, `unreadable`, `unknown`, `yes` and `no` are text functions, and
  * `unknownEntry` says whether a code outside its maps takes the `unknown` entry of the first map that has one
  * (the task maps) before the `unknown` text. `time` gives the text of an instant `{time, zone}`. A kind with a `none` text
- * function shows that text for null (S20). The result is `{display, displayAt}`.
+ * function shows that text for null. The result is `{display, displayAt}`.
  */
 export function createDisplay({fields, none, unreadable, unknown, yes, no, unknownEntry, name, time = (tr, shown) => tr.t('discovery.time.at', shown)}) {
   const NONE = Object.freeze({text: none, codes: Object.freeze([])});
@@ -11040,7 +11040,7 @@ export function createDisplay({fields, none, unreadable, unknown, yes, no, unkno
       codes: parts.flatMap(([, shown, code]) => code === undefined ? shown.codes : [code, ...shown.codes])};
   }
   function display(kind, value) {
-    // A kind marked `required` (an owner value that is always written, S18-GF3) is unreadable when it is missing, never "none".
+    // A kind marked `required` (an owner value that is always written) is unreadable when it is missing, never "none".
     if (value === null || value === undefined) return kind.required ? WRONG : kind.none ? {text: kind.none, codes: []} : NONE;
     if (isUnreadable(value)) return WRONG;
     switch (kind.kind) {
@@ -11083,7 +11083,7 @@ export function createDisplay({fields, none, unreadable, unknown, yes, no, unkno
       }
       case 'record': {
         if (!plain(value)) return WRONG;
-        // A missing optional field is omitted; a missing `required` field (S18 graph codes) shows its label and the unreadable text.
+        // A missing optional field is omitted; a missing `required` field (graph codes) shows its label and the unreadable text.
         const parts = Object.entries(kind.fields).filter(([key, field]) => Object.hasOwn(value, key) || field.required)
           .map(([key, field]) => [fields[key], display(field, value[key])]);
         return composite(parts, '; ');
@@ -11096,14 +11096,14 @@ export function createDisplay({fields, none, unreadable, unknown, yes, no, unkno
       case 'list':
         return Array.isArray(value) ? composite(value.map(item => [null, display(kind.item, item)]), ', ') : WRONG;
       case 'exact': {
-        // One of several record shapes (S18 identity): the value has exactly the keys of one shape; any other shape is unreadable.
+        // One of several record shapes (graph identity): the value has exactly the keys of one shape; any other shape is unreadable.
         if (!plain(value)) return WRONG;
         const keys = Object.keys(value).sort().join();
         const shape = kind.shapes.find(item => Object.keys(item.fields).sort().join() === keys);
         return shape ? display(shape, value) : WRONG;
       }
       case 'field': {
-        // A source field name (S18 attribute `field`): a known name, `metric:<known name>`, or the "another field" text.
+        // A source field name (graph attribute `field`): a known name, `metric:<known name>`, or the "another field" text.
         if (typeof value !== 'string') return WRONG;
         if (Object.hasOwn(kind.fields, value)) return {text: kind.fields[value], codes: [value]};
         const metric = value.startsWith(kind.metricPrefix) ? value.slice(kind.metricPrefix.length) : null;
@@ -11111,18 +11111,18 @@ export function createDisplay({fields, none, unreadable, unknown, yes, no, unkno
         return {text: kind.otherField, codes: [value]};
       }
       case 'entries': {
-        // An object with open keys (S18 memberships): each key shows as data, each value through `item`.
+        // An object with open keys (graph memberships): each key shows as data, each value through `item`.
         if (!plain(value)) return WRONG;
         return composite(Object.entries(value).map(([key, item]) => [() => key, display(kind.item, item)]), '; ');
       }
       case 'time':
-        // An instant (S16-G5): the time in the zone of the translator (`tr.zone`, else UTC) with the zone name.
+        // An instant: the time in the zone of the translator (`tr.zone`, else UTC) with the zone name.
         return typeof value === 'string' ? {text: tr => {
           const shown = discoveryTime(value, tr.zone ?? 'UTC');
           return shown ? time(tr, shown) : unreadable(tr);
         }, codes: []} : WRONG;
       case 'prerequisite': {
-        // A missing prerequisite (S11): a code of the maps, or `code:name` with the code text and the name as data.
+        // A missing prerequisite: a code of the maps, or `code:name` with the code text and the name as data.
         if (typeof value !== 'string') return WRONG;
         if (kind.maps.some(map => Object.hasOwn(map, value))) return {text: codeText(kind.maps, value), codes: [value]};
         const at = value.indexOf(':'), head = value.slice(0, at), tail = value.slice(at + 1);
@@ -11131,7 +11131,7 @@ export function createDisplay({fields, none, unreadable, unknown, yes, no, unkno
         return {text: tr => `${text(tr)}: ${tail}`, codes: [head]};
       }
       case 'missing': {
-        // A missing-information code (S15): a fixed code, a field name that the source declares as not supplied, or
+        // A missing-information code: a fixed code, a field name that the source declares as not supplied, or
         // `<field>:<state>` of a field assertion that is not observed. Each part shows through its map; another value is unknown.
         if (typeof value !== 'string') return WRONG;
         if (kind.codes.some(map => Object.hasOwn(map, value))) return {text: codeText(kind.codes, value), codes: [value]};
@@ -11140,7 +11140,7 @@ export function createDisplay({fields, none, unreadable, unknown, yes, no, unkno
           return {text: tr => kind.declared(tr, field(tr)), codes: [value]};
         }
         const at = value.lastIndexOf(':'), name = value.slice(0, at), state = value.slice(at + 1);
-        // S22: with `declaredOther`, a value with no `:` is a source field that the source declares as not supplied, also a name
+        // With `declaredOther`, a value with no `:` is a source field that the source declares as not supplied, also a name
         // outside `fields` (the knowledge member unknowns copy each declared name).
         if (kind.declaredOther && at < 0 && value !== '') return {text: tr => kind.declared(tr, kind.otherField(tr)), codes: [value]};
         if (at <= 0 || !Object.hasOwn(kind.states, state)) return {text: unknown, codes: [value]};
@@ -11223,7 +11223,7 @@ for (const [prefix, map, extra] of [['task.phase.', TASK_PHASE_TEXT, []], ['task
   if (catalogKeys.join('\n') !== [...keys, ...extra].sort().join('\n')) throw new Error('incomplete_task_map');
 }
 
-// S14: the scope review screen (research.mjs) and the scope_review inspector kind (workspace.mjs).
+// The scope review screen (research.mjs) and the scope_review inspector kind (workspace.mjs).
 // Each map is a finite code-to-text map of one closed list. An import-time check below makes each map equal its catalog namespace.
 
 /** Proposal intent (`smi_tasks.status.INTENTS`). */
@@ -11253,7 +11253,7 @@ export const RESEARCH_ROUTE_DESCRIPTION_TEXT = Object.freeze({
   live: tr => tr.t('research.routeDescription.live'),
   unknown: tr => tr.t('research.routeDescription.unknown'),
 });
-/** Spending basis (`research_reads.SPENDING_BASES`). The server code `unknown` shows the unknown-value text (S14 E42). */
+/** Spending basis (`research_reads.SPENDING_BASES`). The server code `unknown` shows the unknown-value text. */
 export const RESEARCH_SPENDING_TEXT = Object.freeze({
   no_external_spend: tr => tr.t('research.spending.no_external_spend'),
   metered_unknown_final_charge: tr => tr.t('research.spending.metered_unknown_final_charge'),
@@ -11283,7 +11283,7 @@ export const RESEARCH_KIND_TEXT = Object.freeze({
   journey: tr => tr.t('research.kind.journey'),
   supplied: tr => tr.t('research.kind.supplied'),
 });
-/** The receipt status of an S14 command. */
+/** The receipt status of a scope review command. */
 export const RESEARCH_RECEIPT_TEXT = Object.freeze({
   saved: tr => tr.t('research.receipt.saved'),
   approved: tr => tr.t('research.receipt.approved'),
@@ -11370,7 +11370,7 @@ export const RESEARCH_FRESHNESS_REASON_TEXT = Object.freeze({
 export const RESEARCH_FRESHNESS_BASIS_TEXT = Object.freeze({
   source_capture: tr => tr.t('research.freshnessBasis.source_capture'),
 });
-/** The S14 error reasons: one entry for each code of `smi_review.research_reads.A1_REASONS` (S14 E41). Change both together. */
+/** The scope review error reasons: one entry for each code of `smi_review.research_reads.A1_REASONS`. Change both together. */
 export const RESEARCH_REASON_TEXT = Object.freeze({
   enrichment_proposal_not_found: tr => tr.t('research.reason.enrichment_proposal_not_found'),
   assistant_enrichment_not_found: tr => tr.t('research.reason.assistant_enrichment_not_found'),
@@ -11399,7 +11399,7 @@ export const RESEARCH_REASON_TEXT = Object.freeze({
   invalid_offline_route: tr => tr.t('research.reason.invalid_offline_route'),
 });
 
-/** The label of each field of an S14 record value (RESEARCH_DISPLAY). */
+/** The label of each field of a scope review record value (RESEARCH_DISPLAY). */
 export const RESEARCH_FIELD_TEXT = Object.freeze({
   proposal_id: tr => tr.t('research.field.proposal_id'),
   workspace_id: tr => tr.t('research.field.workspace_id'),
@@ -11517,13 +11517,13 @@ const VALUE = Object.freeze({kind: 'value', object: record({kind: DATA, platform
 const INTENT = code(RESEARCH_INTENT_TEXT);
 const GAP = code(RESEARCH_GAP_TEXT);
 /** A stored purpose: human text as it is, and the exact purpose template of the journey owner (`AssistantEnrichment.propose`) with a
- * known gap code as the localized label `research.purpose.gap` with the gap text (S14-R1-C5). The stored purpose does not change. */
+ * known gap code as the localized label `research.purpose.gap` with the gap text. The stored purpose does not change. */
 const PURPOSE = Object.freeze({kind: 'template', prefix: 'Investigate assistant knowledge gap: ', maps: Object.freeze([RESEARCH_GAP_TEXT]),
   label: (tr, gap) => tr.t('research.purpose.gap', {gap})});
 const RESEARCH_ROUTE = code(RESEARCH_ROUTE_TEXT);
 const TASK_LINK = record({task_id: DATA, status: code(TASK_STATUS_TEXT)});
 
-/** The field and the route of a recorded supplementation policy (S16-R3-C6); another route name shows the unknown text. */
+/** The field and the route of a recorded supplementation policy; another route name shows the unknown text. */
 export const DISCOVERY_SUPPLEMENTATION_FIELD_TEXT = Object.freeze({
   nickname: tr => tr.t('discovery.supplementationField.nickname'),
   profile_metrics: tr => tr.t('discovery.supplementationField.profile_metrics'),
@@ -11533,8 +11533,8 @@ export const DISCOVERY_SUPPLEMENTATION_ROUTE_TEXT = Object.freeze({
   'brightdata-tiktok-profile': tr => tr.t('discovery.supplementationRoute.brightdata-tiktok-profile'),
   'brightdata-tiktok-detail': tr => tr.t('discovery.supplementationRoute.brightdata-tiktok-detail'),
 });
-/** The display schema of every S14 value (S14 AC14): AR1 `list` items, AR2 `proposal`, AR3 `enrichments`, AR4 `journey`, AR5
- * `evidence`, the S14 `receipt`, the `error` reason and the client-derived `derived` approval state. A screen shows an S14 value
+/** The display schema of every scope review value: AR1 `list` items, AR2 `proposal`, AR3 `enrichments`, AR4 `journey`, AR5
+ * `evidence`, the `receipt`, the `error` reason and the client-derived `derived` approval state. A screen shows a scope review value
  * only through `researchDisplay` with its entry here. `data` is an open value set: an ID, a time, human text, a reference, a
  * profile URL (text, never a link) or a configuration name. */
 export const RESEARCH_DISPLAY = Object.freeze({
@@ -11580,15 +11580,15 @@ const RESEARCH_VIEW = createDisplay({fields: RESEARCH_FIELD_TEXT, none: tr => tr
   unreadable: tr => tr.t('research.value.unreadable'), unknown: tr => tr.t('research.value.unknown'), yes: tr => tr.t('research.value.yes'),
   no: tr => tr.t('research.value.no'), unknownEntry: false, name: 'research'});
 
-/** Show one S14 value of the schema kind `kind` (an entry of RESEARCH_DISPLAY). Total: every value gives `{text, codes, composite}`.
+/** Show one scope review value of the schema kind `kind` (an entry of RESEARCH_DISPLAY). Total: every value gives `{text, codes, composite}`.
  * Null gives `research.value.none`; the unreadable value and a value of a wrong JSON type (a number in a code leaf) give
  * `research.value.unreadable`; a code outside its map gives `research.value.unknown`. A raw code or JSON is never the text. */
 export function researchDisplay(kind, value) { return RESEARCH_VIEW.display(kind, value); }
 
-/** The S14 value at `path` below `kind` and `value`, shown as `researchDisplay` shows it. */
+/** The scope review value at `path` below `kind` and `value`, shown as `researchDisplay` shows it. */
 export function researchDisplayAt(kind, value, path) { return RESEARCH_VIEW.displayAt(kind, value, path); }
 
-/** The attributes of an element that shows an S14 value: `data-value` keeps its codes (as `taskDisplayAttributes`). */
+/** The attributes of an element that shows a scope review value: `data-value` keeps its codes (as `taskDisplayAttributes`). */
 export const researchDisplayAttributes = taskDisplayAttributes;
 
 /** The RESEARCH_ROUTE_DESCRIPTION_TEXT key of an AR2 scope review: the route and, for keyword discovery, the selection policy. */
@@ -11618,7 +11618,7 @@ export function routeDescriptionKey(proposal) {
 }
 
 // Import-time check (as for the task maps): each research map has one entry for each catalog key of its namespace. An entry may
-// also use a `research.value.*` key (the spending basis `unknown`, S14 E42).
+// also use a `research.value.*` key (the spending basis `unknown`).
 for (const [prefix, map] of [['research.intent.', RESEARCH_INTENT_TEXT], ['research.gap.', RESEARCH_GAP_TEXT], ['research.route.', RESEARCH_ROUTE_TEXT],
   ['research.routeDescription.', RESEARCH_ROUTE_DESCRIPTION_TEXT], ['research.spending.', RESEARCH_SPENDING_TEXT],
   ['research.uncertainty.', RESEARCH_UNCERTAINTY_TEXT], ['research.action.', RESEARCH_ACTION_TEXT], ['research.approval.', RESEARCH_APPROVAL_TEXT],
@@ -11640,7 +11640,7 @@ for (const [prefix, map] of [['research.intent.', RESEARCH_INTENT_TEXT], ['resea
   if (catalogKeys.join('\n') !== keys.sort().join('\n')) throw new Error('incomplete_research_map');
 }
 
-// S15: the conversation screen (conversations.mjs) and the conversation_turn inspector kind (workspace.mjs).
+// The conversation screen (conversations.mjs) and the conversation_turn inspector kind (workspace.mjs).
 // Each map is a finite code-to-text map of one closed list. An import-time check below makes each map equal its catalog namespace.
 
 /** Turn states (`smi_assistant.conversations.TURN_STATES`, contract definition "Turn states"). */
@@ -11695,7 +11695,7 @@ export const CONVERSATION_RECEIPT_TEXT = Object.freeze({
   deleted: tr => tr.t('conversation.receipt.deleted'),
   duplicate: tr => tr.t('conversation.receipt.duplicate'),
 });
-/** The answer status that only S15 shows (a claim in progress). The other statuses use RESEARCH_ANSWER_STATUS_TEXT. */
+/** The answer status that only the conversation screen shows (a claim in progress). The other statuses use RESEARCH_ANSWER_STATUS_TEXT. */
 export const CONVERSATION_ANSWER_STATUS_TEXT = Object.freeze({
   in_progress: tr => tr.t('conversation.answerStatus.in_progress'),
 });
@@ -11921,7 +11921,7 @@ const MISSING = Object.freeze({kind: 'missing', codes: Object.freeze([CONVERSATI
   declared: (tr, field) => tr.t('conversation.missing.declared', {field}), metric: (tr, field) => tr.t('conversation.missing.metric', {field}),
   qualified: (tr, field, state) => tr.t('conversation.missing.field', {field, state})});
 const TURN_STATE = code(CONVERSATION_TURN_STATE_TEXT);
-/** A finding of the answer projection: the AR5 finding of S14 and its `label`, the assertion field, interpretation predicate or
+/** A finding of the answer projection: the AR5 finding and its `label`, the assertion field, interpretation predicate or
  * metric definition that names the value. The label is an open value set of the source adapters, so it shows as stored. */
 const ANSWER_FINDING = record({label: DATA, ...RESEARCH_DISPLAY.evidence.fields.findings.item.fields});
 /** The answer projection of CR3 `answer` and CR4 (contract definition "Answer projection"). */
@@ -11933,9 +11933,9 @@ const ANSWER_FIELDS = Object.freeze({answer_id: DATA, status: code(CONVERSATION_
   selected_support_ids: list(DATA), method_version: DATA, schema_version: DATA, model: DATA, model_version: DATA, context_digest: DATA,
   operation_id: DATA, recorded_at: DATA, finished_at: DATA, answer_basis: code(CONVERSATION_ANSWER_BASIS_TEXT), requested_by: ACTOR});
 
-/** The display schema of every S15 value (contract AC13): CR1 `item`, CR2 `log` (its `draft` and its `turns`), CR3 `sources` (its
+/** The display schema of every conversation value: CR1 `item`, CR2 `log` (its `draft` and its `turns`), CR3 `sources` (its
  * `context` members and its `answer`), CR4 `answer` (the answer projection and the CR4 fields), the K1 `receipt` and the `error`
- * reason. A screen shows an S15 value only through `conversationDisplay` with its entry here. `data` is an open value set: an ID,
+ * reason. A screen shows a conversation value only through `conversationDisplay` with its entry here. `data` is an open value set: an ID,
  * a time, human text (a question, a title, a draft) or a version name. */
 export const CONVERSATION_DISPLAY = Object.freeze({
   item: record({conversation_id: DATA, title: DATA, first_input: DATA, include_synthetic: FLAG, head: COUNT, created_at: DATA,
@@ -11964,15 +11964,15 @@ const CONVERSATION_VIEW = createDisplay({fields: CONVERSATION_FIELD_TEXT, none: 
   unreadable: tr => tr.t('conversation.value.unreadable'), unknown: tr => tr.t('conversation.value.unknown'),
   yes: tr => tr.t('conversation.value.yes'), no: tr => tr.t('conversation.value.no'), unknownEntry: false, name: 'conversation'});
 
-/** Show one S15 value of the schema kind `kind` (an entry of CONVERSATION_DISPLAY). Total: every value gives `{text, codes, composite}`.
+/** Show one conversation value of the schema kind `kind` (an entry of CONVERSATION_DISPLAY). Total: every value gives `{text, codes, composite}`.
  * Null gives `conversation.value.none`; the K1 unreadable value and a value of a wrong JSON type give `conversation.value.unreadable`;
  * a code outside its maps gives `conversation.value.unknown`. A raw code or JSON is never the text. */
 export function conversationDisplay(kind, value) { return CONVERSATION_VIEW.display(kind, value); }
 
-/** The S15 value at `path` below `kind` and `value`, shown as `conversationDisplay` shows it. */
+/** The conversation value at `path` below `kind` and `value`, shown as `conversationDisplay` shows it. */
 export function conversationDisplayAt(kind, value, path) { return CONVERSATION_VIEW.displayAt(kind, value, path); }
 
-/** The attributes of an element that shows an S15 value: `data-value` keeps its codes (as `taskDisplayAttributes`). */
+/** The attributes of an element that shows a conversation value: `data-value` keeps its codes (as `taskDisplayAttributes`). */
 export const conversationDisplayAttributes = taskDisplayAttributes;
 
 // Import-time check: every field of every record of CONVERSATION_DISPLAY has a CONVERSATION_FIELD_TEXT label, and every label is used.
@@ -12012,7 +12012,7 @@ for (const [prefix, map, extra] of [['conversation.turnState.', CONVERSATION_TUR
   if (catalogKeys.join('\n') !== [...keys, ...extra].sort().join('\n')) throw new Error('incomplete_conversation_map');
 }
 
-// S16: the D1 discovery operations screen (discovery.mjs). Each map below is a finite code-to-text map of one closed owner list;
+// The D1 discovery operations screen (discovery.mjs). Each map below is a finite code-to-text map of one closed owner list;
 // `tools`-free generated text, kept equal to its catalog namespace by the import-time check at the end of this section.
 export const DISCOVERY_REASON_TEXT = Object.freeze({
   schedule_configuration_not_found: tr => tr.t('discovery.reason.schedule_configuration_not_found'),
@@ -12606,7 +12606,7 @@ export const DISCOVERY_MAP_PREFIXES = Object.freeze([
   ['discovery.field.', DISCOVERY_FIELD_TEXT],
 ]);
 
-/** Format the ISO instant `value` in the IANA zone `zone` (S16-G5). Returns `{time, zone}` with the zone name that the text uses,
+/** Format the ISO instant `value` in the IANA zone `zone`. Returns `{time, zone}` with the zone name that the text uses,
  * or null for a value that is not a readable instant. When `Intl` refuses `zone`, the time is in UTC with the name `UTC`. */
 export function discoveryTime(value, zone) {
   const date = typeof value === 'string' ? new Date(value) : null;
@@ -12629,7 +12629,7 @@ export function discoveryZoneSupported(zone) {
   }
 }
 
-// The S16 schema kinds. `time` is an instant that shows in the zone of the translator (`tr.zone`, else UTC) with the zone name.
+// The D1 schema kinds. `time` is an instant that shows in the zone of the translator (`tr.zone`, else UTC) with the zone name.
 // `prerequisite` is a missing-prerequisite item: a code of its maps, or `code:name` (the code text and the name as data).
 const TIME = Object.freeze({kind: 'time'});
 const PREREQUISITE = Object.freeze({kind: 'prerequisite', maps: Object.freeze([DISCOVERY_PREREQUISITE_TEXT])});
@@ -12642,7 +12642,7 @@ const SETTINGS = record({timezone: DATA, daily_at: DATA, lookback_days: COUNT, d
   keywords: list(record({key: DATA, query: DATA, subject_ids: list(DATA)}))});
 const D_MODE = code(DISCOVERY_MODE_TEXT);
 /** The recorded route authority of a live version (`_scheduled_route`): the route, its manifest, limits and discovery pins. Each key
- * of `OfflineRoute.discovery_authority()` has a field here (S16-R3-C6): the supplementation policy (`SupplementationPolicy`) and the
+ * of `OfflineRoute.discovery_authority()` has a field here: the supplementation policy (`SupplementationPolicy`) and the
  * discovery policy (`DiscoveryPolicy`) included. */
 const ROUTE_AUTHORITY = record({route: D_ROUTE, route_version: DATA, manifest_hash: DATA, manifest_path: DATA, limits: D_LIMITS,
   capability: record({registry_version: DATA, route: D_ROUTE, entry_digest: DATA}), selection_policy: SELECTION_POLICY,
@@ -12657,7 +12657,7 @@ const DISPOSITIONS = counts(DISCOVERY_DISPOSITION_TEXT);
 const COMPONENT = record({enabled: FLAG, state: code(DISCOVERY_COMPONENT_STATE_TEXT), last_attempt_at: TIME, last_success_at: TIME,
   reason: code(DISCOVERY_RUNTIME_REASON_TEXT), next_due: TIME});
 
-/** The display schema of every S16 value (contract AC10): DR1 `schedule`, DR2 `configuration`, DR3 `health`, one route of the
+/** The display schema of every D1 value: DR1 `schedule`, DR2 `configuration`, DR3 `health`, one route of the
  * capability read `capability`, the D1 `receipt` and the `error` reason. A screen shows a D1 value only through `discoveryDisplay`
  * with its entry here. `data` is an open value set: an ID, a digest, a date, a local time, a zone name or human text. */
 export const DISCOVERY_DISPLAY = Object.freeze({
@@ -12726,7 +12726,7 @@ export const discoveryDisplayAttributes = taskDisplayAttributes;
   if (Object.keys(DISCOVERY_FIELD_TEXT).some(key => !used.has(key))) throw new Error('unused_discovery_field');
 }
 
-/** The catalog key suffix of a field label: the field name in camel case (contract parity map), `last_tick_at` as `lastTick`. */
+/** The catalog key suffix of a field label: the field name in camel case, `last_tick_at` as `lastTick`. */
 export const discoveryFieldKey = name => (name === 'last_tick_at' ? 'lastTick' : name.replace(/_([a-z0-9])/g, (_, letter) => letter.toUpperCase()));
 
 // Import-time check (as for the conversation maps): each discovery map has one entry for each catalog key of its namespace.
@@ -12742,12 +12742,12 @@ for (const [prefix, map] of DISCOVERY_MAP_PREFIXES) {
   if (catalogKeys.join('\n') !== [...keys, ...extra].sort().join('\n')) throw new Error('incomplete_discovery_map');
 }
 
-// S18: the graph display schema (graph-display.mjs) builds on the shared engine and these schema kinds.
+// The graph display schema (graph-display.mjs) builds on the shared engine and these schema kinds.
 export const DISPLAY_KINDS = Object.freeze({DATA, COUNT, FLAG, TIME, code, record, list,
   exact: (...shapes) => Object.freeze({kind: 'exact', shapes: Object.freeze(shapes)}),
   entries: item => Object.freeze({kind: 'entries', item})});
 
-/** The finite code-to-text map of one catalog namespace (S20): one entry for each key below `prefix`, so a map and its catalog
+/** The finite code-to-text map of one catalog namespace: one entry for each key below `prefix`, so a map and its catalog
  * cannot differ. The Python tests compare the codes with the owner sets. */
 export function catalogMap(prefix) {
   const codes = Object.keys(catalogs.en).filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length));

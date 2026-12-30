@@ -1,4 +1,4 @@
-/** Command and read state of the inbox screen N1 (S29 AC17). Pure: no DOM, no timer, no transport, no random value.
+/** Command and read state of the inbox screen N1. Pure: no DOM, no timer, no transport, no random value.
  *
  * `reduceInbox(state, event)` returns `{state, effects}`. It never changes the given state. The screen performs each effect in order:
  *   - `{kind: 'command', command, target, requestId, body}`: send one NC1, NC2 or NC3. One `requestId` always has the same body.
@@ -14,17 +14,17 @@
  *     with `requestId`; `inboxEvent(answer)` makes them from an answer of `api.mjs`.
  *   - `localeChanged`, `focus` and `timer`.
  *
- * The facts are F1 `items` `{pages}`, F2 `channel`, F3 `in_flight`, F4 `uncertain`, F5 `notice`, F6 `receipt`, F7 `last_items_read` (one
- * number for each page index) and F8 `last_channel_read`. `floor` holds the lowest numbers of an items read and of a channel read that
- * can hold the result of each accepted command; it stays after F6 ends, because a read that started before the command stays old.
- * `items_gap` and `channel_gap` tell why F1 or F2 is not set: `loading`, `failed`, `withheld` or `missing`.
+ * The facts are `items` `{pages}`, `channel`, `in_flight`, `uncertain`, `notice`, `receipt`, `last_items_read` (one
+ * number for each page index) and `last_channel_read`. `floor` holds the lowest numbers of an items read and of a channel read that
+ * can hold the result of each accepted command; it stays after `receipt` ends, because a read that started before the command stays old.
+ * `items_gap` and `channel_gap` tell why `items` or `channel` is not set: `loading`, `failed`, `withheld` or `missing`.
  *
- * `offers(state)` is the one rule for the controls, and `controlRows(state)` names the rows of the AC17 table that apply. The reducer
+ * `offers(state)` is the one rule for the controls, and `controlRows(state)` names the rows `C1`-`C10` of the control table that apply. The reducer
  * ignores a control that `offers` does not give. `focusPlaces` gives the places for the focus after a rebuild.
  */
 import {ERROR} from './registry.mjs';
 
-/** AC17 names this event; the spelling equals an API error code (`tools/registry_literal_exceptions.toml`). */
+/** The name of the conflict event; the spelling equals an API error code (`tools/registry_literal_exceptions.toml`). */
 export const CONFLICT_EVENT = 'conflict';
 export const COMMANDS = Object.freeze(['markRead', 'markUnread', 'activate', 'disable', 'reissue']);
 export const GAPS = Object.freeze({LOADING: 'loading', FAILED: 'failed', WITHHELD: 'withheld', MISSING: 'missing'});
@@ -44,17 +44,17 @@ export function initialInbox() {
     next_seq: 0, floor: {items: 0, channel: 0}, items_gap: GAPS.LOADING, channel_gap: GAPS.LOADING};
 }
 
-/** The items that F1 holds, in the order of the pages. */
+/** The items that the state holds, in the order of the pages. */
 export function shownItems(state) {
   return state.items === null ? [] : state.items.pages.flatMap(data => (plain(data.item) ? [data.item] : list(data.items)));
 }
 
-/** The deliveries of F1 (NR2) and of F2 (NR3). */
+/** The deliveries of `items` (NR2) and of `channel` (NR3). */
 function deliveries(state) {
   return [...(state.items === null ? [] : state.items.pages.flatMap(data => list(data.deliveries))), ...list(state.channel?.attention_needed)];
 }
 
-/** The rows of the AC17 control table that apply. C1, C2 and C3 apply alone. */
+/** The rows of the control table that apply. C1, C2 and C3 apply alone. */
 export function controlRows(state) {
   if (state.in_flight !== null) return ['C1'];
   if (state.uncertain !== null) return ['C2'];
@@ -93,10 +93,10 @@ export function offered(state, command, target) {
 }
 
 function itemsLoaded(state, {seq, page, data}) {
-  if (seq < Math.max(state.last_items_read[page] ?? 0, state.floor.items)) return SAME;  // R1
+  if (seq < Math.max(state.last_items_read[page] ?? 0, state.floor.items)) return SAME;  // An older read changes nothing.
   const open = state.items?.pages ?? [];
   if (page > open.length) return SAME;  // the page before it is gone
-  // Another end of this page moves the start of each later page, so the later pages leave (AC19).
+  // Another end of this page moves the start of each later page, so the later pages leave.
   const later = open[page] !== undefined && open[page].next_cursor === data.next_cursor ? open.slice(page + 1) : [];
   const numbers = [...state.last_items_read];
   numbers[page] = seq;
@@ -104,7 +104,7 @@ function itemsLoaded(state, {seq, page, data}) {
 }
 
 function channelLoaded(state, {seq, data}) {
-  if (seq < Math.max(state.last_channel_read, state.floor.channel)) return SAME;  // R1
+  if (seq < Math.max(state.last_channel_read, state.floor.channel)) return SAME;  // An older read changes nothing.
   return {state: put(state, {channel: data, last_channel_read: seq, channel_gap: null})};
 }
 
@@ -114,12 +114,12 @@ function itemsWithheld(state, {page = 0, reason = GAPS.WITHHELD}) {
   return {state: put(state, pages.length > 0 ? {items: {pages}} : {items: null, items_gap: reason})};
 }
 
-function readFailed(state, {read}) {  // R6: a failed read ends no fact.
+function readFailed(state, {read}) {  // A failed read ends no fact.
   if (read === 'items') return state.items === null ? {state: put(state, {items_gap: GAPS.FAILED})} : SAME;
   return state.channel === null ? {state: put(state, {channel_gap: GAPS.FAILED})} : SAME;
 }
 
-/** R9: NC2 takes its two heads from the newest applied NR3 read. */
+/** NC2 takes its two heads from the newest applied NR3 read. */
 function payloadOf(state, command) {
   if (command === 'markRead' || command === 'markUnread') return {state: command === 'markRead' ? 'read' : 'unread'};
   if (command === 'reissue') return {};
@@ -132,14 +132,14 @@ function send(state, sent) {
 }
 
 function submit(state, {command, target = null, requestId}) {
-  if (!offered(state, command, target)) return SAME;  // R2
+  if (!offered(state, command, target)) return SAME;  // The reducer ignores a control that is not offered.
   return send(state, {command, target, request_id: requestId, body: {request_id: requestId, payload: payloadOf(state, command)}});
 }
 
-/** A result ends F3 and, for the result of a resend, F4. */
+/** A result ends `in_flight` and, for the result of a resend, `uncertain`. */
 const settled = (state, changes) => put(state, {in_flight: null, uncertain: null, ...changes});
 
-/** R5: one read of each kind follows; their numbers are the two next ones. */
+/** One read of each kind follows; their numbers are the two next ones. */
 function withReads(state) {
   const items = state.next_seq + 1, channel = state.next_seq + 2;
   return {state: put(state, {next_seq: channel}), floor: {items, channel}, effects: [{kind: 'read', read: 'items', seq: items}, {kind: 'read', read: 'channel', seq: channel}]};
@@ -171,7 +171,7 @@ const EVENTS = Object.freeze({
   channelWithheld: (state, {reason = GAPS.WITHHELD}) => ({state: put(state, {channel: null, channel_gap: reason})}),
   readFailed,
   submit,
-  resend: state => (offers(state).resend ? send(state, state.uncertain) : SAME),  // R3
+  resend: state => (offers(state).resend ? send(state, state.uncertain) : SAME),  // The same request ID and body.
   discardUncertain: state => (offers(state).discardUncertain ? {state: put(state, {uncertain: null})} : SAME),
   dismissNotice: state => (offers(state).dismissNotice ? {state: put(state, {notice: null, receipt: null})} : SAME),
 });
@@ -179,7 +179,7 @@ const EVENTS = Object.freeze({
 function step(state, event) {
   if (Object.hasOwn(EVENTS, event.type)) return EVENTS[event.type](state, event);
   if (!Object.hasOwn(RESULTS, event.type)) return SAME;  // R6: localeChanged, focus, timer and each other event.
-  if (state.in_flight === null || event.requestId !== state.in_flight.request_id) return SAME;  // R7
+  if (state.in_flight === null || event.requestId !== state.in_flight.request_id) return SAME;  // Only the request in flight.
   return RESULTS[event.type](state, event);
 }
 
@@ -205,7 +205,7 @@ export function inboxEvent(answer) {
   return definite ? {type: 'refused', reason, code} : {type: 'uncertain'};
 }
 
-// Focus (AC17) -----------------------------------------------------------------------------------------------------------
+// Focus -----------------------------------------------------------------------------------------------------------
 
 /** The control that replaces a control after its command. */
 const OPPOSITE = Object.freeze({markRead: 'markUnread', markUnread: 'markRead', activate: 'disable', disable: 'activate'});

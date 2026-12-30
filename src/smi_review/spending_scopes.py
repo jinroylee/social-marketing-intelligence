@@ -1,7 +1,8 @@
-"""The S1 scope selection: one path for the operator command ``configure-cost-scope`` and the S1 command SC1 (S26 AC7).
+"""The S1 scope selection: one path for the operator command ``configure-cost-scope`` and the S1 command SC1.
 
-This module holds no SQL and imports no configuration parser or CLI adapter, so ``ReviewApp`` can call it (import
-contract I10). ``configuration.operator`` names ``apply_cost_definition`` and ``CostDefinitionRefusal`` for the CLI.
+This module holds no SQL and imports no configuration parser or CLI adapter, so ``ReviewApp`` can call it:
+the review application must not import a configuration parser (import contract I10). ``configuration.operator`` names
+``apply_cost_definition`` and ``CostDefinitionRefusal`` for the CLI.
 """
 
 from __future__ import annotations

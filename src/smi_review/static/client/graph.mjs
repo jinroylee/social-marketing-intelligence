@@ -1,9 +1,9 @@
-/** The graph screen (S18), mounted on `[data-graph-screen]` at `/knowledge/graph`.
+/** The graph screen, mounted on `[data-graph-screen]` at `/knowledge/graph`.
  *
  * The screen owns the DOM, the events and the transport. Every decision is in the pure reducer of `graph-state.mjs`: the screen sends
  * each user action and each answer as an event, performs the effects that `reduce` returns (`read`, `abort`, `announce`, `history`,
- * `focus`) and enables a control for a target only when `offers(state)` holds the pair (R13). Layout and camera arithmetic are in
- * `graph-layout.mjs`; each S18 value shows through `graphDisplay` with its `GRAPH_DISPLAY` entry.
+ * `focus`) and enables a control for a target only when `offers(state)` holds the pair. Layout and camera arithmetic are in
+ * `graph-layout.mjs`; each graph value shows through `graphDisplay` with its `GRAPH_DISPLAY` entry.
  *
  * Reads: GC1 (`POST /graph/searches`, one `api.command` handle for each payload, so an exact resend keeps the request ID), GR1
  * (`GET /graph/searches/{id}`) and PR (`GET /graph/searches/{id}/pages`). After GR1 applies, the screen opens one freshness view
@@ -11,7 +11,7 @@
  * `withhold` sends `withhold(reason)`. The screen has no other timer that reads.
  *
  * The URL holds only `search`, `select` and the shell key `locale`. Geometry, pins and the camera live only in screen memory. Governed
- * values exist in the DOM only while the screen is not withheld (F9). Elements hold text nodes only; no value becomes markup.
+ * values exist in the DOM only while the screen is not withheld. Elements hold text nodes only; no value becomes markup.
  */
 import {ERROR, RETRY} from './registry.mjs';
 import {errorText} from './i18n.mjs';
@@ -27,12 +27,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const codePoints = text => [...text].length;
 const KINDS = Object.freeze(Object.keys(GRAPH_KIND_TEXT));
-/** The F9 reasons of AC5; another freshness outcome (`invalidated` after a page suspend) withholds as unavailable. */
+/** The reasons of a withheld screen; another freshness outcome (`invalidated` after a page suspend) withholds as unavailable. */
 const WITHHOLD_REASONS = Object.freeze(['withheld', 'expired', 'invalid_metadata', UNAVAILABLE]);
 const ANIMATION_MS = 300;
 const NODE_RADIUS = 18;
 
-// URL (AC2) ---------------------------------------------------------------------------------------------------------------------
+// URL ---------------------------------------------------------------------------------------------------------------------
 
 /** The screen keys of a URL query: `search` (one canonical lower-case UUID) and `select` (one `e:<entity ID>` or
  * `r:<relationship ID>`, only with a valid search). Each other key is ignored; an invalid or repeated key is dropped. A relationship
@@ -57,7 +57,7 @@ export function graphUrl(pathname, {search, select = null, locale = null}) {
   return query ? `${pathname}?${query}` : pathname;
 }
 
-// Forms (AC3, AC6) --------------------------------------------------------------------------------------------------------------
+// Forms --------------------------------------------------------------------------------------------------------------
 
 const commaList = text => String(text ?? '').split(',').map(entry => entry.trim()).filter(Boolean);
 const SEARCH_NUMBERS = Object.freeze({member_limit: [100, 100], entity_limit: [100, 50], neighbor_limit: [50, 20]});
@@ -103,7 +103,7 @@ const FILTER_LISTS = Object.freeze({
 });
 
 /** The PR filter keys of the filter panel values, or `{errors}` (the fields that show `graph.filters.range`). A number is plain
- * decimal digits with no leading zero in the S17 range; a blank number or list sends no key; `direction` is blank or a direction.
+ * decimal digits with no leading zero in the range of the graph search; a blank number or list sends no key; `direction` is blank or a direction.
  * The panel never sends `scan_bound`, `projection_member_limit` or `byte_limit`. */
 export function parseFilterForm(values) {
   const errors = [], filters = {};
@@ -131,7 +131,7 @@ export function pageQuery(query) {
   return params.toString();
 }
 
-// Values (AC8, AC10, AC11) ------------------------------------------------------------------------------------------------------
+// Values ------------------------------------------------------------------------------------------------------
 
 /** The href of a source reference: only an absolute `http` or `https` URL with a host and no user information (the base
  * `views.source_link` rule); null for each other value. */
@@ -146,13 +146,13 @@ const ENTITY = GRAPH_DISPLAY.entity, RELATIONSHIP = GRAPH_DISPLAY.relationship;
 /** The entity kind code leaf (the identity is an `exact` choice of two records, so the kind shows through its own code leaf). */
 const KIND_LEAF = GRAPH_DISPLAY.page.fields.traversal.fields.kinds.item;
 const at = (kind, value, ...path) => graphDisplayAt(kind, value, path);
-/** The shape of an entity kind (AC11): account circle, content rectangle, brand and product diamond, another value `unknown` (a
+/** The shape of an entity kind: account circle, content rectangle, brand and product diamond, another value `unknown` (a
  * rectangle with its code text). */
 export function entityShape(value) {
   const kind = plain(value) && plain(value.identity) ? value.identity.kind : undefined;
   return {account: 'circle', content: 'rectangle', brand: 'diamond', product: 'diamond'}[typeof kind === 'string' && Object.hasOwn(GRAPH_KIND_TEXT, kind) ? kind : ''] ?? 'unknown';
 }
-/** The line of a relationship basis (AC11): observed solid, derived dashed, human dotted, another value `plain` (solid, with its code
+/** The line of a relationship basis: observed solid, derived dashed, human dotted, another value `plain` (solid, with its code
  * text as a label). */
 export function relationshipLine(value) {
   const basis = plain(value) ? value.basis : undefined;
@@ -165,11 +165,11 @@ const STATE_TEXT = Object.freeze({
 });
 /** The identity part of an entity name: its label and its identity text. Two entities with one label have different names. */
 const entityTitle = (tr, value) => `${at(ENTITY, value, 'label').text(tr)}, ${at(ENTITY, value, 'identity').text(tr)}`;
-/** The accessible name of an entity (AC10): label, identity text and the state words that apply. */
+/** The accessible name of an entity: label, identity text and the state words that apply. */
 export function entityName(tr, value, states = []) {
   return [entityTitle(tr, value), ...states.map(name => STATE_TEXT[name](tr))].join(', ');
 }
-/** The accessible name of a relationship (AC10): the source name, the predicate text, the basis text and the target name. */
+/** The accessible name of a relationship: the source name, the predicate text, the basis text and the target name. */
 export function relationshipName(tr, value, source, target) {
   const end = entity => (entity === undefined ? tr.t('graph.inspector.notShown') : entityTitle(tr, entity));
   return [end(source), at(RELATIONSHIP, value, 'predicate').text(tr), at(RELATIONSHIP, value, 'basis').text(tr), end(target)].join(', ');
@@ -222,7 +222,7 @@ const PAGE_PART_TITLE = Object.freeze({result_statement: tr => tr.t('graph.resul
   current_coverage: tr => tr.t('graph.current.title'), bounds: tr => tr.t('graph.coverage.title'), limitations: tr => tr.t('graph.limitations.title')});
 const REACHED = Object.freeze(['hop_limit_reached', 'node_limit_reached', 'relationship_limit_reached', 'work_limit_reached']);
 
-/** The text of a failed target (R8): its page status, the unreadable page text, the withheld text or the API error text. */
+/** The text of a failed target: its page status, the unreadable page text, the withheld text or the API error text. */
 function failureText(tr, code) {
   if (code === 'stored_state_unreadable') return graphDisplay(GRAPH_DISPLAY.page.fields.status, code).text(tr);
   if (code === 'page_unreadable' || code === 'branch_unreadable') return tr.t('graph.branch.unreadable');
@@ -230,9 +230,9 @@ function failureText(tr, code) {
   return errorText({code}, tr);
 }
 
-// Inspector (AC8): registered renderers of the shared inspector. ----------------------------------------------------------------
+// Inspector: registered renderers of the shared inspector. ----------------------------------------------------------------
 
-/** One labelled value of the S18 display: the label as its own element, then the value with its codes in `data-value`. */
+/** One labelled value of the graph display: the label as its own element, then the value with its codes in `data-value`. */
 function line(part, labelFn, shown, attributes = {}) {
   const row = part.make('p', attributes);
   row.append(part.text('span', labelFn, {'data-graph-label': ''}), part.text('span', tr => shown.text(tr), graphDisplayAttributes(shown)));
@@ -263,7 +263,7 @@ function supportList(part, supports) {
   return items;
 }
 
-/** Two attribute items with one field and different values (AC8): the field and the value texts, for `graph.inspector.conflict`. */
+/** Two attribute items with one field and different values: the field and the value texts, for `graph.inspector.conflict`. */
 export function attributeConflicts(attributes) {
   const byField = new Map();
   for (const item of Array.isArray(attributes) ? attributes : []) {
@@ -359,7 +359,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
     for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
     return node;
   };
-  // R9 (S18-R3-C6): only the static elements that the mount builds once keep a label function (`staticText`), and a locale change runs
+  // Only the static elements that the mount builds once keep a label function (`staticText`), and a locale change runs
   // them again. A dynamic region is built again by `render`, also on a locale change, so its elements (`text`) keep no label function:
   // no element that left the screen keeps a closure over a governed value.
   const labels = [];
@@ -367,7 +367,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
   const staticText = (tag, fn, attributes = {}, namespace = null) => { const node = text(tag, fn, attributes, namespace); labels.push([node, fn]); return node; };
   const part = (name, tag = 'section') => make(tag, {[`data-graph-${name}`]: ''});
 
-  // Search form (AC3) ---------------------------------------------------------------------------------------------------------
+  // Search form ---------------------------------------------------------------------------------------------------------
   const form = part('search', 'form');
   form.setAttribute('novalidate', '');
   const inputs = {};
@@ -443,7 +443,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
   const list = part('list');
   const live = make('p', {'data-graph-live': '', 'aria-live': 'polite', role: 'status'});
   const errorTitle = staticText('h2', tr => tr.t('graph.error.title'), {'data-graph-error-title': '', hidden: ''});
-  // P16: a new entity search starts from the empty screen (a page load without the search key).
+  // A new entity search starts from the empty screen (a page load without the search key).
   const newSearch = staticText('a', tr => tr.t('graph.search.new'), {href: location.pathname, 'data-graph-new-search': '', hidden: ''});
   mount.append(newSearch, form, errorTitle, status, header, filters, camera, canvas, targetsPanel, list, live);
 
@@ -458,8 +458,8 @@ export function mountGraph({document, api, translator, freshness, history = glob
     // One live text for each event: the announcements of its effects in order.
     if (said.length) announce(said);
     if (changed || result.effects.length) { syncView(); settle(); render(event); }
-    // AC7 (S18-R2-C1): an applied ordinary page bounds the lease of the view after this event is on the screen; the view can then
-    // withhold at once (an earlier deadline that passed, invalid metadata or a withheld page, E63), which dispatches `withhold`.
+    // An applied ordinary page bounds the lease of the view after this event is on the screen; the view can then
+    // withhold at once (an earlier deadline that passed, invalid metadata or a withheld page), which dispatches `withhold`.
     for (const effect of result.effects) if (effect.type === 'lease' && viewSearch === state.search?.id) view?.shorten(effect.envelope);
   }
 
@@ -484,7 +484,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
     };
     if (effect.kind === 'command') {
       api.request(command.handle, {signal: controller.signal}).then(envelope => {
-        // A 200 result ends this request ID; a refusal, a 503 or a lost result keeps it for an exact resend (AC3, S18-G5).
+        // A 200 result ends this request ID; a refusal, a 503 or a lost result keeps it for an exact resend.
         if (envelope?.kind === 'command') command = {handle: null, sent: null};
         done('searchResult', envelope);
       });
@@ -499,7 +499,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
     live.textContent = announcement(tr);
   }
 
-  // Freshness (AC7): one view `graph:<search_id>` after GR1 applies; its read is the R10 replay. --------------------------------
+  // Freshness: one view `graph:<search_id>` after GR1 applies; its read is the replay. --------------------------------
   function syncView() {
     const id = state.search?.header ? state.search.id : null;
     if (id === viewSearch) return;
@@ -524,7 +524,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
       settle();
     });
   }
-  /** Give each waiting freshness read the envelope of the replay that ended (R10). A failed replay is an error or `withheld`
+  /** Give each waiting freshness read the envelope of the replay that ended. A failed replay is an error or `withheld`
    * envelope, so freshness never renews the lease of a failed replay. */
   function settle() {
     if (state.replay !== null || state.replayResult === null || !waiters.length) return;
@@ -600,7 +600,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
     if (search.headerToken !== null && !search.header) status.append(text('span', tr => tr.t('graph.header.loading')));
     else if (search.headerUnreadable) status.append(text('span', tr => tr.t('graph.header.unreadable'), {'data-graph-header-state': 'unreadable'}));
     else if (search.header && !state.shown && seed?.failed) {
-      // R8 (S18-GF4, P72): the failed first seed read is the error state F4 of the screen: the title, the code text and the control.
+      // The failed first seed read is the error state of the screen: the title, the code text and the control.
       toggle(errorTitle, true);
       const code = seed.failed.code;
       status.append(text('span', tr => failureText(tr, code), {'data-graph-seed-state': 'failed'}));
@@ -635,7 +635,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
     if (data.include_synthetic === true) header.append(text('p', tr => tr.t('graph.note.synthetic'), {'data-graph-synthetic': ''}));
   }
 
-  // Canvas (AC9, AC10, AC11) ---------------------------------------------------------------------------------------------------
+  // Canvas ---------------------------------------------------------------------------------------------------
   function statesOf(id) {
     const result = [];
     if (state.selection?.kind === 'entity' && state.selection.id === id) result.push('selected');
@@ -710,14 +710,14 @@ export function mountGraph({document, api, translator, freshness, history = glob
     if (frame(step) === undefined) put(target);
   }
 
-  // Targets (AC6, AC12): status, notices and the page parts of the seed and of each branch. -----------------------------------
+  // Targets: status, notices and the page parts of the seed and of each branch. -----------------------------------
   function controlButton(control, target) {
     const node = text('button', CONTROL_TEXT[control], {type: 'button', 'data-graph-control': control, 'data-graph-target': target});
     node.addEventListener('click', () => act(control, target));
     return node;
   }
-  /** Perform an offered control. Before F11 a retry or reload of the seed is a read of the freshness view, so the replay that it runs
-   * gives the view its lease (R8, S18-GF4); the reducer then starts the same replay. */
+  /** Perform an offered control. Before a lease held values, a retry or reload of the seed is a read of the freshness view, so the replay that it runs
+   * gives the view its lease; the reducer then starts the same replay. */
   function act(control, target) {
     if (target === SEED && ['retry', 'reload'].includes(control) && !state.shown && state.search?.header && view && has(control, SEED)) {
       view.refresh('explicit');
@@ -729,7 +729,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
   function renderTargets(shown) {
     targetsPanel.replaceChildren();
     if (!state.search || state.withheld !== null) return;
-    // R12 (S18-GF2): each client bound that stops an offer has the notice: the branch bound here, a page bound in its target.
+    // Each client bound that stops an offer has the notice: the branch bound here, a page bound in its target.
     const bounds = clientBoundNotices(state);
     if (bounds.branches) targetsPanel.append(text('p', tr => tr.t('graph.notice.clientBound'), {'data-graph-notice': 'client_bound'}));
     for (const key of [SEED, ...state.order]) {
@@ -742,13 +742,13 @@ export function mountGraph({document, api, translator, freshness, history = glob
       const data = item.info?.data;
       const notice = (fn, name) => section.append(text('p', fn, {'data-graph-notice': name}));
       if (item.pending) notice(tr => tr.t('graph.announce.loading'), 'loading');
-      // P17: a branch read that the same request cannot repeat names the traversal bounds and filters as the recovery step.
+      // A branch read that the same request cannot repeat names the traversal bounds and filters as the recovery step.
       const recovery = key !== SEED && item.failed?.retry === 'reload' ? tr => ` ${tr.t('graph.filters.retry')}` : () => '';
       if (item.failed) notice(tr => `${tr.t('graph.branch.failed')} ${failureText(tr, item.failed.code)}${recovery(tr)}`, 'failed');
       else if (item.restart && data?.status === 'root_unavailable') notice(tr => tr.t('graph.branch.rootUnavailable'), 'root_unavailable');
       else if (item.restart) notice(tr => tr.t('graph.branch.restart'), 'restart_required');
       const members = item.pages.reduce((sum, page) => sum + page.members.entities.length, 0);
-      // P37, E88 (S18-R2-C4): the items of a branch are its member entities other than the root and its member relationships; a PR
+      // The items of a branch are its member entities other than the root and its member relationships; a PR
       // membership holds no root, but this count is also correct with it. A page whose items the client bound cut has the client
       // bound notice, not the empty notice.
       const items = item.pages.reduce((sum, page) => sum + page.members.entities.filter(id => id !== item.root).length + page.members.relationships.length, 0);
@@ -788,7 +788,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
     }
   }
 
-  // List (AC10) ----------------------------------------------------------------------------------------------------------------
+  // List ----------------------------------------------------------------------------------------------------------------
   /** The list rows: the visible entities in keyboard order, then the visible relationships by ID. */
   function rows(shown) {
     const where = positions(state);
@@ -806,7 +806,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
     const all = rows(shown);
     const pages = Math.max(1, Math.ceil(all.length / BOUNDS.listPage));
     const page = Math.min(state.listPage, pages - 1);
-    // P31, P71 (S18-R3-C7): one neutral heading keeps the AC10 order; only a row of a seed member names it an entity match.
+    // One neutral heading keeps the fixed list order; only a row of a seed member names it an entity match.
     list.append(text('h3', tr => tr.t('graph.list.items')));
     const items = make('ul', {'data-graph-rows': ''});
     for (const row of all.slice(page * BOUNDS.listPage, (page + 1) * BOUNDS.listPage)) items.append(row.kind === 'entity' ? entityRow(shown, row.id) : relationshipRow(shown, row.id));
@@ -849,8 +849,8 @@ export function mountGraph({document, api, translator, freshness, history = glob
     return row;
   }
 
-  // Inspector (AC8) ------------------------------------------------------------------------------------------------------------
-  // C6 (S18-GF13, AC7): a graph value in the shared inspector exists only while a search is open. With no search, a graph kind that
+  // Inspector ------------------------------------------------------------------------------------------------------------
+  // A graph value in the shared inspector exists only while a search is open. With no search, a graph kind that
   // this screen showed is cleared to the empty inspector; a URL selection of the workspace stays (`inspect` refuses it).
   let graphInspected = false;
   const show = (kind, payload) => { if (inspector.inspect(kind, payload)) graphInspected = true; };
@@ -901,7 +901,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
       node.textContent = !failed ? '' : key === 'search' ? tr.t('graph.search.range') : tr.t('graph.filters.range');
     }
   }
-  /** Send GC1 with the request ID rule of AC3: a payload equal to the last sent payload keeps the handle (an exact resend); another
+  /** Send GC1 with the request ID rule: a payload equal to the last sent payload keeps the handle (an exact resend); another
    * payload, or the first send after a 200 result, prepares a new handle. */
   function send(payload) {
     if (!payload || state.command !== null || !has('newSearch')) return;
@@ -1009,7 +1009,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
     dispatch({type: 'zoom', factor, px: at1.x, py: at1.y});
   }, {passive: false});
 
-  // Keyboard (AC10): keys act on the canvas or a list row only, never in a field, and never with Ctrl, Meta or Alt.
+  // Keyboard: keys act on the canvas or a list row only, never in a field, and never with Ctrl, Meta or Alt.
   const FIELD_TAGS = new Set(['INPUT', 'SELECT', 'TEXTAREA', 'OPTION']);
   canvas.addEventListener('focusin', event => { const node = nodeOf(event.target); if (node) focusedEntity = node.getAttribute('data-graph-node'); });
   mount.addEventListener('keydown', event => {
@@ -1018,14 +1018,14 @@ export function mountGraph({document, api, translator, freshness, history = glob
     if (!target || FIELD_TAGS.has(String(target.tagName).toUpperCase())) return;
     const row = (() => { for (let item = target; item && item !== mount; item = item.parentNode) if (item.getAttribute?.('data-graph-row')) return item; return null; })();
     if (!row && !contains(canvas, target)) return;
-    // AC10, AC16 (S18-R2-C3): Enter and Space on a button inside a list row belong to that button (its native activation), not to
+    // Enter and Space on a button inside a list row belong to that button (its native activation), not to
     // the row: no select and no preventDefault.
     if (row && row !== target && String(target.tagName).toUpperCase() === 'BUTTON' && (event.key === 'Enter' || event.key === ' ')) return;
     const rowId = row?.getAttribute('data-graph-row') ?? null;
     const entity = rowId ? (rowId.startsWith('e:') ? rowId.slice(2) : null) : focusedEntity;
     if (Object.hasOwn({ArrowRight: 1, ArrowLeft: 1, ArrowUp: 1, ArrowDown: 1}, event.key)) {
-      // S18-G35: a relationship is selected in the inspector or the list, not by an arrow; an entity row moves like its node and the
-      // focus goes to the row of the target when it is on this list page (C3).
+      // A relationship is selected in the inspector or the list, not by an arrow; an entity row moves like its node and the
+      // focus goes to the row of the target when it is on this list page.
       if (rowId?.startsWith('r:')) return;
       const where = positions(state);
       const next = entity ? arrowTarget(where, entity, event.key) : keyboardOrder(where)[0] ?? null;

@@ -398,7 +398,7 @@ class KnowledgeGraph:
             raise EvidenceError('invalid_graph_selection') from error
         with self.db.connect() as connection:
             now = connection.execute('SELECT now() AS now').fetchone()['now']
-            # created_at is NULL when the driver cannot decode it (S18-R1-C5): the text loader of psycopg decodes a finite
+            # created_at is NULL when the driver cannot decode it: the text loader of psycopg decodes a finite
             # timestamptz whose year in the session time zone is 1 to 9999; any other value would raise and give a 503.
             row = connection.execute('SELECT id,query_result_id,scope::text AS scope,producer_id,producer_kind,method_version,'
                                      "CASE WHEN isfinite(created_at) AND created_at AT TIME ZONE current_setting('TimeZone') >= '0001-01-01' "

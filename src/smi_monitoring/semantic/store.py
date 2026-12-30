@@ -26,7 +26,8 @@ from .method import (ControversyThreshold, LIMITS, LIVE_PAGE_VERSION, METHOD_VER
                      read_judgment, request_document, saturation, significant, validate)
 from smi_costs import codes as cost_codes
 
-# The version that the product composition passes (W02, accepted 2026-12-02); the omitted argument stays version 1.
+# The version that the product composition passes. It accepts an X page, for which the receipt time is the upper bound of the
+# measurement time of the metrics. An omitted argument gives version 1.
 PRODUCT_METHOD_VERSION = LIVE_PAGE_VERSION
 MAX_ASSESSMENTS = 5000
 MAX_REQUESTS = 20000
@@ -35,7 +36,7 @@ SATURATED_MESSAGE_SUFFIX = ' Counts are lower bounds; more provider results were
 
 
 def _event_facts(assessment: dict) -> dict | None:
-    """The value that the notification message states (S29): a supplied sample; None when the finding is not usable now."""
+    """The value that the notification message states: a supplied sample; None when the finding is not usable now."""
     judgments = assessment['judgments']
     return {'sample': SUPPLIED} if assessment['usable'] and judgments is not DAMAGED and DAMAGED not in judgments else None
 
@@ -57,7 +58,7 @@ class SemanticAlerts:
         """`method_version` selects `bounded-quality-controversy-v1` (default when omitted)
         or `bounded-quality-controversy-live-page-v1`; any other value, including
         `None`, raises `unsupported_controversy_method_version` before any database
-        use. The product composition passes `PRODUCT_METHOD_VERSION` (W02 is accepted).
+        use. The product composition passes `PRODUCT_METHOD_VERSION`.
         """
         if method_version is _OMITTED:
             method_version = METHOD_VERSION
@@ -316,7 +317,7 @@ class SemanticAlerts:
         return [{**self._read(moment, row['id']), 'position': row['position']} for row in rows], count
 
     def alert_assessment(self, connection, alert_id: str) -> str | None:
-        """Return the assessment ID of a retained alert of this workspace as text, or None; read no window, capture or policy (S22)."""
+        """Return the assessment ID of a retained alert of this workspace as text, or None; read no window, capture or policy."""
         row = connection.execute('SELECT a.id::text AS id FROM monitoring_semantic_assessments a JOIN monitoring_semantic_alerts l ON l.assessment_id=a.id '
                                  'WHERE l.id=%s AND a.workspace_id=%s', (alert_id, self.workspace_id)).fetchone()
         return row and row['id']
@@ -356,11 +357,11 @@ class SemanticAlerts:
             return result
 
     def event_refs(self, actor, *, before=None, limit):
-        """Return `{refs, next_before}`: one page of source-free alert references, newest first; no table gives no reference (S29)."""
+        """Return `{refs, next_before}`: one page of source-free alert references, newest first; no table gives no reference."""
         return alert_refs(self, _EVENTS, actor, before=before, limit=limit)
 
     def event_item(self, event_id, actor):
-        """Return the inbox item of one notification ID with the facts of its message, or None for an unknown ID (S29)."""
+        """Return the inbox item of one notification ID with the facts of its message, or None for an unknown ID."""
         return alert_item(self, _EVENTS, actor, event_id, kind='controversy', href='/monitoring/semantic-alerts/', read=self._read, facts=_event_facts)
 
 

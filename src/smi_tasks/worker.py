@@ -99,7 +99,7 @@ def _capability_refusal(row) -> str | None:
     """Compare an intact capability pin (or the version-1 baseline) with the installed entry.
 
     A scope that fails its execution digest is left to the installed digest check, so a
-    hand-edited scope keeps ``task_configuration_changed`` (S11-G16).
+    hand-edited scope keeps ``task_configuration_changed``.
     """
     scope = dict(row['scope'])
     route = scope.get('route')
@@ -351,7 +351,7 @@ class OfflineTaskWorker:
                         if key in scope:
                             authority[key] = scope[key]
                     recorded = scope['schedule'].get('route_authority') or {}
-                    # Authority activated before S11 records no pin or policy (legacy rule, S11-G10/G11).
+                    # An older authority records no pin or policy (legacy rule).
                     for key in ('capability', 'selection_policy'):
                         if key in scope and key in recorded:
                             authority[key] = scope[key]
@@ -424,7 +424,7 @@ class OfflineTaskWorker:
                         self._checkpoint(execution, attempt_id, 'waiting', coverage, waiting=report['waiting'])
                         return self.tasks.read(task_id, actor)
                     if discovery and row['scope'].get('selection_policy') is not None and (report['issues'] or report['status'] != 'completed'):
-                        # A run that stopped at a limit or failed records its not-collected candidates (S11-HG1).
+                        # A run that stopped at a limit or failed records its not-collected candidates.
                         limited = any(issue['code'] in {'record_limit_reached', 'request_limit_reached'} for issue in report['issues'])
                         with execution.transaction('selection_omissions') as connection:
                             self.evidence.close_selection(run_id, selection.NOT_COLLECTED_RUN_LIMIT if limited
@@ -519,7 +519,7 @@ class OfflineTaskWorker:
         except (EvidenceError, OSError, ValueError, KeyError, TypeError) as error:
             code = error.code if isinstance(error, EvidenceError) else 'offline_input_unavailable'
             if discovery and row['scope'].get('selection_policy') is not None:
-                # A failure the worker raises after the run started also closes the selection (S11-HG1).
+                # A failure the worker raises after the run started also closes the selection.
                 with execution.transaction('selection_omissions') as connection:
                     self.evidence.close_selection(run_id, selection.NOT_COLLECTED_RUN_FAILED, connection=connection)
             self._finish(execution, attempt_id, coverage, outcome='failure', failure_phase=phase, failure_code=code)

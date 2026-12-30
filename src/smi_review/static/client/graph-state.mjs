@@ -1,26 +1,26 @@
-/** The pure state model of the graph screen (S18 AC5): `initialState()`, `reduce(state, event) → {state, effects}` and `offers(state)`.
+/** The pure state model of the graph screen: `initialState()`, `reduce(state, event) → {state, effects}` and `offers(state)`.
  *
  * The reducer holds no DOM, timer or network object and makes no random value: a request token is the next value of the counter
  * `state.next`. Effects: `read` (kind `page`, `header` or `command`, with its token), `abort`, `announce`, `history`, `focus` and
- * `lease` (the envelope of an applied ordinary page, which the screen gives to its freshness view, S18-R2-C1). The
+ * `lease` (the envelope of an applied ordinary page, which the screen gives to its freshness view). The
  * screen performs each effect and sends each answer back as an event with the token of its read (`response`, `header`,
  * `searchResult`, `lost`).
  *
- * Facts (the F1–F10 table of AC5) and where they live:
- * - F1 pending read of a target: `targets[key].pending` `{token, cursor, mode}` (`mode` first, more, retry, reload or replay).
- * - F2 branch membership and the seed membership: the `members` of each applied page of `targets[key].pages`.
- * - F3 removed IDs of a target: `targets[key].restart` (the removed IDs); each removed ID also gets a barrier in `barred` (the request
- *   counter at the removal), so a page whose read was sent before the removal never adds it back (R9, S18-R1-C2); F4 failed target: `targets[key].failed`, ended by an applied
- *   `retry` or `reload` page and by a replay with no failed page (S18-GF15).
- * - Branch root value: `targets[key].rootValue`, set by `expand`, in screen memory only. A `withhold` hides it (F9 shows nothing) and
- *   does not clear it; a replay with no failed page shows it again; a policy page that removes the root ID removes it (S18-R2-C2).
- * - F5 selection: `selection` `{kind, id}`; F6 pin and F7 dragged position: `geometry` (records `{id, x, y, pinned}`) and `dragged`.
- * - F8 camera: `camera`; F9 withheld screen: `withheld` (the reason); F10 revalidation replay: `replay` (its entries, metas and
- *   failures). A `collapse` or `filters` that removes or replaces a target ends its replay entry (S18-R1-C1).
- * - F11 values shown: `shown`, true from the end of a replay with no failed page until the search closes. Before it a failed first
- *   seed read is the error state F4 of the screen and a withhold keeps it; after it a withhold starts F9 (S18-GF4).
+ * Facts and where they live:
+ * - Pending read of a target: `targets[key].pending` `{token, cursor, mode}` (`mode` first, more, retry, reload or replay).
+ * - Branch membership and the seed membership: the `members` of each applied page of `targets[key].pages`.
+ * - Removed IDs of a target: `targets[key].restart`; each removed ID also gets a barrier in `barred` (the request
+ *   counter at the removal), so a page whose read was sent before the removal never adds it back.
+ * - Failed target: `targets[key].failed`, ended by an applied `retry` or `reload` page and by a replay with no failed page.
+ * - Branch root value: `targets[key].rootValue`, set by `expand`, in screen memory only. A `withhold` hides it (a withheld screen shows nothing) and
+ *   does not clear it; a replay with no failed page shows it again; a policy page that removes the root ID removes it.
+ * - Selection: `selection` `{kind, id}`; pins and dragged positions: `geometry` (records `{id, x, y, pinned}`) and `dragged`.
+ * - Camera: `camera`; withheld screen: `withheld` (the reason); revalidation replay: `replay` (its entries, metas and
+ *   failures). A `collapse` or `filters` that removes or replaces a target ends its replay entry.
+ * - Values shown: `shown`, true from the end of a replay with no failed page until the search closes. Before it a failed first
+ *   seed read is the error state of the screen (`failed` of the seed) and a withhold keeps it; after it a withhold sets `withheld`.
  *
- * Value precedence (S18-G11): for one item ID the value of the seed wins, then the open branches in expansion order (`order`), then the
+ * Value precedence: for one item ID the value of the seed wins, then the open branches in expansion order (`order`), then the
  * page order inside a branch, then the branch root value. Arrival order never decides. `visible(state)` is the one computation of the
  * visible items; the screen, the list and the inspector read only it.
  */
@@ -47,7 +47,7 @@ const plain = value => value !== null && typeof value === 'object' && !Array.isA
 const freezeDeep = value => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.freeze(value); Object.values(value).forEach(freezeDeep); } return value; };
 const without = (object, key) => { const copy = {...object}; delete copy[key]; return copy; };
 
-/** The only constructor of a geometry record: exactly `id`, `x`, `y`, `pinned` (R3). Any other key or type throws. */
+/** The only constructor of a geometry record: exactly `id`, `x`, `y`, `pinned`. Any other key or type throws. */
 export function geometryRecord(value) {
   if (!plain(value) || Object.keys(value).sort().join() !== 'id,pinned,x,y' || !ITEM_ID.test(value.id)
       || !Number.isFinite(value.x) || !Number.isFinite(value.y) || typeof value.pinned !== 'boolean') throw new Error('invalid_geometry_record');
@@ -60,7 +60,7 @@ export function filterDigest(query) {
   return JSON.stringify(keys.map(key => [key, Array.isArray(query[key]) ? [...query[key]].sort() : query[key]]));
 }
 
-/** The traversal query of a branch read: the filter panel keys, and the base default limits when both limits are blank (AC6). */
+/** The traversal query of a branch read: the filter panel keys, and the base default limits when both limits are blank. */
 export function traversalQuery(filters, header) {
   const query = {...filters};
   if (!('node_limit' in query) && !('relationship_limit' in query) && Number.isSafeInteger(header?.neighborLimit)) {
@@ -85,8 +85,8 @@ function target(key, root, rootValue, query) {
 
 // Visible items ---------------------------------------------------------------------------------------------------------------
 
-/** Every visible item (R1): `{entities, relationships}` as Maps from ID to governed value, `seedIds` (visible seed entity IDs), `roots`
- * (the open branch roots that are visible) and `held` (every held entity and relationship ID, visible or not). While F9 holds nothing
+/** Every visible item: `{entities, relationships}` as Maps from ID to governed value, `seedIds` (visible seed entity IDs), `roots`
+ * (the open branch roots that are visible) and `held` (every held entity and relationship ID, visible or not). While the screen is withheld nothing
  * is visible. */
 export function visible(state) {
   const entityValues = new Map(), relationshipValues = new Map();
@@ -119,11 +119,11 @@ export function visible(state) {
 
 export const selectionTarget = selection => `${selection.kind === 'relationship' ? 'r' : 'e'}:${selection.id}`;
 
-// Offers (R13) ----------------------------------------------------------------------------------------------------------------
+// Offers ----------------------------------------------------------------------------------------------------------------------
 
 const pair = (control, target = null) => Object.freeze({control, target});
 
-/** The frozen list of offered pairs `{control, target}` (R13); the screen enables a control for a target only when it is here. */
+/** The frozen list of offered pairs `{control, target}`; the screen enables a control for a target only when it is here. */
 export function offers(state) {
   const result = [];
   if (state.withheld !== null) {
@@ -155,10 +155,10 @@ export function offers(state) {
   return Object.freeze(result);
 }
 
-/** A target whose next page the client bounds stop (R12): a cut of a held set, or a cursor at the page bound. */
+/** A target whose next page the client bounds stop: a cut of a held set, or a cursor at the page bound. */
 const pageBound = item => item.bound || (item.cursor !== null && item.pages.length >= BOUNDS.pages);
 
-/** The client bounds that stop an offer now (R12, S18-GF2): `branches` when the open branches are at their bound (no `expand`), and
+/** The client bounds that stop an offer now: `branches` when the open branches are at their bound (no `expand`), and
  * `targets`, the keys of the targets whose next page is stopped (no `loadMore`). The screen shows `graph.notice.clientBound` for each.
  * The list page bound stops no offer. */
 export function clientBoundNotices(state) {
@@ -173,7 +173,7 @@ export function offered(state, control, targetKey = null) {
 const NOT_A_CONTROL = Symbol('not a control');
 
 // The control target of a reducer event, or NOT_A_CONTROL. A control event without its target gives undefined, which no offered pair
-// holds, so the event changes nothing (S18-GF7).
+// holds, so the event changes nothing.
 function controlTarget(event) {
   switch (event.type) {
     case 'expand': case 'pin': case 'unpin': case 'drag': return event.id;
@@ -187,11 +187,11 @@ function controlTarget(event) {
 
 // Reducer ---------------------------------------------------------------------------------------------------------------------
 
-/** Apply one event. An event for a control pair that `offers` does not hold changes nothing and returns no effect (R13). */
+/** Apply one event. An event for a control pair that `offers` does not hold changes nothing and returns no effect. */
 export function reduce(state, event) {
   if (!plain(event) || typeof event.type !== 'string' || !EVENTS.includes(event.type)) return {state, effects: []};
   const pairTarget = controlTarget(event);
-  // No offered pair has an undefined target, so a control event without its target changes nothing (S18-GF7).
+  // No offered pair has an undefined target, so a control event without its target changes nothing.
   if (pairTarget === undefined) return {state, effects: []};
   if (pairTarget !== NOT_A_CONTROL && !offers(state).some(item => item.control === event.type && item.target === pairTarget)) return {state, effects: []};
   const draft = {...state, targets: {...state.targets}};
@@ -203,7 +203,7 @@ export function reduce(state, event) {
   return {state: freezeDeep(draft), effects: Object.freeze(effects.map(freezeDeep))};
 }
 
-/** True when a handler changed no fact: the old state object stays, so "changes nothing" is identity (R6, R11, R13). */
+/** True when a handler changed no fact: the old state object stays, so "changes nothing" is identity. */
 function unchanged(state, draft) {
   const keys = Object.keys(draft);
   if (keys.length !== Object.keys(state).length) return false;
@@ -218,7 +218,7 @@ function unchanged(state, draft) {
 
 function token(draft) { const value = draft.next; draft.next += 1; return value; }
 
-/** End the pending read of a target (R6, S18-GF11). A superseded page read is not aborted: it finishes, and its answer applies only
+/** End the pending read of a target. A superseded page read is not aborted: it finishes, and its answer applies only
  * removals. A replay read, and every read of a search that ends (`end`: `open` of another search, `popstate` with no search,
  * `close`), gets an `abort` effect. */
 function abortTarget(draft, key, effects, {end = false} = {}) {
@@ -259,7 +259,7 @@ function openSearch(draft, id, effects) {
   headerRead(draft, effects);
 }
 
-/** The removal of R9: each ID leaves every membership and every governed value at once. */
+/** A policy removal: each ID leaves every membership and every governed value at once. */
 function removeIds(draft, entityIds, relationshipIds) {
   const entities = new Set(entityIds), relationships = new Set(relationshipIds);
   if (!entities.size && !relationships.size) return;
@@ -273,14 +273,14 @@ function removeIds(draft, entityIds, relationshipIds) {
   }
 }
 
-/** R9 (S18-R1-C2): the barrier of a policy removal. Each removed ID maps to the request counter at the removal, so each read with a
+/** The barrier of a policy removal. Each removed ID maps to the request counter at the removal, so each read with a
  * lower token was sent before it. */
 function bar(draft, entityIds, relationshipIds) {
   const at = ids => Object.fromEntries(ids.map(id => [id, draft.next]));
   draft.barred = {entities: {...draft.barred.entities, ...at(entityIds)}, relationships: {...draft.barred.relationships, ...at(relationshipIds)}};
 }
 
-/** The page parts without each ID that a policy removal barred after the read `sent` of the page was sent (R9, S18-R1-C2): such a
+/** The page parts without each ID that a policy removal barred after the read `sent` of the page was sent: such a
  * page was answered before the removal, so it cannot add a removed ID to any target. A relationship of the page with a barred end
  * leaves with it. Its other items apply. */
 function withoutBarred(draft, parts, sent) {
@@ -294,7 +294,7 @@ function withoutBarred(draft, parts, sent) {
 
 const idList = (value, pattern = ITEM_ID) => (Array.isArray(value) ? value.filter(id => typeof id === 'string' && pattern.test(id)) : []);
 
-/** The page parts that the reducer applies, or null when the page cannot be read (E35). */
+/** The page parts that the reducer applies, or null when the page cannot be read. */
 function pageParts(data, item) {
   if (!Array.isArray(data.nodes) || !Array.isArray(data.relationships)) return null;
   const entities = {}, relationships = {};
@@ -313,7 +313,7 @@ function pageParts(data, item) {
   return {entities, relationships, members, info};
 }
 
-/** Admit a page under the client bounds (R12): entities in page order up to the entity bound, then relationships in page order whose
+/** Admit a page under the client bounds: entities in page order up to the entity bound, then relationships in page order whose
  * two endpoints are held, up to the relationship bound. Returns the admitted page and whether something was cut. */
 function admit(draft, key, parts, replacing) {
   const heldEntities = new Set(), heldRelationships = new Set();
@@ -345,10 +345,10 @@ function admit(draft, key, parts, replacing) {
     members: {entities, relationships}, info: parts.info}};
 }
 
-// R8 (S18-G16, S18-R1-C7): Retry for the retry kind `same-read`, else Reload; the code does not change it, also not `not_found` (E111).
+// Retry for the retry kind `same-read`, else Reload; the code does not change it, also not `not_found`.
 const errorRetry = envelope => (envelope?.error?.retry_kind === RETRY.SAME_READ ? 'retry' : 'reload');
 
-/** F4 (R8): the target keeps every member; `retry` later sends the same cursor (null replaces the membership, a cursor appends). */
+/** The target fails: it keeps every member; `retry` later sends the same cursor (null replaces the membership, a cursor appends). */
 function fail(draft, key, request, failure, effects) {
   const item = draft.targets[key];
   draft.targets[key] = {...item, pending: null, failed: {retry: failure.retry, code: failure.code, cursor: request.cursor ?? null}};
@@ -356,15 +356,15 @@ function fail(draft, key, request, failure, effects) {
 }
 
 /** A withheld page or a `stored_state_unreadable` page of this search: it has no echo, and it can only fail its target, so the token
- * of the pending read is sufficient (R6 compares the echo only of a page that can add an item). */
+ * of the pending read is sufficient (`matches` compares the echo only of a page that can add an item). */
 function failureOnly(draft, envelope) {
   if (!plain(envelope)) return false;
   if (envelope.content_state === 'withheld') return true;
   return plain(envelope.data) && envelope.data.status === 'stored_state_unreadable' && envelope.data.search_id === draft.search?.id;
 }
 
-/** AC7 (S18-R2-C1): an ordinary page (not a replay page) that applies gives its envelope to the freshness view of the screen, which can
- * only make the lease shorter; a `withheld` envelope there starts F9 (E63). A replay page goes to the replay envelope (R10). */
+/** An ordinary page (not a replay page) that applies gives its envelope to the freshness view of the screen, which can
+ * only make the lease shorter; a `withheld` envelope there withholds the screen. A replay page goes to the replay envelope. */
 function lease(key, request, envelope, effects) {
   if (request.mode !== 'replay') effects.push({type: 'lease', target: key, envelope});
 }
@@ -423,7 +423,7 @@ function applyPage(draft, key, request, envelope, effects) {
   return {ended: true};
 }
 
-/** The governed envelope of an ended replay (R10): the earliest `checked_at` and `display_valid_until` and one frontier entry for each
+/** The governed envelope of an ended replay: the earliest `checked_at` and `display_valid_until` and one frontier entry for each
  * applied page; a failed replay gives the failing envelope (an error or `withheld`), or a synthesized error for a lost read. */
 function replayEnvelope(replay) {
   if (replay.failures.length) return replay.failures[0].envelope ?? {kind: 'error', error: {code: null, retry_kind: RETRY.SAME_READ}};
@@ -434,7 +434,7 @@ function replayEnvelope(replay) {
     frontier: Object.fromEntries(metas.map(meta => [meta.key, meta.frontier]))};
 }
 
-/** Replace the membership of a target with the pages that the replay read for it, admitted under the client bounds (R10, R12). */
+/** Replace the membership of a target with the pages that the replay read for it, admitted under the client bounds. */
 function replaceWithReplay(draft, key, pages, effects) {
   let admittedPages = [], cut = false;
   draft.targets[key] = {...draft.targets[key], pages: []};
@@ -448,7 +448,7 @@ function replaceWithReplay(draft, key, pages, effects) {
   if (cut) effects.push({type: 'announce', key: 'graph.notice.clientBound', target: key});
 }
 
-/** The replay envelope entry of an applied page (R10): the key is `<target>:<page index>`, and the index is the number of pages that the
+/** The replay envelope entry of an applied page: the key is `<target>:<page index>`, and the index is the number of pages that the
  * replay applied for that target before the page. */
 function replayMeta(key, index, envelope) {
   return {key: `${key}:${index}`, target: key, checked_at: envelope.checked_at, display_valid_until: envelope.display_valid_until, frontier: envelope.frontier};
@@ -473,9 +473,9 @@ function replayStep(draft, key, request, envelope, effects) {
     draft.targets[key] = {...draft.targets[key], pending: null, cursor: last.info.cursor, status: last.info.data.status, info: last.info};
     draft.replay = {...replay, metas, targets: {...replay.targets, [key]: {...entry, pages, done: true}}};
   } else {
-    // A policy page ended the target (R9, S18-GF1): its membership is the pages that this replay applied for it before the policy
-    // page, then the removals of R9 apply again, so an item that no replayed membership holds leaves the screen.
-    // Its metadata is in the replay envelope like the metadata of each other applied page (S18-G14, S18-R3-C1).
+    // A policy page ended the target: its membership is the pages that this replay applied for it before the policy
+    // page, then its removals apply again, so an item that no replayed membership holds leaves the screen.
+    // Its metadata is in the replay envelope like the metadata of each other applied page.
     const removed = draft.targets[key].restart;
     replaceWithReplay(draft, key, entry.pages, effects);
     removeIds(draft, removed.entities, removed.relationships);
@@ -484,8 +484,8 @@ function replayStep(draft, key, request, envelope, effects) {
   finishReplay(draft, effects);
 }
 
-/** R10 (S18-R1-C1): the replay entries of the targets `keys`, which `collapse` removed or `filters` replaced, leave the replay with no
- * pages, no failure and no F4 effect, and the replay ends when every remaining entry has ended. `shown` is the visible set before the
+/** The replay entries of the targets `keys`, which `collapse` removed or `filters` replaced, leave the replay with no
+ * pages, no failure and no effect on `failed`, and the replay ends when every remaining entry has ended. `shown` is the visible set before the
  * event: the IDs that the event removed leave the replay's own `before` set, so the replay announcement counts only replay changes. */
 function leaveReplay(draft, keys, shown, effects) {
   const replay = draft.replay;
@@ -507,18 +507,18 @@ function finishReplay(draft, effects) {
   draft.replay = null;
   draft.replayResult = {ok: !replay.failures.length, envelope};
   if (replay.failures.length) return;
-  // R8, R10 (S18-GF15): a replay with no failed page ends the F4 of each target that it read (also the F4 of the failed first seed
-  // read, S18-GF4); a target that a policy page ended keeps F3. A failed replay ends no F4.
+  // A replay with no failed page ends `failed` of each target that it read (also of the failed first seed
+  // read); a target that a policy page ended keeps `restart`. A failed replay ends no `failed`.
   for (const key of Object.keys(replay.targets)) if (draft.targets[key]?.failed) draft.targets[key] = {...draft.targets[key], failed: null};
   draft.withheld = null;
   draft.shown = true;
-  // A policy removal cleared the value of a root; a page read after the removal that holds the root gives it again (R1, R9).
+  // A policy removal cleared the value of a root; a page read after the removal that holds the root gives it again.
   const values = visible(draft).entities;
   for (const key of draft.order) {
     const branch = draft.targets[key];
     if (branch.rootValue === null && values.has(branch.root)) draft.targets[key] = {...branch, rootValue: values.get(branch.root)};
   }
-  // S18-G37: announce a replay only when it changes the visible ID set, with its net added and removed counts.
+  // Announce a replay only when it changes the visible ID set, with its net added and removed counts.
   const now = visible(draft);
   const was = {entities: new Set(replay.before.entities), relationships: new Set(replay.before.relationships)};
   const added = [...now.entities.keys()].filter(id => !was.entities.has(id)).length + [...now.relationships.keys()].filter(id => !was.relationships.has(id)).length;
@@ -590,7 +590,7 @@ const HANDLERS = {
   },
   retry(draft, event, effects) {
     if (event.target === SEED && !draft.search.header) { headerRead(draft, effects); return; }
-    // R8 (S18-GF4): before F11 the seed comes back only through the replay, so the freshness view gets its lease.
+    // Before a lease held values (`shown`) the seed comes back only through the replay, so the freshness view gets its lease.
     if (event.target === SEED && !draft.shown) { HANDLERS.revalidate(draft, event, effects); return; }
     pageRead(draft, event.target, 'retry', draft.targets[event.target].failed.cursor, effects);
   },
@@ -604,7 +604,7 @@ const HANDLERS = {
     const envelope = event.envelope;
     const data = envelope?.data;
     if (key === undefined || (envelope?.kind !== 'error' && !failureOnly(draft, envelope) && !matches(draft, key, data))) {
-      // R6: a superseded or mismatched page never merges; a late `restart_required` page of this search only removes (S18-G12).
+      // A superseded or mismatched page never merges; a late `restart_required` page of this search only removes.
       if (envelope?.kind !== 'error' && plain(data) && data.status === 'restart_required' && data.search_id === draft.search?.id
           && plain(data.unavailable_ids)) {
         const entities = idList(data.unavailable_ids.entity_ids), relationships = idList(data.unavailable_ids.relationship_ids, RELATIONSHIP_ID);
@@ -645,7 +645,7 @@ const HANDLERS = {
     const replaced = draft.order;
     draft.order = order;
     for (const key of order) pageRead(draft, key, 'first', null, effects);
-    // R15: the new first-page reads are ordinary branch reads; the replay entries of the old keys leave the replay (S18-R1-C1).
+    // The new first-page reads are ordinary branch reads; the replay entries of the old keys leave the replay.
     leaveReplay(draft, replaced, shown, effects);
   },
   revalidate(draft, event, effects) {
@@ -677,11 +677,11 @@ const HANDLERS = {
     }
     abortAll(draft, effects, {header: false});
     for (const [key, item] of Object.entries(draft.targets)) {
-      // S18-R2-C2 (Answerer): the branch root value stays in screen memory, hidden while F9 holds (`visible` shows nothing); a replay with
+      // The branch root value stays in screen memory, hidden while the screen is withheld (`visible` shows nothing); a replay with
       // no failed page shows it again, and a policy page that removes the root ID removes it (`removeIds`).
       draft.targets[key] = {...item, info: null, pages: item.pages.map(page => ({...page, entities: {}, relationships: {}, info: {cursor: page.info.cursor, data: null}}))};
     }
-    // R8, R9 (S18-GF4): before F11 no lease held values; the failed first seed read stays the error state F4, and F9 does not start.
+    // Before `shown` no lease held values: the failed first seed read stays the error state, and `withheld` stays null.
     if (!draft.shown) {
       const seed = draft.targets[SEED];
       if (seed && !seed.failed) {
@@ -707,7 +707,7 @@ const HANDLERS = {
   popstate(draft, event, effects) {
     if (draft.command) { effects.push({type: 'abort', token: draft.command.token}); draft.command = null; }
     if (typeof event.search !== 'string' || !UUID.test(event.search)) {
-      // AC2 History (S18-GF13): Back to a URL with no search closes the open search and its reads; the screen shows the empty form.
+      // Back to a URL with no search closes the open search and its reads; the screen shows the empty form.
       if (draft.search) {
         abortAll(draft, effects, {end: true});
         Object.assign(draft, initialState(), {next: draft.next});
@@ -779,7 +779,7 @@ export function positions(state) {
   return Object.fromEntries([...view.entities.keys()].filter(id => state.geometry[id]).map(id => [id, state.geometry[id]]));
 }
 
-/** Place entities without a record (or every unpinned one with `all`; `keepDragged` keeps the F7 positions) by the current layout. */
+/** Place entities without a record (or every unpinned one with `all`; `keepDragged` keeps the dragged positions) by the current layout. */
 function place(draft, {all = false, keepDragged = false} = {}) {
   const view = visible(draft);
   if (!view.entities.size || (!all && [...view.entities.keys()].every(id => draft.geometry[id]))) return;

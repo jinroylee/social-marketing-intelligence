@@ -1,4 +1,4 @@
-"""The pure rules of the coded negative share shift (S24 AC1, AC4, AC5, AC7): definition, damage, eligibility, model input, summary and decision.
+"""The pure rules of the coded negative share shift: definition, damage, eligibility, model input, summary and decision.
 
 Nothing here reads a database, a clock or a transport. The decisions use integers only; the
 number form of a share or a change is for display, and no rule reads it. The damage and
@@ -29,12 +29,12 @@ from smi_monitoring.semantic import method as semantic_method
 
 from . import codes
 
-# The bounds of each definition field, in field order (AC1). The configuration parser uses the same bounds.
+# The bounds of each definition field, in field order. The configuration parser uses the same bounds.
 DEFINITION_BOUNDS = {'minimum_resolved_posts': (1, 20), 'maximum_unresolved_percent': (0, 100),
                      'minimum_change_points': (1, 100), 'maximum_language_difference_points': (0, 100)}
 # The most captures of one window that one call codes; more give `model_input_capture_limit_exceeded`.
 INPUT_LIMIT = 20
-# The most UTF-8 bytes of the JSON text of the model input (AC5).
+# The most UTF-8 bytes of the JSON text of the model input.
 CONTEXT_BYTE_LIMIT = 131072
 
 SCHEMA = {'type': 'object', 'additionalProperties': False, 'required': ['judgments'], 'properties': {'judgments': {'type': 'array', 'items': {
@@ -81,7 +81,7 @@ class SemanticShiftDefinition:
 
 
 def method_document(definition: SemanticShiftDefinition, version: str) -> dict:
-    """Return the pinned method document of AC7 for one definition and one version."""
+    """Return the pinned method document for one definition and one version."""
     return {'name': codes.METHOD_NAME, 'version': version, 'vocabulary': codes.VOCABULARY, 'schema_version': codes.SCHEMA_VERSION,
             'prompt_version': codes.PROMPT_VERSION, 'prompt_digest': PROMPT_DIGEST, 'validator_version': codes.VALIDATOR_VERSION,
             'definition': asdict(definition), 'unresolved_limit_counts': 'ambiguous and unresolved posts',
@@ -100,14 +100,14 @@ def stored_definition(method: Any) -> SemanticShiftDefinition | None:
         return None
 
 
-# Damage and eligibility (AC4).
+# Damage and eligibility.
 
 def shift_damaged(window: dict, policy: Callable[[Any], dict | None]) -> bool:
-    """Return whether a window is damaged for this method (S24-G21): the one damage rule of the shift owner.
+    """Return whether a window is damaged for this method: the one damage rule of the shift owner.
 
     `window` is a `RecentSnapshot.window` document with every member, from a marked cursor, and
     `policy` is `RecentSnapshot.policy`. The window is damaged when `window_damaged` of the recent
-    owner (S22) is true, when `configuration.query` is not a string, or when `acquisition` holds the
+    owner is true, when `configuration.query` is not a string, or when `acquisition` holds the
     key `synthetic` with a value that is not a boolean. The controversy owner keeps its own rule.
     """
     if window_damaged(window, policy):
@@ -117,7 +117,7 @@ def shift_damaged(window: dict, policy: Callable[[Any], dict | None]) -> bool:
 
 
 def eligibility(detection: dict, baseline: dict | None, version: str) -> list[str]:
-    """Return the sorted distinct limitations of AC4 for the detection window and the optional baseline window.
+    """Return the sorted distinct limitations for the detection window and the optional baseline window.
 
     Both windows are readable recorded windows (see `shift_damaged`). The pair limitations come from
     the shared comparability rule of the volume owner (`baseline_missing` for no baseline). The
@@ -142,7 +142,7 @@ def member_ids(window: dict) -> list[str]:
 
 
 def input_digest(detection: dict, baseline: dict | None) -> str:
-    """Return the `input_digest` of AC7: the fingerprint of the context documents of the controversy method of both windows."""
+    """Return the `input_digest`: the fingerprint of the context documents of the controversy method of both windows."""
     return fingerprint({'baseline': semantic_method.context(baseline) if baseline is not None else None,
                         'detection': semantic_method.context(detection)})
 
@@ -164,7 +164,7 @@ def window_inputs(window: dict) -> list[dict]:
 
 
 def model_input(detection: dict, baseline: dict | None = None) -> dict:
-    """Return the model input of AC5 for the detection window and the optional baseline window.
+    """Return the model input for the detection window and the optional baseline window.
 
     Each window is a recorded window of the recent owner (`configuration.query` and `observations`,
     each with `observation_id`, `native_id` and `body.text`). The result holds only the literal topic
@@ -201,7 +201,7 @@ def output_document(response: dict):
     `generated_document` refuses a tool call, a refusal, two text parts and a duplicate key. Before
     it decodes, each output text that holds a container deeper than the shared decode depth of
     `stored_json.cut_deep` raises `ValueError`, so no result depends on the depth limit of the
-    decoder of the interpreter (IMPLEM-004). The caller catches every exception.
+    decoder of the interpreter. The caller catches every exception.
     """
     output = response.get('output')
     items = output if isinstance(output, list) else []
@@ -271,7 +271,7 @@ def _window_limitations(window: dict, definition: SemanticShiftDefinition) -> se
 
 
 def evaluate(detection: dict, baseline: dict | None, definition: SemanticShiftDefinition) -> dict:
-    """Return the result of a passed validation: `{outcome, limitations, change_points, direction}` (AC7).
+    """Return the result of a passed validation: `{outcome, limitations, change_points, direction}`.
 
     `limitations` holds the sorted result limitations. With no baseline the outcome is
     `snapshot_only`. With a pair and a result limitation it is `not_assessable`; else

@@ -22,7 +22,7 @@ from ..store import CampaignStore
 from .contracts import DecisionNote, MeasurementPlan
 
 PLANNING_STATE_UNREADABLE = "planning_state_unreadable"
-# The P1 owner request IDs (S30 "Owner request ID"); `request_holder` reads them.
+# The P1 owner request IDs; `request_holder` reads them.
 PLAN_REQUEST = "p1:plan:"
 NOTE_REQUEST = "p1:note:"
 CONTEXT_SHORTLISTS = 50
@@ -40,7 +40,7 @@ PLAN_FIELDS = ("objective", "outcome_definition", "product_ids", "gaps", "intend
 
 
 def plan_fields(raw):
-    """The 12 plan fields of one stored plan ``document`` by the S30 document reader (G19).
+    """The 12 plan fields of one stored plan ``document`` by the tolerant document reader.
 
     A column that does not decode or is not an object gives ``DAMAGED`` for each field. Else each field is read alone:
     a text field is a string (or null when optional), a list field is a list of strings; another value is ``DAMAGED``.
@@ -119,9 +119,9 @@ class CampaignPlanning:
                   guard=None):
         """Append proposed intent for an exact current brief/relevant shortlist.
 
-        Order (S30 PO1): the campaign lock, ``guard(connection)`` when given, the saved request (an exact replay is
+        Order: the campaign lock, ``guard(connection)`` when given, the saved request (an exact replay is
         ``duplicate`` before any current-state check), the shortlist reference, the head, the brief, then the stored
-        brief and catalog (PO2: ``planning_state_unreadable`` when they cannot be read) and the products.
+        brief and catalog (``planning_state_unreadable`` when they cannot be read) and the products.
         """
         self._write_context(actor, expected_version, request_id)
         document = plan.document()
@@ -150,7 +150,7 @@ class CampaignPlanning:
         return {"status": "proposed", "plan_id": plan_id, "version": version}
 
     def _plan_scope(self, raw_brief, actor):
-        """The catalog products of the brief brand and the brief products (PO2); a document that cannot be read is ``planning_state_unreadable``."""
+        """The catalog products of the brief brand and the brief products; a document that cannot be read is ``planning_state_unreadable``."""
         brief = marked_loads(cut_deep(raw_brief))
         _, readable = learning_brief(raw_brief)
         require(readable, PLANNING_STATE_UNREADABLE)
@@ -170,7 +170,7 @@ class CampaignPlanning:
     def add_note(self, campaign_id, shortlist_id, note: DecisionNote, actor: ActorContext, *, expected_version: int, request_id: str, guard=None):
         """Append feedback with cited selected-set support and conservative copied-text policy.
 
-        Order (S30 PO1): the campaign lock, ``guard(connection)`` when given, the saved request, the shortlist reference,
+        Order: the campaign lock, ``guard(connection)`` when given, the saved request, the shortlist reference,
         the head, the support state, then the citations. The shortlist read itself comes before the transaction
         (``_shortlist_read``); its refusal is raised at its place in this order.
         """
@@ -202,7 +202,7 @@ class CampaignPlanning:
                                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                                (note_id, campaign_id, shortlist_id, version, note.text, list(document["support_ids"]), request_id, hashed_request, actor.actor_id))
             # The key check of each row locks its `knowledge_assertions` row: take them in ID order, the order of the
-            # reads of LR3 and LR5 (E179, S30-D1). A row without an interpretation locks none.
+            # reads of LR3 and LR5. A row without an interpretation locks none.
             for d in sorted(reference["dependencies"], key=lambda d: (d["interpretation_id"] is None, d["interpretation_id"] or "",
                                                                        d["observation_id"], d["source_assertion_id"] or "")):
                 connection.execute("INSERT INTO decision_note_support(note_id,observation_id,source_assertion_id,interpretation_id) VALUES (%s,%s,%s,%s)",
@@ -215,7 +215,7 @@ class CampaignPlanning:
         A frozen knowledge-run shortlist reads through knowledge and ingestion owners that open their own connections. In
         a transaction that holds the support locks and the installed retention purge of a revoke, those reads would wait for
         it forever; before the transaction they commit their own purge, as the read of the base page did. LC2 and LR3 use
-        this read, so it asks for the ordered locks of a saved query (E179).
+        this read, so it asks for the ordered locks of a saved query.
         """
         try:
             return self.campaigns.read_shortlist(shortlist_id, actor, ordered_locks=True)
@@ -232,7 +232,7 @@ class CampaignPlanning:
     def request_lock(self, request_id, *, connection):
         """Take the P1 request lock ``learning-request:<workspace>:<request_id>`` until the caller transaction ends; no read.
 
-        LC3 takes it first in its transaction, before the source locks of its result read (S30-GF2, G25); a second call in
+        LC3 takes it first in its transaction, before the source locks of its result read; a second call in
         the same transaction does not wait.
         """
         connection.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"learning-request:{self.workspace_id}:{request_id}",))
@@ -241,7 +241,7 @@ class CampaignPlanning:
         """Take the P1 request lock and return each ``(kind, campaign_id)`` of this workspace that holds the P1 request ID.
 
         ``kind`` is ``plan`` (owner request ID ``p1:plan:<request_id>``) or ``note`` (``p1:note:<request_id>``). The lock
-        ``learning-request:<workspace>:<request_id>`` lasts until the caller transaction ends (S30-G6).
+        ``learning-request:<workspace>:<request_id>`` lasts until the caller transaction ends.
         """
         self.request_lock(request_id, connection=connection)
         rows = connection.execute(
@@ -258,7 +258,7 @@ class CampaignPlanning:
         require(row is not None, "campaign_not_found")
 
     def context(self, campaign_id, actor: ActorContext):
-        """Return the source-free P1 campaign context (S30 LR1) from one snapshot: ``learning_context`` and the two heads.
+        """Return the source-free P1 campaign context (LR1) from one snapshot: ``learning_context`` and the two heads.
 
         One REPEATABLE READ transaction, so the brief, the shortlists and the heads are of one moment. No write.
         """
@@ -270,7 +270,7 @@ class CampaignPlanning:
                     "note_head": self._head(connection, "decision_note_revisions", campaign_id)}
 
     def plan_page(self, campaign_id, actor: ActorContext, *, before=None, limit=10):
-        """Return plan revisions below version ``before``, newest first (S30 LR2); no write.
+        """Return plan revisions below version ``before``, newest first (LR2); no write.
 
         Keys: ``plans`` (each ``plan_id``, ``version``, ``brief_id``, ``shortlist_id``, ``status``, ``outcome_access``,
         ``outcomes``, ``document`` (the 12 plan fields), ``recorded_by``, ``recorded_at``), ``plan_count`` and ``more``.
@@ -292,7 +292,7 @@ class CampaignPlanning:
                 "plan_count": count, "more": len(rows) > limit}
 
     def note_page(self, campaign_id, actor: ActorContext, *, before=None, limit=10):
-        """Return decision notes below version ``before``, newest first, with their governed owners (S30 LR3).
+        """Return decision notes below version ``before``, newest first, with their governed owners (LR3).
 
         Keys: ``notes`` (each ``note_id``, ``version``, ``shortlist_id``, ``basis``, ``support_state``, ``text`` (only when
         ``available``), ``support_ids``, ``recorded_by``, ``recorded_at``), ``note_count``, ``more`` and ``owners``

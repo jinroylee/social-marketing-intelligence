@@ -1,4 +1,4 @@
-/** Conversation screen R2-CHAT (S15 AC13): the rail (CR1), the log (CR2), the composer (composer.mjs, CC2 and CC5), the per-turn
+/** Conversation screen: the rail (CR1), the log (CR2), the composer (composer.mjs, CC2 and CC5), the per-turn
  * sources (CR3 inline and in the shared inspector), Prepare (CC3) and Cancel (CC4), deletion (CC6) and the standalone answer (CR4).
  *
  * Mount contract. The server shell (`views.conversation_shell`) renders one mount point:
@@ -17,7 +17,7 @@
  * findings) exist only in the CR3 and CR4 `show` callbacks; a withhold removes them. While a shown turn is `accepted` or
  * `preparing`, the screen refreshes the CR2 view every 3,000 ms and stops when every shown turn is final; there is no other poll.
  * A draft decision of the composer makes one CR2 read of its own, outside the view, because it must start after the receipt or the click.
- * Every value shows through `conversationDisplay` with its CONVERSATION_DISPLAY entry; the AR3 research status uses the S14
+ * Every value shows through `conversationDisplay` with its CONVERSATION_DISPLAY entry; the AR3 research status uses the scope review
  * display. Screens build text nodes only.
  */
 import {ERROR} from './registry.mjs';
@@ -204,7 +204,7 @@ export function mountConversations({document, api, translator, freshness, locati
       entry.handles.delete(requestId);
       dispatch(entry, {type: 'sendAccepted', draftVersion: receipt.draft_version});
       here?.showReceipt(receipt);
-      // An accepted turn is prepared at once; a duplicate receipt of a turn that did not start is prepared too (S15-G14).
+      // An accepted turn is prepared at once; a duplicate receipt of a turn that did not start is prepared too.
       if (uuid(receipt.turn_id) && (receipt.status === 'accepted' || receipt.state === 'accepted')) prepareTurn(entry.id, receipt.turn_id);
       here?.view.refresh('explicit');
       return;
@@ -234,7 +234,7 @@ export function mountConversations({document, api, translator, freshness, locati
       return;
     }
     const result = await api.request(handle, keepalive ? {keepalive: true} : {});
-    // Also after `close()`: the result reaches the composer, so that a leave during this save can save the newest text (AC13).
+    // Also after `close()`: the result reaches the composer, so that a leave during this save can save the newest text.
     const reason = reasonOf(result);
     if (commandOutcome(result) === 'done') dispatch(entry, {type: 'draftSaved', version: result.receipt?.draft_version});
     else if (reason === 'conversation_draft_conflict') dispatch(entry, {type: 'draftConflict'});
@@ -290,8 +290,8 @@ export function mountConversations({document, api, translator, freshness, locati
     }
   }
 
-  /** The AR3 research status of one answer (S14 display): the gap and, for each journey, only its approval state, the journey
-   * review link and the task screen link when the journey has a task ID (S15-H1: no task status, no generated prose).
+  /** The AR3 research status of one answer (scope review display): the gap and, for each journey, only its approval state, the journey
+   * review link and the task screen link when the journey has a task ID (no task status, no generated prose).
    * The returned function reads AR3 when the answer ID or `state` (each code that ends or withholds the answer) changes, because the
    * gap of an answer in progress is null. The CR2 and CR4 reads call it; an AR3 response older than the newest request shows nothing. */
   function researchView(part) {
@@ -778,7 +778,7 @@ export function mountConversations({document, api, translator, freshness, locati
     rail = openRail(side);
     if (selected.view === 'conversation') { thread = openThread(selected.id); } else showPrompt();
     syncComposer();
-    // Leave-saves (S15-G20): a page hide, a hidden tab and a click on a link that leaves the screen save a changed text at once.
+    // Leave-saves: a page hide, a hidden tab and a click on a link that leaves the screen save a changed text at once.
     listen(events, 'pagehide', pageLeave);
     listen(document, 'visibilitychange', () => { if (document.visibilityState === 'hidden') pageLeave(); });
     for (const anchor of document.querySelectorAll('a')) listen(anchor, 'click', pageLeave);

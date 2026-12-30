@@ -1,4 +1,4 @@
-"""The S13 TR4 composition: the task lineage with the current state of its support items (AC6).
+"""The TR4 composition: the task lineage with the current state of its support items.
 
 ``current`` composes ``TaskLineage.read`` with the validity ports of the ingestion owner
 (``IngestedEvidence.validity``) and the knowledge owner (``KnowledgeQueries.validity``).
@@ -47,7 +47,7 @@ def _pairs(stored: Any) -> list[tuple[str, str]]:
 
 
 def _calls(pairs: list[tuple[str, str]]) -> list[list[tuple[str, str]]]:
-    """Split the checked pairs into validity calls in which each observation occurs at most once (S13-R1-C7).
+    """Split the checked pairs into validity calls in which each observation occurs at most once.
 
     The k-th pair of one observation goes to call k, so pairs with unique observations make one call. Each call
     holds at most ``CHECKED_SUPPORT`` pairs because the read checks at most that many pairs.

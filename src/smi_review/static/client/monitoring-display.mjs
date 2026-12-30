@@ -1,4 +1,4 @@
-/** The display schema of the monitoring workspace M1 (S20 AC10, AC16): each field of the MR1-MR9 data, the error reason, and the
+/** The display schema of the monitoring workspace M1: each field of the MR1-MR9 data, the error reason, and the
  * runtime health and source capability values that M1 shows.
  *
  * `monitoringDisplay(kind, value)` and `monitoringDisplayAt(kind, value, path)` are the one total render function over the shared engine
@@ -18,7 +18,7 @@ const names = ['reason', 'limitation', 'position', 'captureState', 'pollingState
   'recordSchema', 'baselineState', 'outcome', 'status', 'currentSupport', 'changeStatus', 'actorKind', 'methodName', 'methodVersion', 'schemaVersion',
   'significance', 'executionMode', 'execution', 'measurementPolicy', 'countBound', 'instanceState', 'component', 'componentState', 'configuration',
   'permission', 'access', 'activationFacet', 'manifestCheck', 'prerequisite', 'operation', 'taskIntegration', 'ageBasis', 'engagementLabel', 'definitionValue',
-  // S24 AC15: the code sets of the semantic shift method.
+  // The code sets of the semantic shift method.
   'attitudeCode', 'postLanguage', 'validationCheck', 'checkState', 'shiftState', 'shiftDirection', 'windowRole', 'definitionVersion'];
 /** The code maps of M1 by namespace name. */
 export const MONITORING_MAPS = Object.freeze(Object.fromEntries(names.map(name => [name, catalogMap(`monitoring.${name}.`)])));
@@ -26,12 +26,12 @@ export const MONITORING_MAPS = Object.freeze(Object.fromEntries(names.map(name =
 export const STATEMENT_ITEMS = Object.freeze(['decision', 'population', 'market_coverage', 'source_coverage', 'time_window', 'method_versions', 'evidence',
   'uncertainty', 'freshness', 'limits']);
 export const STATEMENT_MAPS = Object.freeze(Object.fromEntries(STATEMENT_ITEMS.map(item => [item, catalogMap(`monitoring.statement.${item}.`)])));
-/** The readiness states `ready` and `unconfigured` of the engagement method of MR1 and MR2 (S23 AC9). The server writes them as literals,
+/** The readiness states `ready` and `unconfigured` of the engagement method of MR1 and MR2. The server writes them as literals,
  * so the map is not part of `MONITORING_MAPS`; `tests/client/monitoring-engagement.test.mjs` compares it with the two states. */
 export const METHOD_STATES = catalogMap('monitoring.methodState.');
-/** The mark of a model outside the verified contract (M2 AC8). A stored row has it or no key, so the map is not part of `MONITORING_MAPS`. */
+/** The mark of a model outside the verified contract. A stored row has it or no key, so the map is not part of `MONITORING_MAPS`. */
 const MODEL_CONTRACTS = catalogMap('monitoring.modelContract.');
-/** The labels of the four fields of a semantic shift definition (S24 AC13): the fixed texts of `monitoring.shift.definition.*`. */
+/** The labels of the four fields of a semantic shift definition: the fixed texts of `monitoring.shift.definition.*`. */
 export const SHIFT_DEFINITION_TEXT = catalogMap('monitoring.shift.definition.');
 /** The metric names and the text of their meaning. */
 export const METRIC_MEANING = Object.freeze({
@@ -44,12 +44,12 @@ export const METRIC_MEANING = Object.freeze({
 const optional = (...maps) => code(...maps.map(name => MONITORING_MAPS[name]));
 const required = (...maps) => Object.freeze({...optional(...maps), required: true});
 const withNone = (kind, none) => Object.freeze({...kind, none});
-/** The reason of a semantic assessment (MR7 and MR8): also the HTTP status of a refused model call, with its number (M2 AC11). */
+/** The reason of a semantic assessment (MR7 and MR8): also the HTTP status of a refused model call, with its number. */
 const MODEL_REASON = Object.freeze({...optional('storedReason'), modelHttpStatus: (tr, status) => tr.t('monitoring.value.modelHttpStatus', {status})});
-/** A source time: null is unknown, not "none" (P37). */
+/** A source time: null is unknown, not "none". */
 const SOURCE_TIME = withNone(TIME, tr => tr.t('monitoring.value.unknownTime'));
 const NOT_RECORDED = tr => tr.t('monitoring.value.notRecorded');
-/** The receipt projections of a window: null shows that the receipt did not record them (AC10). */
+/** The receipt projections of a window: null shows that the receipt did not record them. */
 const RECEIPT = {collection_saturated: withNone(FLAG, NOT_RECORDED), metrics_retrieved_at: withNone(TIME, NOT_RECORDED),
   retrieval_bound_seconds: withNone(DATA, NOT_RECORDED)};
 const IDS = list(DATA);
@@ -60,11 +60,11 @@ const POLICY = record({context_id: DATA, version: COUNT, can_process: FLAG, can_
   expires_at: withNone(TIME, tr => tr.t('monitoring.value.noExpiry'))});
 const VOLUME_THRESHOLD = record({minimum_baseline_posts: COUNT, minimum_increase_posts: COUNT, minimum_ratio: COUNT});
 const CONTROVERSY_THRESHOLD = record({minimum_concern_posts: COUNT, minimum_counterposition_posts: COUNT});
-/** The eleven fields of an engagement definition (S23 AC1); a coded value shows the text of `monitoring.definitionValue.*` (G33). */
+/** The eleven fields of an engagement definition; a coded value shows the text of `monitoring.definitionValue.*`. */
 const DEFINITION = record({platform: required('definitionValue'), metric: required('definitionValue'), unit: required('definitionValue'),
   statistic: required('definitionValue'), reference_age_seconds: COUNT, age_tolerance_seconds: COUNT, indexing_delay_seconds: COUNT,
   minimum_sample_posts: COUNT, minimum_increase: COUNT, minimum_ratio: COUNT, missing_value_policy: required('definitionValue')});
-/** The four integer fields of a semantic shift definition (S24 AC1); each label is a text of `SHIFT_DEFINITION_TEXT`. */
+/** The four integer fields of a semantic shift definition; each label is a text of `SHIFT_DEFINITION_TEXT`. */
 const SHIFT_DEFINITION = record(Object.fromEntries(Object.keys(SHIFT_DEFINITION_TEXT).map(name => [name, COUNT])));
 const METHODS = record({volume: record({version: required('methodVersion'), threshold: VOLUME_THRESHOLD}),
   controversy: record({version: required('methodVersion'), threshold: CONTROVERSY_THRESHOLD, model_ready: FLAG}),
@@ -109,7 +109,7 @@ const COMPARED = {baseline_posts: COUNT, detection_posts: COUNT, increase_posts:
 const POSITIONS = {quality_concern: COUNT, quality_counterposition: COUNT, unresolved: COUNT};
 const METHOD_DOCUMENT = {name: required('methodName'), version: required('methodVersion'), significance: required('significance'), uncertainty: required('text')};
 const item = (name, fields = {}) => record({code: Object.freeze({kind: 'code', maps: Object.freeze([STATEMENT_MAPS[name]]), required: true}), data: record(fields)});
-/** The ten statement items; `population` and `freshness` add the data fields of a method (S23 AC9a). */
+/** The ten statement items; `population` and `freshness` add the data fields of a method. */
 const statement = (counts, {population = {}, freshness = {}} = {}) => record({decision: item('decision', {outcome: required('outcome')}),
   population: item('population', {topic_key: DATA, ...population}),
   market_coverage: item('market_coverage'),
@@ -122,15 +122,15 @@ const statement = (counts, {population = {}, freshness = {}} = {}) => record({de
   limits: item('limits', {limitations: LIMITATIONS})});
 const ASSESSMENT = {assessment_id: DATA, method: DATA, alert_id: DATA, notification_id: DATA, outcome: required('outcome'), current_support: required('currentSupport'),
   limitations: LIMITATIONS, recorded_by: DATA, actor_kind: required('actorKind'), recorded_at: TIME};
-/** One sample of an engagement comparison (S23 AC4): a number that is not whole is a JSON float, so `value`, `increase`, `ratio` and
+/** One sample of an engagement comparison: a number that is not whole is a JSON float, so `value`, `increase`, `ratio` and
  * `median_age_seconds` show as data. */
 const SIDE = record({value: DATA, sample: COUNT, missing: COUNT, out_of_band: COUNT, support_ids: IDS, median_age_seconds: DATA});
 const ENGAGEMENT_COUNTS = Object.fromEntries(['baseline', 'detection'].flatMap(side => ['sample', 'missing', 'out_of_band'].map(name => [`${side}_${name}`, COUNT])));
-/** The coding of one window of a semantic shift assessment (S24 AC7): a share that is not whole is a JSON float, so it shows as data. */
+/** The coding of one window of a semantic shift assessment: a share that is not whole is a JSON float, so it shows as data. */
 const CODING = record({...Object.fromEntries(['negative', 'positive', 'neutral', 'ambiguous', 'unresolved', 'resolved', 'coded'].map(name => [name, COUNT])),
   negative_share: DATA, languages: record({ko: COUNT, ja: COUNT, en: COUNT, other: COUNT, undetermined: COUNT})});
 const SHIFT_COUNTS = Object.fromEntries(['baseline', 'detection'].flatMap(side => ['negative', 'resolved', 'coded'].map(name => [`${side}_${name}`, COUNT])));
-/** The model configuration of a semantic assessment (S16 and S24): the installed controversy keys, and the two keys of M2 that a row has only
+/** The model configuration of a semantic assessment: the installed controversy keys, and the two keys of M2 that a row has only
  * for an endpoint that is not the default one and for a model outside the verified contract. */
 const MODEL_CONFIGURATION = record({model: DATA, model_version: DATA, model_contract_version: withNone(DATA, NOT_RECORDED), provider: DATA,
   execution_mode: optional('executionMode'), execution: optional('execution'), measurement_policy: optional('measurementPolicy'), scope_id: DATA, rate_version: DATA,
@@ -140,7 +140,7 @@ const USAGE = record({input_tokens: COUNT, output_tokens: COUNT, total_tokens: C
 const COMPONENT = record({enabled: FLAG, state: required('componentState'), last_attempt_at: TIME, last_success_at: TIME, reason: optional('storedReason'), next_due: TIME});
 
 /** The schema of every M1 value: MR1 `topics`, MR2 `topic`, MR3 `windows`, MR4 `captures`, MR5 `window`, MR6 `capture`, MR7 `assessments`,
- * MR8 `volume`, `controversy`, `engagement` (S23) and `semantic_shift` (S24), MR9 `snapshots`, the runtime `health`, the source `capability` and the `error`. */
+ * MR8 `volume`, `controversy`, `engagement` and `semantic_shift`, MR9 `snapshots`, the runtime `health`, the source `capability` and the `error`. */
 export const MONITORING_DISPLAY = Object.freeze({
   topics: record({topics: list(record({topic_key: DATA, version: COUNT, query: DATA, polling_state: required('pollingState'), last_collection: LAST_COLLECTION})),
     topic_count: COUNT, topics_truncated: FLAG, defaults: SETTINGS, policies: list(POLICY), policy_count: COUNT, policies_truncated: FLAG, methods: METHODS,
@@ -172,7 +172,7 @@ export const MONITORING_DISPLAY = Object.freeze({
     comparison: record({statistic: required('definitionValue'), metric: required('definitionValue'), unit: required('definitionValue'), age_basis: required('ageBasis'),
       label: required('engagementLabel'), baseline: SIDE, detection: SIDE, increase: DATA, ratio: DATA}),
     result_statement: statement(ENGAGEMENT_COUNTS, {population: {reference_age_seconds: COUNT, age_tolerance_seconds: COUNT}, freshness: {age_basis: required('ageBasis')}})}),
-  // S24 AC10: MR8 of the semantic shift method; `unresolved_limit_counts` is a fixed English phrase of the owner, so no element shows it.
+  // MR8 of the semantic shift method; `unresolved_limit_counts` is a fixed English phrase of the owner, so no element shows it.
   semantic_shift: record({...ASSESSMENT, status: required('status'), reason: MODEL_REASON, usable: FLAG, support_purged: FLAG,
     method_document: record({name: required('methodName'), version: required('methodVersion'), vocabulary: required('definitionVersion'),
       schema_version: required('schemaVersion'), prompt_version: required('definitionVersion'), prompt_digest: DATA, validator_version: required('definitionVersion'),
@@ -208,7 +208,7 @@ export const UNLABELLED_FIELDS = Object.freeze(['topics', 'topic_count', 'topics
   'evidence', 'time_window', 'freshness', 'source_coverage', 'method_versions', 'code', 'data', 'judgments', 'judgment_count', 'judgments_truncated', 'position_counts',
   'excerpt', 'input_observation_ids', 'generated_by', 'usage', 'investigations', 'investigation_count', 'investigations_truncated', 'truncated_fields', 'market_context',
   'instances', 'components', 'polling', 'instance_count', 'instances_truncated', 'readiness', 'manifest_check', 'kind', 'occurrence_id', 'actor_id',
-  // S24: the shift structure, and the names that show a text of their own map (attitude codes, languages, checks, definition fields).
+  // The shift structure, and the names that show a text of their own map (attitude codes, languages, checks, definition fields).
   'semantic_shift', 'validation', 'checks', 'spans', 'membership', 'coding', 'languages', 'negative', 'positive', 'neutral', 'ambiguous', 'ko', 'ja', 'en', 'other',
   'undetermined', 'unresolved_limit_counts', ...Object.keys(SHIFT_DEFINITION_TEXT)]);
 
@@ -243,7 +243,7 @@ export function monitoringDisplay(kind, value) {
 }
 
 /** The schema kind and the value at `path` below `kind` and `value`; an unreadable parent gives the unreadable value. The leaf shows
- * through `monitoringDisplay`, so an empty list with a none text shows that text (S22 P24: "None reported" for no missing field). */
+ * through `monitoringDisplay`, so an empty list with a none text shows that text ("None reported" for no missing field). */
 export function monitoringDisplayAt(kind, value, path) {
   for (const key of path) {
     kind = kind.kind === 'record' ? kind.fields[key] : undefined;
@@ -253,7 +253,7 @@ export function monitoringDisplayAt(kind, value, path) {
   return monitoringDisplay(kind, value);
 }
 
-/** One counted value with its bound (AC10): `lower_bound` shows "at least N"; `exact` shows N; null shows none. */
+/** One counted value with its bound: `lower_bound` shows "at least N"; `exact` shows N; null shows none. */
 export function countDisplay(kind, value, bound) {
   const shown = VIEW.display(kind, value);
   if (typeof value !== 'number' || bound === 'exact') return shown;

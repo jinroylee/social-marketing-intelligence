@@ -15,8 +15,8 @@ CREATE TABLE IF NOT EXISTS keyword_schedule_configurations (
     PRIMARY KEY(workspace_id,version)
 );
 ALTER TABLE keyword_schedule_configurations ADD COLUMN IF NOT EXISTS route_authority jsonb;
--- S16: the D1 request identity (`d1:configure:<id>` or `d1:activation:<id>`) and the digest of the received body.
--- Rows saved before S16 and rows that `configure` saves keep null.
+-- The D1 request identity (`d1:configure:<id>` or `d1:activation:<id>`) and the digest of the received body.
+-- Rows saved before these columns existed and rows that `configure` saves keep null.
 ALTER TABLE keyword_schedule_configurations ADD COLUMN IF NOT EXISTS request_id text;
 ALTER TABLE keyword_schedule_configurations ADD COLUMN IF NOT EXISTS request_digest text;
 CREATE UNIQUE INDEX IF NOT EXISTS keyword_schedule_configuration_request ON keyword_schedule_configurations

@@ -1,4 +1,4 @@
-"""The S22 M2 reads IR1-IR4 and commands IC1, IC2 under ``/api/v1/monitoring`` (S22 AC1-AC9).
+"""The M2 reads IR1-IR4 and commands IC1, IC2 under ``/api/v1/monitoring``.
 
 Every route registers through ``decisions.reply``. Parsers check a request in the order of the
 contract and return only the first failure. Executors call only the public owners
@@ -52,7 +52,7 @@ INVALID_REASONS = ('invalid_monitoring_request', 'invalid_monitoring_cursor', 'i
 CONFIGURATION_REASONS = (recent_codes.MONITORING_OPERATOR_REQUIRED,)
 M2_REASONS = (*NOT_FOUND_REASONS, *CONFLICT_REASONS, *RECONCILIATION_REASONS, *INVALID_REASONS, *CONFIGURATION_REASONS)
 
-# The wire method and the stored alert kind of the context owner (S24 AC11 adds the semantic shift method).
+# The wire method and the stored alert kind of the context owner.
 METHODS = {'volume': 'quantitative', 'controversy': 'semantic', 'semantic_shift': 'semantic_shift'}
 # The wire method of each stored alert kind.
 KIND_METHODS = {kind: method for method, kind in METHODS.items()}
@@ -142,7 +142,7 @@ def _alert(captures: dict) -> tuple[str, str]:
     method = captures['method']
     if method not in METHODS:
         raise not_found(volume_codes.MONITORING_ALERT_NOT_FOUND)
-    # Both semantic methods use the installed semantic alert reason (S24 AC11), so M2_REASONS stays 17.
+    # Both semantic methods use the installed semantic alert reason, so M2_REASONS stays 17.
     reason = volume_codes.MONITORING_ALERT_NOT_FOUND if method == 'volume' else controversy_codes.MONITORING_SEMANTIC_ALERT_NOT_FOUND
     return method, _record(captures, 'alert_id', reason)
 
@@ -389,7 +389,7 @@ class InvestigationReads:
 
     @staticmethod
     def _governed(moment, owners: dict | None, data: dict, selection: dict) -> ApiRead:
-        """The one envelope of a governed read: `recent_x` of the moment and `owners`; None withholds the read (AC9)."""
+        """The one envelope of a governed read: `recent_x` of the moment and `owners`; None withholds the read."""
         recent = moment.validity()
         return compose_governed(data, {} if owners is None else {'recent_x': recent, **owners}, metadata={'selection': selection, 'reason': 'unavailable'},
                                 request_time=recent['checked_at'])
