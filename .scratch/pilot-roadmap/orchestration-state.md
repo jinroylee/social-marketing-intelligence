@@ -1119,3 +1119,5 @@ UPDATE 2026-12-30 10:22 (S05: ALL FOUR ROWS PASSED)
 - 2026-12-30 10:52 S08 corpus run 1: 12 of 20 searches finished, 6 posts published, 44 new requests (96 of 132). Search 15 (bc-15) ended with provider_operation_ambiguous (one lost reply, never sent again); the runner stopped as planned. Run 2 continues with 13, 14, 16 to 20 (two at a time, same stop rule, same cap).
 
 - 2026-12-30 11:03 S08 corpus run 2 finished: 19 of 20 searches done, 9 new posts published (10 real posts in total), 64 of 80 new requests used (116 of 132), gates off, ceiling paused. Facts: reviews/S08-corpus-results.md. Korean posts have 0 interpretations because the example catalog has no Korean name.
+
+- 2026-12-30 11:13 S05-docs4 DONE (763134f4; code of the change c9247803; 1830 passed in 34 files), merged. New approval commit 4ee8f3bf, manifest ed9866d9 (S05-docs-signoff-2; replaces 44947228, which is not installed). Recheck S05-recheck to a new Validator. Open question to the owner: registration of the Korean word list draft (~/smi-pilot/catalogs/) and new interpretation of the 10 posts.
